@@ -1,0 +1,54 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\InventoryCheckScope;
+use App\Enums\InventoryCheckType;
+use App\Models\Master\Account;
+use App\Models\Master\Location;
+use App\Models\Master\Product;
+use App\Models\Master\Warehouse;
+use App\Models\Stocktake\InventoryCheck;
+use App\Services\Stocktake\InventoryCheckService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Seeder;
+
+class DemoStocktakeSeeder extends Seeder
+{
+    public function run(InventoryCheckService $checks): void
+    {
+        $note = LotSerialSeeder::MARKER . ' Kiểm kê Khu C có chênh lệch';
+
+        if (InventoryCheck::where('note', $note)->exists()) {
+            return;
+        }
+
+        Auth::setUser(Account::where('username', 'admin@warehouse.local')->firstOrFail());
+
+        // Số lượng đếm lệch so với hệ thống; các dòng khác đếm đúng
+        $differences = [
+            Product::where('code', 'DEMO-KK1')->firstOrFail()->id => -3,
+            Product::where('code', 'DEMO-KK2')->firstOrFail()->id => 2,
+        ];
+
+        activity()->withoutLogs(fn () => DB::transaction(function () use ($checks, $note, $differences) {
+            $check = $checks->create([
+                'warehouse_id' => Warehouse::where('code', 'WH0001')->firstOrFail()->id,
+                'check_scope'  => InventoryCheckScope::ByArea->value,
+                'check_type'   => InventoryCheckType::Quantity->value,
+                'check_date'   => now()->toDateString(),
+                'note'         => $note,
+            ], [Location::where('code', 'VT0003')->firstOrFail()->id]);
+
+            $checks->start($check);
+
+            $checks->updateDetails($check, $check->details()->get()->map(fn ($detail) => [
+                'id'         => $detail->id,
+                'actual_qty' => (float) $detail->system_qty + ($differences[$detail->product_id] ?? 0),
+            ])->all());
+
+            $checks->complete($check);
+        }));
+    }
+}

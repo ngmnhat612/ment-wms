@@ -41,6 +41,15 @@ class DatabaseSeeder extends Seeder
 
             // 11. Vị trí kho
             LocationSeeder::class,
+
+            // ── B: demo ──
+            BrandSeeder::class,
+            SupplierSeeder::class,
+            UomConversionSeeder::class,
+            LotSerialSeeder::class,      // cần vật tư, vị trí, tài khoản, NCC
+            ReorderRuleSeeder::class,    // cần vật tư demo
+            DemoStocktakeSeeder::class,  // cần tồn kho
+            // ── /B ──
         ]);
     }
 }
