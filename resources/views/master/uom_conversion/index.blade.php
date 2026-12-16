@@ -15,10 +15,12 @@
       <h4 class="mb-0 fw-semibold">Quy đổi đơn vị tính</h4>
       <small class="text-body-secondary">Thiết lập hệ số quy đổi giữa các đơn vị tính</small>
     </div>
-    <button class="btn btn-primary" onclick="openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
+    @if ($canManage)
+      <button class="btn btn-primary" onclick="openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+    @endif
   </div>
 
   {{-- ===== CARD THỐNG KÊ ===== --}}
@@ -86,7 +88,9 @@
               <th>Đơn vị đích</th>
               <th class="text-center" style="width:150px">Hệ số quy đổi</th>
               <th class="text-center" style="width:130px">Trạng thái</th>
-              <th class="text-center" style="width:120px">Thao tác</th>
+              @if ($canManage)
+                <th class="text-center" style="width:120px">Thao tác</th>
+              @endif
             </tr>
           </thead>
           <tbody>
@@ -101,37 +105,29 @@
                 </td>
                 <td class="fw-medium">{{ $conv->toUom->name }}</td>
                 <td class="text-center font-monospace">
-                  1 {{ $conv->fromUom->name }} = <strong>{{ rtrim(rtrim(number_format($conv->factor, 6), '0'), '.') }}</strong> {{ $conv->toUom->name }}
+                  1 {{ $conv->fromUom->name }} = <strong>{{ rtrim(rtrim(number_format($conv->factor, 3), '0'), '.') }}</strong> {{ $conv->toUom->name }}
                 </td>
                 <td class="text-center">
-                  @if ($conv->status == 1)
-                    <span class="badge bg-success-subtle text-success border border-success-subtle">
-                      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
-                      Hoạt động
-                    </span>
-                  @else
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-ban') }}"></use></svg>
-                      Ngừng
-                    </span>
-                  @endif
+                  <span class="{{ $conv->status->badgeClass() }}">{{ $conv->status->label() }}</span>
                 </td>
-                <td class="text-center">
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                          onclick="openModal({{ $conv->id }}, {{ $conv->from_uom_id }}, {{ $conv->to_uom_id }}, '{{ $conv->factor }}', {{ $conv->status }})"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $conv->id }}, '{{ $conv->fromUom->name }} → {{ $conv->toUom->name }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                </td>
+                @if ($canManage)
+                  <td class="text-center">
+                    <button class="btn btn-sm btn-outline-primary me-1"
+                            onclick="openModal({{ $conv->id }}, {{ $conv->from_uom_id }}, {{ $conv->to_uom_id }}, @js((float) $conv->factor), {{ $conv->status->value }})"
+                            title="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger"
+                            onclick="confirmDelete({{ $conv->id }}, @js($conv->fromUom->name . ' → ' . $conv->toUom->name))"
+                            title="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                  </td>
+                @endif
               </tr>
             @empty
               <tr>
-                <td colspan="7" class="text-center text-body-secondary py-5">
+                <td colspan="{{ $canManage ? 7 : 6 }}" class="text-center text-body-secondary py-5">
                   <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-transfer') }}"></use>
                   </svg>
@@ -162,6 +158,7 @@
         <form id="convForm" method="POST">
           @csrf
           <input type="hidden" name="_method" id="formMethod" value="POST">
+          <input type="hidden" name="_id" id="convId" value="">
 
           <div class="modal-header">
             <h5 class="modal-title" id="convModalLabel">Thêm quy đổi đơn vị</h5>
@@ -170,13 +167,23 @@
 
           <div class="modal-body">
 
+            @if ($errors->any())
+              <div class="alert alert-danger py-2 small">
+                <ul class="mb-0 ps-3">
+                  @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                  @endforeach
+                </ul>
+              </div>
+            @endif
+
             {{-- Từ ĐVT --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Đơn vị nguồn <span class="text-danger">*</span></label>
               <select class="form-select" name="from_uom_id" id="fromUom" required>
                 <option value="">— Chọn đơn vị —</option>
                 @foreach ($uoms as $uom)
-                  <option value="{{ $uom->id }}">{{ $uom->name }}</option>
+                  <option value="{{ $uom->id }}">{{ $uom->name }}{{ $uom->status !== \App\Enums\ActiveStatus::Active ? ' (ngưng)' : '' }}</option>
                 @endforeach
               </select>
             </div>
@@ -185,7 +192,7 @@
             <div class="mb-3">
               <label class="form-label fw-medium">Hệ số quy đổi <span class="text-danger">*</span></label>
               <input type="number" class="form-control font-monospace" name="factor" id="convFactor"
-                     step="0.000001" min="0.000001" placeholder="VD: 1000, 0.001, 12...">
+                     step="0.001" min="0.001" placeholder="VD: 1000, 0.001, 12...">
               <div class="form-text" id="factorHint">1 [nguồn] = <strong id="factorPreview">?</strong> [đích]</div>
             </div>
 
@@ -195,7 +202,7 @@
               <select class="form-select" name="to_uom_id" id="toUom" required>
                 <option value="">— Chọn đơn vị —</option>
                 @foreach ($uoms as $uom)
-                  <option value="{{ $uom->id }}">{{ $uom->name }}</option>
+                  <option value="{{ $uom->id }}">{{ $uom->name }}{{ $uom->status !== \App\Enums\ActiveStatus::Active ? ' (ngưng)' : '' }}</option>
                 @endforeach
               </select>
             </div>
@@ -287,21 +294,23 @@
     const title  = document.getElementById('convModalLabel');
     const method = document.getElementById('formMethod');
 
+    form.reset();
+
     if (id) {
       title.textContent = 'Chỉnh sửa quy đổi đơn vị';
       form.action       = `${routeBase}/${id}`;
       method.value      = 'PUT';
-      document.getElementById('fromUom').value    = fromId;
-      document.getElementById('toUom').value      = toId;
-      document.getElementById('convFactor').value = factor;
-      document.getElementById(status == 1 ? 'statusActive' : 'statusInactive').checked = true;
     } else {
       title.textContent = 'Thêm quy đổi đơn vị';
       form.action       = routeStore;
       method.value      = 'POST';
-      form.reset();
-      document.getElementById('statusActive').checked = true;
     }
+
+    document.getElementById('convId').value     = id ?? '';
+    document.getElementById('fromUom').value    = fromId ?? '';
+    document.getElementById('toUom').value      = toId ?? '';
+    document.getElementById('convFactor').value = factor ?? '';
+    document.getElementById(Number(status) === 1 ? 'statusActive' : 'statusInactive').checked = true;
 
     updatePreview();
     modal.show();
@@ -316,11 +325,11 @@
   @if ($errors->any())
     document.addEventListener('DOMContentLoaded', () => {
       openModal(
-        {{ old('_id') ?: 'null' }},
-        {{ old('from_uom_id') ?: 'null' }},
-        {{ old('to_uom_id') ?: 'null' }},
-        '{{ old('factor', '') }}',
-        {{ old('status', 1) }}
+        @js(old('_id') ?: null),
+        @js(old('from_uom_id') ?: null),
+        @js(old('to_uom_id') ?: null),
+        @js(old('factor', '')),
+        @js(old('status', 1))
       );
     });
   @endif
