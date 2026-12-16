@@ -119,9 +119,10 @@ Route::middleware('auth')->group(function () {
         Route::resource('sn', SnController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
 
-        // // Quy đổi đơn vị
-        // Route::resource('uom-conversion', UomConversionController::class)
-        //     ->only(['index', 'store', 'update', 'destroy']);
+        // ── B: Quy đổi ĐVT ──
+        Route::resource('uom-conversion', UomConversionController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+        // ── /B ──
     });
 
     // ── NHẬP / XUẤT KHO (trang gộp) ─────────────────────────────────────────────
@@ -211,7 +212,6 @@ Route::middleware('auth')->group(function () {
         // 'stocktakes.index'      => 'stocktakes',
 
         // Tồn kho
-        'master.uom-conversion.index' => 'master/uom-conversion',
 
 
         // Báo cáo

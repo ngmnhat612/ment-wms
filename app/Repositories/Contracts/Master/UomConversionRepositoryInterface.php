@@ -16,6 +16,11 @@ interface UomConversionRepositoryInterface
 
     public function activeUoms(): Collection;
 
+    /**
+     * Đã tồn tại quy đổi đúng chiều from → to chưa (tùy chọn bỏ qua 1 id khi sửa).
+     */
+    public function existsPair(int $fromUomId, int $toUomId, ?int $ignoreId = null): bool;
+
     public function create(array $data): UomConversion;
 
     public function update(UomConversion $uomConversion, array $data): UomConversion;

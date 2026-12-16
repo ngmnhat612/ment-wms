@@ -44,6 +44,14 @@ class UomConversionRepository implements UomConversionRepositoryInterface
         return Uom::where('status', 1)->orderBy('name')->get();
     }
 
+    public function existsPair(int $fromUomId, int $toUomId, ?int $ignoreId = null): bool
+    {
+        return UomConversion::where('from_uom_id', $fromUomId)
+            ->where('to_uom_id', $toUomId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->exists();
+    }
+
     public function create(array $data): UomConversion
     {
         return UomConversion::create($data);
