@@ -72,6 +72,16 @@
       </a>
     </li>
 
+    <li class="nav-item">
+      <a class="nav-link {{ request()->routeIs('inventory.ledger') ? 'active' : '' }}"
+         href="{{ route('inventory.ledger') }}">
+        <svg class="nav-icon">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
+        </svg>
+        Nhật ký giao dịch
+      </a>
+    </li>
+
     {{-- DANH MỤC --}}
     <li class="nav-title">Danh mục</li>
 
@@ -242,31 +252,15 @@
       </ul>
     </li>
 
-    <li class="nav-group {{ request()->routeIs('activity-log.*', 'transaction-log.*') ? 'show' : '' }}">
-      <a class="nav-link nav-group-toggle" href="#">
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
+          href="{{ route('activity-log.index') }}">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
         </svg>
-        Nhật ký
+        Nhật ký hệ thống
       </a>
-      <ul class="nav-group-items compact">
-        <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('transaction-log.*') ? 'active' : '' }}"
-             href="{{ route('transaction-log.index') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Giao dịch
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
-             href="{{ route('activity-log.index') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Hệ thống
-          </a>
-        </li>
-      </ul>
     </li>
-
   </ul>
 
   <div class="sidebar-footer border-top d-none d-md-flex">

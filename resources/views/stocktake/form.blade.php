@@ -139,9 +139,6 @@
       </div>
     </div>
     <div class="card-body">
-      @error('location_ids')
-        <div class="alert alert-danger py-2 mb-3">{{ $message }}</div>
-      @enderror
       <div class="row g-2" style="max-height:300px; overflow-y:auto">
         @foreach($locations as $loc)
         <div class="col-sm-6 col-lg-3">

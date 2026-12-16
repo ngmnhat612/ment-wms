@@ -9,6 +9,7 @@ use App\Models\Inventory\Serial;
 use App\Repositories\Contracts\Inventory\LotRepositoryInterface;
 use App\Repositories\Contracts\Inventory\StockRepositoryInterface;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
+use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 use Illuminate\Support\Facades\Log;
 
 class StockIssueRequest extends FormRequest
@@ -17,6 +18,7 @@ class StockIssueRequest extends FormRequest
         private LotRepositoryInterface $lotRepository,
         private ProductRepositoryInterface $productRepository,
         private StockRepositoryInterface $stockRepository,
+        private InventoryFreezeRepositoryInterface $freezeRepository,
     ) {
         parent::__construct();
     }
@@ -137,6 +139,15 @@ class StockIssueRequest extends FormRequest
 
             $serialSeen = []; // ['product_id|serial_value' => 'Dòng N']
 
+            // Vị trí đang bị đóng băng (do phiếu kiểm kê nào đó còn hiệu
+            // lực) trong kho xuất — chặn xuất khỏi các vị trí này để tránh
+            // sai lệch số liệu kiểm kê đang diễn ra. Chỉ tính theo kho xuất
+            // của PHIẾU XUẤT, không phải kho của phiếu kiểm kê (2 kho khác
+            // nhau không ảnh hưởng lẫn nhau).
+            $frozenLocationIds = $this->input('warehouse_id')
+                ? $this->freezeRepository->frozenLocationIds((int) $this->input('warehouse_id'))
+                : [];
+
             // Khi sửa phiếu (Draft), lượng đang giữ chỗ CỦA CHÍNH PHIẾU NÀY
             // (ở lot/location cũ) phải được CỘNG LẠI vào available_qty trước
             // khi so sánh với expected_qty mới — nếu không, sửa phiếu (không
@@ -175,6 +186,13 @@ class StockIssueRequest extends FormRequest
                 $line         = $i + 1;
                 $locationId   = $row['location_id'] ?? null;
                 $expectedQty  = (float) ($row['expected_qty'] ?? 0);
+
+                if ($locationId && in_array((int) $locationId, $frozenLocationIds, true)) {
+                    $validator->errors()->add(
+                        "lines.{$i}.location_id",
+                        "Dòng {$line}: Vị trí đã chọn đang bị đóng băng để kiểm kê, không thể xuất kho."
+                    );
+                }
 
                 $serialNumbers = collect(preg_split('/\s+/', trim((string) ($row['serial_numbers'] ?? ''))))
                     ->filter(fn ($s) => $s !== '')

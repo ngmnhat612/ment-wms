@@ -8,12 +8,9 @@ use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Uom;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class StockAdjustmentDetail extends Model
 {
-    use SoftDeletes;
-
     protected $table = 'stock_adjustment_details';
 
     protected $fillable = [

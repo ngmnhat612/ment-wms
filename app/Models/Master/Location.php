@@ -138,14 +138,30 @@ class Location extends Model
     public function getDescendantIds(): array
     {
         $ids      = [];
-        $children = $this->children()->select('id')->get();
+        $children = $this->children()->get();
 
         foreach ($children as $child) {
             $ids[] = $child->id;
-            $childFull = static::with('children')->find($child->id);
-            if ($childFull) {
-                $ids = array_merge($ids, $childFull->getDescendantIds());
-            }
+            $ids   = array_merge($ids, $child->getDescendantIds());
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Lấy toàn bộ ID tổ tiên (đệ quy lên gốc) — dùng cùng getDescendantIds()
+     * để xác định 2 location có "cùng nhánh" (1 bên là tổ tiên/hậu duệ của
+     * bên kia) hay không, phục vụ kiểm tra trùng khu vực giữa các phiếu
+     * kiểm kê (xem InventoryCheckRepository::hasOverlappingLocations()).
+     */
+    public function getAncestorIds(): array
+    {
+        $ids = [];
+        $node = $this->parent;
+
+        while ($node) {
+            $ids[] = $node->id;
+            $node = $node->parent;
         }
 
         return $ids;

@@ -57,7 +57,9 @@ class InventoryService
         return [
             'categories' => $this->categoryRepository->allOrdered(),
             'products'   => $this->productRepository->allOrdered(),
-            'locations'  => $this->locationRepository->allOrdered(),
+            // Vị trí ảo (VIR-xxxx, gốc kho) không phải nơi lưu hàng vật lý
+            // -> loại khỏi filter Vị trí, tránh chọn nhầm khi lọc tồn kho.
+            'locations'  => $this->locationRepository->allInternalOrdered(),
         ];
     }
 

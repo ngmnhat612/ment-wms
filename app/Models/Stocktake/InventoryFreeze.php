@@ -6,12 +6,9 @@ use App\Enums\InventoryCheckScope;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InventoryFreeze extends Model
 {
-    use SoftDeletes;
-
     protected $table = 'inventory_freeze';
 
     protected $fillable = [

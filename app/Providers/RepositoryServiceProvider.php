@@ -30,6 +30,8 @@ use App\Repositories\Contracts\Master\UomConversionRepositoryInterface;
 use App\Repositories\Contracts\Master\WarehouseEmployeeRepositoryInterface;
 use App\Repositories\Contracts\Master\PutawayRuleFormDataRepositoryInterface;
 use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
+use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
+use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
 
 use App\Repositories\Eloquent\Master\CategoryRepository;
 use App\Repositories\Eloquent\Master\ProductRepository;
@@ -59,6 +61,8 @@ use App\Repositories\Eloquent\Master\UomConversionRepository;
 use App\Repositories\Eloquent\Master\WarehouseEmployeeRepository;
 use App\Repositories\Eloquent\Master\PutawayRuleFormDataRepository;
 use App\Repositories\Eloquent\Master\ReorderRuleFormDataRepository;
+use App\Repositories\Eloquent\Inventory\StockLedgerRepository;
+use App\Repositories\Eloquent\Master\SnLedgerRepository;
 
 use Illuminate\Support\ServiceProvider;
 
@@ -204,6 +208,16 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             ReorderRuleFormDataRepositoryInterface::class,
             ReorderRuleFormDataRepository::class,
+        );
+
+        $this->app->bind(
+            StockLedgerRepositoryInterface::class,
+            StockLedgerRepository::class,
+        );
+
+        $this->app->bind(
+            SnLedgerRepositoryInterface::class,
+            SnLedgerRepository::class,
         );
     }
 }

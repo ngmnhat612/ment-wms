@@ -8,12 +8,14 @@ use Illuminate\Validation\Rule;
 use App\Models\Inventory\Serial;
 use App\Repositories\Contracts\Inventory\SerialRepositoryInterface;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
+use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 
 class StockReceiptRequest extends FormRequest
 {
     public function __construct(
         private SerialRepositoryInterface $serialRepository,
         private ProductRepositoryInterface $productRepository,
+        private InventoryFreezeRepositoryInterface $freezeRepository,
     ) {
         parent::__construct();
     }
@@ -134,12 +136,26 @@ class StockReceiptRequest extends FormRequest
                 ? $currentReceipt->details()->whereNotNull('lot_id')->pluck('lot_id')->all()
                 : [];
 
+            // Vị trí đang bị đóng băng để kiểm kê trong kho nhập — chặn
+            // nhập vào các vị trí này để tránh sai lệch số liệu đang đếm.
+            $frozenLocationIds = $this->input('warehouse_id')
+                ? $this->freezeRepository->frozenLocationIds((int) $this->input('warehouse_id'))
+                : [];
+
             foreach ($lines as $i => $row) {
                 if (empty($row['product_id'])) continue;
 
                 $product  = $products->get($row['product_id']);
                 $tracking = (int) ($product?->tracking_type?->value ?? 1);
                 $line     = $i + 1;
+
+                $locationId = $row['location_id'] ?? null;
+                if ($locationId && in_array((int) $locationId, $frozenLocationIds, true)) {
+                    $validator->errors()->add(
+                        "lines.{$i}.location_id",
+                        "Dòng {$line}: Vị trí đã chọn đang bị đóng băng để kiểm kê, không thể nhập kho."
+                    );
+                }
 
                 // ── old_lot_id (nếu có) PHẢI thuộc chính phiếu đang sửa ──
                 // Đây là "chỗ dựa" để Service tái sử dụng lại đúng số Lô cũ

@@ -31,6 +31,30 @@ class SnController extends Controller
         return view('master.sn.index', compact('sns'));
     }
 
+    // ===== SHOW =====
+
+    /**
+     * Chi tiết Dự án — danh sách Vật tư đã Nhập/Xuất cho dự án này
+     * (gộp từ phiếu Nhập kho + phiếu Xuất kho đã Hoàn thành).
+     */
+    public function show(Request $request, Sn $sn): View
+    {
+        Gate::authorize('view', $sn);
+
+        $filters = $request->only(['direction', 'search', 'date_from', 'date_to']);
+
+        $ledgers = $this->snService->getLedgerForSn($sn->id, $filters);
+
+        return view('master.sn.show', [
+            'sn'        => $sn,
+            'ledgers'   => $ledgers,
+            'direction' => $filters['direction'] ?? '',
+            'search'    => $filters['search'] ?? '',
+            'dateFrom'  => $filters['date_from'] ?? '',
+            'dateTo'    => $filters['date_to'] ?? '',
+        ]);
+    }
+
     // ===== STORE =====
 
     public function store(StoreSnRequest $request): RedirectResponse

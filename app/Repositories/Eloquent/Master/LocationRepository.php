@@ -123,6 +123,13 @@ class LocationRepository implements LocationRepositoryInterface
         return Location::orderBy('code')->get();
     }
 
+    public function allInternalOrdered(): Collection
+    {
+        return Location::where('type', LocationType::Internal->value)
+            ->orderBy('code')
+            ->get();
+    }
+
     public function create(array $data): Location
     {
         return Location::create($data);

@@ -6,13 +6,12 @@ use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 class StockAdjustment extends Model
 {
-    use LogsActivity, SoftDeletes;
+    use LogsActivity;
 
     protected $table = 'stock_adjustment';
 

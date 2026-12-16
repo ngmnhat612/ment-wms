@@ -36,7 +36,10 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
             'serial_id'           => $detail->serial_id,
             'uom_id'              => $detail->uom_id,
             'system_qty'          => $detail->system_qty,
-            'actual_qty'          => $detail->actual_qty,
+            // Với kiểm kê "Theo vị trí" (check_type=Location), actual_qty không
+            // được nhập (NULL) vì chỉ kiểm tra vị trí, không đếm số lượng.
+            // Trường hợp này coi actual_qty = system_qty (không lệch số lượng).
+            'actual_qty'          => $detail->actual_qty ?? $detail->system_qty,
             'note'                => null,
             'created_at'          => $now,
             'updated_at'          => $now,

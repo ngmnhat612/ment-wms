@@ -41,6 +41,16 @@
                     </div>
                     @endif
 
+                    @if (session('warning'))
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <svg class="icon me-2">
+                            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-bell') }}"></use>
+                        </svg>
+                        {{ session('warning') }}
+                        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
+                    </div>
+                    @endif
+
                     {{-- Nội dung chính của từng trang --}}
                     @yield('content')
 
