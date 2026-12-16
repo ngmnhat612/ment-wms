@@ -123,6 +123,13 @@ class LocationRepository implements LocationRepositoryInterface
         return Location::orderBy('code')->get();
     }
 
+    public function allInternalOrdered(): Collection
+    {
+        return Location::where('type', LocationType::Internal->value)
+            ->orderBy('code')
+            ->get();
+    }
+
     public function create(array $data): Location
     {
         return Location::create($data);
@@ -162,12 +169,5 @@ class LocationRepository implements LocationRepositoryInterface
         }
 
         return $ids;
-    }
-
-    public function codeExists(string $code, ?int $excludeId = null): bool
-    {
-        return Location::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
-            ->exists();
     }
 }

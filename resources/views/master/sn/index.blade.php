@@ -99,7 +99,7 @@
               </th>
               <th style="width:32%">Ghi chú</th>
               <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="text-center" style="width:10%">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -134,6 +134,11 @@
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  <a href="{{ route('master.sn.show', $sn) }}"
+                     class="btn btn-sm btn-outline-primary me-1"
+                     title="Xem chi tiết">
+                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                  </a>
                   <button class="btn btn-sm btn-outline-danger"
                           onclick="confirmDelete({{ $sn->id }}, '{{ addslashes($sn->name) }}')"
                           title="Xóa">

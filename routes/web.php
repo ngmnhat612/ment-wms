@@ -9,7 +9,6 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ActivityLogController;
-use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportAlertController;
 
@@ -44,6 +43,10 @@ use App\Http\Controllers\StockRequest\StockOutRequestController;
 use App\Http\Controllers\Stocktake\InventoryCheckController;
 use App\Http\Controllers\Stocktake\InventoryFreezeController;
 use App\Http\Controllers\Stocktake\StockAdjustmentController;
+
+// ── INVENTORY ─────────────────────────────────────────────────────────────────
+use App\Http\Controllers\Inventory\InventoryController;
+use App\Http\Controllers\Inventory\StockLedgerController;
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -136,11 +139,12 @@ Route::middleware('auth')->group(function () {
         Route::get('sn/check-code', [SnController::class, 'checkCode'])
             ->name('sn.checkCode');
         Route::resource('sn', SnController::class)
-            ->only(['index', 'store', 'update', 'destroy']);
+            ->only(['index', 'show', 'store', 'update', 'destroy']);
 
-        // // Quy đổi đơn vị
-        // Route::resource('uom-conversion', UomConversionController::class)
-        //     ->only(['index', 'store', 'update', 'destroy']);
+        // ── B: Quy đổi ĐVT ──
+        Route::resource('uom-conversion', UomConversionController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+        // ── /B ──
     });
 
     // ── NHẬP / XUẤT KHO (trang gộp) ─────────────────────────────────────────────
@@ -173,6 +177,7 @@ Route::middleware('auth')->group(function () {
     Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::get('inventory/lot-serials', [InventoryController::class, 'lotSerials'])->name('inventory.lotSerials');
     Route::post('inventory/update-location', [InventoryController::class, 'updateLocation'])->name('inventory.updateLocation');
+    Route::get('inventory/ledger', [StockLedgerController::class, 'index'])->name('inventory.ledger');
 
     // ── YÊU CẦU NHẬP / XUẤT KHO ──────────────────────────────────────────────
     Route::get('stock-requests', [StockRequestController::class, 'index'])
@@ -229,7 +234,6 @@ Route::middleware('auth')->group(function () {
         // 'stocktakes.index'      => 'stocktakes',
 
         // Tồn kho
-        'master.uom-conversion.index' => 'master/uom-conversion',
 
 
         // Báo cáo

@@ -2,11 +2,15 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\LedgerDirection;
+use App\Enums\LedgerTransactionType;
 use App\Enums\LotSerialStatus;
 use App\Models\Inventory\Stock;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
+use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Models\Master\Product;
 
@@ -28,6 +32,20 @@ class StockService
     public const TYPE_ISSUE      = 'issue';
     public const TYPE_ADJUSTMENT = 'adjustment';
     public const TYPE_TRANSFER   = 'transfer';
+
+    /**
+     * Map TYPE_* (dùng nội bộ StockService/các Service khác truyền vào params)
+     * sang LedgerTransactionType — dùng khi ghi nhật ký giao dịch.
+     */
+    private const LEDGER_TYPE_MAP = [
+        self::TYPE_RECEIPT    => LedgerTransactionType::Receipt,
+        self::TYPE_ISSUE      => LedgerTransactionType::Issue,
+        self::TYPE_ADJUSTMENT => LedgerTransactionType::Adjust,
+    ];
+
+    public function __construct(
+        private readonly StockLedgerRepositoryInterface $ledgerRepository,
+    ) {}
 
     /**
      * Gợi ý các dòng tồn kho khả dụng để xuất cho 1 sản phẩm, theo FEFO
@@ -117,7 +135,13 @@ class StockService
 
     /**
      * Trừ tồn thật (quantity -= quantity) — bước DUY NHẤT trừ tồn kho khi
-     * phiếu xuất chuyển Approved → Completed.
+     * phiếu xuất chuyển Approved → Completed, hoặc khi phiếu điều chỉnh
+     * ghi nhận chênh lệch âm.
+     *
+     * Nếu $params có đủ 'transaction_type'/'reference_id'/'reference_type'/
+     * 'reference_code', một dòng App\Models\Inventory\StockLedger sẽ được
+     * ghi lại NGAY SAU khi trừ tồn thành công (append-only, cùng transaction
+     * DB với thao tác trừ, đảm bảo nhất quán) — xem recordLedger().
      *
      * @throws \DomainException nếu không đủ tồn thật.
      */
@@ -149,6 +173,8 @@ class StockService
             }
 
             $this->syncLotStatus($params['lot_id']);
+
+            $this->recordLedger($params, $stock, LedgerDirection::Out, $newQuantity);
         });
     }
 
@@ -170,8 +196,13 @@ class StockService
 
     /**
      * Cộng tồn thật (quantity += quantity) — bước DUY NHẤT cộng tồn kho khi
-     * phiếu nhập chuyển Draft → Completed. Tự tạo dòng `stocks` mới nếu
-     * chưa tồn tại tổ hợp product_id+lot_id+serial_id+current_location_id.
+     * phiếu nhập chuyển Draft → Completed, hoặc khi phiếu điều chỉnh ghi
+     * nhận chênh lệch dương. Tự tạo dòng `stocks` mới nếu chưa tồn tại tổ
+     * hợp product_id+lot_id+serial_id+current_location_id.
+     *
+     * Nếu $params có đủ 'transaction_type'/'reference_id'/'reference_type'/
+     * 'reference_code', một dòng App\Models\Inventory\StockLedger sẽ được
+     * ghi lại NGAY SAU khi cộng tồn thành công — xem recordLedger().
      */
     public function increase(array $params): void
     {
@@ -231,16 +262,20 @@ class StockService
                 ->first();
 
             if ($stock) {
+                $newQuantity = (float) $stock->quantity + (float) $params['quantity'];
+
                 $stock->update([
-                    'quantity'   => (float) $stock->quantity + (float) $params['quantity'],
+                    'quantity'   => $newQuantity,
                     'status'     => LotSerialStatus::InStock->value,
                     'updated_at' => now(),
                 ]);
 
+                $this->recordLedger($params, $stock, LedgerDirection::In, $newQuantity);
+
                 return;
             }
 
-            Stock::create([
+            $stock = Stock::create([
                 'warehouse_id'          => $params['warehouse_id'],
                 'product_id'            => $params['product_id'],
                 // Chỉ ghi previous_location_id khi THỰC SỰ vừa relocate ở trên.
@@ -256,7 +291,47 @@ class StockService
                 'updated_at'            => now(),
                 'status'                => LotSerialStatus::InStock->value,
             ]);
+
+            $this->recordLedger($params, $stock, LedgerDirection::In, (float) $stock->quantity);
         });
+    }
+
+    /**
+     * Ghi 1 dòng nhật ký giao dịch (stock_ledger) cho thao tác increase()/
+     * decrease() vừa thực hiện thành công trên $stock, TRONG CÙNG transaction
+     * DB với thao tác đó (đảm bảo ledger luôn nhất quán với `stocks`).
+     *
+     * CHỈ ghi khi $params có đủ 3 khóa tham chiếu tới phiếu gốc
+     * ('transaction_type' khớp 1 trong 3 TYPE_* ở trên, 'reference_id',
+     * 'reference_type', 'reference_code') — các lệnh gọi nội bộ không thuộc
+     * nghiệp vụ Nhập/Xuất/Điều chỉnh (nếu có trong tương lai) sẽ không tạo
+     * ra dòng ledger "mồ côi" không có phiếu gốc để tra cứu.
+     */
+    private function recordLedger(array $params, Stock $stock, LedgerDirection $direction, float $balanceAfter): void
+    {
+        $type = self::LEDGER_TYPE_MAP[$params['transaction_type'] ?? null] ?? null;
+
+        if (! $type || empty($params['reference_id']) || empty($params['reference_type']) || empty($params['reference_code'])) {
+            return;
+        }
+
+        $this->ledgerRepository->record([
+            'warehouse_id'      => $params['warehouse_id'],
+            'product_id'        => $params['product_id'],
+            'stock_id'          => $stock->id,
+            'lot_id'            => $params['lot_id'] ?? null,
+            'serial_id'         => $params['serial_id'] ?? null,
+            'location_id'       => $params['location_id'],
+            'transaction_type'  => $type->value,
+            'reference_id'      => $params['reference_id'],
+            'reference_type'    => $params['reference_type'],
+            'reference_code'    => $params['reference_code'],
+            'direction'         => $direction->value,
+            'quantity'          => $params['quantity'],
+            'balance_after'     => $balanceAfter,
+            'transaction_date'  => now(),
+            'created_by'        => $params['created_by'] ?? Auth::id(),
+        ]);
     }
 
     /**

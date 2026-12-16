@@ -245,7 +245,7 @@
                             data-product-code="{{ $row->product_code }}"
                             data-lot-number="{{ $row->lot_number }}"
                             onclick="openSerialDetailModal(this)">
-                      <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
                     </button>
                   @endif
                   <button type="button" class="btn btn-sm btn-outline-primary"

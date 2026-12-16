@@ -45,10 +45,17 @@ interface LocationRepositoryInterface
 
     /**
      * Lấy TOÀN BỘ vị trí (phẳng, không eager-load children), sắp theo code —
-     * dùng cho dropdown filter/select đơn giản (vd: màn Tồn kho).
+     * dùng cho các nơi cần liệt kê đầy đủ (kể cả vị trí ảo).
      * Khác allForTree() ở chỗ không load quan hệ, tránh query thừa.
      */
     public function allOrdered(): Collection;
+
+    /**
+     * Như allOrdered() nhưng LOẠI TRỪ vị trí ảo (type = Virtual, gốc kho) —
+     * dùng cho dropdown filter/select nơi chỉ nên chọn vị trí lưu hàng vật lý
+     * (vd: filter Vị trí ở màn Tồn kho, chọn khu vực kiểm kê).
+     */
+    public function allInternalOrdered(): Collection;
 
     /**
      * Tạo mới vị trí.

@@ -7,6 +7,7 @@ use App\Http\Requests\Master\UomConversion\StoreUomConversionRequest;
 use App\Http\Requests\Master\UomConversion\UpdateUomConversionRequest;
 use App\Models\Master\UomConversion;
 use App\Services\Master\UomConversionService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,10 +28,11 @@ class UomConversionController extends Controller
         $conversions = $this->uomConversionService->search($filters);
         $totalCount  = $this->uomConversionService->totalCount();
         $activeCount = $this->uomConversionService->activeCount();
-        $uoms        = $this->uomConversionService->activeUoms();
+        $uoms        = $this->uomConversionService->uomOptions($conversions->getCollection());
+        $canManage   = Gate::allows('create', UomConversion::class);
 
         return view('master.uom_conversion.index', compact(
-            'conversions', 'totalCount', 'activeCount', 'uoms'
+            'conversions', 'totalCount', 'activeCount', 'uoms', 'canManage'
         ));
     }
 
@@ -38,9 +40,13 @@ class UomConversionController extends Controller
     {
         Gate::authorize('create', UomConversion::class);
 
-        $this->uomConversionService->create($request->validated());
+        try {
+            $this->uomConversionService->create($request->validated());
+        } catch (DomainException $e) {
+            return $this->backWithDomainError($e);
+        }
 
-        return redirect()->route('master.uom_conversion.index')
+        return redirect()->route('master.uom-conversion.index')
             ->with('success', 'Đã thêm quy đổi đơn vị thành công.');
     }
 
@@ -48,9 +54,13 @@ class UomConversionController extends Controller
     {
         Gate::authorize('update', $uom_conversion);
 
-        $this->uomConversionService->update($uom_conversion, $request->validated());
+        try {
+            $this->uomConversionService->update($uom_conversion, $request->validated());
+        } catch (DomainException $e) {
+            return $this->backWithDomainError($e);
+        }
 
-        return redirect()->route('master.uom_conversion.index')
+        return redirect()->route('master.uom-conversion.index')
             ->with('success', 'Đã cập nhật quy đổi đơn vị thành công.');
     }
 
@@ -60,7 +70,17 @@ class UomConversionController extends Controller
 
         $this->uomConversionService->delete($uom_conversion);
 
-        return redirect()->route('master.uom_conversion.index')
+        return redirect()->route('master.uom-conversion.index')
             ->with('success', 'Đã xóa quy đổi đơn vị thành công.');
+    }
+
+    /**
+     * Lỗi nghiệp vụ: giữ lại dữ liệu đã nhập (kèm _id khi đang sửa) để view mở lại đúng modal.
+     */
+    private function backWithDomainError(DomainException $e): RedirectResponse
+    {
+        return redirect()->route('master.uom-conversion.index')
+            ->withInput()
+            ->withErrors(['to_uom_id' => $e->getMessage()]);
     }
 }

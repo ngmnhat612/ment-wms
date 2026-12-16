@@ -3,6 +3,7 @@
 namespace App\Services\Master;
 
 use App\Models\Master\Sn;
+use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
 use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -15,6 +16,7 @@ class SnService
 
     public function __construct(
         private readonly SnRepositoryInterface $snRepository,
+        private readonly SnLedgerRepositoryInterface $snLedgerRepository,
         private readonly CodeGeneratorService  $codeGeneratorService,
     ) {}
 
@@ -31,6 +33,16 @@ class SnService
     public function getActive(): Collection
     {
         return $this->snRepository->allActive();
+    }
+
+    /**
+     * Danh sách Vật tư đã Nhập/Xuất (đã Hoàn thành) của 1 Dự án — gộp từ
+     * phiếu Nhập kho + phiếu Xuất kho, dùng cho màn "Chi tiết dự án"
+     * (SnController::show).
+     */
+    public function getLedgerForSn(int $snId, array $filters): LengthAwarePaginator
+    {
+        return $this->snLedgerRepository->searchBySn($snId, $filters);
     }
 
     // ===== WRITE =====

@@ -149,12 +149,17 @@ class StockIssueService
                     }
 
                     $this->stockService->decrease([
-                        'warehouse_id' => $issue->warehouse_id,
-                        'product_id'   => $line->product_id,
-                        'location_id'  => $detail->location_id,
-                        'quantity'     => $qty,
-                        'lot_id'       => $detail->lot_id,
-                        'serial_id'    => $detail->serial_id,
+                        'warehouse_id'     => $issue->warehouse_id,
+                        'product_id'       => $line->product_id,
+                        'location_id'      => $detail->location_id,
+                        'quantity'         => $qty,
+                        'lot_id'           => $detail->lot_id,
+                        'serial_id'        => $detail->serial_id,
+                        'transaction_type' => StockService::TYPE_ISSUE,
+                        'reference_id'     => $issue->id,
+                        'reference_type'   => 'stock_issue',
+                        'reference_code'   => $issue->code,
+                        'created_by'       => Auth::id(),
                     ]);
 
                     $this->issueRepository->updateDetailActualQty($detail, $qty);

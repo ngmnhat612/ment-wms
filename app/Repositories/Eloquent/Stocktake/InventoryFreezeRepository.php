@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent\Stocktake;
 
 use App\Models\Stocktake\InventoryCheck;
+use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\InventoryFreeze;
 use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 
@@ -23,5 +24,25 @@ class InventoryFreezeRepository implements InventoryFreezeRepositoryInterface
     public function hasActiveFreeze(InventoryCheck $inventoryCheck): bool
     {
         return $inventoryCheck->freezes()->whereNull('unfrozen_at')->exists();
+    }
+
+    public function frozenLocationIds(int $warehouseId): array
+    {
+        $activeCheckIds = InventoryFreeze::query()
+            ->where('warehouse_id', $warehouseId)
+            ->whereNull('unfrozen_at')
+            ->pluck('check_id');
+
+        if ($activeCheckIds->isEmpty()) {
+            return [];
+        }
+
+        return InventoryCheckDetail::query()
+            ->whereIn('inventory_check_id', $activeCheckIds)
+            ->whereNotNull('system_location_id')
+            ->distinct()
+            ->pluck('system_location_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 }

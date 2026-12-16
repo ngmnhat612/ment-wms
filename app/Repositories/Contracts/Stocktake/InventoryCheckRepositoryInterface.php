@@ -28,7 +28,76 @@ interface InventoryCheckRepositoryInterface
      */
     public function generateDetailsFromStock(InventoryCheck $inventoryCheck, array $locationIds = []): int;
 
+    /**
+     * Xoá toàn bộ InventoryCheckDetail hiện có của phiếu — dùng trước khi
+     * gọi lại generateDetailsFromStock() để tái sinh Chi tiết kiểm kê theo
+     * Vị trí kiểm kê MỚI khi Sửa phiếu còn Draft (xem
+     * InventoryCheckService::update()). Phiếu Draft chưa từng có ai đếm số
+     * liệu thực tế (đếm chỉ diễn ra ở InProgress qua updateDetails()), nên
+     * xoá thẳng KHÔNG làm mất dữ liệu actual_qty/actual_location_id nào.
+     */
+    public function deleteAllDetails(InventoryCheck $inventoryCheck): void;
+
     public function generateCode(): string;
 
     public function countByStatus(int $status): int;
+
+    /**
+     * Tìm các dòng chênh lệch ÂM (diff_qty < 0, tức đếm thực tế ít hơn sổ
+     * sách) thuộc phiếu kiểm kê đã Hoàn thành, tại đúng (product_id,
+     * system_location_id, lot_id) đang được thao tác, mà CHƯA có phiếu điều
+     * chỉnh nào đã Hoàn thành xử lý — dùng để CẢNH BÁO (không chặn) khi
+     * Xuất/Nhập kho tại vị trí đó, tránh tồn kho hiển thị sai do quên điều
+     * chỉnh sau kiểm kê.
+     *
+     * @param array<int,array{product_id:int,location_id:int,lot_id:?int}> $lines
+     * @return \Illuminate\Support\Collection<int, array{
+     *     product_id:int, location_id:int, lot_id:?int,
+     *     check_code:string, diff_qty:float,
+     * }>
+     */
+    public function unresolvedShortages(array $lines): \Illuminate\Support\Collection;
+
+    /**
+     * Tìm 1 phiếu kiểm kê Draft/InProgress ĐANG XUNG ĐỘT phạm vi với phiếu
+     * SẮP tạo (cùng kho), theo quy tắc:
+     *  - Nếu đã có phiếu Draft/InProgress bất kỳ với check_scope=Toàn kho
+     *    -> luôn xung đột (không được tạo thêm phiếu nào khác).
+     *  - Nếu phiếu SẮP tạo là Toàn kho -> xung đột với BẤT KỲ phiếu
+     *    Draft/InProgress nào khác đang có (Toàn kho hay Theo khu vực).
+     *  - Nếu cả 2 đều Theo khu vực -> xung đột nếu location_ids của 2 bên
+     *    "cùng nhánh" với nhau (1 bên là tổ tiên hoặc hậu duệ của bên kia,
+     *    kể cả trùng y hệt) — xem $newLocationIds.
+     *
+     * "Khu vực" của phiếu ĐÃ TỒN TẠI được suy ra từ system_location_id
+     * distinct trong inventory_check_detail của phiếu đó (không có bảng
+     * lưu location_ids gốc riêng).
+     *
+     * @param array<int> $newLocationIds ID location vừa chọn cho phiếu sắp
+     *  tạo — RỖNG nếu check_scope=Toàn kho (không cần dùng đến).
+     * @param int|null $excludeCheckId Loại trừ 1 phiếu cụ thể khỏi so sánh
+     *  — dùng khi kiểm tra lại chính phiếu đang sửa (update()).
+     */
+    /**
+     * Tìm 1 phiếu kiểm kê ĐÃ HOÀN THÀNH có dòng chênh lệch (số lượng hoặc
+     * vị trí) nằm trong phạm vi $locationIds (đã bung con cháu) mà CHƯA
+     * được xử lý xong bởi phiếu điều chỉnh nào đã Hoàn thành — dùng để
+     * chặn tạo phiếu kiểm kê MỚI đụng vào vị trí đang "treo" chênh lệch.
+     *
+     * "Chưa xử lý xong" nghĩa là: dòng có hasDifference()=true HOẶC lệch
+     * vị trí, và KHÔNG có StockAdjustmentDetail nào trỏ tới nó thuộc 1
+     * StockAdjustment đã Completed. Dòng có phiếu điều chỉnh đang Draft
+     * hoặc đã Cancelled vẫn tính là CHƯA xử lý xong (đây chính là tình
+     * huống 2 phiếu kiểm kê tạo 2 phiếu điều chỉnh Draft mâu thuẫn nhau
+     * cho cùng 1 vị trí — cần chặn TỪ GỐC, không cho tạo phiếu kiểm kê
+     * thứ 2 khi phiếu thứ 1 còn treo).
+     *
+     * @param array<int> $locationIds Rỗng nếu $scope=Toàn kho (không lọc
+     *  theo vị trí, coi như phạm vi là toàn bộ kho).
+     */
+    public function findUnresolvedDiscrepancyCheck(
+        int $warehouseId,
+        \App\Enums\InventoryCheckScope $scope,
+        array $locationIds = []
+    ): ?InventoryCheck;
 }

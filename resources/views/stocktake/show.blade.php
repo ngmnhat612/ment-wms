@@ -16,8 +16,22 @@
   $type         = $inventoryCheck->check_type;
   $activeFreeze = $inventoryCheck->activeFreeze;
   $details      = $inventoryCheck->details;
-  $diffDetails  = $details->filter(fn($d) => (float) $d->diff_qty !== 0.0);
-  $hasDiff      = $diffDetails->isNotEmpty();
+
+  // Nút "Điều chỉnh" hiển thị khi có BẤT KỲ dòng nào lệch SỐ LƯỢNG
+  // (diff_qty != 0) HOẶC lệch VỊ TRÍ (actual_location_id đã kiểm khác
+  // system_location_id). Trước đây chỉ xét diff_qty, nên kiểm kê "Theo
+  // vị trí" (check_type=Location, actual_qty luôn = system_qty, diff_qty
+  // luôn = 0) không bao giờ hiện nút dù thực tế có chênh lệch vị trí cần
+  // xử lý. form.blade.php (adjustment) tự lọc đúng loại dòng phù hợp với
+  // check_type của phiếu, nút này chỉ cần biết "có gì đó để điều chỉnh
+  // hay không".
+  $hasQtyDiff = $details->contains(fn($d) => (float) $d->diff_qty !== 0.0);
+
+  $hasLocationDiff = $details->contains(fn($d) => $d->actual_location_id !== null
+      && $d->system_location_id !== null
+      && (int) $d->actual_location_id !== (int) $d->system_location_id);
+
+  $hasDiff = $hasQtyDiff || $hasLocationDiff;
 
   $canEdit   = $status === \App\Enums\InventoryCheckStatus::Draft;
   $canStart  = $status === \App\Enums\InventoryCheckStatus::Draft;
