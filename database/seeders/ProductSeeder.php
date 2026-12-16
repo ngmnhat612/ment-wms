@@ -114,6 +114,10 @@ class ProductSeeder extends Seeder
 
         // Insert tất cả, sau đó update parent_id cho biến thể
         foreach ($products as $product) {
+            if (DB::table('products')->where('code', $product['code'])->exists()) {
+                continue;
+            }
+
             DB::table('products')->insert([
                 'code'                => $product['code'],
                 'name'                => $product['name'],

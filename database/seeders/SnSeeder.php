@@ -48,6 +48,10 @@ class SnSeeder extends Seeder
         ];
 
         foreach ($sns as $sn) {
+            if (DB::table('sns')->where('code', $sn['code'])->exists()) {
+                continue;
+            }
+
             DB::table('sns')->insert([
                 'code'       => $sn['code'],
                 'name'       => $sn['name'],

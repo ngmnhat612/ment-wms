@@ -27,6 +27,11 @@ class CategorySeeder extends Seeder
         ];
 
         foreach ($categories as $category) {
+            // Đã có mã thì bỏ qua để db:seed chạy lại được, không ghi đè dữ liệu đã sửa
+            if (DB::table('categories')->where('code', $category['code'])->exists()) {
+                continue;
+            }
+
             DB::table('categories')->insert([
                 'code'      => $category['code'],
                 'name'      => $category['name'],
