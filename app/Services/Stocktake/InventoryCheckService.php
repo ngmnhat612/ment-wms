@@ -26,6 +26,13 @@ class InventoryCheckService
      */
     public function create(array $header, array $locationIds = []): InventoryCheck
     {
+        $scope = $header['check_scope'] instanceof InventoryCheckScope
+            ? $header['check_scope']
+            : InventoryCheckScope::from((int) $header['check_scope']);
+
+        $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
+        $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
+
         return DB::transaction(function () use ($header, $locationIds) {
             $inventoryCheck = $this->checkRepository->create([
                 'warehouse_id' => $header['warehouse_id'],
@@ -45,18 +52,54 @@ class InventoryCheckService
         });
     }
 
-    public function update(InventoryCheck $inventoryCheck, array $header): InventoryCheck
+    /**
+     * Cập nhật thông tin phiếu kiểm kê còn Draft. Nếu $locationIds được
+     * truyền vào (check_scope=ByArea), Chi tiết kiểm kê sẽ được TÁI SINH
+     * HOÀN TOÀN theo Vị trí kiểm kê mới — xoá toàn bộ dòng cũ rồi generate
+     * lại từ tồn kho hiện tại (giống hệt create()). An toàn vì phiếu Draft
+     * chưa từng có số liệu đếm thực tế nào (chỉ InProgress mới đếm được).
+     *
+     * @param array<int> $locationIds Vị trí kiểm kê mới chọn — CHỈ có tác
+     *  dụng khi check_scope=ByArea (bỏ qua nếu Toàn kho). Luôn được dùng để
+     *  tái sinh lại Chi tiết kiểm kê, kể cả khi giống hệt lựa chọn cũ.
+     */
+    public function update(InventoryCheck $inventoryCheck, array $header, array $locationIds = []): InventoryCheck
     {
         $this->assertStatus($inventoryCheck, InventoryCheckStatus::Draft, 'chỉnh sửa');
 
-        return $this->checkRepository->update($inventoryCheck, [
-            'warehouse_id' => $header['warehouse_id'],
-            'check_scope'  => $header['check_scope'],
-            'check_type'   => $header['check_type'],
-            'check_date'   => $header['check_date'],
-            'purpose'      => $header['purpose'] ?? null,
-            'note'         => $header['note'] ?? null,
-        ]);
+        $scope = $header['check_scope'] instanceof InventoryCheckScope
+            ? $header['check_scope']
+            : InventoryCheckScope::from((int) $header['check_scope']);
+
+        // Dùng location_ids MỚI (từ request) để kiểm tra trùng lặp — chính
+        // xác hơn suy từ details cũ, vì giờ details sắp được tái sinh theo
+        // giá trị mới này.
+        $this->assertNoActiveOverlap(
+            (int) $header['warehouse_id'],
+            $scope,
+            $scope === InventoryCheckScope::ByArea ? $locationIds : [],
+            excludeCheckId: $inventoryCheck->id
+        );
+
+        return DB::transaction(function () use ($inventoryCheck, $header, $scope, $locationIds) {
+            $updated = $this->checkRepository->update($inventoryCheck, [
+                'warehouse_id' => $header['warehouse_id'],
+                'check_scope'  => $header['check_scope'],
+                'check_type'   => $header['check_type'],
+                'check_date'   => $header['check_date'],
+                'purpose'      => $header['purpose'] ?? null,
+                'note'         => $header['note'] ?? null,
+            ]);
+
+            // Tái sinh Chi tiết kiểm kê theo Vị trí kiểm kê MỚI. Áp dụng cho
+            // cả 2 chiều chuyển đổi phạm vi (ByArea <-> EntireWarehouse),
+            // không chỉ khi vẫn giữ ByArea — vì warehouse_id cũng có thể đã
+            // đổi, khiến toàn bộ details cũ (thuộc kho khác) không còn hợp lệ.
+            $this->checkRepository->deleteAllDetails($updated);
+            $this->checkRepository->generateDetailsFromStock($updated, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
+
+            return $updated->fresh();
+        });
     }
 
     /**
@@ -82,6 +125,12 @@ class InventoryCheckService
      * Field không được gửi (rỗng) sẽ giữ nguyên giá trị đã lưu trước đó.
      * Chỉ cho phép khi phiếu đang InProgress.
      * $rows: mảng ['id' => detail_id, 'actual_qty' => ?float, 'actual_location_id' => ?int]
+     *
+     * LƯU Ý: với kiểm kê "Theo vị trí" (check_type = Location), form CHỈ
+     * gửi actual_location_id — key 'actual_qty' hoàn toàn KHÔNG có trong
+     * $row (không phải rỗng, mà là thiếu hẳn key). Toàn bộ truy cập vào
+     * $row['actual_qty'] và $row['id'] phải dùng ?? thay vì truy cập trực
+     * tiếp, nếu không PHP 8 sẽ ném ErrorException "Undefined array key".
      */
     public function updateDetails(InventoryCheck $inventoryCheck, array $rows): void
     {
@@ -96,15 +145,24 @@ class InventoryCheckService
                 ->keyBy('id');
 
             foreach ($rows as $row) {
-                $detail = $details->get($row['id']);
+                $detail = $details->get($row['id'] ?? null);
 
                 if (! $detail) {
                     continue;
                 }
 
-                $actualQtyToSave = $row['actual_qty'] !== '' && $row['actual_qty'] !== null
-                    ? $row['actual_qty']
-                    : null;
+                // Dùng chuỗi sentinel để phân biệt 3 trường hợp:
+                //  - key 'actual_qty' KHÔNG tồn tại trong $row (kiểm kê Theo
+                //    vị trí, form không gửi field này) -> giữ nguyên giá trị
+                //    actual_qty đã lưu trước đó, KHÔNG ghi đè thành null.
+                //  - $row['actual_qty'] === '' hoặc null (người dùng xóa
+                //    trắng ô nhập, hoặc chưa nhập) -> lưu null.
+                //  - có giá trị thật -> lưu giá trị đó.
+                $actualQty = array_key_exists('actual_qty', $row) ? $row['actual_qty'] : '__NOT_SENT__';
+
+                $actualQtyToSave = $actualQty === '__NOT_SENT__'
+                    ? $detail->actual_qty
+                    : (($actualQty !== '' && $actualQty !== null) ? $actualQty : null);
 
                 $actualLocationId = (($row['actual_location_id'] ?? '') !== '')
                     ? $row['actual_location_id']
@@ -174,5 +232,63 @@ class InventoryCheckService
         if ($inventoryCheck->status !== $expected) {
             throw new \DomainException("Chỉ có thể {$action} khi phiếu đang ở trạng thái \"{$expected->label()}\".");
         }
+    }
+
+    /**
+     * Chặn tạo/sửa phiếu kiểm kê nếu phạm vi bị TRÙNG với 1 phiếu khác đang
+     * Draft/InProgress trong cùng kho — xem quy tắc đầy đủ tại
+     * InventoryCheckRepositoryInterface::findActiveOverlap().
+     */
+    private function assertNoActiveOverlap(
+        int $warehouseId,
+        InventoryCheckScope $scope,
+        array $locationIds,
+        ?int $excludeCheckId = null
+    ): void {
+        $conflicting = $this->checkRepository->findActiveOverlap($warehouseId, $scope, $locationIds, $excludeCheckId);
+
+        if (! $conflicting) {
+            return;
+        }
+
+        $conflictingScopeLabel = $conflicting->check_scope->label();
+
+        throw new \DomainException(
+            "Không thể tạo phiếu kiểm kê: khu vực đã chọn đang trùng với phiếu \"{$conflicting->code}\" "
+            . "(phạm vi: {$conflictingScopeLabel}, trạng thái: {$conflicting->status->label()}). "
+            . 'Vui lòng hoàn thành hoặc hủy phiếu đó trước khi tạo phiếu mới cho cùng khu vực.'
+        );
+    }
+
+    /**
+     * Chặn tạo phiếu kiểm kê MỚI nếu phạm vi đã chọn còn "treo" chênh lệch
+     * (số lượng hoặc vị trí) từ 1 phiếu kiểm kê ĐÃ HOÀN THÀNH trước đó mà
+     * CHƯA được điều chỉnh xong (chưa có phiếu điều chỉnh Hoàn thành nào
+     * xử lý dòng đó) — xem quy tắc đầy đủ tại
+     * InventoryCheckRepositoryInterface::findUnresolvedDiscrepancyCheck().
+     *
+     * Đây là lớp chặn RIÊNG với assertNoActiveOverlap() (chỉ xét phiếu
+     * kiểm kê Draft/InProgress): trường hợp này xảy ra khi phiếu kiểm kê
+     * gốc ĐÃ Hoàn thành xong xuôi (không còn "Draft/InProgress" để
+     * assertNoActiveOverlap() phát hiện), nhưng phiếu điều chỉnh phát sinh
+     * từ nó vẫn còn Draft (hoặc đã bị Hủy) — nếu không chặn ở đây, người
+     * dùng có thể tạo tiếp 1 phiếu kiểm kê MỚI cho đúng vị trí đó, dẫn tới
+     * 2 phiếu điều chỉnh Draft song song mang dữ liệu MÂU THUẪN nhau (ví
+     * dụ: phiếu điều chỉnh A ghi -10, phiếu điều chỉnh B ghi +10 cho cùng
+     * 1 vật tư/lô/vị trí).
+     */
+    private function assertNoUnresolvedDiscrepancy(int $warehouseId, InventoryCheckScope $scope, array $locationIds): void
+    {
+        $unresolvedCheck = $this->checkRepository->findUnresolvedDiscrepancyCheck($warehouseId, $scope, $locationIds);
+
+        if (! $unresolvedCheck) {
+            return;
+        }
+
+        throw new \DomainException(
+            "Không thể tạo phiếu kiểm kê: khu vực đã chọn còn chênh lệch CHƯA được điều chỉnh xong từ phiếu "
+            . "\"{$unresolvedCheck->code}\" (đã Hoàn thành). Vui lòng hoàn thành phiếu điều chỉnh tương ứng "
+            . '(hoặc kiểm tra lại phiếu điều chỉnh đang Nháp/Đã hủy liên quan) trước khi tạo phiếu kiểm kê mới cho khu vực này.'
+        );
     }
 }

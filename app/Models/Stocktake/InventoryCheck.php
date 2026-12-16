@@ -8,13 +8,12 @@ use App\Enums\InventoryCheckStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 class InventoryCheck extends Model
 {
-    use LogsActivity, SoftDeletes;
+    use LogsActivity;
 
     protected $table = 'inventory_check';
 

@@ -22,6 +22,8 @@ return new class extends Migration
             $table->decimal('actual_qty', 18, 3)->nullable()->comment('Tồn thực tế đếm được (NULL = chưa kiểm)');
             // diff_qty: computed column, thêm bằng raw SQL bên dưới (SQL Server PERSISTED)
             $table->unsignedBigInteger('assignment_id')->nullable()->comment('Nhân viên được phân công (employees.id)');
+            $table->unsignedBigInteger('locked_by_adjustment_id')->nullable()
+                  ->comment('Đang bị khóa bởi phiếu điều chỉnh nào — NULL nếu dòng chênh lệch chưa được điều chỉnh ở bất kỳ phiếu nào. Đảm bảo mỗi dòng chỉ được điều chỉnh đúng 1 lần (xem StockAdjustmentService::create/update/cancel).');
             $table->string('note', 500)->nullable();
             $table->timestamps();
 
@@ -56,6 +58,13 @@ return new class extends Migration
             $table->foreign('assignment_id')
                   ->references('id')->on('employees')
                   ->onDelete('no action');
+
+            // Khai báo được ngay tại đây (không cần migration riêng) vì
+            // bảng stock_adjustment giờ đứng TRƯỚC bảng này trong thứ tự
+            // migration (xem ghi chú đầu file).
+            $table->foreign('locked_by_adjustment_id')
+                  ->references('id')->on('stock_adjustment')
+                  ->onDelete('set null');
         });
 
         // Computed column PERSISTED — SQL Server không hỗ trợ tốt qua Blueprint,

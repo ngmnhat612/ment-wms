@@ -5,12 +5,9 @@ namespace App\Models\Stocktake;
 use App\Enums\InventoryCheckScope;
 use App\Models\Master\Location;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InventoryFreezeDetail extends Model
 {
-    use SoftDeletes;
-
     protected $table = 'inventory_freeze_detail';
 
     protected $fillable = [

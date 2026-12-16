@@ -1,9 +1,9 @@
 {{--
   Params:
-    $details        — Collection<InventoryCheckDetail>
-    $canEdit        — bool, hiện input nhập actual_qty (chỉ khi phiếu đang InProgress)
-    $highlightDiff  — bool (optional, default false), tô màu dòng có chênh lệch + hiện tổng
-    $checkType      — App\Enums\InventoryCheckType (optional), quyết định cột nào được mở nhập:
+    $details        - Collection<InventoryCheckDetail>
+    $canEdit        - bool, hiện input nhập actual_qty (chỉ khi phiếu đang InProgress)
+    $highlightDiff  - bool (optional, default false), tô màu dòng có chênh lệch + hiện tổng
+    $checkType      - App\Enums\InventoryCheckType (optional), quyết định cột nào được mở nhập:
                         Quantity → chỉ mở "Thực tế"; Location → chỉ mở "Vị trí thực tế"; Both → mở cả hai
 --}}
 @php
@@ -33,30 +33,53 @@
     <tbody>
       @forelse($details as $i => $detail)
       @php
-        $diff      = (float) $detail->diff_qty;
-        $isCounted = $detail->actual_qty !== null;
-        $hasDiff   = $isCounted && $diff != 0;
+        $diff = (float) $detail->diff_qty;
+
+        $hasLocationValue = $detail->actual_location_id !== null;
+        $hasLocationDiff  = $hasLocationValue
+          && $detail->system_location_id !== null
+          && (int) $detail->actual_location_id !== (int) $detail->system_location_id;
+
+        // "Đã kiểm" (isCounted) và "Có chênh lệch" (hasDiff) phải xét ĐÚNG
+        // tiêu chí thực sự được kiểm kê theo check_type — nếu không, kiểm
+        // kê "Theo vị trí" (actual_qty luôn null vì không đếm số lượng) sẽ
+        // MÃI MÃI hiện badge "Chưa kiểm" dù actual_location_id đã được ghi
+        // nhận đầy đủ (xem cột "Vị trí thực tế" — giờ luôn mặc định = Vị
+        // trí hệ thống nên actual_location_id không còn là null sau khi
+        // Lưu, kể cả khi người dùng không đổi gì).
+        $isCounted = match ($checkType) {
+          \App\Enums\InventoryCheckType::Location => $hasLocationValue,
+          \App\Enums\InventoryCheckType::Quantity  => $detail->actual_qty !== null,
+          \App\Enums\InventoryCheckType::Both      => $detail->actual_qty !== null && $hasLocationValue,
+        };
+
+        $hasDiff = match ($checkType) {
+          \App\Enums\InventoryCheckType::Location => $isCounted && $hasLocationDiff,
+          \App\Enums\InventoryCheckType::Quantity  => $isCounted && $diff != 0,
+          \App\Enums\InventoryCheckType::Both      => $isCounted && ($diff != 0 || $hasLocationDiff),
+        };
+
         $rowClass  = $highlightDiff && $hasDiff
           ? ($diff > 0 ? 'table-success' : 'table-danger')
           : '';
       @endphp
       <tr class="{{ $rowClass }}">
-        <td class="text-body-secondary small">{{ $loop->iteration }}</td>
+        <td class="text-body-secondary small text-center">{{ $loop->iteration }}</td>
 
         {{-- Vật tư --}}
         <td>
-          <div class="fw-semibold small">{{ $detail->product->name ?? '—' }}</div>
+          <div class="fw-semibold small">{{ $detail->product->name ?? '-' }}</div>
           <div class="text-body-secondary" style="font-size:11px">{{ $detail->product->code ?? '' }}</div>
         </td>
 
         {{-- ĐVT --}}
-        <td class="small text-center text-body-secondary">{{ $detail->uom->name ?? '—' }}</td>
+        <td class="small text-body-secondary">{{ $detail->uom->name ?? '-' }}</td>
 
         {{-- Lô --}}
-        <td class="small text-body-secondary">{{ $detail->lot->lot_code ?? '—' }}</td>
+        <td class="small text-body-secondary">{{ $detail->lot->lot_code ?? '-' }}</td>
 
         {{-- Vị trí hệ thống --}}
-        <td class="small text-body-secondary">{{ $detail->systemLocation->code ?? '—' }}</td>
+        <td class="small text-body-secondary">{{ $detail->systemLocation->code ?? '-' }}</td>
 
         {{-- Vị trí thực tế --}}
         <td class="small">
@@ -64,8 +87,14 @@
             <select name="details[{{ $loop->index }}][actual_location_id]"
                     class="form-select form-select-sm actual-location-select"
                     data-detail-id="{{ $detail->id }}">
-              <option value="">— Giữ nguyên —</option>
+              <option value="">- Giữ nguyên -</option>
               @foreach($locationOptions ?? [] as $loc)
+                {{-- Không liệt kê lại chính Vị trí hệ thống của dòng này —
+                     nếu vật tư vẫn đúng vị trí thì chọn "- Giữ nguyên -"
+                     (value rỗng) ở trên, không cần chọn lại đúng vị trí cũ
+                     trong danh sách. Danh sách chỉ còn các vị trí KHÁC để
+                     người kiểm chọn khi phát hiện SAI vị trí. --}}
+                @continue((int) $loc->id === (int) $detail->system_location_id)
                 <option value="{{ $loc->id }}"
                   {{ old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id ? 'selected' : '' }}>
                   {{ $loc->code }}
@@ -73,14 +102,14 @@
               @endforeach
             </select>
           @else
-            <span class="text-body-secondary">{{ $detail->actualLocation->code ?? '—' }}</span>
+            <span class="text-body-secondary">{{ $detail->actualLocation->code ?? '-' }}</span>
           @endif
         </td>
 
         {{-- Tồn hệ thống --}}
         <td class="text-end fw-semibold">{{ number_format($detail->system_qty, 0) }}</td>
 
-        {{-- Thực tế — editable nếu loại kiểm kê có kiểm số lượng --}}
+        {{-- Thực tế - editable nếu loại kiểm kê có kiểm số lượng --}}
         <td class="text-end">
           @if($canEditQty || $canEditLoc)
             <input type="hidden" name="details[{{ $loop->index }}][id]" value="{{ $detail->id }}">
@@ -92,34 +121,44 @@
                    style="width:90px; margin-left:auto"
                    min="0" step="1"
                    value="{{ old("details.{$loop->index}.actual_qty", $detail->actual_qty) }}"
-                   placeholder="Nhập..."
+                   placeholder="Nhập"
                    data-detail-id="{{ $detail->id }}"
                    data-system="{{ $detail->system_qty }}">
           @else
             <span class="{{ $isCounted ? 'fw-semibold' : 'text-body-secondary' }}">
-              {{ $isCounted ? number_format($detail->actual_qty, 0) : '—' }}
+              {{ $isCounted ? number_format($detail->actual_qty, 0) : '-' }}
             </span>
           @endif
         </td>
 
         {{-- Chênh lệch --}}
         <td class="text-end">
-          @if($isCounted)
-            @if($diff > 0)
-              <span class="fw-bold text-success">+{{ number_format($diff, 0) }}</span>
-            @elseif($diff < 0)
-              <span class="fw-bold text-danger">{{ number_format($diff, 0) }}</span>
+          @if(! $isCounted)
+            <span class="text-body-secondary">-</span>
+          @elseif($checkType === \App\Enums\InventoryCheckType::Location)
+            {{-- Kiểm kê Theo vị trí không đếm số lượng — $diff luôn = 0,
+                 hiển thị dựa vào $hasLocationDiff thay vì số liệu chênh
+                 lệch số lượng vô nghĩa ở đây. --}}
+            @if($hasLocationDiff)
+              <span class="fw-bold text-danger small">Lệch vị trí</span>
             @else
-              <span class="text-body-secondary">0</span>
+              <span class="text-body-secondary">Khớp</span>
             @endif
+          @elseif($diff > 0)
+            <span class="fw-bold text-success">+{{ number_format($diff, 0) }}</span>
+          @elseif($diff < 0)
+            <span class="fw-bold text-danger">{{ number_format($diff, 0) }}</span>
+          @elseif($hasLocationDiff)
+            {{-- check_type=Both: khớp số lượng nhưng lệch vị trí. --}}
+            <span class="fw-bold text-warning small">Lệch vị trí</span>
           @else
-            <span class="text-body-secondary">—</span>
+            <span class="text-body-secondary">0</span>
           @endif
         </td>
 
         {{-- Người kiểm (nhân viên được phân công) --}}
         <td class="small text-body-secondary">
-          {{ $detail->assignment->name ?? '—' }}
+          {{ $detail->assignment->name ?? '-' }}
         </td>
 
         {{-- Trạng thái dòng --}}
@@ -155,7 +194,7 @@
         <td class="text-end">{{ number_format($details->sum('system_qty'), 0) }}</td>
         <td class="text-end">
           @php $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty'); @endphp
-          {{ $totalActual > 0 ? number_format($totalActual, 0) : '—' }}
+          {{ $totalActual > 0 ? number_format($totalActual, 0) : '-' }}
         </td>
         <td class="text-end">
           @php

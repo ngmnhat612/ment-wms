@@ -77,7 +77,7 @@ class InventoryCheckController extends Controller
 
         return view('stocktake.show', [
             'inventoryCheck'  => $inventoryCheck,
-            'locationOptions' => $this->locationRepository->allOrdered(),
+            'locationOptions' => $this->locationRepository->allInternalOrdered(),
         ]);
     }
 
@@ -106,7 +106,8 @@ class InventoryCheckController extends Controller
         try {
             $this->checkService->update(
                 $stocktake,
-                $request->only(['warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note'])
+                $request->only(['warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note']),
+                $request->input('location_ids', [])
             );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.edit', $stocktake)
@@ -182,7 +183,7 @@ class InventoryCheckController extends Controller
     {
         return [
             'warehouses' => $this->warehouseRepository->allActive(),
-            'locations'  => $this->locationRepository->allOrdered(),
+            'locations'  => $this->locationRepository->allInternalOrdered(),
         ];
     }
 }

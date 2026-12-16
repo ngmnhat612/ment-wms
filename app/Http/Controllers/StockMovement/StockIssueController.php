@@ -8,6 +8,7 @@ use App\Enums\DocumentStatus;
 use App\Models\StockMovement\StockIssue;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\StockMovement\StockIssueService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +19,7 @@ class StockIssueController extends Controller
         private StockIssueService $issueService,
         private StockIssueRepositoryInterface $issueRepository,
         private StockMovementFormDataRepositoryInterface $formDataRepository,
+        private InventoryCheckRepositoryInterface $checkRepository,
     ) {}
 
     public function index(Request $request)
@@ -58,9 +60,11 @@ class StockIssueController extends Controller
                 ->with('error', $e->getMessage());
         }
 
+        $warning = $this->shortageWarning($request->input('lines', []));
+
         return $request->input('action') === 'save_and_new'
-            ? redirect()->route('issues.create')->with('success', 'Đã tạo phiếu xuất thành công.')
-            : redirect()->route('issues.show', $issue)->with('success', 'Đã tạo phiếu xuất thành công.');
+            ? redirect()->route('issues.create')->with('success', 'Đã tạo phiếu xuất thành công.')->with('warning', $warning)
+            : redirect()->route('issues.show', $issue)->with('success', 'Đã tạo phiếu xuất thành công.')->with('warning', $warning);
     }
 
     public function show(StockIssue $issue)
@@ -104,7 +108,8 @@ class StockIssueController extends Controller
         }
 
         return redirect()->route('issues.show', $issue)
-            ->with('success', "Đã cập nhật phiếu {$issue->code} thành công.");
+            ->with('success', "Đã cập nhật phiếu {$issue->code} thành công.")
+            ->with('warning', $this->shortageWarning($request->input('lines', [])));
     }
 
     public function complete(StockIssue $issue)
@@ -157,6 +162,26 @@ class StockIssueController extends Controller
         $issueId = $request->integer('issue_id') ?: null;
 
         return response()->json($this->issueService->getAvailableStockForIssue($productId, $issueId));
+    }
+
+    /**
+     * Dựng nội dung cảnh báo (nếu có) khi 1+ dòng vừa Lưu trùng vị trí/lô
+     * đang có chênh lệch ÂM từ kiểm kê đã Hoàn thành nhưng CHƯA điều chỉnh.
+     * Chỉ cảnh báo — không chặn Lưu (StockIssueRequest không validate lỗi này).
+     */
+    private function shortageWarning(array $lines): ?string
+    {
+        $shortages = $this->checkRepository->unresolvedShortages($lines);
+
+        if ($shortages->isEmpty()) {
+            return null;
+        }
+
+        $codes = $shortages->pluck('check_code')->unique()->implode(', ');
+
+        return "Lưu ý: một số dòng vừa xuất nằm ở vị trí/lô có chênh lệch âm (đếm thực tế ít hơn sổ sách) "
+            . "từ phiếu kiểm kê {$codes} nhưng CHƯA được điều chỉnh. Tồn kho hệ thống hiện có thể chưa "
+            . "phản ánh đúng thực tế — vui lòng tạo phiếu điều chỉnh sớm.";
     }
 
     private function formData(): array
