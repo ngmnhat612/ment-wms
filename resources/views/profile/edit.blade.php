@@ -8,20 +8,7 @@
 
 @section('content')
 
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h4 class="mb-0 fw-semibold">Cài đặt tài khoản</h4>
-      <small class="text-body-secondary">Quản lý thông tin cá nhân và bảo mật</small>
-    </div>
-  </div>
-
-  @if (session('status') === 'profile-updated')
-    <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
-      <svg class="icon me-2"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
-      Thông tin tài khoản đã được cập nhật.
-      <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-    </div>
-  @endif
+  <x-ui.page-header title="Cài đặt tài khoản" />
 
   <div class="row g-4">
 
@@ -38,27 +25,22 @@
             @method('PATCH')
 
             <div class="mb-3">
-              <label for="name" class="form-label fw-medium">Họ và tên <span class="text-danger">*</span></label>
-              <input type="text" id="name" name="name" class="form-control @error('name') is-invalid @enderror"
-                value="{{ old('name', $user->name) }}" required autocomplete="name">
-              @error('name')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+              <x-ui.form-field name="username" label="Tên đăng nhập" :value="$account->username" disabled
+                help="Tên đăng nhập không thể thay đổi." />
+            </div>
+
+            <div class="mb-3">
+              <x-ui.form-field name="name" label="Họ và tên" :value="$employee->name" required
+                maxlength="200" autocomplete="name" />
+            </div>
+
+            <div class="mb-3">
+              <x-ui.form-field name="phone_number" label="Số điện thoại" :value="$employee->phone_number"
+                maxlength="20" autocomplete="tel" />
             </div>
 
             <div class="mb-4">
-              <label for="email" class="form-label fw-medium">Email <span class="text-danger">*</span></label>
-              <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror"
-                value="{{ old('email', $user->email) }}" required autocomplete="username">
-              @error('email')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-              @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                <div class="form-text text-warning">
-                  <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-                  Email chưa được xác minh.
-                </div>
-              @endif
+              <x-ui.form-field name="department" label="Bộ phận" :value="$employee->department?->name ?? '—'" disabled />
             </div>
 
             <button type="submit" class="btn btn-primary">
@@ -128,63 +110,6 @@
       </div>
     </div>
 
-    {{-- Xoá tài khoản --}}
-    <div class="col-12">
-      <div class="card border-danger">
-        <div class="card-header fw-semibold text-danger">
-          <svg class="icon me-2"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-          Xoá tài khoản
-        </div>
-        <div class="card-body">
-          <p class="text-body-secondary mb-3">
-            Sau khi xoá, toàn bộ dữ liệu của tài khoản sẽ bị xoá vĩnh viễn và không thể khôi phục.
-          </p>
-          <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#deleteAccountModal">
-            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-            Xoá tài khoản của tôi
-          </button>
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  {{-- Modal xác nhận xoá --}}
-  <div class="modal fade" id="deleteAccountModal" tabindex="-1" aria-labelledby="deleteAccountModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title text-danger fw-semibold" id="deleteAccountModalLabel">
-            <svg class="icon me-2"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-            Xác nhận xoá tài khoản
-          </h5>
-          <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <p class="text-body-secondary mb-3">Nhập mật khẩu để xác nhận bạn muốn xoá tài khoản vĩnh viễn.</p>
-          <form method="POST" action="{{ route('profile.destroy') }}" id="deleteAccountForm">
-            @csrf
-            @method('DELETE')
-            <div class="mb-3">
-              <label for="delete_password" class="form-label fw-medium">Mật khẩu <span class="text-danger">*</span></label>
-              <input type="password" id="delete_password" name="password"
-                class="form-control @error('password', 'userDeletion') is-invalid @enderror"
-                placeholder="Nhập mật khẩu hiện tại" autocomplete="current-password">
-              @error('password', 'userDeletion')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-            </div>
-          </form>
-        </div>
-        <div class="modal-footer border-0 pt-0">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Huỷ</button>
-          <button type="submit" form="deleteAccountForm" class="btn btn-danger">
-            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-            Xác nhận xoá
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
 @endsection

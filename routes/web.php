@@ -57,6 +57,11 @@ Route::middleware('auth')->group(function () {
     // ── DASHBOARD ─────────────────────────────────────────────────────────────
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // ── A: Profile routes ──
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    // ── /A ──
+
     // ── MASTER DATA ───────────────────────────────────────────────────────────
     Route::prefix('master')->name('master.')->group(function () {
 
