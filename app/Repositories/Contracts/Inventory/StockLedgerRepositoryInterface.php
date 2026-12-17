@@ -32,4 +32,18 @@ interface StockLedgerRepositoryInterface
      * nhất 1 giao dịch — dùng cho dropdown filter "Người thực hiện".
      */
     public function distinctCausers(): Collection;
+
+    /**
+     * Tổng hợp nhập–xuất–tồn theo kỳ, mỗi dòng 1 cặp (kho, vật tư); giữ cả vật
+     * tư không phát sinh. Chỉ tính bút toán ở vị trí nội bộ, theo `direction`.
+     * $from tính từ 00:00 của ngày đầu kỳ; $toExclusive là mốc LOẠI TRỪ
+     * (00:00 ngày sau ngày cuối kỳ). Giá trị số lượng có thể là chuỗi tùy driver.
+     */
+    public function periodSummary(
+        string $from,
+        string $toExclusive,
+        ?int $warehouseId = null,
+        ?int $productId = null,
+        ?array $categoryIds = null,
+    ): Collection;
 }
