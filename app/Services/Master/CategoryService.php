@@ -93,11 +93,13 @@ class CategoryService
             'status'    => $data['status'],
         ]);
 
-        $this->putawayRuleService->syncForNewCategory(
-            $category->id,
-            $this->defaultWarehouseId(),
-            isset($data['location_id']) ? (int) $data['location_id'] : null,
-        );
+        if (isset($data['location_id'])) {
+            $this->putawayRuleService->syncForNewCategory(
+                $category->id,
+                $this->defaultWarehouseId(),
+                (int) $data['location_id'],
+            );
+        }
 
         return $category;
     }
