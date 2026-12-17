@@ -7,6 +7,8 @@ use App\Models\Inventory\Stock;
 use App\Services\Inventory\StockLedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use App\Exports\AlertReportExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StockLedgerController extends Controller
 {
@@ -26,27 +28,42 @@ class StockLedgerController extends Controller
     {
         Gate::authorize('viewAny', Stock::class);
 
-        $dateFrom = $request->input('date_from') ?: now()->startOfMonth()->toDateString();
-        $dateTo   = $request->input('date_to') ?: now()->toDateString();
+        $filters = $this->filters($request);
+        $data    = $this->ledgerService->getLedgerList($filters);
+        $options = $this->ledgerService->getFilterOptions();
 
-        $filters = array_merge(
+        return view('inventory.ledger', array_merge($data, $options, [
+            'dateFrom'         => $filters['date_from'],
+            'dateTo'           => $filters['date_to'],
+            'transactionTypes' => \App\Enums\LedgerTransactionType::options(),
+        ]));
+    }
+
+    public function export(Request $request)
+    {
+        Gate::authorize('viewAny', Stock::class);
+
+        $headings = ['Thời gian', 'Loại GD', 'Mã phiếu', 'Mã hàng', 'Tên hàng', 'Vị trí',
+            'Lô', 'Serial', 'ĐVT', 'Chiều', 'Số lượng', 'Tồn sau GD', 'Người thực hiện'];
+
+        // Dùng lại lớp export của B (chỉ gọi, không sửa)
+        return Excel::download(
+            new AlertReportExport($headings, $this->ledgerService->getExportRows($this->filters($request))),
+            'nhat-ky-giao-dich-' . now()->format('Ymd-His') . '.xlsx',
+        );
+    }
+
+    private function filters(Request $request): array
+    {
+        return array_merge(
             $request->only([
                 'product_id', 'location_id', 'transaction_type',
                 'direction', 'causer_id', 'search',
             ]),
             [
-                'date_from' => $dateFrom,
-                'date_to'   => $dateTo,
+                'date_from' => $request->input('date_from') ?: now()->startOfMonth()->toDateString(),
+                'date_to'   => $request->input('date_to') ?: now()->toDateString(),
             ],
         );
-
-        $data    = $this->ledgerService->getLedgerList($filters);
-        $options = $this->ledgerService->getFilterOptions();
-
-        return view('inventory.ledger', array_merge($data, $options, [
-            'dateFrom'         => $dateFrom,
-            'dateTo'           => $dateTo,
-            'transactionTypes' => \App\Enums\LedgerTransactionType::options(),
-        ]));
     }
 }

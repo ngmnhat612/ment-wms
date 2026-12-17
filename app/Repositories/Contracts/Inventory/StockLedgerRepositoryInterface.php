@@ -20,6 +20,9 @@ interface StockLedgerRepositoryInterface
      */
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
+    /** Toàn bộ bút toán theo bộ lọc (không phân trang), dùng để xuất Excel. */
+    public function allForExport(array $filters): Collection;
+
     /**
      * Tổng số lượng Nhập / Xuất trong kỳ đang lọc (KPI cards).
      *

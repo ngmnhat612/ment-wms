@@ -37,6 +37,28 @@ class StockLedgerService
         ];
     }
 
+    /** Các dòng dữ liệu cho file Excel, theo đúng bộ lọc của màn hình. */
+    public function getExportRows(array $filters): array
+    {
+        return $this->ledgerRepository->allForExport($filters)
+            ->map(fn ($r) => [
+                $r->transaction_date->format('d/m/Y H:i'),
+                $r->transaction_type->label(),
+                $r->reference_code,
+                $r->product_code,
+                $r->product_name,
+                $r->location_code,
+                $r->lot_number,
+                $r->serial_number,
+                $r->uom_name,
+                $r->direction->label(),
+                ($r->direction === \App\Enums\LedgerDirection::In ? 1 : -1) * (float) $r->quantity,
+                (float) $r->balance_after,
+                $r->created_by_name,
+            ])
+            ->all();
+    }
+
     /**
      * Dữ liệu filter dropdown (hàng hóa, vị trí, người thực hiện) cho màn
      * "Nhật ký giao dịch". Lấy TOÀN BỘ sản phẩm/vị trí (không lọc active)

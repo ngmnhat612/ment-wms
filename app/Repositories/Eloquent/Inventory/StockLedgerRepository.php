@@ -60,7 +60,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             });
     }
 
-    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
+    private function listQuery(array $filters): Builder
     {
         return $this->baseQuery($filters)
             ->select([
@@ -81,9 +81,17 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 'employees.unique_name as created_by_name',
             ])
             ->orderByDesc('stock_ledger.transaction_date')
-            ->orderByDesc('stock_ledger.id')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderByDesc('stock_ledger.id');
+    }
+
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
+    {
+        return $this->listQuery($filters)->paginate($perPage)->withQueryString();
+    }
+
+    public function allForExport(array $filters): Collection
+    {
+        return $this->listQuery($filters)->get();
     }
 
     public function totalsForFilters(array $filters): array

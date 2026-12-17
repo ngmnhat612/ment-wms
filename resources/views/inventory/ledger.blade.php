@@ -17,6 +17,10 @@
       <small class="text-body-secondary">Nhật ký kho — mọi biến động tồn kho</small>
     </div>
     <div class="d-flex gap-2">
+      <a href="{{ route('inventory.ledger.export', request()->query()) }}" class="btn btn-outline-success">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+        Xuất Excel
+      </a>
       <a href="{{ route('inventory.index') }}" class="btn btn-outline-secondary">
         <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use></svg>
         Tồn kho hiện tại
