@@ -36,7 +36,8 @@
   @endphp
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end gap-2 mb-4">
+  <x-ui.page-header>
+    <x-slot:actions>
     <a href="{{ Route::has('receipts.create') ? route('receipts.create') : '#' }}"
        class="btn btn-primary {{ Route::has('receipts.create') ? '' : 'disabled' }}">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
@@ -47,84 +48,45 @@
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Xuất
     </a>
-  </div>
+    </x-slot:actions>
+    </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
-    <form method="GET" action="{{ url()->current() }}" class="d-flex align-items-center gap-3 flex-wrap">
-
-        {{-- CỘT 1: Tiêu đề --}}
-        <div class="flex-shrink-0">
-        <span class="fw-semibold text-nowrap">Nhập/Xuất</span>
-        </div>
-
-        {{-- CỘT 2 + CỘT 3: chiếm hết khoảng trống giữa, chia đều nhau --}}
-        <div class="flex-grow-1" style="min-width:400px">
-        <div class="row g-2">
-
-            {{-- CỘT 2: Tìm kiếm --}}
-            <div class="col-6 d-flex align-items-center">
-            <div class="input-group">
-                <span class="input-group-text">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-                </span>
+        <x-ui.filter-bar title="Nhập/Xuất">
+            <div class="col-md-6">
                 <input type="text" class="form-control" name="search" maxlength="50"
                     value="{{ request('search') }}" placeholder="Tìm kiếm theo Mã phiếu">
             </div>
-            </div>
-
-            {{-- CỘT 3: Loại + Trạng thái (dòng 1), Từ - Đến ngày (dòng 2) --}}
-            <div class="col-6 d-flex flex-column gap-2">
-            <div class="d-flex gap-2">
+            <div class="col-md-3">
                 <select class="form-select" name="movement_type" onchange="this.form.submit()">
                 <option value="">Nhập/Xuất</option>
-                <option value="receipt" {{ request('movement_type') == 'receipt' ? 'selected' : '' }}>Nhập</option>
-                <option value="issue" {{ request('movement_type') == 'issue' ? 'selected' : '' }}>Xuất</option>
+                <option value="receipt" @selected(request('movement_type') == 'receipt')>Nhập</option>
+                <option value="issue" @selected(request('movement_type') == 'issue')>Xuất</option>
                 </select>
+            </div>
+            <div class="col-md-3">
                 <select class="form-select" name="status" onchange="this.form.submit()">
                 <option value="">Trạng thái</option>
                 @foreach (\App\Enums\DocumentStatus::cases() as $case)
-                  <option value="{{ $case->value }}" {{ request('status') == $case->value ? 'selected' : '' }}>
-                    {{ $case->label('movement') }}
-                  </option>
+                    <option value="{{ $case->value }}" @selected(request('status') == $case->value)>{{ $case->label('movement') }}</option>
                 @endforeach
                 </select>
             </div>
-            <div class="d-flex gap-2">
+            <div class="col-md-6">
                 <div class="input-group">
                 <span class="input-group-text">Từ</span>
-                <input type="date" class="form-control" name="date_from" value="{{ request('date_from') }}" 
-                      title="Từ ngày" onchange="this.form.submit()">
+                <input type="date" class="form-control" name="date_from" value="{{ request('date_from') }}" onchange="this.form.submit()">
                 </div>
+            </div>
+            <div class="col-md-6">
                 <div class="input-group">
                 <span class="input-group-text">Đến</span>
-                <input type="date" class="form-control" name="date_to" value="{{ request('date_to') }}" 
-                      title="Đến ngày" onchange="this.form.submit()">
+                <input type="date" class="form-control" name="date_to" value="{{ request('date_to') }}" onchange="this.form.submit()">
                 </div>
             </div>
-            </div>
-
-        </div>
-        </div>
-
-        {{-- CỘT 4: Nút Lọc --}}
-        <div class="flex-shrink-0">
-        @php
-            $hasFilter = request('search') || request('movement_type') || request('status') || request('date_from') || request('date_to');
-        @endphp
-        @if ($hasFilter)
-            <a href="{{ url()->current() }}" class="btn btn-outline-secondary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-            </a>
-        @else
-            <button type="submit" class="btn btn-primary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-            </button>
-        @endif
-        </div>
-
-    </form>
+        </x-ui.filter-bar>
     </div>
 
     <div class="card-body p-0">
@@ -228,7 +190,7 @@
                     @endif
                 </td>
                 <td class="small">
-                  {{ $movement->doc_date ? \Carbon\Carbon::parse($movement->doc_date)->format('d/m/Y') : '-' }}
+                  {{ format_date($movement->doc_date, empty: '-') }}
                 </td>
                 <td class="small text-body-secondary text-truncate" style="max-width:200px" title="{{ $movement->note }}">
                   {{ $movement->note ?? '-' }}
