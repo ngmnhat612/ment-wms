@@ -10,32 +10,6 @@
 
 @section('content')
 
-  {{-- SORT HELPER --}}
-  @php
-    $sort = request('sort', '');
-    $dir  = request('dir', '');
-    $nextDir = function($col) use ($sort, $dir) {
-      if ($sort !== $col) return 'asc';
-      if ($dir === 'asc')  return 'desc';
-      return '';
-    };
-    $sortUrl = function($col) use ($sort, $dir, $nextDir) {
-      $nd = $nextDir($col);
-      if ($nd === '') return request()->fullUrlWithQuery(['sort' => '', 'dir' => '', 'page' => 1]);
-      return request()->fullUrlWithQuery(['sort' => $col, 'dir' => $nd, 'page' => 1]);
-    };
-    $sortIcon = function($col) use ($sort, $dir) {
-      if ($sort !== $col || $dir === '') {
-        $icon = 'cil-swap-vertical';
-      } elseif ($dir === 'asc') {
-        $icon = 'cil-sort-alpha-down';
-      } else {
-        $icon = 'cil-sort-alpha-up';
-      }
-      return "<svg class=\"icon icon-sm ms-1\"><use xlink:href=\"" . asset('vendor/coreui/icons/sprites/free.svg#' . $icon) . "\"></use></svg>";
-    };
-  @endphp
-
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
     <button class="btn btn-primary" onclick="clearValidationErrors('categoryForm'); openModal()">
@@ -88,16 +62,8 @@
           <thead class="table-light">
             <tr>
               <th class="text-center" style="width:4%">#</th>
-              <th style="width:8%">
-                <a href="{{ $sortUrl('code') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Mã {!! $sortIcon('code') !!}
-                </a>
-              </th>
-              <th>
-                <a href="{{ $sortUrl('name') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Tên {!! $sortIcon('name') !!}
-                </a>
-              </th>
+                <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+                <x-ui.sort-th col="name" label="Tên" />
               <th style="width:16%">Vị trí gợi ý</th>
               <th style="width:24%">Ghi chú</th>
               <th class="text-center" style="width:8%">Trạng thái</th>
