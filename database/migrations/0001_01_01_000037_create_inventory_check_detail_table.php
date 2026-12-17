@@ -70,10 +70,15 @@ return new class extends Migration
         // Computed column PERSISTED — SQL Server không hỗ trợ tốt qua Blueprint,
         // nên thêm bằng raw SQL sau khi bảng đã được tạo.
         // NULL khi actual_qty NULL (chưa kiểm), tự tính lại mỗi khi actual_qty thay đổi.
-        DB::statement('
-            ALTER TABLE inventory_check_detail
-            ADD diff_qty AS (actual_qty - system_qty) PERSISTED
-        ');
+        // SQLite (dùng khi chạy phpunit) không có cú pháp PERSISTED
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('ALTER TABLE inventory_check_detail ADD COLUMN diff_qty NUMERIC GENERATED ALWAYS AS (actual_qty - system_qty) VIRTUAL');
+        } else {
+            DB::statement('
+                ALTER TABLE inventory_check_detail
+                ADD diff_qty AS (actual_qty - system_qty) PERSISTED
+            ');
+        }
     }
 
     public function down(): void

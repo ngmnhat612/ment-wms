@@ -54,10 +54,15 @@ return new class extends Migration
 
         // Computed column PERSISTED — SQL Server không hỗ trợ tốt qua Blueprint,
         // nên thêm bằng raw SQL sau khi bảng đã được tạo.
-        DB::statement('
-            ALTER TABLE stocks
-            ADD available_qty AS (quantity - reserved_qty) PERSISTED
-        ');
+        // SQLite (dùng khi chạy phpunit) không có cú pháp PERSISTED
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('ALTER TABLE stocks ADD COLUMN available_qty NUMERIC GENERATED ALWAYS AS (quantity - reserved_qty) VIRTUAL');
+        } else {
+            DB::statement('
+                ALTER TABLE stocks
+                ADD available_qty AS (quantity - reserved_qty) PERSISTED
+            ');
+        }
     }
 
     public function down(): void

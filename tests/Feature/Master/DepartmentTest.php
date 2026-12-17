@@ -191,7 +191,7 @@ class DepartmentTest extends TestCase
         $response = $this->delete(route('master.department.destroy', $department));
 
         $response->assertRedirect(route('master.department.index'));
-        $this->assertSoftDeleted('departments', ['id' => $department->id]);
+        $this->assertDatabaseMissing('departments', ['id' => $department->id]);
     }
 
     public function test_delete_fails_when_department_has_employees(): void
@@ -247,7 +247,7 @@ class DepartmentTest extends TestCase
         $response = $this->delete(route('master.department.destroy', $department));
 
         $response->assertRedirect(route('master.department.index'));
-        $this->assertSoftDeleted('departments', ['id' => $department->id]);
+        $this->assertDatabaseMissing('departments', ['id' => $department->id]);
     }
 
     // =========================================================

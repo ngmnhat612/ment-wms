@@ -228,7 +228,7 @@ class LocationTest extends TestCase
         $response = $this->delete(route('master.location.destroy', $location));
 
         $response->assertRedirect(route('master.location.index'));
-        $this->assertSoftDeleted('locations', ['id' => $location->id]);
+        $this->assertDatabaseMissing('locations', ['id' => $location->id]);
     }
 
     public function test_delete_fails_when_location_has_children(): void
@@ -302,7 +302,7 @@ class LocationTest extends TestCase
         $response = $this->delete(route('master.location.destroy', $location));
 
         $response->assertRedirect(route('master.location.index'));
-        $this->assertSoftDeleted('locations', ['id' => $location->id]);
+        $this->assertDatabaseMissing('locations', ['id' => $location->id]);
     }
 
     // =========================================================

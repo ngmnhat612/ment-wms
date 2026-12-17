@@ -210,7 +210,7 @@ class SnTest extends TestCase
         $response = $this->delete(route('master.sn.destroy', $sn));
 
         $response->assertRedirect(route('master.sn.index'));
-        $this->assertSoftDeleted('sns', ['id' => $sn->id]);
+        $this->assertDatabaseMissing('sns', ['id' => $sn->id]);
     }
 
     // =========================================================
@@ -253,7 +253,7 @@ class SnTest extends TestCase
         $response = $this->delete(route('master.sn.destroy', $sn));
 
         $response->assertRedirect(route('master.sn.index'));
-        $this->assertSoftDeleted('sns', ['id' => $sn->id]);
+        $this->assertDatabaseMissing('sns', ['id' => $sn->id]);
     }
 
     // =========================================================

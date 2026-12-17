@@ -3,6 +3,7 @@
 namespace App\Services\Concerns;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 trait ChecksForeignKeyUsage
 {
@@ -54,16 +55,7 @@ trait ChecksForeignKeyUsage
      */
     protected function findUsages(string $table, string $column, int $id, array $ignoreTables = []): array
     {
-        $foreignKeys = DB::select("
-            SELECT 
-                OBJECT_NAME(fk.parent_object_id) AS referencing_table,
-                COL_NAME(fc.parent_object_id, fc.parent_column_id) AS referencing_column
-            FROM sys.foreign_keys fk
-            INNER JOIN sys.foreign_key_columns fc 
-                ON fk.object_id = fc.constraint_object_id
-            WHERE OBJECT_NAME(fk.referenced_object_id) = ?
-              AND COL_NAME(fc.referenced_object_id, fc.referenced_column_id) = ?
-        ", [$table, $column]);
+        $foreignKeys = $this->referencingForeignKeys($table, $column);
 
         $labels = $this->referencingTableLabels();
         $usages = [];
@@ -83,6 +75,41 @@ trait ChecksForeignKeyUsage
         }
 
         return array_unique($usages);
+    }
+
+    /**
+     * Các cột khóa ngoại đang trỏ tới $table.$column.
+     * SQLite (khi chạy phpunit) không có sys.foreign_keys nên đọc qua Schema.
+     */
+    private function referencingForeignKeys(string $table, string $column): array
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            return DB::select("
+                SELECT 
+                    OBJECT_NAME(fk.parent_object_id) AS referencing_table,
+                    COL_NAME(fc.parent_object_id, fc.parent_column_id) AS referencing_column
+                FROM sys.foreign_keys fk
+                INNER JOIN sys.foreign_key_columns fc 
+                    ON fk.object_id = fc.constraint_object_id
+                WHERE OBJECT_NAME(fk.referenced_object_id) = ?
+                  AND COL_NAME(fc.referenced_object_id, fc.referenced_column_id) = ?
+            ", [$table, $column]);
+        }
+
+        $foreignKeys = [];
+
+        foreach (Schema::getTables() as $candidate) {
+            foreach (Schema::getForeignKeys($candidate['name']) as $foreignKey) {
+                if ($foreignKey['foreign_table'] === $table && $foreignKey['foreign_columns'] === [$column]) {
+                    $foreignKeys[] = (object) [
+                        'referencing_table'  => $candidate['name'],
+                        'referencing_column' => $foreignKey['columns'][0],
+                    ];
+                }
+            }
+        }
+
+        return $foreignKeys;
     }
 
     /**

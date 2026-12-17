@@ -177,7 +177,7 @@ class UomTest extends TestCase
         $response = $this->delete(route('master.uom.destroy', $uom));
 
         $response->assertRedirect(route('master.uom.index'));
-        $this->assertSoftDeleted('uoms', ['id' => $uom->id]);
+        $this->assertDatabaseMissing('uoms', ['id' => $uom->id]);
     }
 
     public function test_delete_fails_when_uom_used_by_a_product(): void
@@ -239,7 +239,7 @@ class UomTest extends TestCase
         $response = $this->delete(route('master.uom.destroy', $uom));
 
         $response->assertRedirect(route('master.uom.index'));
-        $this->assertSoftDeleted('uoms', ['id' => $uom->id]);
+        $this->assertDatabaseMissing('uoms', ['id' => $uom->id]);
     }
 
     // =========================================================

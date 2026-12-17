@@ -191,7 +191,7 @@ class CategoryTest extends TestCase
         $response = $this->delete(route('master.category.destroy', $category));
 
         $response->assertRedirect(route('master.category.index'));
-        $this->assertSoftDeleted('categories', ['id' => $category->id]);
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 
     public function test_delete_fails_when_category_used_by_a_product(): void
@@ -255,7 +255,7 @@ class CategoryTest extends TestCase
         $response = $this->delete(route('master.category.destroy', $category));
 
         $response->assertRedirect(route('master.category.index'));
-        $this->assertSoftDeleted('categories', ['id' => $category->id]);
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 
     // =========================================================
