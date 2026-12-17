@@ -127,19 +127,12 @@
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="7" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có danh mục nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có danh mục nào" />
             @endforelse
           </tbody>
         </table>
       </div>
-    </div>
+    </div>git commit -m "A1: thêm x-ui.empty-state, dùng thử ở Danh mục vật tư"
 
       <div class="card-footer d-flex justify-content-between align-items-center py-2">
         <small class="text-body-secondary">
