@@ -53,7 +53,7 @@
               <span class="input-group-text">
                 <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
               </span>
-              <input type="text" class="form-control" name="search"
+              <input type="text" class="form-control" name="search" maxlength="200"
                      value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vị trí kho">
             </div>
             <select class="form-select" name="status" style="min-width:130px;flex:1" onchange="this.form.submit()">
@@ -215,10 +215,9 @@
                     class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="lCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="50" style="letter-spacing:1px">
-              @error('code')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    onblur="checkLocationCodeUnique(this, 'lCodeError')">
+              <div class="invalid-feedback" id="lCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -227,10 +226,9 @@
                     class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                     id="lName" name="name"
                     value="{{ old('name') }}"
-                    placeholder="Nhập tên" required maxlength="100">
-              @error('name')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Nhập tên" required maxlength="100"
+                    oninput="this.classList.remove('is-invalid')">
+              <div class="invalid-feedback" id="lNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
             {{-- Ghi chú --}}
@@ -360,10 +358,55 @@
   // Auto viết hoa mã
   document.getElementById('lCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
+    this.classList.remove('is-invalid');
+    document.getElementById('lCodeError').textContent = '';
   });
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('locationForm').addEventListener('submit', function () {
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  async function checkLocationCodeUnique(inputEl, errorId) {
+    const code = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    document.getElementById(errorId).textContent = '';
+    if (!code || inputEl.readOnly) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.location.checkCode') }}?code=${encodeURIComponent(code)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+      );
+      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      const data = await res.json();
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        document.getElementById(errorId).textContent = 'Mã vị trí đã tồn tại.';
+      }
+    } catch {}
+  }
+
+  document.getElementById('locationForm').addEventListener('submit', function (e) {
+    const lCodeEl = document.getElementById('lCode');
+    if (lCodeEl.classList.contains('is-invalid')) {
+      e.preventDefault();
+      lCodeEl.focus();
+      return;
+    }
+
+    const nameEl = document.getElementById('lName');
+    const name   = nameEl.value.trim();
+
+    nameEl.classList.remove('is-invalid');
+
+    if (!name) {
+      nameEl.classList.add('is-invalid');
+      document.getElementById('lNameError').textContent = 'Vui lòng nhập tên vị trí.';
+      e.preventDefault();
+      nameEl.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
     const icon    = document.getElementById('locSubmitIcon');
@@ -388,17 +431,22 @@
   });
 
   @if ($errors->any())
-    openModal(
-    //   null, null, null,
-      {{ old('id') ?: 'null' }},
-      {{ old('parent_id') ?: 'null' }},
-      {{ old('warehouse_id') ?: 'null' }},
-      '{{ old('code') }}',
-      '{{ addslashes(old('name')) }}',
-      {{ old('type', 1) }},
-      {{ old('status', 1) }},
-      '{{ addslashes(old('note')) }}'
-    );
+    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+    // trước khi openModal() gọi setModalFormId().
+    document.addEventListener('DOMContentLoaded', function () {
+      openModal(
+      //   null, null, null,
+        {{ old('id') ?: 'null' }},
+        {{ old('parent_id') ?: 'null' }},
+        {{ old('warehouse_id') ?: 'null' }},
+        '{{ old('code') }}',
+        '{{ addslashes(old('name')) }}',
+        {{ old('type', 1) }},
+        {{ old('status', 1) }},
+        '{{ addslashes(old('note')) }}'
+      );
+    });
   @endif
 
   // ===== TREE HELPERS =====

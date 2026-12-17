@@ -61,21 +61,31 @@ Route::middleware('auth')->group(function () {
     Route::prefix('master')->name('master.')->group(function () {
 
         // Đơn vị tính
+        Route::get('uom/check-code', [UomController::class, 'checkCode'])
+            ->name('uom.checkCode');
         Route::resource('uom', UomController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Danh mục vật tư
+        Route::get('category/check-code', [CategoryController::class, 'checkCode'])
+            ->name('category.checkCode');
         Route::resource('category', CategoryController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Nhà cung cấp
+        Route::get('supplier/check-code', [SupplierController::class, 'checkCode'])
+            ->name('supplier.checkCode');
         Route::resource('supplier', SupplierController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Nhân viên
+        Route::get('employee/check-code', [EmployeeController::class, 'checkCode'])
+            ->name('employee.checkCode');
         Route::resource('employee', EmployeeController::class)
             ->only(['index', 'store', 'update', 'destroy']);
         // Tài khoản đăng nhập của nhân viên
+        Route::get('employee/account/check-username', [AccountController::class, 'checkUsername'])
+            ->name('employee.account.checkUsername');
         Route::post('employee/{employee}/account', [AccountController::class, 'store'])
             ->name('employee.account.store');
         Route::put('employee/{employee}/account', [AccountController::class, 'update'])
@@ -84,12 +94,16 @@ Route::middleware('auth')->group(function () {
             ->name('employee.account.destroy');
 
         // Vị trí
+        Route::get('location/check-code', [LocationController::class, 'checkCode'])
+            ->name('location.checkCode');
         Route::resource('location', LocationController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Vật tư
         Route::get('product/find', [ProductController::class, 'find'])
             ->name('product.find');
+        Route::get('product/check-code', [ProductController::class, 'checkCode'])
+            ->name('product.checkCode');
         Route::post('product/variant', [ProductController::class, 'storeVariant'])
             ->name('product.storeVariant');
         Route::resource('product', ProductController::class)
@@ -104,18 +118,26 @@ Route::middleware('auth')->group(function () {
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Thương hiệu
+        Route::get('brand/check-code', [BrandController::class, 'checkCode'])
+            ->name('brand.checkCode');
         Route::resource('brand', BrandController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Kho
+        Route::get('warehouse/check-code', [WarehouseController::class, 'checkCode'])
+            ->name('warehouse.checkCode');
         Route::resource('warehouse', WarehouseController::class)
             ->only(['index', 'store', 'update', 'destroy']);
-        
+
         // Bộ phận
+        Route::get('department/check-code', [DepartmentController::class, 'checkCode'])
+            ->name('department.checkCode');
         Route::resource('department', DepartmentController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
         // Dự án
+        Route::get('sn/check-code', [SnController::class, 'checkCode'])
+            ->name('sn.checkCode');
         Route::resource('sn', SnController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
 
@@ -160,14 +182,14 @@ Route::middleware('auth')->group(function () {
     // ── YÊU CẦU NHẬP / XUẤT KHO ──────────────────────────────────────────────
     Route::get('stock-requests', [StockRequestController::class, 'index'])
         ->name('stock-requests.index');
- 
+
     // ── YÊU CẦU NHẬP KHO ─────────────────────────────────────────────────────
     Route::resource('stock-in-requests', StockInRequestController::class)->except(['index']);
     Route::post('stock-in-requests/{stock_in_request}/complete', [StockInRequestController::class, 'complete'])
         ->name('stock-in-requests.complete');
     Route::post('stock-in-requests/{stock_in_request}/cancel', [StockInRequestController::class, 'cancel'])
         ->name('stock-in-requests.cancel');
- 
+
     // ── YÊU CẦU XUẤT KHO ─────────────────────────────────────────────────────
     Route::resource('stock-out-requests', StockOutRequestController::class)->except(['index']);
     Route::post('stock-out-requests/{stock_out_request}/complete', [StockOutRequestController::class, 'complete'])
@@ -177,7 +199,7 @@ Route::middleware('auth')->group(function () {
 
     // ── KIỂM KÊ KHO ──────────────────────────────────────────────────────────
     Route::resource('stocktakes', InventoryCheckController::class)->except(['destroy']);
- 
+
     Route::post('stocktakes/{stocktake}/start', [InventoryCheckController::class, 'start'])
         ->name('stocktakes.start');
     Route::post('stocktakes/{stocktake}/complete', [InventoryCheckController::class, 'complete'])
@@ -186,7 +208,7 @@ Route::middleware('auth')->group(function () {
         ->name('stocktakes.cancel');
     Route::put('stocktakes/{stocktake}/details', [InventoryCheckController::class, 'updateDetails'])
         ->name('stocktakes.details.update');
- 
+
     // ── PHIẾU ĐIỀU CHỈNH ──────────────────────────────────────────────────────
     Route::get('stocktakes/{stocktake}/adjustment/create', [StockAdjustmentController::class, 'create'])
         ->name('stocktakes.adjustment.create');

@@ -1,4 +1,4 @@
-@extends('layouts.app')
+    @extends('layouts.app')
 
 @section('title', 'Nhân viên')
 
@@ -54,7 +54,7 @@
           <span class="input-group-text">
             <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
           </span>
-          <input type="text" class="form-control" name="search"
+          <input type="text" class="form-control" name="search" maxlength="200"
                  value="{{ request('search') }}" placeholder="Tìm theo mã, tên nhân viên hoặc số điện thoại">
         </div>
 
@@ -281,10 +281,9 @@
                        class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                        name="code" id="empCode"
                        value="{{ old('code') }}"
-                       placeholder="Tự động" maxlength="50">
-                @error('code')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
+                       placeholder="Tự động" maxlength="20"
+                    onblur="checkEmployeeCodeUnique(this, 'empCodeError')">
+              <div class="invalid-feedback" id="empCodeError">@error('code'){{ $message }}@enderror</div>
               </div>
               <div class="col-sm-8">
                 <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
@@ -292,7 +291,8 @@
                        class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                        name="name" id="empName"
                        value="{{ old('name') }}"
-                       placeholder="Nhập họ và tên" maxlength="200" required>
+                       placeholder="Nhập họ và tên" maxlength="100" required
+                       oninput="this.classList.remove('is-invalid')">
                 @error('name')
                   <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
@@ -300,12 +300,24 @@
               <div class="col-12">
                 <label class="form-label fw-medium">Bộ phận <span class="text-danger">*</span></label>
                 <select class="form-select {{ $errors->has('department_id') ? 'is-invalid' : '' }}"
-                        name="department_id" id="empDepartment" required>
+                        name="department_id" id="empDepartment" required
+                        onchange="this.classList.remove('is-invalid')">
                   <option value="">- Chọn bộ phận -</option>
                   @foreach ($departments as $dept)
                     <option value="{{ $dept->id }}" {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
                       {{ $dept->name }}
                     </option>
+                  @endforeach
+                  {{-- Các bộ phận KHÔNG active: ẩn mặc định, chỉ hiện khi JS
+                       cần gán cho nhân viên đang chỉnh sửa có bộ phận đã
+                       ngưng hoạt động. --}}
+                  @foreach ($departmentsAllIds as $dept)
+                    @if ($dept->status?->value !== \App\Enums\ActiveStatus::Active->value)
+                      <option value="{{ $dept->id }}" class="d-none" data-inactive="1"
+                              {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
+                        {{ $dept->name }} (Ngưng hoạt động)
+                      </option>
+                    @endif
                   @endforeach
                 </select>
                 @error('department_id')
@@ -388,18 +400,25 @@
             <div class="row g-3">
               <div class="col-12">
                 <label class="form-label fw-medium">Tên đăng nhập <span class="text-danger" id="accUsernameRequired">*</span></label>
-                  <input type="text" class="form-control @error('username') is-invalid @enderror" name="username" id="accUsername"
-                        placeholder="Chỉ dùng chữ thường, số và dấu chấm/gạch dưới" maxlength="100" value="{{ old('username') }}">
-                  @error('username')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                  @enderror
+                    <input type="text" class="form-control @error('username') is-invalid @enderror" name="username" id="accUsername"
+                        placeholder="Chỉ dùng chữ thường, số và @ _ ." maxlength="100" value="{{ old('username') }}"
+                        oninput="sanitizeUsernameInput(this); this.classList.remove('is-invalid')"
+                        onblur="checkAccountUsernameUnique(this, 'accUsernameError')">
+                    <div class="invalid-feedback" id="accUsernameError">@error('username'){{ $message }}@enderror</div>
               </div>
 
               <div class="col-12">
                 <label class="form-label fw-medium" id="accPasswordLabel">Mật khẩu <span class="text-danger">*</span></label>
-                <input type="password"
-                      class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
-                      name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự">
+                <div class="input-group">
+                  <input type="password"
+                        class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
+                        name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="500"
+                        oninput="this.classList.remove('is-invalid'); document.getElementById('accPasswordConfirm').classList.remove('is-invalid')">
+                  <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                          onclick="togglePasswordVisibility('accPassword', this)" aria-label="Hiện/ẩn mật khẩu">
+                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-low-vision') }}"></use></svg>
+                  </button>
+                </div>
                 @error('password')
                   <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
@@ -412,7 +431,8 @@
                 <label class="form-label fw-medium">Xác nhận mật khẩu <span class="text-danger" id="accPasswordConfirmRequired">*</span></label>
                 <input type="password"
                       class="form-control @error('password_confirmation') is-invalid @enderror @error('new_password_confirmation') is-invalid @enderror"
-                      name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu">
+                      name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="500"
+                      oninput="this.classList.remove('is-invalid'); document.getElementById('accPassword').classList.remove('is-invalid')">
                 @error('password_confirmation')
                   <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
@@ -423,7 +443,8 @@
 
               <div class="col-12">
                 <label class="form-label fw-medium">Vai trò <span class="text-danger">*</span></label>
-                <select class="form-select @error('role') is-invalid @enderror" name="role" id="accRole" required>
+                <select class="form-select @error('role') is-invalid @enderror" name="role" id="accRole" required
+                        onchange="this.classList.remove('is-invalid')">
                   <option value="">- Chọn vai trò -</option>
                   @foreach ($roles as $role)
                     <option value="{{ $role }}" {{ old('role') == $role ? 'selected' : '' }}>{{ $role }}</option>
@@ -505,6 +526,26 @@
   const routeBase    = '{{ url('master/employee') }}';
   const routeAccBase = '{{ url('master/employee') }}'; // /{id}/account
 
+  // ===== VALIDATE THỦ CÔNG (thay cho required, vì form trong .modal đã bị
+  // gán novalidate ở footer.blade.php để đồng bộ lỗi qua server). Các form ở
+  // đây tự xoá hết .invalid-feedback mỗi lần mở lại modal (xem openEmployeeModal/
+  // openAccountModal) nên helper này tạo lại div nếu cần, thay vì giả định nó
+  // luôn tồn tại sẵn trong HTML. =====
+  function showFieldError(el, msg) {
+    el.classList.add('is-invalid');
+    let feedback = el.nextElementSibling;
+    if (!feedback || !feedback.classList.contains('invalid-feedback')) {
+      feedback = document.createElement('div');
+      feedback.className = 'invalid-feedback';
+      el.insertAdjacentElement('afterend', feedback);
+    }
+    feedback.textContent = msg;
+  }
+
+  function clearFieldError(el) {
+    el.classList.remove('is-invalid');
+  }
+
   // ===== HỒ SƠ NHÂN VIÊN =====
   function openEmployeeModal(id = null, code = '', name = '', phone = '', departmentId = null, note = '', status = 1, keepErrors = false) {
     const modal   = new coreui.Modal(document.getElementById('employeeModal'));
@@ -522,7 +563,16 @@
 
     document.getElementById('empName').value       = name;
     document.getElementById('empPhone').value      = phone;
-    document.getElementById('empDepartment').value = departmentId ?? '';
+
+    // Nếu department_id khớp option đang ẩn (Bộ phận đã Ngưng hoạt động),
+    // hiện tạm option đó để vẫn hiển thị đúng tên thay vì rơi về rỗng.
+    const deptSelect = document.getElementById('empDepartment');
+    const deptMatched = departmentId ? deptSelect.querySelector(`option[value="${departmentId}"]`) : null;
+    if (deptMatched && deptMatched.dataset.inactive === '1') {
+      deptMatched.classList.remove('d-none');
+    }
+    deptSelect.value = departmentId ?? '';
+
     document.getElementById('empNote').value       = note;
     document.getElementById(status == 1 ? 'empStatusActive' : 'empStatusInactive').checked = true;
 
@@ -551,20 +601,86 @@
   // Auto viết hoa mã NV
   document.getElementById('empCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
+    this.classList.remove('is-invalid');
+    const errEl = document.getElementById('empCodeError');
+    if (errEl) errEl.textContent = '';
   });
 
-  @if ($errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status']))
-    openEmployeeModal(
-    //   null,
-      {{ old('id') ?: 'null' }},
-      '{{ old("code") }}',
-      '{{ addslashes(old("name")) }}',
-      '{{ addslashes(old("phone_number")) }}',
-      {{ old("department_id") ? old("department_id") : 'null' }},
-      '{{ addslashes(old("note")) }}',
-      {{ old("status", 1) }},
-      true   {{-- keepErrors --}}
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
+  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
+  // tự sinh mã, không cần kiểm tra).
+  async function checkEmployeeCodeUnique(inputEl, errorId) {
+  const code = inputEl.value.trim();
+
+  inputEl.classList.remove('is-invalid');
+  clearFieldErrorEl(inputEl, errorId);
+  if (!code || inputEl.readOnly) return;
+
+  try {
+    const res = await fetch(
+      `{{ route('master.employee.checkCode') }}?code=${encodeURIComponent(code)}`,
+      { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
     );
+
+    if (!res.ok) {
+      console.error(
+        `[checkEmployeeCodeUnique] AJAX thất bại: HTTP ${res.status} ${res.statusText}. ` +
+        `Việc kiểm tra trùng mã lúc blur bị bỏ qua, backend sẽ chặn thật lúc Lưu.`
+      );
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!document.body.contains(inputEl)) return;
+
+    if (data.exists) {
+      inputEl.classList.add('is-invalid');
+      showFieldErrorEl(inputEl, errorId, 'Mã nhân viên đã tồn tại.');
+    }
+  } catch (err) {
+    console.error('[checkEmployeeCodeUnique] Lỗi khi gọi AJAX kiểm tra mã:', err);
+  }
+}
+
+    // Giống showFieldError/clearFieldError nhưng nhắm theo id cố định (errorId)
+    // thay vì nextElementSibling, vì #empCodeError nằm trong div .col-sm-4 bọc
+    // ngoài input chứ không phải sibling trực tiếp -> insertAdjacentElement
+    // afterend vẫn đặt đúng chỗ vì cấu trúc HTML hiện tại đặt nó ngay sau input.
+    function showFieldErrorEl(inputEl, errorId, msg) {
+    let el = document.getElementById(errorId);
+    if (!el) {
+        el = document.createElement('div');
+        el.className = 'invalid-feedback';
+        el.id = errorId;
+        inputEl.insertAdjacentElement('afterend', el);
+    }
+    el.textContent = msg;
+    }
+
+    function clearFieldErrorEl(inputEl, errorId) {
+    const el = document.getElementById(errorId);
+    if (el) el.textContent = '';
+    }
+
+  @if ($errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status']))
+    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+    // trước khi openEmployeeModal() gọi setModalFormId().
+    document.addEventListener('DOMContentLoaded', function () {
+      openEmployeeModal(
+      //   null,
+        {{ old('id') ?: 'null' }},
+        '{{ old("code") }}',
+        '{{ addslashes(old("name")) }}',
+        '{{ addslashes(old("phone_number")) }}',
+        {{ old("department_id") ? old("department_id") : 'null' }},
+        '{{ addslashes(old("note")) }}',
+        {{ old("status", 1) }},
+        true   {{-- keepErrors --}}
+      );
+    });
   @endif
 
   @if ($errors->hasAny(['username', 'password', 'password_confirmation', 'new_password', 'new_password_confirmation', 'role', 'account_status']))
@@ -573,26 +689,60 @@
       $errEmployee   = $errEmployeeId ? \App\Models\Master\Employee::with('account.roles')->find($errEmployeeId) : null;
       $errAccount    = $errEmployee?->account;
     @endphp
-    openAccountModal(
-      {{ $errEmployeeId ?? 'null' }},
-      '{{ addslashes($errEmployee->name ?? '') }}',
-      '{{ addslashes($errEmployee->code ?? '') }}',
-      @if ($errAccount)
-        {
-          username: '{{ addslashes($errAccount->username) }}',
-          role: '{{ $errAccount->getRoleNames()->first() }}',
-          status: {{ $errAccount->status->value ?? 1 }}
-        }
-      @else
-        null
-      @endif
-      ,
-      true   {{-- keepErrors --}}
-    );
+    // Bọc trong DOMContentLoaded để đảm bảo module Vite đã sẵn sàng trước khi
+    // openAccountModal() chạy (nhất quán với openEmployeeModal() ở trên).
+    document.addEventListener('DOMContentLoaded', function () {
+      openAccountModal(
+        {{ $errEmployeeId ?? 'null' }},
+        '{{ addslashes($errEmployee->name ?? '') }}',
+        '{{ addslashes($errEmployee->code ?? '') }}',
+        @if ($errAccount)
+          {
+            username: '{{ addslashes($errAccount->username) }}',
+            role: '{{ $errAccount->getRoleNames()->first() }}',
+            status: {{ $errAccount->status->value ?? 1 }}
+          }
+        @else
+          null
+        @endif
+        ,
+        true   {{-- keepErrors --}}
+      );
+    });
   @endif
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('employeeForm').addEventListener('submit', function () {
+  document.getElementById('employeeForm').addEventListener('submit', function (e) {
+    const empCodeEl = document.getElementById('empCode');
+    if (empCodeEl.classList.contains('is-invalid')) {
+      e.preventDefault();
+      empCodeEl.focus();
+      return;
+    }
+
+    const nameEl = document.getElementById('empName');
+    const deptEl = document.getElementById('empDepartment');
+
+    clearFieldError(nameEl);
+    clearFieldError(deptEl);
+
+    let firstInvalid = null;
+
+    if (!nameEl.value.trim()) {
+      showFieldError(nameEl, 'Vui lòng nhập họ và tên.');
+      firstInvalid = firstInvalid || nameEl;
+    }
+    if (!deptEl.value) {
+      showFieldError(deptEl, 'Vui lòng chọn bộ phận.');
+      firstInvalid = firstInvalid || deptEl;
+    }
+
+    if (firstInvalid) {
+      e.preventDefault();
+      firstInvalid.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('empSubmitBtn');
     const spinner = document.getElementById('empSubmitSpinner');
     const icon    = document.getElementById('empSubmitIcon');
@@ -670,6 +820,101 @@
     modal.show();
     setTimeout(() => userEl.focus(), 300);
   }
+
+  function togglePasswordVisibility(inputId, btnEl) {
+    const input = document.getElementById(inputId);
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+    btnEl.classList.toggle('opacity-50', isPassword ? false : true);
+    }
+
+  // ===== username.unique (AJAX, dùng lúc blur ở ô Tên đăng nhập) =====
+  // Không check khi field đang disabled (đang Sửa tài khoản -> username bị khoá)
+  // hoặc khi để trống.
+  async function checkAccountUsernameUnique(inputEl, errorId) {
+    const username = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    clearFieldErrorEl(inputEl, errorId);
+    if (!username || inputEl.disabled) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.employee.account.checkUsername') }}?username=${encodeURIComponent(username)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+      );
+
+      if (!res.ok) {
+        console.error(
+          `[checkAccountUsernameUnique] AJAX thất bại: HTTP ${res.status} ${res.statusText}. ` +
+          `Việc kiểm tra trùng tên đăng nhập lúc blur bị bỏ qua, backend sẽ chặn thật lúc Lưu.`
+        );
+        return;
+      }
+
+      const data = await res.json();
+
+      if (!document.body.contains(inputEl)) return;
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        showFieldErrorEl(inputEl, errorId, 'Tên đăng nhập đã tồn tại.');
+      }
+    } catch (err) {
+      console.error('[checkAccountUsernameUnique] Lỗi khi gọi AJAX kiểm tra tên đăng nhập:', err);
+    }
+  }
+
+  document.getElementById('accountForm').addEventListener('submit', function (e) {
+    const isCreate      = document.getElementById('accMethod').value === 'POST';
+    const userEl        = document.getElementById('accUsername');
+    const passEl        = document.getElementById('accPassword');
+    const passConfirmEl = document.getElementById('accPasswordConfirm');
+    const roleEl        = document.getElementById('accRole');
+
+    [userEl, passEl, passConfirmEl, roleEl].forEach(clearFieldError);
+
+    let firstInvalid = null;
+    const markInvalid = function (el, msg) {
+      showFieldError(el, msg);
+      firstInvalid = firstInvalid || el;
+    };
+
+    // Tên đăng nhập: chỉ bắt buộc khi Thêm mới (khi Sửa, field bị disable/đổi tên)
+    if (isCreate && !userEl.value.trim()) {
+      markInvalid(userEl, 'Vui lòng nhập tên đăng nhập.');
+    } else if (isCreate && !/^[a-z0-9@_.]+$/.test(userEl.value.trim())) {
+      // Phòng vệ thêm: bình thường sanitizeUsernameInput() đã lọc ký tự ngay
+      // lúc gõ nên trường hợp này hiếm khi xảy ra (vd: giá trị bị set bằng
+      // JS khác, autofill trình duyệt...). Khớp rule 'regex' trong StoreAccountRequest.
+      markInvalid(userEl, 'Tên đăng nhập chỉ được chứa chữ thường, số và các ký tự @ _ .');
+    }
+
+    // Mật khẩu: bắt buộc khi Thêm mới; khi Sửa được phép để trống (không đổi mật khẩu)
+    if (isCreate && !passEl.value) {
+      markInvalid(passEl, 'Vui lòng nhập mật khẩu.');
+    } else if (passEl.value && passEl.value.length < 8) {
+      markInvalid(passEl, 'Mật khẩu phải có ít nhất 8 ký tự.');
+    }
+
+    // Xác nhận mật khẩu: bắt buộc khớp nếu có nhập mật khẩu
+    if (passEl.value && passEl.value !== passConfirmEl.value) {
+      markInvalid(passConfirmEl, 'Xác nhận mật khẩu không khớp.');
+    } else if (isCreate && !passConfirmEl.value) {
+      markInvalid(passConfirmEl, 'Vui lòng xác nhận mật khẩu.');
+    }
+
+    // Vai trò: luôn bắt buộc (cả Thêm lẫn Sửa)
+    if (!roleEl.value) {
+      markInvalid(roleEl, 'Vui lòng chọn vai trò.');
+    }
+
+    if (firstInvalid) {
+      e.preventDefault();
+      firstInvalid.focus();
+      return;
+    }
+  });
 
   // ===== XÓA NHÂN VIÊN =====
   function confirmDelete(id, name, hasAccount) {

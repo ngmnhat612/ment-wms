@@ -38,6 +38,11 @@ class DepartmentRepository implements DepartmentRepositoryInterface
         return Department::active()->orderBy('name')->get();
     }
 
+    public function allOrdered(): Collection
+    {
+        return Department::orderBy('name')->get();
+    }
+
     public function create(array $data): Department
     {
         return Department::create($data);
@@ -53,4 +58,10 @@ class DepartmentRepository implements DepartmentRepositoryInterface
         return $department->delete();
     }
 
+    public function codeExists(string $code, ?int $excludeId = null): bool
+    {
+        return Department::where('code', $code)
+            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->exists();
+    }
 }

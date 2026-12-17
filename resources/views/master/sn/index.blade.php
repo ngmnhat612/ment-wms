@@ -53,7 +53,7 @@
           <span class="input-group-text">
             <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
           </span>
-          <input type="text" class="form-control" name="search"
+          <input type="text" class="form-control" name="search" maxlength="200"
                  value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên dự án">
         </div>
 
@@ -194,10 +194,9 @@
                     class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="sCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="TỰ ĐỘNG" maxlength="50">
-              @error('code')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="TỰ ĐỘNG" maxlength="20"
+                    onblur="checkSnCodeUnique(this, 'sCodeError')">
+              <div class="invalid-feedback" id="sCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -208,10 +207,9 @@
                     class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                     id="sName" name="name"
                     value="{{ old('name') }}"
-                    placeholder="Tên dự án" required maxlength="200">
-              @error('name')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tên dự án" required maxlength="200"
+                    oninput="this.classList.remove('is-invalid')">
+              <div class="invalid-feedback" id="sNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3 mt-3">
@@ -328,22 +326,71 @@
   }
 
   document.getElementById('sCode').addEventListener('input', function () {
-    sanitizeCodeInput(this);
+    sanitizeSnCodeInput(this);
+    this.classList.remove('is-invalid');
+    document.getElementById('sCodeError').textContent = '';
   });
 
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  async function checkSnCodeUnique(inputEl, errorId) {
+    const code = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    document.getElementById(errorId).textContent = '';
+    if (!code || inputEl.readOnly) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.sn.checkCode') }}?code=${encodeURIComponent(code)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+      );
+      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      const data = await res.json();
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        document.getElementById(errorId).textContent = 'Mã dự án đã tồn tại.';
+      }
+    } catch {}
+  }
+
   @if ($errors->any())
-    openModal(
-    //   null,
-      {{ old('id') ?: 'null' }},
-      '{{ old("code") }}',
-      '{{ addslashes(old("name")) }}',
-      '{{ addslashes(old("note")) }}',
-      {{ old("status", 1) }}
-    );
+    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+    // trước khi openModal() gọi setModalFormId().
+    document.addEventListener('DOMContentLoaded', function () {
+      openModal(
+        {{ old('id') ?: 'null' }},
+        '{{ old("code") }}',
+        '{{ addslashes(old("name")) }}',
+        '{{ addslashes(old("note")) }}',
+        {{ old("status", 1) }}
+      );
+    });
   @endif
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('snForm').addEventListener('submit', function () {
+  document.getElementById('snForm').addEventListener('submit', function (e) {
+    const sCodeEl = document.getElementById('sCode');
+    if (sCodeEl.classList.contains('is-invalid')) {
+      e.preventDefault();
+      sCodeEl.focus();
+      return;
+    }
+
+    const nameEl = document.getElementById('sName');
+    const name   = nameEl.value.trim();
+
+    nameEl.classList.remove('is-invalid');
+
+    if (!name) {
+      nameEl.classList.add('is-invalid');
+      document.getElementById('sNameError').textContent = 'Vui lòng nhập tên dự án.';
+      e.preventDefault();
+      nameEl.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('sSubmitBtn');
     const spinner = document.getElementById('sSubmitSpinner');
     const icon    = document.getElementById('sSubmitIcon');

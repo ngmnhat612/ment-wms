@@ -54,7 +54,7 @@
           <span class="input-group-text">
             <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
           </span>
-          <input type="text" class="form-control" name="search"
+          <input type="text" class="form-control" name="search" maxlength="200"
                  value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên bộ phận">
         </div>
 
@@ -190,10 +190,9 @@
                     class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="dCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="50" style="letter-spacing:1px">
-              @error('code')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    onblur="checkDepartmentCodeUnique(this, 'dCodeError')">
+              <div class="invalid-feedback" id="dCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -204,10 +203,9 @@
                     class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                     id="dName" name="name"
                     value="{{ old('name') }}"
-                    placeholder="Tên bộ phận" required maxlength="200">
-              @error('name')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tên bộ phận" required maxlength="200"
+                    oninput="this.classList.remove('is-invalid')">
+              <div class="invalid-feedback" id="dNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3 mt-3">
@@ -325,21 +323,70 @@
 
   document.getElementById('dCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
+    this.classList.remove('is-invalid');
+    document.getElementById('dCodeError').textContent = '';
   });
 
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  async function checkDepartmentCodeUnique(inputEl, errorId) {
+    const code = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    document.getElementById(errorId).textContent = '';
+    if (!code || inputEl.readOnly) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.department.checkCode') }}?code=${encodeURIComponent(code)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+      );
+      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      const data = await res.json();
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        document.getElementById(errorId).textContent = 'Mã bộ phận đã tồn tại.';
+      }
+    } catch {}
+  }
+
   @if ($errors->any())
-    openModal(
-    //   null,
-      {{ old('id') ?: 'null' }},
-      '{{ old("code") }}',
-      '{{ addslashes(old("name")) }}',
-      '{{ addslashes(old("note")) }}',
-      {{ old("status", 1) }}
-    );
+    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+    // trước khi openModal() gọi setModalFormId().
+    document.addEventListener('DOMContentLoaded', function () {
+      openModal(
+        {{ old('id') ?: 'null' }},
+        '{{ old("code") }}',
+        '{{ addslashes(old("name")) }}',
+        '{{ addslashes(old("note")) }}',
+        {{ old("status", 1) }}
+      );
+    });
   @endif
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('departmentForm').addEventListener('submit', function () {
+  document.getElementById('departmentForm').addEventListener('submit', function (e) {
+    const dCodeEl = document.getElementById('dCode');
+    if (dCodeEl.classList.contains('is-invalid')) {
+        e.preventDefault();
+        dCodeEl.focus();
+        return;
+    }
+
+    const nameEl = document.getElementById('dName');
+    const name   = nameEl.value.trim();
+
+    nameEl.classList.remove('is-invalid');
+
+    if (!name) {
+      nameEl.classList.add('is-invalid');
+      document.getElementById('dNameError').textContent = 'Vui lòng nhập tên bộ phận.';
+      e.preventDefault();
+      nameEl.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('dSubmitBtn');
     const spinner = document.getElementById('dSubmitSpinner');
     const icon    = document.getElementById('dSubmitIcon');

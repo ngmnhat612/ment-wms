@@ -34,16 +34,26 @@ class ProductController extends Controller
 
         $filters = $request->only(['search', 'search_spec', 'category_id', 'tracking_type', 'status', 'sort', 'dir']);
 
-        $products    = $this->productService->search($filters);
-        $totalCount  = $this->productService->totalCount();
-        $activeCount = $this->productService->activeCount();
-        $allProducts = $this->productService->allRootActive();
-        $categories  = $this->categoryService->getActive();
-        $uoms        = $this->uomService->getActive();
-        $locations   = $this->productService->activeInternalLocations();
+        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
+        // bỏ qua giới hạn maxlength phía frontend)
+        foreach (['search', 'search_spec'] as $key) {
+            if (isset($filters[$key])) {
+                $filters[$key] = mb_substr($filters[$key], 0, 500);
+            }
+        }
+
+        $products         = $this->productService->search($filters);
+        $totalCount       = $this->productService->totalCount();
+        $activeCount      = $this->productService->activeCount();
+        $allProducts      = $this->productService->allRootActive();
+        $categories       = $this->categoryService->getActive();
+        $categoriesAllIds = $this->categoryService->getAllIncludingInactive();
+        $uoms             = $this->uomService->getActive();
+        $uomsAllIds       = $this->uomService->getAllIncludingInactive();
+        $locations        = $this->productService->activeInternalLocations();
 
         return view('master.product.index', compact(
-            'products', 'totalCount', 'activeCount', 'categories', 'uoms', 'allProducts', 'locations'
+            'products', 'totalCount', 'activeCount', 'allProducts', 'categories', 'categoriesAllIds', 'uoms', 'uoms', 'uomsAllIds', 'locations'
         ));
     }
 
@@ -148,11 +158,34 @@ class ProductController extends Controller
         return response()->json([
             'category_id'    => $product->category_id,
             'uom_id'         => $product->uom_id,
+            // uom_name: ô ĐVT ở form biến thể giờ chỉ hiển thị (readonly, kế
+            // thừa từ cha) dưới dạng text thay vì select — cần tên hiển thị,
+            // không chỉ id.
+            'uom_name'       => $product->uom?->name ?? '',
             'tracking_type'  => $product->tracking_type->value,
             'stock_rotation' => $product->stock_rotation->value,
             'name'           => $product->name,
             'specification'  => $product->specification ?? '',
             'image_url'      => $product->image_path ? Storage::url($product->image_path) : null,
         ]);
+    }
+
+    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa vật tư & biến thể) =====
+
+    public function checkCode(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Product::class);
+
+        $request->validate([
+            'code'       => 'required|string|max:50',
+            'exclude_id' => 'nullable|integer',
+        ]);
+
+        $exists = $this->productService->codeExists(
+            $request->string('code')->toString(),
+            $request->integer('exclude_id') ?: null
+        );
+
+        return response()->json(['exists' => $exists]);
     }
 }

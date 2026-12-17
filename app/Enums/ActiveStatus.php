@@ -7,7 +7,6 @@ use App\Enums\Concerns\HasOptions;
 enum ActiveStatus: int
 {
     use HasOptions;
-    
     case Active   = 1;
     case Inactive = 0;
 

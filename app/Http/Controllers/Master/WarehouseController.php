@@ -7,6 +7,7 @@ use App\Http\Requests\Master\Warehouse\StoreWarehouseRequest;
 use App\Http\Requests\Master\Warehouse\UpdateWarehouseRequest;
 use App\Models\Master\Warehouse;
 use App\Services\Master\WarehouseService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,6 +26,14 @@ class WarehouseController extends Controller
         Gate::authorize('viewAny', Warehouse::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
+
+        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
+        // bỏ qua giới hạn maxlength phía frontend)
+        foreach (['search'] as $key) {
+            if (isset($filters[$key])) {
+                $filters[$key] = mb_substr($filters[$key], 0, 200);
+            }
+        }
 
         $warehouses  = $this->warehouseService->search($filters);
         $totalCount  = $this->warehouseService->totalCount();
@@ -93,5 +102,24 @@ class WarehouseController extends Controller
         return redirect()
             ->route('master.warehouse.index')
             ->with('success', "Đã xóa kho \"{$name}\" thành công.");
+    }
+
+    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
+
+    public function checkCode(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Warehouse::class);
+
+        $request->validate([
+            'code'       => 'required|string|max:20',
+            'exclude_id' => 'nullable|integer',
+        ]);
+
+        $exists = $this->warehouseService->codeExists(
+            $request->string('code')->toString(),
+            $request->integer('exclude_id') ?: null
+        );
+
+        return response()->json(['exists' => $exists]);
     }
 }

@@ -12,6 +12,14 @@ class ProductRepository implements ProductRepositoryInterface
 {
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
+        $query = Product::with([
+            'category',
+            'uom',
+            'reorderRule',
+            'putawayRule.destinationLocation',
+            'category.putawayRule.destinationLocation',
+        ]);
+
         $query = Product::with(['category', 'uom']);
 
         if (!empty($filters['search'])) {
@@ -89,6 +97,13 @@ class ProductRepository implements ProductRepositoryInterface
     public function barcodeExists(string $barcode, ?int $excludeId = null): bool
     {
         return Product::where('barcode', $barcode)
+            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->exists();
+    }
+
+    public function codeExists(string $code, ?int $excludeId = null): bool
+    {
+        return Product::where('code', $code)
             ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }

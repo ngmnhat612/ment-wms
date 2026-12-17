@@ -54,7 +54,7 @@
           <span class="input-group-text">
             <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
           </span>
-          <input type="text" class="form-control" name="search"
+          <input type="text" class="form-control" name="search" maxlength="200"
                  value="{{ request('search') }}" placeholder="Tìm theo mã, tên, MST, SĐT hoặc email">
         </div>
 
@@ -226,10 +226,9 @@
                     class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="sCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="50" style="letter-spacing:1px">
-              @error('code')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    onblur="checkSupplierCodeUnique(this, 'sCodeError')">
+              <div class="invalid-feedback" id="sCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -240,10 +239,9 @@
                     class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                     id="sName" name="name"
                     value="{{ old('name') }}"
-                    placeholder="Tên công ty / cá nhân" required maxlength="200">
-              @error('name')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Tên công ty / cá nhân" required maxlength="200"
+                    oninput="this.classList.remove('is-invalid')">
+              <div class="invalid-feedback" id="sSupplierNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -264,7 +262,11 @@
                     class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}"
                     id="sPhone" name="phone"
                     value="{{ old('phone') }}"
-                    placeholder="Nhập số điện thoại" maxlength="20">
+                    placeholder="Nhập số điện thoại" maxlength="20"
+                    inputmode="numeric"
+                    onkeydown="blockInvalidNumberKeys(event)"
+                    onpaste="blockInvalidNumberPaste(event)"
+                    oninput="sanitizeDigitsOnly(this); this.classList.remove('is-invalid')">
               @error('phone')
                 <div class="invalid-feedback">{{ $message }}</div>
               @enderror
@@ -276,16 +278,15 @@
                     class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}"
                     id="sEmail" name="email"
                     value="{{ old('email') }}"
-                    placeholder="Nhập email" maxlength="200">
-              @error('email')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
+                    placeholder="Nhập email" maxlength="100"
+                    oninput="this.classList.remove('is-invalid')">
+              <div class="invalid-feedback" id="sEmailError">@error('email'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3 mt-3">
               <label class="form-label fw-medium">Địa chỉ</label>
               <textarea class="form-control" id="sAddress" name="address"
-                        rows="1" maxlength="500"
+                        rows="1" maxlength="200"
                         placeholder="Nhập địa chỉ">{{ old('address') }}</textarea>
             </div>
 
@@ -408,25 +409,92 @@
 
   document.getElementById('sCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
+    this.classList.remove('is-invalid');
+    document.getElementById('sCodeError').textContent = '';
   });
 
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  async function checkSupplierCodeUnique(inputEl, errorId) {
+    const code = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    document.getElementById(errorId).textContent = '';
+    if (!code || inputEl.readOnly) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.supplier.checkCode') }}?code=${encodeURIComponent(code)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+      );
+      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      const data = await res.json();
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        document.getElementById(errorId).textContent = 'Mã nhà cung cấp đã tồn tại.';
+      }
+    } catch {}
+  }
+
   @if ($errors->any())
-    openModal(
-    //   null,
-      {{ old('id') ?: 'null' }},
-      '{{ old("code") }}',
-      '{{ addslashes(old("name")) }}',
-      '{{ addslashes(old("tax_code")) }}',
-      '{{ addslashes(old("phone")) }}',
-      '{{ addslashes(old("email")) }}',
-      '{{ addslashes(old("address")) }}',
-      '{{ addslashes(old("note")) }}',
-      {{ old("status", 1) }}
-    );
+    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+    // trước khi openModal() gọi setModalFormId().
+    document.addEventListener('DOMContentLoaded', function () {
+      openModal(
+      //   null,
+        {{ old('id') ?: 'null' }},
+        '{{ old("code") }}',
+        '{{ addslashes(old("name")) }}',
+        '{{ addslashes(old("tax_code")) }}',
+        '{{ addslashes(old("phone")) }}',
+        '{{ addslashes(old("email")) }}',
+        '{{ addslashes(old("address")) }}',
+        '{{ addslashes(old("note")) }}',
+        {{ old("status", 1) }}
+      );
+    });
   @endif
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('supplierForm').addEventListener('submit', function () {
+  document.getElementById('supplierForm').addEventListener('submit', function (e) {
+    const sCodeEl = document.getElementById('sCode');
+    if (sCodeEl.classList.contains('is-invalid')) {
+      e.preventDefault();
+      sCodeEl.focus();
+      return;
+    }
+
+    const nameEl  = document.getElementById('sName');
+    const name    = nameEl.value.trim();
+    const emailEl = document.getElementById('sEmail');
+    const email   = emailEl.value.trim();
+    // Regex đơn giản đủ khớp mục đích của rule 'email' phía backend (chặn các
+    // lỗi rõ ràng như thiếu @, thiếu domain...); không cần chính xác tuyệt đối
+    // theo RFC vì backend vẫn là lớp validate cuối cùng.
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    nameEl.classList.remove('is-invalid');
+    emailEl.classList.remove('is-invalid');
+    document.getElementById('sEmailError').textContent = '';
+
+    if (!name) {
+      nameEl.classList.add('is-invalid');
+      document.getElementById('sSupplierNameError').textContent = 'Vui lòng nhập tên nhà cung cấp.';
+      e.preventDefault();
+      nameEl.focus();
+      return;
+    }
+
+    // email là nullable -> chỉ check định dạng khi có nhập
+    if (email && !emailPattern.test(email)) {
+      emailEl.classList.add('is-invalid');
+      document.getElementById('sEmailError').textContent = 'Email không hợp lệ.';
+      e.preventDefault();
+      emailEl.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('sSubmitBtn');
     const spinner = document.getElementById('sSubmitSpinner');
     const icon    = document.getElementById('sSubmitIcon');

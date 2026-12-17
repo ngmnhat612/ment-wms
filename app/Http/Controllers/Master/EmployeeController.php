@@ -8,6 +8,7 @@ use App\Http\Requests\Master\Employee\UpdateEmployeeRequest;
 use App\Models\Master\Employee;
 use App\Services\Master\DepartmentService;
 use App\Services\Master\EmployeeService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,15 +30,24 @@ class EmployeeController extends Controller
 
         $filters = $request->only(['search', 'department_id', 'status']);
 
-        $employees    = $this->employeeService->search($filters);
-        $totalCount   = $this->employeeService->totalCount();
-        $activeCount  = $this->employeeService->activeCount();
-        $accountCount = $this->employeeService->accountCount();
-        $departments  = $this->departmentService->getActive();
-        $roles        = Role::pluck('name');
+        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
+        // bỏ qua giới hạn maxlength phía frontend)
+        foreach (['search'] as $key) {
+            if (isset($filters[$key])) {
+                $filters[$key] = mb_substr($filters[$key], 0, 200);
+            }
+        }
+
+        $employees          = $this->employeeService->search($filters);
+        $totalCount         = $this->employeeService->totalCount();
+        $activeCount        = $this->employeeService->activeCount();
+        $accountCount       = $this->employeeService->accountCount();
+        $departments        = $this->departmentService->getActive();
+        $departmentsAllIds  = $this->departmentService->getAllIncludingInactive();
+        $roles              = Role::pluck('name');
 
         return view('master.employee.index', compact(
-            'employees', 'totalCount', 'activeCount', 'accountCount', 'departments', 'roles'
+            'employees', 'totalCount', 'activeCount', 'accountCount', 'departments', 'departmentsAllIds', 'roles'
         ));
     }
 
@@ -102,5 +112,24 @@ class EmployeeController extends Controller
         return redirect()
             ->route('master.employee.index')
             ->with('success', $message);
+    }
+
+    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
+
+    public function checkCode(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Employee::class);
+
+        $request->validate([
+            'code'       => 'required|string|max:20',
+            'exclude_id' => 'nullable|integer',
+        ]);
+
+        $exists = $this->employeeService->codeExists(
+            $request->string('code')->toString(),
+            $request->integer('exclude_id') ?: null
+        );
+
+        return response()->json(['exists' => $exists]);
     }
 }

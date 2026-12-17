@@ -53,7 +53,7 @@
           <span class="input-group-text">
             <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
           </span>
-          <input type="text" class="form-control" name="search"
+          <input type="text" class="form-control" name="search" maxlength="200"
                  value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên kho hàng">
         </div>
 
@@ -211,10 +211,9 @@
                       class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                       id="wCode" name="code"
                       value="{{ old('code') }}"
-                      placeholder="Tự động" maxlength="50" style="letter-spacing:1px">
-                @error('code')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
+                      placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    onblur="checkWarehouseCodeUnique(this, 'wCodeError')">
+              <div class="invalid-feedback" id="wCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -223,10 +222,9 @@
                       class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                       id="wName" name="name"
                       value="{{ old('name') }}"
-                      placeholder="Tên kho" required maxlength="200">
-                @error('name')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
+                      placeholder="Tên kho" required maxlength="200"
+                      oninput="this.classList.remove('is-invalid')">
+                <div class="invalid-feedback" id="wNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
             <div class="mb-3">
@@ -364,6 +362,8 @@
     const method = document.getElementById('formMethod');
     const codeEl = document.getElementById('wCode');
 
+    clearValidationErrors('warehouseForm');
+
     if (id) {
         title.textContent = 'Chỉnh sửa kho hàng';
         form.action       = `${routeBase}/${id}`;
@@ -403,23 +403,76 @@
     const pos = this.selectionStart;
     this.value = this.value.toUpperCase();
     this.setSelectionRange(pos, pos);
+    this.classList.remove('is-invalid');
+    document.getElementById('wCodeError').textContent = '';
   });
 
-  @if ($errors->any())
-      openModal(
-          null,
-          '{{ old("code") }}',
-          '{{ addslashes(old("name")) }}',
-          {{ old("manager_id") ? old("manager_id") : 'null' }},
-          '{{ addslashes(old("phone")) }}',
-          '{{ addslashes(old("address")) }}',
-          '{{ addslashes(old("note")) }}',
-          {{ old("status", 1) }}
+  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
+  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
+  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
+  // tự sinh mã, không cần kiểm tra).
+  async function checkWarehouseCodeUnique(inputEl, errorId) {
+    const code = inputEl.value.trim();
+
+    inputEl.classList.remove('is-invalid');
+    document.getElementById(errorId).textContent = '';
+    if (!code || inputEl.readOnly) return;
+
+    try {
+      const res = await fetch(
+        `{{ route('master.warehouse.checkCode') }}?code=${encodeURIComponent(code)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
+      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      const data = await res.json();
+
+      if (data.exists) {
+        inputEl.classList.add('is-invalid');
+        document.getElementById(errorId).textContent = 'Mã kho đã tồn tại.';
+      }
+    } catch {}
+  }
+
+  @if ($errors->any())
+      // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
+      // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
+      // trước khi openModal() gọi setModalFormId().
+      document.addEventListener('DOMContentLoaded', function () {
+        openModal(
+            null,
+            '{{ old("code") }}',
+            '{{ addslashes(old("name")) }}',
+            {{ old("manager_id") ? old("manager_id") : 'null' }},
+            '{{ addslashes(old("phone")) }}',
+            '{{ addslashes(old("address")) }}',
+            '{{ addslashes(old("note")) }}',
+            {{ old("status", 1) }}
+        );
+      });
   @endif
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
-  document.getElementById('warehouseForm').addEventListener('submit', function () {
+  document.getElementById('warehouseForm').addEventListener('submit', function (e) {
+    const wCodeEl = document.getElementById('wCode');
+    if (wCodeEl.classList.contains('is-invalid')) {
+      e.preventDefault();
+      wCodeEl.focus();
+      return;
+    }
+
+    const nameEl = document.getElementById('wName');
+    const name   = nameEl.value.trim();
+
+    nameEl.classList.remove('is-invalid');
+
+    if (!name) {
+      nameEl.classList.add('is-invalid');
+      document.getElementById('wNameError').textContent = 'Vui lòng nhập tên kho hàng.';
+      e.preventDefault();
+      nameEl.focus();
+      return;
+    }
+
+    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('wSubmitBtn');
     const spinner = document.getElementById('wSubmitSpinner');
     const icon    = document.getElementById('wSubmitIcon');
