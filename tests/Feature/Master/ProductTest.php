@@ -188,7 +188,7 @@ class ProductTest extends TestCase
         $response = $this->delete(route('master.product.destroy', $product));
 
         $response->assertRedirect(route('master.product.index'));
-        $this->assertSoftDeleted('products', ['id' => $product->id]);
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 
     public function test_admin_can_create_variant_inheriting_parent_and_deactivates_family(): void

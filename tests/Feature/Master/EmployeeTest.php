@@ -251,7 +251,7 @@ class EmployeeTest extends TestCase
         $response = $this->delete(route('master.employee.destroy', $employee));
 
         $response->assertRedirect(route('master.employee.index'));
-        $this->assertSoftDeleted('employees', ['id' => $employee->id]);
+        $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
     }
 
     public function test_admin_can_delete_employee_with_account_cascades_account_deletion(): void
@@ -263,8 +263,8 @@ class EmployeeTest extends TestCase
         $response = $this->delete(route('master.employee.destroy', $employee));
 
         $response->assertRedirect(route('master.employee.index'));
-        $this->assertSoftDeleted('employees', ['id' => $employee->id]);
-        $this->assertSoftDeleted('accounts', ['id' => $account->id]);
+        $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
+        $this->assertDatabaseMissing('accounts', ['id' => $account->id]);
     }
 
     public function test_delete_fails_when_account_is_protected(): void

@@ -261,7 +261,7 @@ class SupplierTest extends TestCase
         $response = $this->delete(route('master.supplier.destroy', $supplier));
 
         $response->assertRedirect(route('master.supplier.index'));
-        $this->assertSoftDeleted('suppliers', ['id' => $supplier->id]);
+        $this->assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
     }
 
     // =========================================================
@@ -304,7 +304,7 @@ class SupplierTest extends TestCase
         $response = $this->delete(route('master.supplier.destroy', $supplier));
 
         $response->assertRedirect(route('master.supplier.index'));
-        $this->assertSoftDeleted('suppliers', ['id' => $supplier->id]);
+        $this->assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
     }
 
     // =========================================================
