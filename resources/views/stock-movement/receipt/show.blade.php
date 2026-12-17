@@ -1,48 +1,46 @@
 @extends('layouts.app')
- 
+
 @section('title', 'Phiếu nhập ' . $receipt->code)
- 
+
 @section('breadcrumb')
 <li class="breadcrumb-item">Nghiệp vụ kho</li>
 <li class="breadcrumb-item"><a href="{{ route('stock-movements.index') }}">Nhập/Xuất kho</a></li>
 <li class="breadcrumb-item active">{{ $receipt->code }}</li>
 @endsection
- 
+
 @section('content')
- 
+
 @php
 $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
 @endphp
- 
+
 {{-- HEADER --}}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h4 class="mb-0 fw-semibold d-flex align-items-center gap-2">
             {{ $receipt->code }}
-            <span class="{{ $receipt->status->badgeClass() }}" style="font-size: 0.8rem;">
-                {{ $receipt->status->label() }}
-            </span>
+            <x-ui.status-badge :status="$receipt->status" style="font-size: 0.8rem;" />
         </h4>
     </div>
- 
+
     <div class="d-flex gap-2 flex-wrap">
         {{-- DRAFT --}}
         @if($receipt->status === \App\Enums\DocumentStatus::Draft)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
             Duyệt
         </button>
- 
+
         <a href="{{ route('receipts.edit', $receipt) }}" class="btn btn-primary">
             Chỉnh sửa
         </a>
         @endif
- 
+
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
             Quay lại
         </a>
     </div>
 </div>
- 
+
 {{-- ── THÔNG TIN PHIẾU ── --}}
 <div class="card mb-3">
     <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
@@ -79,7 +77,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
         </div>
     </div>
 </div>
- 
+
 {{-- ── CHI TIẾT PHIẾU ── --}}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center" style="min-height:44px">
@@ -87,7 +85,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
             Chi tiết phiếu
         </span>
     </div>
- 
+
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -182,14 +180,14 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
             </table>
         </div>
     </div>
- 
+
     <div class="card-footer d-flex justify-content-between align-items-center py-2">
         <small class="text-body-secondary">
             Tổng dòng: <strong>{{ $receipt->lines->count() }}</strong>
         </small>
     </div>
 </div>
- 
+
 {{-- ── NÚT HỦY ── --}}
 @if($receipt->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
@@ -199,7 +197,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
     </button>
 </div>
 @endif
- 
+
 {{-- MODAL XÁC NHẬN DUYỆT --}}
 @if($receipt->status === \App\Enums\DocumentStatus::Draft)
 <div class="modal fade" id="confirmModal" tabindex="-1">
@@ -230,7 +228,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
     </div>
 </div>
 @endif
- 
+
 {{-- MODAL XÁC NHẬN HỦY PHIẾU --}}
 @if($receipt->status === \App\Enums\DocumentStatus::Draft)
 <div class="modal fade" id="cancelModal" tabindex="-1">
@@ -261,5 +259,5 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
     </div>
 </div>
 @endif
- 
+
 @endsection
