@@ -203,6 +203,17 @@ Route::middleware('auth')->group(function () {
     Route::post('stocktakes/{stocktake}/adjustment/{adjustment}/cancel', [StockAdjustmentController::class, 'cancel'])
         ->name('stocktakes.adjustment.cancel');
 
+    // ── B: báo cáo cảnh báo ──
+    Route::prefix('reports/alerts')->name('reports.alerts.')->controller(ReportAlertController::class)->group(function () {
+        Route::get('below-min', 'belowMin')->name('below_min');
+        Route::get('below-min/export', 'exportBelowMin')->name('below_min.export');
+        Route::get('slow-moving', 'slowMoving')->name('slow_moving');
+        Route::get('slow-moving/export', 'exportSlowMoving')->name('slow_moving.export');
+        Route::get('near-expiry', 'nearExpiry')->name('near_expiry');
+        Route::get('near-expiry/export', 'exportNearExpiry')->name('near_expiry.export');
+    });
+    // ── /B ──
+
     Route::get('under-construction', fn() => view('under-construction'))
         ->name('under-construction');
 
@@ -216,9 +227,6 @@ Route::middleware('auth')->group(function () {
 
         // Báo cáo
         'reports.index'                  => 'reports',
-        'reports.alerts.below_min'       => 'reports/alerts/below-min',
-        'reports.alerts.slow_moving'     => 'reports/alerts/slow-moving',
-        'reports.alerts.near_expiry'     => 'reports/alerts/near-expiry',
 
         // Nhật ký
         'transaction-log.index' => 'transaction-log',

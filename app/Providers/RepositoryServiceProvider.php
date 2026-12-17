@@ -219,5 +219,12 @@ class RepositoryServiceProvider extends ServiceProvider
             SnLedgerRepositoryInterface::class,
             SnLedgerRepository::class,
         );
+
+        // ── B: báo cáo cảnh báo ──
+        $this->app->bind(
+            \App\Repositories\Contracts\Report\AlertReportRepositoryInterface::class,
+            \App\Repositories\Eloquent\Report\AlertReportRepository::class,
+        );
+        // ── /B ──
     }
 }
