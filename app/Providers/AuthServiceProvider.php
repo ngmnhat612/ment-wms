@@ -93,5 +93,9 @@ class AuthServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+
+        // ── B: báo cáo cảnh báo ──
+        \Illuminate\Support\Facades\Gate::define('alert-report.view', [\App\Policies\Report\AlertReportPolicy::class, 'view']);
+        // ── /B ──
     }
 }

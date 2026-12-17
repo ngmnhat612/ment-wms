@@ -162,8 +162,8 @@
     {{-- BÁO CÁO --}}
     <li class="nav-title">Báo cáo</li>
 
-    {{-- Tạm thời comment toàn bộ mục con báo cáo --}}
-    {{-- <li class="nav-group {{ request()->routeIs('reports.*') ? 'show' : '' }}">
+    {{-- ── B: báo cáo ── --}}
+    <li class="nav-group {{ request()->routeIs('reports.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-chart-pie') }}"></use>
@@ -200,7 +200,8 @@
           </a>
         </li>
       </ul>
-    </li> --}}
+    </li>
+    {{-- ── /B ── --}}
 
     {{-- ADMIN --}}
     <li class="nav-divider"></li>
