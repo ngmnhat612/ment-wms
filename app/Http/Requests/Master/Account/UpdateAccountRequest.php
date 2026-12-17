@@ -27,7 +27,7 @@ class UpdateAccountRequest extends FormRequest
             'role.required'           => 'Vui lòng chọn vai trò.',
             'role.exists'             => 'Vai trò không hợp lệ.',
             'new_password.confirmed'  => 'Xác nhận mật khẩu không khớp.',
-            'new_password.min'        => 'Mật khẩu mới phải có ít nhất 8 ký tự.'
+            'new_password.min'        => 'Mật khẩu mới phải có ít nhất 8 ký tự.',
             'account_status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }

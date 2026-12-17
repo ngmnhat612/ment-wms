@@ -59,7 +59,7 @@ class ProductTest extends TestCase
         return array_merge([
             'name'           => 'Ốc vít M8',
             'category_id'    => $overrides['category_id'] ?? Category::factory()->create()->id,
-            'uom_id'         => $overrides['uom_id'] ?? Uom::factory()->create()->id,
+            'uom_name' => 'Cái',
             'tracking_type'  => 1,
             'stock_rotation' => 1,
             'status'         => 1,
@@ -126,7 +126,7 @@ class ProductTest extends TestCase
             'status'         => 1,
         ]);
 
-        $response->assertSessionHasErrors(['category_id', 'uom_id']);
+        $response->assertSessionHasErrors(['category_id', 'uom_name']);
     }
 
     public function test_store_fails_when_fefo_requires_alert_before_expiry(): void
