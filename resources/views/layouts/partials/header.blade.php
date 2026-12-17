@@ -42,13 +42,13 @@
         </a>
         <ul class="dropdown-menu dropdown-menu-end pt-0">
           <li class="dropdown-header bg-body-tertiary text-body-secondary fw-semibold rounded-top mb-2">
-            {{ auth()->user()->name ?? 'Cài đặt' }}
+            {{ auth()->user()->display_name }}
             <div class="small text-body-secondary fw-normal">
-              {{ auth()->user()->email ?? '' }}
+              {{ auth()->user()->username }}
             </div>
           </li>
           <li>
-            <a class="dropdown-item" href="{{ route('under-construction') }}">
+            <a class="dropdown-item" href="{{ route('profile.edit') }}">
               <svg class="icon me-2">
                 <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-settings') }}"></use>
               </svg>

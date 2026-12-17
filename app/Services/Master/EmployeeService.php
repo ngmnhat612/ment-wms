@@ -102,6 +102,21 @@ class EmployeeService
     }
 
     /**
+     * Người dùng tự cập nhật hồ sơ của mình (Cài đặt tài khoản): chỉ họ tên và số điện thoại.
+     * Không đụng tới bộ phận, trạng thái, ghi chú hay tài khoản; unique_name tính lại như ở update().
+     */
+    public function updateProfile(Employee $employee, array $data): Employee
+    {
+        $this->employeeRepository->update($employee, [
+            'name'         => $data['name'],
+            'unique_name'  => $data['name'] . ' ' . $employee->code,
+            'phone_number' => $data['phone_number'] ?? null,
+        ]);
+
+        return $employee->fresh();
+    }
+
+    /**
      * Xóa cứng nhân viên. Nếu có tài khoản đăng nhập, tài khoản cũng
      * sẽ được xóa cứng theo (cascade trong transaction).
      *
