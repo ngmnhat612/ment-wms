@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 
 class StockIssueService
@@ -118,6 +119,10 @@ class StockIssueService
         $issue->load('lines.details', 'lines.product');
 
         DB::transaction(function () use ($issue) {
+            // A9: kiểm tra đóng băng kiểm kê lúc hoàn thành phiếu, TRƯỚC khi
+            // release/decrease dòng nào. Bị chặn thì rollback, phiếu vẫn Nháp.
+            $this->assertNotFrozenForIssue($issue);
+
             foreach ($issue->lines as $line) {
                 $details = $line->details;
                 $isSerialTracked = $details->count() > 1 || $details->first()?->serial_id;
@@ -171,6 +176,21 @@ class StockIssueService
                 'approved_by' => Auth::id(),
             ]);
         });
+    }
+
+    /**
+     * A9: chặn hoàn thành phiếu xuất khi kho/vị trí xuất hàng đang đóng băng.
+     * Thông báo nêu mã phiếu xuất và mã phiếu kiểm kê đang giữ băng.
+     */
+    private function assertNotFrozenForIssue(StockIssue $issue): void
+    {
+        $locationIds = $issue->lines->flatMap(fn ($line) => $line->details->pluck('location_id'))->all();
+
+        try {
+            $this->stockService->assertNotFrozen((int) $issue->warehouse_id, $locationIds);
+        } catch (StockFrozenException $e) {
+            throw new \DomainException("Không thể hoàn thành phiếu xuất {$issue->code}: {$e->getMessage()}", 0, $e);
+        }
     }
 
     /**
