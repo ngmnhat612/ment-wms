@@ -127,19 +127,12 @@
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="7" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có danh mục nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có danh mục nào" />
             @endforelse
           </tbody>
         </table>
       </div>
-    </div>
+    </div>git commit -m "A1: thêm x-ui.empty-state, dùng thử ở Danh mục vật tư"
 
       <div class="card-footer d-flex justify-content-between align-items-center py-2">
         <small class="text-body-secondary">
@@ -248,34 +241,7 @@
   </div>
 
   {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
-  <div class="modal fade" id="deleteModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content">
-        <div class="modal-header border-0 pb-0">
-          <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-        </div>
-        <div class="modal-body text-center px-4 pb-2">
-          <svg class="icon icon-3xl text-danger mb-3">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-          </svg>
-          <h6 class="fw-semibold mb-1">Xác nhận xóa</h6>
-          <p class="text-body-secondary small mb-0">
-            Bạn có chắc muốn xóa danh mục<br>
-            <strong id="deleteCatName" class="text-body"></strong>?
-          </p>
-          <p></p>
-        </div>
-        <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Hủy</button>
-          <form id="deleteForm" method="POST" class="d-inline">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
+  <x-ui.delete-modal noun="danh mục" :base="url('master/category')" />
 
 @endsection
 
@@ -327,12 +293,6 @@
 
       modal.show();
       setTimeout(() => (id ? document.getElementById('catName') : codeEl).focus(), 300);
-  }
-
-  function confirmDelete(id, name) {
-    document.getElementById('deleteCatName').textContent = name;
-    document.getElementById('deleteForm').action = `${routeBase}/${id}`;
-    new coreui.Modal(document.getElementById('deleteModal')).show();
   }
 
   // Đối chiếu text nhập ở ô "Gợi ý vị trí" với danh sách vị trí Internal active,
