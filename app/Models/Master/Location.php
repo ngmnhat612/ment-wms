@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use App\Models\Master\Warehouse;
 use App\Models\Inventory\Stock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Location extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
+    protected string $activityNoun = 'vị trí';
     protected $table = 'locations';
 
     protected $fillable = [

@@ -4,9 +4,13 @@ namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Brand extends Model
 {
+    use LogsMasterActivity;
+
+    protected string $activityNoun = 'thương hiệu';
     protected $table = 'brands';
 
     protected $fillable = [

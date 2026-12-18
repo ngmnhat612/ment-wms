@@ -12,10 +12,12 @@ use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Product extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
+    protected string $activityNoun = 'vật tư';
 
     protected $table = 'products';
 

@@ -5,11 +5,13 @@ namespace App\Models\Master;
 use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Department extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
 
+    protected string $activityNoun = 'phòng ban';
     protected $table = 'departments';
 
     protected $fillable = [
