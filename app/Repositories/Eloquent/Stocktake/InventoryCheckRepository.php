@@ -154,6 +154,35 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         $inventoryCheck->details()->delete();
     }
 
+    public function detailLocationIds(InventoryCheck $inventoryCheck): array
+    {
+        return $inventoryCheck->details()
+            ->whereNotNull('system_location_id')
+            ->distinct()
+            ->pluck('system_location_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public function syncSelectedLocations(InventoryCheck $inventoryCheck, array $locationIds): void
+    {
+        $ids = array_values(array_unique(array_map('intval', array_filter($locationIds))));
+
+        $inventoryCheck->selectedLocations()->delete();
+
+        foreach ($ids as $id) {
+            $inventoryCheck->selectedLocations()->create(['location_id' => $id]);
+        }
+    }
+
+    public function selectedLocationIds(InventoryCheck $inventoryCheck): array
+    {
+        return $inventoryCheck->selectedLocations()
+            ->pluck('location_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
     public function generateCode(): string
     {
         $prefix = 'KK-' . now()->format('Ym') . '-';

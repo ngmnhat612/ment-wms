@@ -51,6 +51,11 @@ class InventoryCheck extends Model
         return $this->hasMany(InventoryCheckDetail::class, 'inventory_check_id');
     }
 
+    public function selectedLocations()
+    {
+        return $this->hasMany(InventoryCheckLocation::class, 'inventory_check_id');
+    }
+
     public function freezes()
     {
         return $this->hasMany(InventoryFreeze::class, 'check_id');
