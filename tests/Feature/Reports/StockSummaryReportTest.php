@@ -39,7 +39,7 @@ class StockSummaryReportTest extends TestCase
         parent::setUp();
         Carbon::setTestNow('2026-12-18 10:00:00');
         $this->warehouse = Warehouse::factory()->create();
-        $this->location = Location::factory()->create();
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
     }
 
     protected function tearDown(): void
