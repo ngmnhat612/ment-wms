@@ -5,11 +5,13 @@ namespace App\Models\Master;
 use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\Eloquent\Factories\HasFactory;   
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\LogsMasterActivity;
 
 class ReorderRule extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
+    protected string $activityNoun = 'quy tắc tái đặt hàng';
 
     protected $table = 'reorder_rules';
 

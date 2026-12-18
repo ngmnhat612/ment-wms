@@ -6,10 +6,13 @@ use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Category extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
+
+    protected string $activityNoun = 'danh mục';
 
     protected $table = 'categories';
 

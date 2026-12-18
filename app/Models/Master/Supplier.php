@@ -6,10 +6,12 @@ use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Inventory\Lot;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Supplier extends Model
 {
-    use HasFactory; 
+    use HasFactory, LogsMasterActivity;
+    protected string $activityNoun = 'nhà cung cấp';
 
     protected $table = 'suppliers';
 

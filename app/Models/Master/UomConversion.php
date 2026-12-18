@@ -4,9 +4,12 @@ namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\LogsMasterActivity;
 
 class UomConversion extends Model
 {
+    use LogsMasterActivity;
+    protected string $activityNoun = 'quy đổi đơn vị tính';
     protected $table = 'uom_conversions';
     public $timestamps = false;
 

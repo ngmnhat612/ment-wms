@@ -3,15 +3,18 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;  
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
+use App\Models\Concerns\LogsMasterActivity;
 
 class Account extends Authenticatable
 {
     use Notifiable, HasRoles;
-    use HasFactory;
+    use HasFactory, LogsMasterActivity;
+
+    protected string $activityNoun = 'tài khoản';
 
     protected $table = 'accounts';
 
