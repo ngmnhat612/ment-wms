@@ -13,6 +13,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Models\Master\Product;
+use App\Models\Master\Location;
 
 /**
  * Service DUY NHẤT được phép ghi/đọc trực tiếp lên bảng `stocks`.
@@ -225,6 +226,11 @@ class StockService
     public function increase(array $params): void
     {
         DB::transaction(function () use ($params) {
+            // Vị trí nhập phải thuộc đúng kho của giao dịch.
+            $target = Location::query()->find($params['location_id']);
+            if ($target && (int) $target->warehouse_id !== (int) $params['warehouse_id']) {
+                throw new \DomainException('Vị trí nhập không thuộc kho của giao dịch.');
+            }
             // Mỗi Lô chỉ nằm ở đúng 1 Vị trí (theo lot_id, không phân biệt
             // serial_id — sản phẩm theo Lô+Sê-ri có nhiều dòng serial nhưng
             // cùng chung 1 vị trí của Lô). Tìm dòng Stock hiện tại của Lô
@@ -381,18 +387,24 @@ class StockService
                 ->where('lot_id', $params['lot_id'])
                 ->lockForUpdate()
                 ->get();
- 
+
             if ($stocks->isEmpty()) {
                 throw new \DomainException(
                     "Không tìm thấy tồn kho tương ứng cho vật tư {$this->productLabel($params['product_id'])} tại vị trí hiện tại."
                 );
             }
- 
-            // A9: kiểm tra cả vị trí nguồn và đích.
+
             $this->assertNotFrozen(
                 (int) $stocks->first()->warehouse_id,
                 [$params['from_location_id'], $params['to_location_id']]
             );
+
+            // Chỉ chuyển trong cùng kho, đích phải là vị trí nội bộ.
+            // relocate() không đổi stocks.warehouse_id và không ghi ledger.
+            $to = Location::query()->find($params['to_location_id']);
+            if (! $to || ! $to->isInternal() || (int) $to->warehouse_id !== (int) $stocks->first()->warehouse_id) {
+                throw new \DomainException('Không thể chuyển tồn sang vị trí của kho khác.');
+            }
 
             foreach ($stocks as $stock) {
                 $stock->update([
@@ -401,7 +413,7 @@ class StockService
                     'updated_at'            => now(),
                 ]);
             }
- 
+
             return $stocks->count();
         });
     }
