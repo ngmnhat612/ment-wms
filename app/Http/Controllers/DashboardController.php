@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Services\DashboardService;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function __construct(private readonly DashboardService $service) {}
+
+    public function index(): View
     {
-        return view('dashboard.index');
+        return view('dashboard.index', ['summary' => $this->service->getSummary()]);
     }
 }
