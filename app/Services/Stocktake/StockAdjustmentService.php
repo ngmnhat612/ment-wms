@@ -73,38 +73,41 @@ class StockAdjustmentService
             throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã Hoàn thành.');
         }
 
-        $checkDetails = $inventoryCheck->details()
-            ->whereIn('id', $detailIds)
-            ->where(function ($q) {
-                $q->whereRaw('diff_qty != 0')
-                  ->orWhere(function ($q2) {
-                      // Chênh lệch VỊ TRÍ thuần túy (diff_qty = 0 nhưng
-                      // actual_location_id đã kiểm khác system_location_id).
-                      $q2->whereNotNull('actual_location_id')
-                         ->whereColumn('actual_location_id', '!=', 'system_location_id');
-                  });
-            })
-            ->get();
+        $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
 
-        if ($checkDetails->isEmpty()) {
-            throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
-        }
+        return DB::transaction(function () use ($inventoryCheck, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+            // B10 — chống 2 request đồng thời tạo điều chỉnh trùng:
+            //  1. Khóa dòng phiếu kiểm kê: mọi request tạo/sửa điều chỉnh
+            //     cho cùng phiếu xếp hàng tại đây.
+            //  2. Khóa + đọc lại các dòng chi tiết, kiểm tra lock TRONG khóa.
+            //  3. Cuối hàm chiếm dòng bằng UPDATE có điều kiện (xem
+            //     claimOrFail) — lớp bảo vệ chạy đúng cả khi DB bỏ qua lock.
+            $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $inventoryCheck->id);
 
-        // Chặn tuyệt đối: bất kỳ dòng nào đã bị khóa bởi phiếu điều chỉnh
-        // khác không được chọn lại — đảm bảo mỗi chênh lệch chỉ được xử
-        // lý đúng 1 lần, xuyên suốt vòng đời phiếu kiểm kê.
-        $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
-        if ($alreadyLocked->isNotEmpty()) {
-            throw new \DomainException($this->buildLockedMessage($alreadyLocked));
-        }
+            if (! $lockedCheck || $lockedCheck->status !== InventoryCheckStatus::Completed) {
+                throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã Hoàn thành.');
+            }
 
-        return DB::transaction(function () use ($inventoryCheck, $header, $checkDetails, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+            $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($lockedCheck, $detailIds);
+
+            if ($checkDetails->isEmpty()) {
+                throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
+            }
+
+            // Chặn tuyệt đối: bất kỳ dòng nào đã bị khóa bởi phiếu điều chỉnh
+            // khác (còn Nháp hoặc đã Hoàn thành) không được chọn lại.
+            $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
+            if ($alreadyLocked->isNotEmpty()) {
+                throw new \DomainException($this->buildLockedMessage($alreadyLocked));
+            }
+
             // Áp giá trị Vị trí thực tế / Tồn thực tế được sửa tay TRƯỚC khi
             // bung Lô+Sê-ri — expandLotSerialDetails() phải tính
             // requiredSerialCount theo giá trị MỚI, không phải diff_qty gốc
             // trong DB. Đồng thời ghi ngược lại InventoryCheckDetail ngay
             // tại đây để card "Chi tiết kiểm kê" luôn đồng bộ.
             $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $inventoryCheck->check_type);
+            $this->assertActualLocations($lockedCheck, $checkDetails);
 
             $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
 
@@ -122,8 +125,7 @@ class StockAdjustmentService
 
             // Khóa các dòng gốc lại ngay — ngăn phiếu điều chỉnh khác chọn
             // trùng, kể cả khi phiếu này còn Draft (chưa Duyệt).
-            InventoryCheckDetail::whereIn('id', $checkDetails->pluck('id'))
-                ->update(['locked_by_adjustment_id' => $adjustment->id]);
+            $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
 
             return $adjustment;
         });
@@ -159,18 +161,39 @@ class StockAdjustmentService
         $this->assertDraft($adjustment);
 
         return DB::transaction(function () use ($adjustment) {
+            // B10 — khóa phiếu và đọc lại trạng thái: hai lần bấm "Duyệt"
+            // đồng thời (hoặc Duyệt + Hủy) không thể cùng ghi tồn kho.
+            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
+                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
+
+            $this->assertDraft($adjustment);
+
+            // relocate() chuyển TOÀN BỘ dòng stock của (vật tư, lô) ở vị trí
+            // nguồn. Dòng Lô+Sê-ri bị bung thành N dòng cùng (vật tư, lô,
+            // nguồn, đích) — chỉ được relocate 1 lần, nếu không lần 2 sẽ
+            // không còn tồn ở vị trí nguồn và lỗi cả phiếu.
+            $relocated = [];
+
             foreach ($adjustment->details as $detail) {
                 $needsRelocate = $detail->actual_location_id !== null
                     && $detail->system_location_id !== null
                     && (int) $detail->actual_location_id !== (int) $detail->system_location_id;
 
                 if ($needsRelocate) {
-                    $this->stockService->relocate([
-                        'product_id'       => $detail->product_id,
-                        'lot_id'           => $detail->lot_id,
-                        'from_location_id' => $detail->system_location_id,
-                        'to_location_id'   => $detail->actual_location_id,
-                    ]);
+                    $key = implode(':', [$detail->product_id, $detail->lot_id, $detail->system_location_id, $detail->actual_location_id]);
+
+                    if (! isset($relocated[$key])) {
+                        $this->assertActualLocationInWarehouse((int) $adjustment->warehouse_id, (int) $detail->actual_location_id);
+
+                        $this->stockService->relocate([
+                            'product_id'       => $detail->product_id,
+                            'lot_id'           => $detail->lot_id,
+                            'from_location_id' => $detail->system_location_id,
+                            'to_location_id'   => $detail->actual_location_id,
+                        ]);
+
+                        $relocated[$key] = true;
+                    }
                 }
 
                 $diff = (float) $detail->diff_qty;
@@ -240,14 +263,20 @@ class StockAdjustmentService
         $this->assertDraft($adjustment);
 
         return DB::transaction(function () use ($adjustment) {
+            // B10 — khóa phiếu, đọc lại trạng thái (Hủy không chạy chồng với Duyệt).
+            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
+                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
+
+            $this->assertDraft($adjustment);
+
             $newlyCreatedSerialIds = $adjustment->details()
                 ->whereNotNull('serial_id')
                 ->whereHas('checkDetail', fn ($q) => $q->whereRaw('diff_qty > 0'))
                 ->pluck('serial_id')
                 ->all();
 
-            InventoryCheckDetail::where('locked_by_adjustment_id', $adjustment->id)
-                ->update(['locked_by_adjustment_id' => null]);
+            // Trả khóa: dòng kiểm kê có thể được chọn lại ở phiếu điều chỉnh mới.
+            $this->adjustmentRepository->releaseCheckDetails((int) $adjustment->id);
 
             $adjustment->update(['status' => DocumentStatus::Cancelled->value]);
 
@@ -265,6 +294,52 @@ class StockAdjustmentService
     }
 
     /**
+     * Chiếm các dòng kiểm kê cho phiếu bằng UPDATE có điều kiện. Số dòng chiếm
+     * được phải bằng số dòng yêu cầu; nếu không (có request khác vừa chiếm)
+     * ném DomainException để transaction rollback — không bao giờ có 2 phiếu
+     * điều chỉnh còn hiệu lực cho cùng 1 dòng.
+     *
+     * @param array<int> $checkDetailIds
+     */
+    private function claimOrFail(array $checkDetailIds, int $adjustmentId): void
+    {
+        $checkDetailIds = array_values(array_unique(array_map('intval', $checkDetailIds)));
+
+        if ($this->adjustmentRepository->claimCheckDetails($checkDetailIds, $adjustmentId) !== count($checkDetailIds)) {
+            throw new \DomainException(
+                'Một số dòng kiểm kê vừa được phiếu điều chỉnh khác sử dụng. Vui lòng tải lại trang và chọn lại.'
+            );
+        }
+    }
+
+    /**
+     * Mọi vị trí thực tế khác vị trí hệ thống phải là vị trí thực thuộc kho
+     * của phiếu kiểm kê (xem assertActualLocationInWarehouse()).
+     */
+    private function assertActualLocations(InventoryCheck $inventoryCheck, $checkDetails): void
+    {
+        foreach ($checkDetails as $detail) {
+            if ($detail->actual_location_id !== null
+                && (int) $detail->actual_location_id !== (int) $detail->system_location_id) {
+                $this->assertActualLocationInWarehouse((int) $inventoryCheck->warehouse_id, (int) $detail->actual_location_id);
+            }
+        }
+    }
+
+    /**
+     * Chặn điều chỉnh vị trí sang kho khác / vị trí ảo (phía B của AB-003;
+     * chặn ở StockService::relocate() là BA-008 do A làm).
+     */
+    private function assertActualLocationInWarehouse(int $warehouseId, int $locationId): void
+    {
+        $location = $this->adjustmentRepository->findLocation($locationId);
+
+        if (! $location || ! $location->isInternal() || (int) $location->warehouse_id !== $warehouseId) {
+            throw new \DomainException('Vị trí thực tế phải là vị trí thực thuộc kho của phiếu kiểm kê.');
+        }
+    }
+
+    /**
      * Cập nhật phiếu điều chỉnh còn ở trạng thái Draft — thay thế toàn bộ
      * danh sách dòng chênh lệch và thông tin header (adjustment_date, note).
      *
@@ -278,34 +353,36 @@ class StockAdjustmentService
     {
         $this->assertDraft($adjustment);
 
-        $inventoryCheck = $adjustment->inventoryCheck;
+        $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
 
-        // Mở khóa toàn bộ dòng cũ đang thuộc phiếu này trước — tránh phiếu
-        // đang sửa tự chặn chính mình ở bước kiểm tra lock bên dưới.
-        InventoryCheckDetail::where('locked_by_adjustment_id', $adjustment->id)
-            ->update(['locked_by_adjustment_id' => null]);
+        // B10 — TOÀN BỘ (mở khóa dòng cũ → kiểm tra → khóa lại) nằm trong một
+        // transaction: nếu bước kiểm tra ném lỗi thì rollback, các dòng cũ
+        // vẫn được phiếu này giữ (trước đây mở khóa NGOÀI transaction nên
+        // lỗi kiểm tra làm mất khóa, phiếu khác chiếm được cùng dòng).
+        return DB::transaction(function () use ($adjustment, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
+                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
 
-        $checkDetails = $inventoryCheck->details()
-            ->whereIn('id', $detailIds)
-            ->where(function ($q) {
-                $q->whereRaw('diff_qty != 0')
-                  ->orWhere(function ($q2) {
-                      $q2->whereNotNull('actual_location_id')
-                         ->whereColumn('actual_location_id', '!=', 'system_location_id');
-                  });
-            })
-            ->get();
+            $this->assertDraft($adjustment);
 
-        if ($checkDetails->isEmpty()) {
-            throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
-        }
+            $inventoryCheck = $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id)
+                ?? throw new \DomainException('Không tìm thấy phiếu kiểm kê gốc.');
 
-        $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
-        if ($alreadyLocked->isNotEmpty()) {
-            throw new \DomainException($this->buildLockedMessage($alreadyLocked));
-        }
+            // Mở khóa toàn bộ dòng cũ đang thuộc phiếu này — tránh phiếu
+            // đang sửa tự chặn chính mình ở bước kiểm tra lock bên dưới.
+            $this->adjustmentRepository->releaseCheckDetails((int) $adjustment->id);
 
-        return DB::transaction(function () use ($adjustment, $header, $checkDetails, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+            $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($inventoryCheck, $detailIds);
+
+            if ($checkDetails->isEmpty()) {
+                throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
+            }
+
+            $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
+            if ($alreadyLocked->isNotEmpty()) {
+                throw new \DomainException($this->buildLockedMessage($alreadyLocked));
+            }
+
             // Trước khi xoá + tạo lại details: chốt lại serial_id đang được
             // các dòng "thừa" (do lần lưu TRƯỚC đó) sử dụng, để dọn dẹp các
             // Serial không còn được tham chiếu (người dùng đổi/bỏ mã đã nhập).
@@ -315,9 +392,10 @@ class StockAdjustmentService
                 ->pluck('serial_id')
                 ->all();
 
-            $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $adjustment->inventoryCheck->check_type);
+            $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $inventoryCheck->check_type);
+            $this->assertActualLocations($inventoryCheck, $checkDetails);
 
-            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $adjustment->inventoryCheck->check_type);
+            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
 
             $adjustment->update([
                 'adjustment_date' => $header['adjustment_date'],
@@ -330,8 +408,7 @@ class StockAdjustmentService
             $this->releaseUnusedSerials($oldNewlyCreatedSerialIds);
 
             // Khóa lại đúng danh sách dòng MỚI vừa lưu.
-            InventoryCheckDetail::whereIn('id', $checkDetails->pluck('id'))
-                ->update(['locked_by_adjustment_id' => $adjustment->id]);
+            $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
 
             return $adjustment->fresh('details');
         });
@@ -408,18 +485,34 @@ class StockAdjustmentService
             $locationChanged = (int) $newActualLocationId !== (int) $detail->actual_location_id;
 
             if ($qtyChanged || $locationChanged) {
+                // B10: chỉ ghi cột THỰC SỰ đổi. Trước đây luôn ghi actual_qty
+                // = (float) NULL = 0, nên sửa tay vị trí của phiếu "Theo vị
+                // trí" (actual_qty NULL, không đếm số lượng) biến thành đếm
+                // 0 và sinh chênh lệch -tồn, duyệt sẽ trừ tồn sai.
+                $changes = [];
+
+                if ($qtyChanged) {
+                    $changes['actual_qty'] = $newActualQty;
+                }
+
+                if ($locationChanged) {
+                    $changes['actual_location_id'] = $newActualLocationId;
+                }
+
                 // Ghi thẳng xuống DB ngay — diff_qty (computed) tự tính lại.
-                InventoryCheckDetail::where('id', $detail->id)->update([
-                    'actual_qty'         => $newActualQty,
-                    'actual_location_id' => $newActualLocationId,
-                ]);
+                InventoryCheckDetail::where('id', $detail->id)->update($changes);
 
                 // Cập nhật lại object trong bộ nhớ để các bước sau (bung
                 // Lô+Sê-ri, ghi StockAdjustmentDetail) dùng đúng giá trị mới
                 // mà không cần load lại từ DB.
-                $detail->actual_qty = $newActualQty;
-                $detail->actual_location_id = $newActualLocationId;
-                $detail->diff_qty = $newActualQty - (float) $detail->system_qty;
+                if ($qtyChanged) {
+                    $detail->actual_qty = $newActualQty;
+                    $detail->diff_qty = $newActualQty - (float) $detail->system_qty;
+                }
+
+                if ($locationChanged) {
+                    $detail->actual_location_id = $newActualLocationId;
+                }
             }
 
             return $detail;

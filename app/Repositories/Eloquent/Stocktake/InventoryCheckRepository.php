@@ -5,8 +5,11 @@ namespace App\Repositories\Eloquent\Stocktake;
 use App\Enums\DocumentStatus;
 use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckStatus;
+use App\Enums\InventoryCheckType;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Stock;
+use App\Models\Master\Employee;
+use App\Models\Master\Location;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
@@ -417,6 +420,95 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         }
 
         return array_values(array_unique($expanded));
+    }
+
+    // ===== B10 =====
+
+    public function lockForUpdate(int $id): ?InventoryCheck
+    {
+        return InventoryCheck::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
+    public function uncountedDetails(InventoryCheck $inventoryCheck, ?int $limit = null): \Illuminate\Support\Collection
+    {
+        $query = $this->uncountedQuery($inventoryCheck)->with('product')->orderBy('id');
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
+    }
+
+    public function countUncountedDetails(InventoryCheck $inventoryCheck): int
+    {
+        return $this->uncountedQuery($inventoryCheck)->count();
+    }
+
+    /**
+     * Cùng quy tắc "đã kiểm" với resources/views/stocktake/partials/lines-table.
+     */
+    private function uncountedQuery(InventoryCheck $inventoryCheck)
+    {
+        $query = InventoryCheckDetail::query()->where('inventory_check_id', $inventoryCheck->id);
+
+        return match ($inventoryCheck->check_type) {
+            InventoryCheckType::Location => $query->whereNull('actual_location_id'),
+            InventoryCheckType::Quantity => $query->whereNull('actual_qty'),
+            default                      => $query->where(fn ($q) => $q
+                ->whereNull('actual_qty')
+                ->orWhereNull('actual_location_id')),
+        };
+    }
+
+    public function assignCounter(InventoryCheck $inventoryCheck, array $detailIds, ?int $employeeId): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $detailIds)));
+
+        if (empty($ids)) {
+            return 0;
+        }
+
+        return InventoryCheckDetail::query()
+            ->where('inventory_check_id', $inventoryCheck->id)
+            ->whereIn('id', $ids)
+            ->update(['assignment_id' => $employeeId, 'updated_at' => now()]);
+    }
+
+    public function discrepancyDetails(InventoryCheck $inventoryCheck, string $type = 'all'): \Illuminate\Support\Collection
+    {
+        $quantity = fn ($q) => $q->whereNotNull('actual_qty')->whereRaw('diff_qty != 0');
+        $location = fn ($q) => $q->whereNotNull('actual_location_id')
+            ->whereNotNull('system_location_id')
+            ->whereColumn('actual_location_id', '!=', 'system_location_id');
+
+        $query = InventoryCheckDetail::query()
+            ->with(['product', 'lot', 'systemLocation', 'actualLocation', 'assignment'])
+            ->where('inventory_check_id', $inventoryCheck->id);
+
+        match ($type) {
+            'quantity' => $query->where($quantity),
+            'location' => $query->where($location),
+            default    => $query->where(fn ($q) => $q
+                ->where($quantity)
+                ->orWhere($location)),
+        };
+
+        return $query->orderBy('id')->get();
+    }
+
+    public function isActiveEmployeeInWarehouse(int $employeeId, int $warehouseId): bool
+    {
+        return Employee::query()
+            ->active()
+            ->whereKey($employeeId)
+            ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouseId))
+            ->exists();
+    }
+
+    public function findLocation(int $id): ?Location
+    {
+        return Location::query()->find($id);
     }
 
     private function applyFilters($query, array $filters): void

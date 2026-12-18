@@ -122,4 +122,48 @@ interface InventoryCheckRepositoryInterface
         \App\Enums\InventoryCheckScope $scope,
         array $locationIds = []
     ): ?InventoryCheck;
+
+    // ===== B10 =====
+
+    /**
+     * Khóa dòng phiếu kiểm kê (lockForUpdate) và trả về bản đọc MỚI nhất.
+     * Chỉ có tác dụng khi gọi trong DB::transaction.
+     */
+    public function lockForUpdate(int $id): ?InventoryCheck;
+
+    /**
+     * Các dòng "chưa đếm" của phiếu, theo đúng quy tắc của view lines-table:
+     *  - Số lượng: actual_qty NULL
+     *  - Vị trí: actual_location_id NULL
+     *  - Cả hai: thiếu một trong hai
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Stocktake\InventoryCheckDetail>
+     */
+    public function uncountedDetails(InventoryCheck $inventoryCheck, ?int $limit = null): \Illuminate\Support\Collection;
+
+    public function countUncountedDetails(InventoryCheck $inventoryCheck): int;
+
+    /**
+     * Gán (hoặc bỏ gán khi $employeeId = null) người đếm cho các dòng của
+     * phiếu. Chỉ tác động lên dòng thuộc $inventoryCheck.
+     *
+     * @param  array<int>  $detailIds
+     * @return int Số dòng đã cập nhật.
+     */
+    public function assignCounter(InventoryCheck $inventoryCheck, array $detailIds, ?int $employeeId): int;
+
+    /**
+     * Các dòng có chênh lệch của phiếu.
+     *  - 'quantity': đã đếm và diff_qty != 0
+     *  - 'location': actual_location_id và system_location_id đều có và khác nhau
+     *  - 'all'     : một trong hai
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Stocktake\InventoryCheckDetail>
+     */
+    public function discrepancyDetails(InventoryCheck $inventoryCheck, string $type = 'all'): \Illuminate\Support\Collection;
+
+    /** Nhân viên đang hoạt động và được phân công vào kho (bảng warehouse_employees). */
+    public function isActiveEmployeeInWarehouse(int $employeeId, int $warehouseId): bool;
+
+    public function findLocation(int $id): ?\App\Models\Master\Location;
 }
