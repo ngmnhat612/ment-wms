@@ -193,6 +193,10 @@ class InventoryCheckService
                     ? $row['actual_location_id']
                     : $detail->actual_location_id;
 
+                if (($row['actual_location_id'] ?? '') !== '') {
+                    $this->assertValidActualLocation($inventoryCheck, (int) $actualLocationId);
+                }
+
                 $detail->update([
                     'actual_qty'         => $actualQtyToSave,
                     'actual_location_id' => $actualLocationId,
@@ -209,24 +213,115 @@ class InventoryCheckService
     /**
      * InProgress -> Completed. Chốt số liệu kiểm kê thực tế.
      * Tự động mở toàn bộ đóng băng còn hiệu lực của phiếu (nếu có).
+     *
+     * B10: KHÔNG cho hoàn thành khi còn dòng chưa đếm (quy tắc "đã đếm" theo
+     * check_type, xem InventoryCheckRepositoryInterface::uncountedDetails()).
+     * Khóa dòng phiếu trong transaction rồi đọc lại trạng thái, để hai lần
+     * bấm "Hoàn thành" đồng thời không chạy chồng nhau.
      */
     public function complete(InventoryCheck $inventoryCheck): InventoryCheck
     {
         $this->assertStatus($inventoryCheck, InventoryCheckStatus::InProgress, 'hoàn thành kiểm kê');
 
         return DB::transaction(function () use ($inventoryCheck) {
-            $activeFreeze = $inventoryCheck->freezes()->whereNull('unfrozen_at')->first();
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+
+            if (! $locked) {
+                throw new \DomainException('Không tìm thấy phiếu kiểm kê.');
+            }
+
+            $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'hoàn thành kiểm kê');
+            $this->assertAllCounted($locked);
+
+            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->first();
 
             if ($activeFreeze) {
                 $this->freezeRepository->unfreeze($activeFreeze);
             }
 
-            $inventoryCheck->update([
+            $locked->update([
                 'status' => InventoryCheckStatus::Completed->value,
             ]);
 
-            return $inventoryCheck->fresh();
+            return $locked->fresh();
         });
+    }
+
+    /**
+     * Gán (hoặc bỏ gán khi $employeeId = null) người đếm cho các dòng kiểm kê.
+     * Dành cho A10. Chỉ cho phép khi phiếu Nháp hoặc Đang kiểm kê; người đếm
+     * phải là nhân viên đang hoạt động và được phân công vào kho của phiếu.
+     *
+     * @param  array<int>  $detailIds  ID các dòng inventory_check_detail của phiếu này
+     * @return int Số dòng đã cập nhật
+     * @throws \DomainException
+     */
+    public function assignCounter(InventoryCheck $inventoryCheck, array $detailIds, ?int $employeeId): int
+    {
+        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::Draft, InventoryCheckStatus::InProgress], true)) {
+            throw new \DomainException('Chỉ có thể gán người đếm khi phiếu ở trạng thái Nháp hoặc Đang kiểm kê.');
+        }
+
+        if ($employeeId !== null
+            && ! $this->checkRepository->isActiveEmployeeInWarehouse($employeeId, (int) $inventoryCheck->warehouse_id)) {
+            throw new \DomainException('Người đếm phải là nhân viên đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
+        }
+
+        return DB::transaction(
+            fn () => $this->checkRepository->assignCounter($inventoryCheck, $detailIds, $employeeId)
+        );
+    }
+
+    /**
+     * Các dòng kiểm kê có chênh lệch. Dành cho A10.
+     *
+     * @param  string  $type  'all' (mặc định) | 'quantity' | 'location'
+     * @return \Illuminate\Support\Collection<int, \App\Models\Stocktake\InventoryCheckDetail>
+     */
+    public function getDiscrepancyDetails(InventoryCheck $inventoryCheck, string $type = 'all'): \Illuminate\Support\Collection
+    {
+        if (! in_array($type, ['all', 'quantity', 'location'], true)) {
+            throw new \InvalidArgumentException("Loại chênh lệch không hợp lệ: {$type}.");
+        }
+
+        return $this->checkRepository->discrepancyDetails($inventoryCheck, $type);
+    }
+
+    /**
+     * Báo rõ số dòng chưa đếm (kèm vài vật tư đầu tiên) và chặn hoàn thành.
+     */
+    private function assertAllCounted(InventoryCheck $inventoryCheck): void
+    {
+        $missing = $this->checkRepository->countUncountedDetails($inventoryCheck);
+
+        if ($missing === 0) {
+            return;
+        }
+
+        $sample = $this->checkRepository->uncountedDetails($inventoryCheck, 5)
+            ->map(fn ($d) => $d->product?->name ?? ('#' . $d->product_id))
+            ->unique()
+            ->implode(', ');
+
+        throw new \DomainException(
+            "Không thể hoàn thành kiểm kê: còn {$missing} dòng chưa đếm"
+            . ($sample !== '' ? " (ví dụ: {$sample})" : '')
+            . '. Vui lòng nhập đủ số liệu cho mọi dòng rồi hoàn thành lại.'
+        );
+    }
+
+    /**
+     * Vị trí thực tế phải là vị trí thực (nội bộ) thuộc đúng kho của phiếu.
+     * Chặn ở server: danh sách chọn trên form hiện liệt kê vị trí của mọi kho.
+     */
+    private function assertValidActualLocation(InventoryCheck $inventoryCheck, int $locationId): void
+    {
+        $location = $this->checkRepository->findLocation($locationId);
+
+        if (! $location || ! $location->isInternal()
+            || (int) $location->warehouse_id !== (int) $inventoryCheck->warehouse_id) {
+            throw new \DomainException('Vị trí thực tế phải là vị trí thực thuộc kho của phiếu kiểm kê.');
+        }
     }
 
     /**

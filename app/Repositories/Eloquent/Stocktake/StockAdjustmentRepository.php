@@ -2,8 +2,12 @@
 
 namespace App\Repositories\Eloquent\Stocktake;
 
+use App\Models\Master\Location;
+use App\Models\Stocktake\InventoryCheck;
+use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustment;
 use App\Models\Stocktake\StockAdjustmentDetail;
+use Illuminate\Support\Collection;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
 
 class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
@@ -65,5 +69,55 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
     public function deleteDetails(StockAdjustment $adjustment): void
     {
         StockAdjustmentDetail::where('stock_adjustment_id', $adjustment->id)->delete();
+    }
+
+    public function lockAdjustment(int $id): ?StockAdjustment
+    {
+        return StockAdjustment::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
+    public function lockInventoryCheck(int $id): ?InventoryCheck
+    {
+        return InventoryCheck::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
+    public function lockDifferenceDetails(InventoryCheck $inventoryCheck, array $detailIds): Collection
+    {
+        return InventoryCheckDetail::query()
+            ->where('inventory_check_id', $inventoryCheck->id)
+            ->whereIn('id', $detailIds)
+            ->where(function ($q) {
+                $q->whereRaw('diff_qty != 0')
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('actual_location_id')
+                            ->whereColumn('actual_location_id', '!=', 'system_location_id');
+                    });
+            })
+            ->lockForUpdate()
+            ->get();
+    }
+
+    public function claimCheckDetails(array $checkDetailIds, int $adjustmentId): int
+    {
+        if (empty($checkDetailIds)) {
+            return 0;
+        }
+
+        return InventoryCheckDetail::query()
+            ->whereIn('id', $checkDetailIds)
+            ->whereNull('locked_by_adjustment_id')
+            ->update(['locked_by_adjustment_id' => $adjustmentId]);
+    }
+
+    public function releaseCheckDetails(int $adjustmentId): void
+    {
+        InventoryCheckDetail::query()
+            ->where('locked_by_adjustment_id', $adjustmentId)
+            ->update(['locked_by_adjustment_id' => null]);
+    }
+
+    public function findLocation(int $id): ?Location
+    {
+        return Location::query()->find($id);
     }
 }
