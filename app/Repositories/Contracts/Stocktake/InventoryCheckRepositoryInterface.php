@@ -38,6 +38,28 @@ interface InventoryCheckRepositoryInterface
      */
     public function deleteAllDetails(InventoryCheck $inventoryCheck): void;
 
+    /**
+     * ID vị trí (distinct) đang có trong chi tiết phiếu — chỉ gồm vị trí có
+     * tồn lúc sinh chi tiết, KHÔNG phải toàn bộ vị trí người dùng đã chọn.
+     *
+     * @return int[]
+     */
+    public function detailLocationIds(InventoryCheck $inventoryCheck): array;
+
+    /**
+     * Thay toàn bộ vị trí đã chọn của phiếu (Theo khu vực). Mảng rỗng = xoá hết.
+     *
+     * @param array<int> $locationIds
+     */
+    public function syncSelectedLocations(InventoryCheck $inventoryCheck, array $locationIds): void;
+
+    /**
+     * Vị trí người dùng đã chọn khi tạo/sửa phiếu (gồm cả vị trí trống).
+     *
+     * @return int[]
+     */
+    public function selectedLocationIds(InventoryCheck $inventoryCheck): array;
+
     public function generateCode(): string;
 
     public function countByStatus(int $status): int;

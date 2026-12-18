@@ -33,7 +33,7 @@ class InventoryCheckService
         $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
         $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
 
-        return DB::transaction(function () use ($header, $locationIds) {
+        return DB::transaction(function () use ($header, $scope, $locationIds) {
             $inventoryCheck = $this->checkRepository->create([
                 'warehouse_id' => $header['warehouse_id'],
                 'code'         => $header['code'] ?? '' ?: $this->checkRepository->generateCode(),
@@ -46,6 +46,10 @@ class InventoryCheckService
                 'note'         => $header['note'] ?? null,
             ]);
 
+            $this->checkRepository->syncSelectedLocations(
+                $inventoryCheck,
+                $scope === InventoryCheckScope::ByArea ? $locationIds : []
+            );
             $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
 
             return $inventoryCheck;
@@ -95,6 +99,10 @@ class InventoryCheckService
             // cả 2 chiều chuyển đổi phạm vi (ByArea <-> EntireWarehouse),
             // không chỉ khi vẫn giữ ByArea — vì warehouse_id cũng có thể đã
             // đổi, khiến toàn bộ details cũ (thuộc kho khác) không còn hợp lệ.
+            $this->checkRepository->syncSelectedLocations(
+                $updated,
+                $scope === InventoryCheckScope::ByArea ? $locationIds : []
+            );
             $this->checkRepository->deleteAllDetails($updated);
             $this->checkRepository->generateDetailsFromStock($updated, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
 
@@ -105,15 +113,32 @@ class InventoryCheckService
     /**
      * Draft -> InProgress. Cho phép thủ kho bắt đầu nhập số liệu đếm.
      * Tự động đóng băng kho (theo phạm vi của phiếu) để tránh sai lệch số liệu.
+     *
+     * Khóa dòng kho trước khi đổi trạng thái + đóng băng: StockFreezeGuard
+     * khóa cùng dòng này trong transaction giao dịch tồn kho, nên giao dịch
+     * đang chạy phải xong trước khi kiểm kê bắt đầu (và ngược lại).
      */
     public function start(InventoryCheck $inventoryCheck): InventoryCheck
     {
         $this->assertStatus($inventoryCheck, InventoryCheckStatus::Draft, 'bắt đầu kiểm kê');
 
         return DB::transaction(function () use ($inventoryCheck) {
+            $this->freezeRepository->lockWarehouse((int) $inventoryCheck->warehouse_id);
+
             $inventoryCheck->update(['status' => InventoryCheckStatus::InProgress->value]);
 
-            $this->freezeService->freeze($inventoryCheck, $inventoryCheck->check_scope->value);
+            $scope = $inventoryCheck->check_scope;
+
+            $locationIds = [];
+
+            if ($scope === InventoryCheckScope::ByArea) {
+                // Vị trí đã chọn (gồm cả vị trí trống). Phiếu cũ tạo trước khi có
+                // bảng này thì chưa có dòng nào -> dùng tạm vị trí trong chi tiết.
+                $locationIds = $this->checkRepository->selectedLocationIds($inventoryCheck)
+                    ?: $this->checkRepository->detailLocationIds($inventoryCheck);
+            }
+
+            $this->freezeService->freeze($inventoryCheck, $scope->value, $locationIds);
 
             return $inventoryCheck->fresh();
         });
