@@ -65,12 +65,7 @@
                 @include($cells, ['row' => $row])
               </tr>
             @empty
-              <tr>
-                <td colspan="10" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
-                  Không có vật tư nào cần cảnh báo
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="10" icon="cil-check-circle" text="Không có vật tư nào cần cảnh báo" />
             @endforelse
           </tbody>
         </table>

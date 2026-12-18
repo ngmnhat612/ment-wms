@@ -92,12 +92,7 @@
                 <td class="text-end fw-semibold">{{ format_qty($row->closing_qty) }}</td>
               </tr>
             @empty
-              <tr>
-                <td colspan="10" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-inbox') }}"></use></svg>
-                  Không có tồn hoặc phát sinh nào trong kỳ này
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="10" icon="cil-inbox" text="Không có tồn hoặc phát sinh nào trong kỳ này" />
             @endforelse
           </tbody>
         </table>
