@@ -8,6 +8,8 @@ use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use App\Enums\LocationType;
+use Illuminate\Support\Facades\DB;
 
 class StockLedgerRepository implements StockLedgerRepositoryInterface
 {
@@ -58,7 +60,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             });
     }
 
-    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
+    private function listQuery(array $filters): Builder
     {
         return $this->baseQuery($filters)
             ->select([
@@ -79,9 +81,17 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 'employees.unique_name as created_by_name',
             ])
             ->orderByDesc('stock_ledger.transaction_date')
-            ->orderByDesc('stock_ledger.id')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderByDesc('stock_ledger.id');
+    }
+
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
+    {
+        return $this->listQuery($filters)->paginate($perPage)->withQueryString();
+    }
+
+    public function allForExport(array $filters): Collection
+    {
+        return $this->listQuery($filters)->get();
     }
 
     public function totalsForFilters(array $filters): array
@@ -108,6 +118,58 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->selectRaw('accounts.id, COALESCE(employees.unique_name, accounts.username) as name')
             ->distinct()
             ->orderBy('name')
+            ->get();
+    }
+
+    public function periodSummary(
+        string $from,
+        string $toExclusive,
+        ?int $warehouseId = null,
+        ?int $productId = null,
+        ?array $categoryIds = null,
+    ): Collection {
+        $in  = LedgerDirection::In->value;
+        $out = LedgerDirection::Out->value;
+
+        // Gộp bút toán theo (kho, vật tư): tồn đầu = vào trừ ra trước $from;
+        // nhập/xuất = tổng theo direction trong [$from, $toExclusive).
+        $ledger = DB::table('stock_ledger')
+            ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
+            ->where('locations.type', LocationType::Internal->value)
+            ->where('stock_ledger.transaction_date', '<', $toExclusive)
+            ->when($warehouseId, fn ($q) => $q->where('stock_ledger.warehouse_id', $warehouseId))
+            ->when($productId, fn ($q) => $q->where('stock_ledger.product_id', $productId))
+            ->groupBy('stock_ledger.warehouse_id', 'stock_ledger.product_id')
+            ->selectRaw(
+                'stock_ledger.warehouse_id, stock_ledger.product_id,
+                 SUM(CASE WHEN stock_ledger.transaction_date < ?
+                          THEN (CASE WHEN stock_ledger.direction = ? THEN stock_ledger.quantity ELSE -stock_ledger.quantity END)
+                          ELSE 0 END) AS opening_qty,
+                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) AS in_qty,
+                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) AS out_qty',
+                [$from, $in, $from, $in, $from, $out]
+            );
+
+        return DB::table('products')
+            ->crossJoin('warehouses')
+            ->leftJoinSub($ledger, 'l', function ($join) {
+                $join->on('l.product_id', '=', 'products.id')
+                    ->on('l.warehouse_id', '=', 'warehouses.id');
+            })
+            ->leftJoin('uoms', 'uoms.id', '=', 'products.uom_id')
+            ->when($warehouseId, fn ($q) => $q->where('warehouses.id', $warehouseId))
+            ->when($productId, fn ($q) => $q->where('products.id', $productId))
+            ->when($categoryIds, fn ($q) => $q->whereIn('products.category_id', $categoryIds))
+            ->selectRaw(
+                'warehouses.id AS warehouse_id, products.id AS product_id,
+                 products.code AS product_code, products.name AS product_name,
+                 products.category_id, uoms.name AS uom_name,
+                 COALESCE(l.opening_qty, 0) AS opening_qty,
+                 COALESCE(l.in_qty, 0) AS in_qty,
+                 COALESCE(l.out_qty, 0) AS out_qty'
+            )
+            ->orderBy('warehouses.id')
+            ->orderBy('products.code')
             ->get();
     }
 }

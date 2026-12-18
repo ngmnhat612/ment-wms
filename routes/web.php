@@ -183,6 +183,7 @@ Route::middleware('auth')->group(function () {
     Route::get('inventory/lot-serials', [InventoryController::class, 'lotSerials'])->name('inventory.lotSerials');
     Route::post('inventory/update-location', [InventoryController::class, 'updateLocation'])->name('inventory.updateLocation');
     Route::get('inventory/ledger', [StockLedgerController::class, 'index'])->name('inventory.ledger');
+    Route::get('inventory/ledger/export', [StockLedgerController::class, 'export'])->name('inventory.ledger.export');
 
     // ── YÊU CẦU NHẬP / XUẤT KHO ──────────────────────────────────────────────
     Route::get('stock-requests', [StockRequestController::class, 'index'])
@@ -256,7 +257,7 @@ Route::middleware('auth')->group(function () {
         'reports.index'                  => 'reports',
 
         // Nhật ký
-        'transaction-log.index' => 'transaction-log',
+        // 'transaction-log.index' => 'transaction-log',
         'activity-log.index'    => 'activity-log',
     ];
 
