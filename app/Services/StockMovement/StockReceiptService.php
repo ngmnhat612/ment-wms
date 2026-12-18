@@ -16,6 +16,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\LotSerialStatus;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
 use App\Repositories\Contracts\Inventory\LotRepositoryInterface;
@@ -116,6 +117,11 @@ class StockReceiptService
         DB::transaction(function () use ($receipt) {
             $receipt->load('lines.details');
 
+            // A9: kiểm tra đóng băng kiểm kê ngay lúc hoàn thành phiếu, TRƯỚC khi
+            // cập nhật bất kỳ dòng tồn nào (trạng thái kiểm kê có thể đã đổi từ
+            // lúc tạo phiếu). Bị chặn thì rollback, phiếu vẫn ở trạng thái Nháp.
+            $this->assertNotFrozenForReceipt($receipt);
+
             foreach ($receipt->lines as $line) {
                 foreach ($line->details as $detail) {
                     $qty = $detail->actual_qty ?? $line->expected_qty;
@@ -145,6 +151,21 @@ class StockReceiptService
                 'approved_by' => Auth::id(),
             ]);
         });
+    }
+
+    /**
+     * A9: chặn hoàn thành phiếu nhập khi kho/vị trí nhận hàng đang đóng băng.
+     * Thông báo nêu mã phiếu nhập và mã phiếu kiểm kê đang giữ băng.
+     */
+    private function assertNotFrozenForReceipt(StockReceipt $receipt): void
+    {
+        $locationIds = $receipt->lines->flatMap(fn ($line) => $line->details->pluck('location_id'))->all();
+
+        try {
+            $this->stockService->assertNotFrozen((int) $receipt->warehouse_id, $locationIds);
+        } catch (StockFrozenException $e) {
+            throw new \DomainException("Không thể hoàn thành phiếu nhập {$receipt->code}: {$e->getMessage()}", 0, $e);
+        }
     }
 
     /**

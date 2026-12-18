@@ -45,7 +45,21 @@ class StockService
 
     public function __construct(
         private readonly StockLedgerRepositoryInterface $ledgerRepository,
+        private readonly ?StockFreezeGuard $freezeGuard = null,
     ) {}
+
+    /**
+     * A9 — Kiểm tra đóng băng kiểm kê. Public để StockReceiptService/
+     * StockIssueService kiểm tra TRƯỚC khi hoàn thành phiếu (nhờ vậy không
+     * cập nhật tồn một phần và báo được mã phiếu liên quan).
+     *
+     * @param  array<int, int|null>  $locationIds
+     * @throws StockFrozenException
+     */
+    public function assertNotFrozen(int $warehouseId, array $locationIds): void
+    {
+        ($this->freezeGuard ?? app(StockFreezeGuard::class))->assertNotFrozen($warehouseId, $locationIds);
+    }
 
     /**
      * Gợi ý các dòng tồn kho khả dụng để xuất cho 1 sản phẩm, theo FEFO
@@ -107,6 +121,8 @@ class StockService
         DB::transaction(function () use ($params) {
             $stock = $this->lockStockRow($params);
 
+            $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
+
             $available = (float) $stock->quantity - (float) $stock->reserved_qty;
 
             if ($available < (float) $params['quantity']) {
@@ -149,6 +165,8 @@ class StockService
     {
         DB::transaction(function () use ($params) {
             $stock = $this->lockStockRow($params);
+
+            $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
 
             if ((float) $stock->quantity < (float) $params['quantity']) {
                 throw new \DomainException(
@@ -218,6 +236,13 @@ class StockService
                 ->where('lot_id', $params['lot_id'])
                 ->lockForUpdate()
                 ->first();
+
+            // A9: chặn nếu vị trí nhập HOẶC vị trí hiện tại của Lô (sẽ bị
+            // chuyển đi bên dưới) đang bị đóng băng kiểm kê.
+            $this->assertNotFrozen(
+                (int) $params['warehouse_id'],
+                [$params['location_id'], $existingLotStock?->current_location_id]
+            );
 
             // Chỉ thực sự "relocate" khi Lô ĐÃ có tồn kho từ trước VÀ vị trí
             // đó KHÁC vị trí nhập lần này. Cờ này dùng để quyết định
@@ -363,6 +388,12 @@ class StockService
                 );
             }
  
+            // A9: kiểm tra cả vị trí nguồn và đích.
+            $this->assertNotFrozen(
+                (int) $stocks->first()->warehouse_id,
+                [$params['from_location_id'], $params['to_location_id']]
+            );
+
             foreach ($stocks as $stock) {
                 $stock->update([
                     'previous_location_id' => $params['from_location_id'],
