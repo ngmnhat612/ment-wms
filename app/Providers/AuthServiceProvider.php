@@ -87,7 +87,7 @@ class AuthServiceProvider extends ServiceProvider
         InventoryCheck::class  => InventoryCheckPolicy::class,
         InventoryFreeze::class => InventoryFreezePolicy::class,
         StockAdjustment::class => StockAdjustmentPolicy::class,
-        
+
     ];
 
     public function boot(): void
@@ -97,5 +97,15 @@ class AuthServiceProvider extends ServiceProvider
         // ── B: báo cáo cảnh báo ──
         \Illuminate\Support\Facades\Gate::define('alert-report.view', [\App\Policies\Report\AlertReportPolicy::class, 'view']);
         // ── /B ──
+
+        // ── A: Nhật ký hệ thống ──
+        \Illuminate\Support\Facades\Gate::define(
+            'activity-log.view',
+            fn (\App\Models\Master\Account $account) => $account->hasRole('Admin')
+        );
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\App\Listeners\LogAuthActivity::class, 'onLogin']);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Listeners\LogAuthActivity::class, 'onLogout']);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Failed::class, [\App\Listeners\LogAuthActivity::class, 'onFailed']);
+        // ── /A ──
     }
 }
