@@ -217,6 +217,7 @@ class StockFreezeTest extends TestCase
         $check = $this->startCheck(InventoryCheckScope::EntireWarehouse);
         $this->assertFrozen(fn () => $this->stock->increase($this->params($this->locA, $this->lotA, 1)));
 
+        $this->countAllLines($check);
         app(InventoryCheckService::class)->complete($check);
 
         $this->stock->increase($this->params($this->locA, $this->lotA, 1));
@@ -239,6 +240,7 @@ class StockFreezeTest extends TestCase
         $checkA = $this->startCheck(InventoryCheckScope::ByArea, [$this->locA->id]);
         $this->startCheck(InventoryCheckScope::ByArea, [$this->locB->id]);
 
+        $this->countAllLines($checkA);
         app(InventoryCheckService::class)->complete($checkA);
 
         $this->stock->increase($this->params($this->locA, $this->lotA, 1)); // đã mở
@@ -272,6 +274,14 @@ class StockFreezeTest extends TestCase
         ], $locationIds);
 
         return $service->start($check);
+    }
+
+    /** B10: complete() chỉ chạy khi mọi dòng đã đếm — đếm đúng bằng tồn hệ thống. */
+    private function countAllLines(InventoryCheck $check): void
+    {
+        app(InventoryCheckService::class)->updateDetails($check, $check->details()->get()->map(
+            fn ($d) => ['id' => $d->id, 'actual_qty' => (float) $d->system_qty]
+        )->all());
     }
 
     private function assertFrozen(callable $call): void
