@@ -1,24 +1,118 @@
 @extends('layouts.app')
 
-@section('title', 'Đang phát triển')
+@section('title', 'Dashboard')
+
+@section('breadcrumb')
+  <li class="breadcrumb-item active">Dashboard</li>
+@endsection
 
 @section('content')
-<div class="container-lg">
-    <div class="row justify-content-center">
-        <div class="col-12 col-md-6 text-center py-5">
+@php
+  $cards = $summary['cards'];
+  $transactionLabels = [1 => 'Nhập kho', 2 => 'Xuất kho', 3 => 'Điều chỉnh'];
+@endphp
 
-            <svg class="mb-4" style="width:80px;height:80px;color:var(--cui-primary)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
-            </svg>
+  <x-ui.page-header title="Dashboard" />
 
-            <h2 class="fw-semibold mb-2">Đang được phát triển</h2>
-            <p class="text-body-secondary mb-4">
-                Chức năng hiện chưa khả dụng.<br>
-                Vui lòng quay lại sau.
-            </p>
-
-        </div>
+  {{-- 4 THẺ SỐ --}}
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <x-ui.stat-card label="Vật tư đang hoạt động" :value="format_qty($cards['products'], 0)"
+                      color="primary" icon="cil-library" :href="route('master.product.index')" />
     </div>
-</div>
+    <div class="col-sm-6 col-xl-3">
+      <x-ui.stat-card label="Tổng tồn kho" :value="format_qty($cards['total_qty'])"
+                      color="success" icon="cil-storage" :href="route('inventory.index')" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <x-ui.stat-card label="Phiếu nhập/xuất chờ xử lý" :value="format_qty($cards['pending'], 0)"
+                      color="warning" icon="cil-clock" :href="route('stock-movements.index', ['status' => \App\Enums\DocumentStatus::Draft->value])" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <x-ui.stat-card label="Cảnh báo dưới định mức" :value="format_qty($cards['below_min'], 0)"
+                      color="danger" icon="cil-warning" :href="route('reports.alerts.below_min')" />
+    </div>
+  </div>
+
+  {{-- 2 BIỂU ĐỒ --}}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-header fw-semibold">Nhập/xuất {{ \App\Services\DashboardService::CHART_DAYS }} ngày gần nhất</div>
+        <div class="card-body"><canvas id="movementChart" height="120"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header fw-semibold">Phiếu theo trạng thái</div>
+        <div class="card-body"><canvas id="statusChart" height="200"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  {{-- 5 GIAO DỊCH GẦN NHẤT --}}
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">Giao dịch gần nhất</span>
+      <a href="{{ route('inventory.ledger') }}" class="small">Xem nhật ký</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Thời gian</th><th>Loại</th><th>Vật tư</th><th>Kho</th><th class="text-end">Số lượng</th><th>Chứng từ</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse ($summary['recent'] as $row)
+            <tr>
+              <td class="text-nowrap">{{ \Illuminate\Support\Carbon::parse($row->transaction_date)->format('d/m/Y H:i') }}</td>
+              <td>{{ $transactionLabels[$row->transaction_type] ?? '—' }}</td>
+              <td>{{ $row->product_code }} — {{ $row->product_name }}</td>
+              <td>{{ $row->warehouse_name }}</td>
+              <td class="text-end {{ (int) $row->direction === 1 ? 'text-success' : 'text-danger' }}">
+                {{ (int) $row->direction === 1 ? '+' : '−' }}{{ format_qty($row->quantity) }}
+              </td>
+              <td>{{ $row->reference_code ?? '—' }}</td>
+            </tr>
+          @empty
+            <x-ui.empty-state :colspan="6" text="Chưa có giao dịch nào" />
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
 @endsection
+
+@push('scripts')
+<script>
+  (() => {
+    const movement = @json($summary['movement']);
+    const statuses = @json($summary['statuses']);
+
+    new Chart(document.getElementById('movementChart'), {
+      type: 'line',
+      data: {
+        labels: movement.labels,
+        datasets: [
+          { label: 'Vào', data: movement.in,  borderColor: '#2eb85c', backgroundColor: '#2eb85c33', fill: true, tension: .3 },
+          { label: 'Ra',  data: movement.out, borderColor: '#e55353', backgroundColor: '#e5535333', fill: true, tension: .3 },
+        ],
+      },
+      options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } },
+    });
+
+    new Chart(document.getElementById('statusChart'), {
+      type: 'bar',
+      data: {
+        labels: statuses.labels,
+        datasets: [
+          { label: 'Phiếu nhập', data: statuses.receipts, backgroundColor: '#321fdb' },
+          { label: 'Phiếu xuất', data: statuses.issues,   backgroundColor: '#f9b115' },
+        ],
+      },
+      options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+    });
+  })();
+</script>
+@endpush
