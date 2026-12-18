@@ -262,15 +262,19 @@
       </ul>
     </li>
 
+    {{-- ── A: Nhật ký hệ thống ── --}}
+    @can('activity-log.view')
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
-          href="{{ route('activity-log.index') }}">
+        href="{{ route('activity-log.index') }}">
         <svg class="nav-icon">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
+            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
         </svg>
         Nhật ký hệ thống
-      </a>
+        </a>
     </li>
+    @endcan
+    {{-- ── /A ── --}}
   </ul>
 
   <div class="sidebar-footer border-top d-none d-md-flex">

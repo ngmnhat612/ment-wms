@@ -57,6 +57,10 @@ Route::middleware('auth')->group(function () {
     // ── DASHBOARD ─────────────────────────────────────────────────────────────
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // ── A: Nhật ký hệ thống ──
+    Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
+    // ── /A ──
+
     // ── A: Profile routes ──
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -258,7 +262,7 @@ Route::middleware('auth')->group(function () {
 
         // Nhật ký
         // 'transaction-log.index' => 'transaction-log',
-        'activity-log.index'    => 'activity-log',
+        // 'activity-log.index'    => 'activity-log',
     ];
 
     foreach ($pending as $name => $uri) {
