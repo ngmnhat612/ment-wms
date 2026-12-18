@@ -71,20 +71,29 @@ class StockFreezeGuard
     }
 
     /**
-     * Vị trí bị băng của một phiếu "Theo khu vực": các vị trí trong chi tiết
-     * phiếu kiểm kê cùng toàn bộ vị trí con cháu.
+     * Vị trí bị băng của một phiếu "Theo khu vực": các vị trí đã đóng băng
+     * (inventory_freeze_detail, gồm cả vị trí trống) cùng toàn bộ con cháu.
+     * Đóng băng tạo trước khi có dữ liệu này thì dùng chi tiết phiếu kiểm kê.
      *
      * @return int[]
      */
     private function frozenLocationIds(InventoryFreeze $freeze): array
     {
-        $base = InventoryCheckDetail::query()
-            ->where('inventory_check_id', $freeze->check_id)
-            ->whereNotNull('system_location_id')
-            ->distinct()
-            ->pluck('system_location_id')
+        $base = $freeze->details()
+            ->whereNotNull('location_id')
+            ->pluck('location_id')
             ->map(fn ($id) => (int) $id)
             ->all();
+
+        if ($base === []) {
+            $base = InventoryCheckDetail::query()
+                ->where('inventory_check_id', $freeze->check_id)
+                ->whereNotNull('system_location_id')
+                ->distinct()
+                ->pluck('system_location_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
 
         $all = $base;
 

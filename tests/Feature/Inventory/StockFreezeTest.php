@@ -210,6 +210,28 @@ class StockFreezeTest extends TestCase
         $this->assertSame(10.0, (float) $this->stockRow($this->locA, $this->lotA)->quantity);
     }
 
+    public function test_by_area_blocks_empty_selected_location(): void
+    {
+        // BA-007: locC đang trống nhưng được chọn vào khu vực kiểm kê.
+        $this->startCheck(InventoryCheckScope::ByArea, [$this->locC->id]);
+
+        $this->assertFrozen(fn () => $this->stock->increase($this->params($this->locC, $this->lotA, 1)));
+
+        // Vị trí khác vẫn giao dịch bình thường.
+        $this->stock->increase($this->params($this->locB, $this->lotB, 2));
+        $this->assertSame(12.0, (float) $this->stockRow($this->locB, $this->lotB)->quantity);
+    }
+
+    public function test_by_area_without_freeze_detail_falls_back_to_check_details(): void
+    {
+        // Đóng băng tạo trước patch: không có inventory_freeze_detail.
+        $this->startCheck(InventoryCheckScope::ByArea, [$this->locA->id]);
+        DB::table('inventory_freeze_detail')->delete();
+
+        $this->assertFrozen(fn () => $this->stock->increase($this->params($this->locA, $this->lotA, 1)));
+        $this->stock->increase($this->params($this->locB, $this->lotB, 1));
+    }
+
     // ───────────── Mở khóa sau kiểm kê ─────────────
 
     public function test_completing_check_reopens_transactions(): void
