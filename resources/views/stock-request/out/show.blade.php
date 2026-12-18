@@ -10,22 +10,12 @@
 
 @section('content')
 
-@php
-$fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
-@endphp
-
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h4 class="mb-0 fw-semibold d-flex align-items-center gap-2">
-            {{ $stockOutRequest->code }}
-            <span class="{{ $stockOutRequest->status->badgeClass() }}" style="font-size: 0.8rem;">
-                {{ $stockOutRequest->status->label() }}
-            </span>
-        </h4>
-    </div>
-
-    <div class="d-flex gap-2 flex-wrap">
+<x-ui.page-header :title="$stockOutRequest->code">
+    <x-slot:badge>
+        <x-ui.status-badge :status="$stockOutRequest->status" />
+    </x-slot:badge>
+    <x-slot:actions>
         {{-- DRAFT --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
@@ -47,12 +37,12 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
         <a href="{{ route('stock-requests.index') }}" class="btn btn-outline-secondary">
             Quay lại
         </a>
-    </div>
-</div>
+    </x-slot:actions>
+</x-ui.page-header>
 
 {{-- ── THÔNG TIN PHIẾU ── --}}
 <div class="card mb-3">
-    <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
+    <div class="card-header fw-semibold d-flex align-items-center">
         Thông tin phiếu
     </div>
     <div class="card-body">
@@ -65,7 +55,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
             </div>
             <div class="col-md-3">
                 <label class="form-label mb-1 fw-semibold">Ngày yêu cầu</label>
-                <div>{{ $stockOutRequest->request_date ? \Carbon\Carbon::parse($stockOutRequest->request_date)->format('d/m/Y') : '-' }}</div>
+                <div>{{ format_date($stockOutRequest->request_date) }}</div>
             </div>
             <div class="col-md-6">
                 <label class="form-label mb-1 fw-semibold">Ghi chú</label>
@@ -77,7 +67,7 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
 
 {{-- ── CHI TIẾT PHIẾU ── --}}
 <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center" style="min-height:44px">
+    <div class="card-header d-flex justify-content-between align-items-center">
         <span class="fw-semibold">
             Chi tiết phiếu
         </span>
@@ -86,35 +76,35 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-light text-nowrap">
                     <tr>
-                        <th class="text-center" style="width:2%">#</th>
-                        <th style="width:8%">Ngày xuất</th>
-                        <th style="min-width:100px">Mã vật tư</th>
-                        <th style="min-width:160px">Vật tư</th>
-                        <th style="width:6%">ĐVT</th>
-                        <th style="width:4%" class="text-end">SL</th>
-                        <th style="width:6%" class="text-end">Thực xuất</th>
-                        <th style="min-width:120px">Người nhận</th>
-                        <th style="width:8%">Mã dự án</th>
-                        <th style="width:6%">Lô</th>
-                        <th style="min-width:150px">Sê-ri</th>
-                        <th style="min-width:120px">Ghi chú</th>
+                        <th class="text-center">#</th>
+                        <th>Ngày xuất</th>
+                        <th>Mã vật tư</th>
+                        <th>Vật tư</th>
+                        <th>ĐVT</th>
+                        <th class="text-end">SL</th>
+                        <th class="text-end">Thực xuất</th>
+                        <th>Người nhận</th>
+                        <th>Mã dự án</th>
+                        <th>Lô</th>
+                        <th>Sê-ri</th>
+                        <th>Ghi chú</th>
                     </tr>
                 </thead>
                 <tbody>
                 @forelse($stockOutRequest->details as $di => $detail)
                     <tr>
                         <td class="text-center text-body-secondary">{{ $di + 1 }}</td>
-                        <td class="small">{{ $detail->issue_date ? \Carbon\Carbon::parse($detail->issue_date)->format('d/m/Y') : '-' }}</td>
+                        <td class="small">{{ format_date($detail->issue_date) }}</td>
                         <td><code class="text-primary fw-medium">{{ $detail->product_code ?? '-' }}</code></td>
                         <td class="small">{{ $detail->product_name ?? '-' }}</td>
                         <td class="small">{{ $detail->uom_name ?? '-' }}</td>
-                        <td class="text-end">{{ $fmt($detail->quantity) }}</td>
+                        <td class="text-end">{{ format_qty($detail->quantity) }}</td>
                         <td class="text-end">
                             @if($detail->actual_qty !== null)
                                 <span class="{{ (float)$detail->actual_qty < (float)$detail->quantity ? 'text-warning' : 'text-success' }}">
-                                    {{ $fmt($detail->actual_qty) }}
+                                    {{ format_qty($detail->actual_qty) }}
                                 </span>
                             @else
                                 <span class="text-body-secondary">-</span>

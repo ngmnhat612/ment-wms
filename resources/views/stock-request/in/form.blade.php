@@ -42,7 +42,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
     <div class="card mb-3">
-        <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
+        <div class="card-header fw-semibold d-flex align-items-center">
             Thông tin phiếu
         </div>
         <div class="card-body">
@@ -51,27 +51,18 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                  {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
                 <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockInRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
                 <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Mã phiếu</label>
-                    <input type="text"
-                        class="form-control text-uppercase @error('code') is-invalid @enderror"
-                        name="code" value="{{ old('code', $stockInRequest->code ?? '') }}" placeholder="Tự động"
-                        maxlength="50" {{ $isEdit ? 'readonly' : '' }}>
-                    @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <x-ui.form-field name="code" label="Mã phiếu" class="text-uppercase" :value="$stockInRequest->code ?? ''"
+                        placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Ngày yêu cầu <span class="text-danger">*</span></label>
-                    <input type="date"
-                        class="form-control @error('request_date') is-invalid @enderror"
-                        name="request_date" required
-                        value="{{ old('request_date', isset($stockInRequest) && $stockInRequest->request_date ? \Carbon\Carbon::parse($stockInRequest->request_date)->format('Y-m-d') : now()->format('Y-m-d')) }}">
-                    @error('request_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <x-ui.form-field name="request_date" label="Ngày yêu cầu" type="date" required
+                        :value="isset($stockInRequest) && $stockInRequest->request_date ? format_date($stockInRequest->request_date, 'Y-m-d') : now()->format('Y-m-d')" />
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label mb-1 fw-semibold">Ghi chú</label>
-                    <input type="text" class="form-control" name="note"
-                        value="{{ old('note', $stockInRequest->note ?? '') }}" maxlength="500" placeholder="Ghi chú">
+                    <x-ui.form-field name="note" label="Ghi chú" :value="$stockInRequest->note ?? ''"
+                        maxlength="500" placeholder="Ghi chú" />
                 </div>
 
              </div>
@@ -93,7 +84,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
 
     {{-- ── CHI TIẾT PHIẾU ── --}}
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center" style="min-height:44px">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <span class="fw-semibold">
                 Chi tiết phiếu
             </span>
@@ -161,7 +152,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                             $note = $row['note'] ?? '';
                         } else {
                             $referenceNo = $row->reference_no;
-                            $receivedDate = $row->received_date ? \Carbon\Carbon::parse($row->received_date)->format('Y-m-d') : '';
+                            $receivedDate = format_date($row->received_date, 'Y-m-d', '');
                             $productCode = $row->product_code;
                             $newProductCode = $row->new_product_code;
                             $productName = $row->product_name;
@@ -170,7 +161,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                             $quantity = $row->quantity + 0;
                             $uomName = $row->uom_name;
                             $lotNumber = $row->lot_number;
-                            $qcDate = $row->qc_date ? \Carbon\Carbon::parse($row->qc_date)->format('Y-m-d') : '';
+                            $qcDate = format_date($row->qc_date, 'Y-m-d', '');
                             $qcEmployeeId = $row->qc_employee_id;
                             $qcResult = $row->qc_result;
                             $solution = $row->solution;
@@ -267,7 +258,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                                     placeholder="Nhập hoặc chọn" autocomplete="off"
                                     oninput="onRequesterInput(this)">
                             </td>
-                            <td class="text-end pe-3" style="align-items:center; justify-content:flex-end;">
+                            <td class="text-end pe-3">
                                 <button type="button" class="btn btn-sm btn-outline-danger"
                                     onclick="removeRow(this)" title="Xóa dòng">
                                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
@@ -281,7 +272,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
             </div>
 
             {{-- Empty state --}}
-            <div id="emptyDetail" class="text-center text-body-secondary py-5" style="display:none">
+            <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
                 </svg>
@@ -507,7 +498,7 @@ function rowTemplate(i) {
     <input type="text" class="form-control form-control-sm requester-input" list="employeeDatalist"
            placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onRequesterInput(this)">
   </td>
-  <td class="text-end pe-3" style="align-items:center; justify-content:flex-end;">
+  <td class="text-end pe-3">
     <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)" title="Xóa dòng">
       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
     </button>
@@ -535,7 +526,7 @@ function syncRowNumbers() {
 
 function toggleEmptyState() {
     const rows = document.querySelectorAll('#detailBody tr').length;
-    document.getElementById('emptyDetail').style.display = rows ? 'none' : '';
+    document.getElementById('emptyDetail').classList.toggle('d-none', rows > 0);
     document.getElementById('rowCount').textContent = rows;
 }
 
