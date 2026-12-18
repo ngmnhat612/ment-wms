@@ -157,14 +157,6 @@
             </tr>
           </thead>
           <tbody>
-            {{--
-                TODO (Controller/Service): gộp $stockInRequests và $stockOutRequests
-                thành 1 collection chung tên $requests, mỗi item cần thêm 1 thuộc
-                tính phân biệt, ví dụ 'request_type' = 'in' | 'out', để Blade biết
-                render badge và route nào (stock-in-requests.show/edit hay
-                stock-out-requests.show/edit). Xem StockMovementController::index()
-                làm mẫu (mapReceipt/mapIssue + sortMovements + paginateCollection).
-            --}}
             @forelse ($requests as $index => $stockRequest)
               @php
                   $status = $stockRequest->status;
