@@ -242,6 +242,12 @@ Route::middleware('auth')->group(function () {
     });
     // ── /B ──
 
+    // ── B: báo cáo tổng hợp Nhập–Xuất–Tồn ──
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export', [ReportController::class, 'exportExcel'])->name('reports.export');
+    Route::get('reports/pdf', [ReportController::class, 'exportPdf'])->name('reports.pdf');
+    // ── /B ──
+
     Route::get('under-construction', fn() => view('under-construction'))
         ->name('under-construction');
 
@@ -254,7 +260,6 @@ Route::middleware('auth')->group(function () {
 
 
         // Báo cáo
-        'reports.index'                  => 'reports',
 
         // Nhật ký
         // 'transaction-log.index' => 'transaction-log',
