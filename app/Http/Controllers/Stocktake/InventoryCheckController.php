@@ -12,9 +12,13 @@ use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\Stocktake\InventoryCheckService;
 use App\Enums\InventoryCheckType;
+use App\Enums\InventoryCheckStatus;
+use App\Exports\StocktakeDiscrepancyExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
 
 class InventoryCheckController extends Controller
 {
@@ -202,6 +206,30 @@ class InventoryCheckController extends Controller
         ]);
     }
 
+    public function exportDiscrepancy(Request $request, InventoryCheck $stocktake)
+    {
+        Gate::authorize('view', $stocktake);
+
+        $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
+
+        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::InProgress, InventoryCheckStatus::Completed], true)) {
+            return redirect()->route('stocktakes.show', $stocktake)
+                ->with('error', 'Chỉ xuất chênh lệch khi phiếu đang kiểm kê hoặc đã hoàn thành.');
+        }
+
+        $details = $this->filterDetails($request, $inventoryCheck, true);
+
+        if ($details->isEmpty()) {
+            return redirect()->route('stocktakes.show', $stocktake)
+                ->with('error', 'Không có dòng chênh lệch để xuất.');
+        }
+
+        return Excel::download(
+            new StocktakeDiscrepancyExport($details),
+            'chenh-lech-kiem-ke-' . Str::slug($inventoryCheck->code) . '.xlsx'
+        );
+    }
+
     public function complete(InventoryCheck $stocktake)
     {
         Gate::authorize('manage', $stocktake);
@@ -233,9 +261,9 @@ class InventoryCheckController extends Controller
     /**
      * Lọc dòng kiểm kê theo query: only_diff, assignee (none | id). Dùng cho show() và printSheet().
      */
-    private function filterDetails(Request $request, InventoryCheck $inventoryCheck): \Illuminate\Support\Collection
+    private function filterDetails(Request $request, InventoryCheck $inventoryCheck, bool $onlyDiff = false): \Illuminate\Support\Collection
     {
-        $details = $request->boolean('only_diff')
+        $details = ($onlyDiff || $request->boolean('only_diff'))
             ? $this->checkService->getDiscrepancyDetails(
                 $inventoryCheck,
                 match ($inventoryCheck->check_type) {

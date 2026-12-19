@@ -69,6 +69,14 @@
     </a>
     @endif
 
+    @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Completed], true))
+    <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+        class="btn btn-outline-success">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+        Xuất Excel chênh lệch
+    </a>
+    @endif
+
     {{-- IN_PROGRESS --}}
     @if($status === \App\Enums\InventoryCheckStatus::InProgress)
       <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"

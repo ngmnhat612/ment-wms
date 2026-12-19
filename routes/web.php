@@ -226,6 +226,8 @@ Route::middleware('auth')->group(function () {
         ->name('stocktakes.assign-counter');
     Route::get('stocktakes/{stocktake}/print', [InventoryCheckController::class, 'printSheet'])
         ->name('stocktakes.print');
+    Route::get('stocktakes/{stocktake}/export-discrepancy', [InventoryCheckController::class, 'exportDiscrepancy'])
+        ->name('stocktakes.export-discrepancy');
     // ── /A ──
 
     // ── PHIẾU ĐIỀU CHỈNH ──────────────────────────────────────────────────────
