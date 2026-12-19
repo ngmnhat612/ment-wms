@@ -249,14 +249,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $employees->firstItem() }}</strong>-<strong>{{ $employees->lastItem() }}</strong>
-        trong tổng số <strong>{{ $employees->total() }}</strong> nhân viên
-      </small>
-      {{ $employees->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>.card-footer .pagination { margin-bottom: 0; }</style>
-    </div>
+    <x-ui.pagination :paginator="$employees" label="nhân viên" />
   </div>
 
   {{-- ===== MODAL: HỒ SƠ NHÂN VIÊN ===== --}}

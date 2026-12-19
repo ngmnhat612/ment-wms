@@ -140,15 +140,7 @@
       </div>
     </div>
 
-    @if ($conversions->hasPages())
-      <div class="card-footer d-flex justify-content-between align-items-center">
-        <small class="text-body-secondary">
-          Hiển thị {{ $conversions->firstItem() }}–{{ $conversions->lastItem() }}
-          trong tổng số {{ $conversions->total() }} quy đổi
-        </small>
-        {{ $conversions->appends(request()->query())->links('pagination::bootstrap-5') }}
-      </div>
-    @endif
+    <x-ui.pagination :paginator="$conversions" label="quy đổi" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

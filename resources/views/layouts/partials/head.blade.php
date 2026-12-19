@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="{{ asset('vendor/coreui/chartjs/coreui-chartjs.css') }}">
 
 {{-- Custom CSS của project (đã chuyển vào resources/css, build qua Vite) --}}
-@vite('resources/css/breadcrumb.css')
+@vite(['resources/css/breadcrumb.css', 'resources/css/components.css'])
 
 {{-- Stack CSS riêng từng trang --}}
 @stack('styles')

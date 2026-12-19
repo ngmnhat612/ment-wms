@@ -262,16 +262,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $checks->firstItem() ?? 0 }}</strong>-<strong>{{ $checks->lastItem() ?? 0 }}</strong>
-        trong tổng số <strong>{{ $checks->total() }}</strong> phiếu
-      </small>
-      {{ $checks->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>
-        .card-footer .pagination { margin-bottom: 0; }
-      </style>
-    </div>
+    <x-ui.pagination :paginator="$checks" label="phiếu" />
   </div>
 
 @endsection

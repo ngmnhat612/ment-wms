@@ -72,9 +72,6 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">Hiển thị <strong>{{ $rows->firstItem() ?? 0 }}</strong>-<strong>{{ $rows->lastItem() ?? 0 }}</strong> trong tổng số <strong>{{ $rows->total() }}</strong> dòng</small>
-      {{ $rows->links('pagination::bootstrap-5') }}
-    </div>
+    <x-ui.pagination :paginator="$rows" label="dòng" />
   </div>
 @endsection

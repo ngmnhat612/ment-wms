@@ -1,0 +1,2 @@
+/* CSS dùng chung cho component x-ui.* (nạp trong layouts/partials/head.blade.php) */
+.ui-pagination .pagination { margin-bottom: 0; }

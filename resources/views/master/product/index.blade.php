@@ -227,16 +227,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-          Hiển thị <strong>{{ $products->firstItem() }}</strong>-<strong>{{ $products->lastItem() }}</strong>
-          trong tổng số <strong>{{ $products->total() }}</strong> vật tư
-      </small>
-      {{ $products->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>
-        .card-footer .pagination { margin-bottom: 0; }
-      </style>
-    </div>
+    <x-ui.pagination :paginator="$products" label="vật tư" />
 
   </div>
 

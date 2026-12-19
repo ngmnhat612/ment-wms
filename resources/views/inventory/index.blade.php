@@ -290,18 +290,7 @@
       </div>
     </div>
 
-    @if(isset($stocks) && method_exists($stocks, 'hasPages'))
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $stocks->firstItem() ?? 0 }}</strong>-<strong>{{ $stocks->lastItem() ?? 0 }}</strong>
-        trong tổng số <strong>{{ $stocks->total() }}</strong> dòng
-      </small>
-      {{ $stocks->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>
-        .card-footer .pagination { margin-bottom: 0; }
-      </style>
-    </div>
-    @endif
+    <x-ui.pagination :paginator="$stocks" label="dòng" />
   </div>
 
   {{-- MODAL: XEM CHI TIẾT Sê-ri --}}

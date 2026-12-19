@@ -161,14 +161,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $sns->firstItem() }}</strong>-<strong>{{ $sns->lastItem() }}</strong>
-        trong tổng số <strong>{{ $sns->total() }}</strong> dự án
-      </small>
-      {{ $sns->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>.card-footer .pagination { margin-bottom: 0; }</style>
-    </div>
+    <x-ui.pagination :paginator="$sns" label="dự án" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

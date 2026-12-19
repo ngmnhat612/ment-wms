@@ -222,16 +222,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $movements->firstItem() ?? 0 }}</strong>-<strong>{{ $movements->lastItem() ?? 0 }}</strong>
-        trong tổng số <strong>{{ $movements->total() }}</strong> phiếu
-      </small>
-      {{ $movements->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>
-        .card-footer .pagination { margin-bottom: 0; }
-      </style>
-    </div>
+    <x-ui.pagination :paginator="$movements" label="phiếu" />
   </div>
 
 @endsection
