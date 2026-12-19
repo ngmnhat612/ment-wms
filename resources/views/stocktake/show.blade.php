@@ -17,6 +17,7 @@
   $activeFreeze = $inventoryCheck->activeFreeze;
   $details      = $inventoryCheck->details;
   $visibleDetails = $visibleDetails ?? $details;
+  $uncountedCount = $uncountedCount ?? 0;
 
   // Nút "Điều chỉnh" hiển thị khi có BẤT KỲ dòng nào lệch SỐ LƯỢNG
   // (diff_qty != 0) HOẶC lệch VỊ TRÍ (actual_location_id đã kiểm khác
@@ -82,7 +83,7 @@
       <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"
             onsubmit="return confirm('Hoàn thành kiểm kê? Số liệu tồn thực tế sẽ được chốt lại.')">
         @csrf
-        <button class="btn btn-success">
+        <button class="btn btn-success" @disabled($uncountedCount > 0)>
           Hoàn thành
         </button>
       </form>
@@ -99,6 +100,12 @@
     </a>
   </div>
 </div>
+
+@if($status === \App\Enums\InventoryCheckStatus::InProgress && $uncountedCount > 0)
+  <div class="alert alert-warning" role="alert">
+    Còn <strong>{{ $uncountedCount }}</strong> dòng chưa đếm. Cần đếm hết các dòng trước khi hoàn thành kiểm kê.
+  </div>
+@endif
 
 {{-- ── THÔNG TIN PHIẾU ── --}}
 <div class="card mb-3">
@@ -275,6 +282,16 @@
     </form>
     @endif
 
+    @if($status === \App\Enums\InventoryCheckStatus::InProgress
+        && in_array($type, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true))
+    <div class="px-3 pt-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllInPlace">
+        Đánh dấu tất cả đúng vị trí
+        </button>
+        <small class="text-body-secondary ms-2">Chỉ điền cho dòng chưa chọn vị trí thực tế. Sau đó bấm Lưu.</small>
+    </div>
+    @endif
+
     {{-- Form cập nhật số liệu kiểm kê --}}
     <form method="POST" action="{{ route('stocktakes.details.update', $inventoryCheck) }}" id="detailsForm">
       @csrf
@@ -379,6 +396,15 @@
   document.getElementById('checkAllDetails')?.addEventListener('change', (e) => {
     document.querySelectorAll('.js-detail-check').forEach((c) => {
       c.checked = e.target.checked;
+    });
+  });
+
+  document.getElementById('markAllInPlace')?.addEventListener('click', () => {
+    document.querySelectorAll('.actual-location-select').forEach((s) => {
+        if (s.value === '' && s.dataset.systemLocation) {
+        s.value = s.dataset.systemLocation;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        }
     });
   });
 </script>

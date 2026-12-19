@@ -100,20 +100,15 @@
           @if($canEditLoc)
             <select name="details[{{ $loop->index }}][actual_location_id]"
                     class="form-select form-select-sm actual-location-select"
-                    data-detail-id="{{ $detail->id }}">
-              <option value="">- Giữ nguyên -</option>
-              @foreach($locationOptions ?? [] as $loc)
-                {{-- Không liệt kê lại chính Vị trí hệ thống của dòng này —
-                     nếu vật tư vẫn đúng vị trí thì chọn "- Giữ nguyên -"
-                     (value rỗng) ở trên, không cần chọn lại đúng vị trí cũ
-                     trong danh sách. Danh sách chỉ còn các vị trí KHÁC để
-                     người kiểm chọn khi phát hiện SAI vị trí. --}}
-                @continue((int) $loc->id === (int) $detail->system_location_id)
+                    data-detail-id="{{ $detail->id }}"
+                    data-system-location="{{ $detail->system_location_id }}">
+            <option value="">- Chưa kiểm -</option>
+            @foreach($locationOptions ?? [] as $loc)
                 <option value="{{ $loc->id }}"
-                  {{ old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id ? 'selected' : '' }}>
-                  {{ $loc->code }}
+                {{ old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id ? 'selected' : '' }}>
+                {{ $loc->code }}@if((int) $loc->id === (int) $detail->system_location_id) (đúng vị trí)@endif
                 </option>
-              @endforeach
+            @endforeach
             </select>
           @else
             <span class="text-body-secondary">{{ $detail->actualLocation->code ?? '-' }}</span>

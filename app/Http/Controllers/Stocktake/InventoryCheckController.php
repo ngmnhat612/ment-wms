@@ -88,6 +88,9 @@ class InventoryCheckController extends Controller
             'visibleDetails'  => $this->filterDetails($request, $inventoryCheck),
             'locationOptions' => $this->locationRepository->internalByWarehouse((int) $inventoryCheck->warehouse_id),
             'counterOptions'  => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
+            'uncountedCount'  => $inventoryCheck->status === \App\Enums\InventoryCheckStatus::InProgress
+            ? $this->checkRepository->countUncountedDetails($inventoryCheck)
+            : 0,
         ]);
     }
 
