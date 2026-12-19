@@ -136,13 +136,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $requests->firstItem() ?? 0 }}</strong>-<strong>{{ $requests->lastItem() ?? 0 }}</strong>
-        trong tổng số <strong>{{ $requests->total() }}</strong> phiếu
-      </small>
-      {{ $requests->appends(request()->query())->links('pagination::bootstrap-5') }}
-    </div>
+    <x-ui.pagination :paginator="$requests" label="phiếu" />
   </div>
 
   {{-- MODAL XÁC NHẬN XÓA (hai loại phiếu có hai địa chỉ xóa khác nhau) --}}

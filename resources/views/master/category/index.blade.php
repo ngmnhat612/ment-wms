@@ -134,14 +134,7 @@
       </div>
     </div>git commit -m "A1: thêm x-ui.empty-state, dùng thử ở Danh mục vật tư"
 
-      <div class="card-footer d-flex justify-content-between align-items-center py-2">
-        <small class="text-body-secondary">
-          Hiển thị <strong>{{ $categories->firstItem() }}</strong>-<strong>{{ $categories->lastItem() }}</strong>
-          trong tổng số <strong>{{ $categories->total() }}</strong> danh mục
-        </small>
-        {{ $categories->appends(request()->query())->links('pagination::bootstrap-5') }}
-        <style>.card-footer .pagination { margin-bottom: 0; }</style>
-      </div>
+      <x-ui.pagination :paginator="$categories" label="danh mục" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

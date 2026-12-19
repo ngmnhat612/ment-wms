@@ -7,6 +7,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/css/breadcrumb.css',
+                'resources/css/components.css',
                 'resources/js/app.js',
                 'resources/js/crud-modal-helpers.js',
                 'resources/js/number-input-guard.js',

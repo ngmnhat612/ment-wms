@@ -157,14 +157,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $uoms->firstItem() }}</strong>-<strong>{{ $uoms->lastItem() }}</strong>
-        trong tổng số <strong>{{ $uoms->total() }}</strong> đơn vị tính
-      </small>
-      {{ $uoms->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>.card-footer .pagination { margin-bottom: 0; }</style>
-    </div>
+    <x-ui.pagination :paginator="$uoms" label="đơn vị tính" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

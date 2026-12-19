@@ -182,14 +182,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $rules->firstItem() }}</strong>-<strong>{{ $rules->lastItem() }}</strong>
-        trong tổng số <strong>{{ $rules->total() }}</strong> quy tắc
-      </small>
-      {{ $rules->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>.card-footer .pagination { margin-bottom: 0; }</style>
-    </div>
+    <x-ui.pagination :paginator="$rules" label="quy tắc" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

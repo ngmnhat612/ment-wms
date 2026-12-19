@@ -127,8 +127,6 @@
       </table>
     </div>
 
-    @if ($logs->hasPages())
-      <div class="card-footer">{{ $logs->links('pagination::bootstrap-5') }}</div>
-    @endif
+    <x-ui.pagination :paginator="$logs" label="nhật ký" />
   </div>
 @endsection

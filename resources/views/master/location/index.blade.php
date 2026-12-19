@@ -168,14 +168,7 @@
           </div>
         </div>
 
-        <div class="card-footer d-flex justify-content-between align-items-center py-2">
-          <small class="text-body-secondary">
-            Hiển thị <strong>{{ $locations->firstItem() }}</strong>–<strong>{{ $locations->lastItem() }}</strong>
-            trong tổng số <strong>{{ $locations->total() }}</strong> vị trí
-          </small>
-          {{ $locations->appends(request()->query())->links('pagination::bootstrap-5') }}
-          <style>.card-footer .pagination { margin-bottom: 0; }</style>
-        </div>
+        <x-ui.pagination :paginator="$locations" label="vị trí" />
       </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}

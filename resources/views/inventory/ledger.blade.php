@@ -280,15 +280,7 @@
       </div>
     </div>
 
-    @if(isset($ledgers) && method_exists($ledgers, 'hasPages') && $ledgers->hasPages())
-    <div class="card-footer d-flex justify-content-between align-items-center">
-      <small class="text-body-secondary">
-        Hiển thị {{ $ledgers->firstItem() }}–{{ $ledgers->lastItem() }}
-        trong tổng số {{ $ledgers->total() }} giao dịch
-      </small>
-      {{ $ledgers->appends(request()->query())->links('pagination::bootstrap-5') }}
-    </div>
-    @endif
+    <x-ui.pagination :paginator="$ledgers" label="giao dịch" />
   </div>
 
 @endsection

@@ -193,14 +193,7 @@
       </div>
     </div>
 
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
-      <small class="text-body-secondary">
-        Hiển thị <strong>{{ $suppliers->firstItem() }}</strong>-<strong>{{ $suppliers->lastItem() }}</strong>
-        trong tổng số <strong>{{ $suppliers->total() }}</strong> nhà cung cấp
-      </small>
-      {{ $suppliers->appends(request()->query())->links('pagination::bootstrap-5') }}
-      <style>.card-footer .pagination { margin-bottom: 0; }</style>
-    </div>
+    <x-ui.pagination :paginator="$suppliers" label="nhà cung cấp" />
   </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}
