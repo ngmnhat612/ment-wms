@@ -207,16 +207,48 @@
   </div>
 
   <div class="card-body p-0">
+    @php
+      $canAssign = in_array($status, [
+        \App\Enums\InventoryCheckStatus::Draft,
+        \App\Enums\InventoryCheckStatus::InProgress
+      ], true) && auth()->user()->can('manage', $inventoryCheck);
+    @endphp
+
+    {{-- Form giao người đếm --}}
+    @if($canAssign)
+    <form method="POST" action="{{ route('stocktakes.assign-counter', $inventoryCheck) }}"
+          id="assignForm" class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
+      @csrf
+
+      <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người đếm</label>
+
+      <select name="employee_id" id="assignEmployee" class="form-select w-auto">
+        <option value="">— Bỏ gán —</option>
+        @foreach($counterOptions as $emp)
+          <option value="{{ $emp->id }}">{{ $emp->name }}</option>
+        @endforeach
+      </select>
+
+      <button type="submit" class="btn btn-outline-primary">Gán cho dòng đã chọn</button>
+
+      @error('detail_ids')
+        <div class="text-danger small w-100">{{ $message }}</div>
+      @enderror
+    </form>
+    @endif
+
+    {{-- Form cập nhật số liệu kiểm kê --}}
     <form method="POST" action="{{ route('stocktakes.details.update', $inventoryCheck) }}" id="detailsForm">
       @csrf
       @method('PUT')
 
       @include('stocktake.partials.lines-table', [
-        'details'      => $details,
-        'canEdit'      => $status === \App\Enums\InventoryCheckStatus::InProgress,
-        'highlightDiff' => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
-        'checkType'    => $type,
+        'details'         => $details,
+        'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress,
+        'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
+        'checkType'       => $type,
         'locationOptions' => $locationOptions ?? [],
+        'canAssign'       => $canAssign,
       ])
 
       @if($status === \App\Enums\InventoryCheckStatus::InProgress)
@@ -303,3 +335,13 @@
 @endif
 
 @endsection
+
+@push('scripts')
+<script>
+  document.getElementById('checkAllDetails')?.addEventListener('change', (e) => {
+    document.querySelectorAll('.js-detail-check').forEach((c) => {
+      c.checked = e.target.checked;
+    });
+  });
+</script>
+@endpush

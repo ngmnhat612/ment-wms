@@ -8,6 +8,7 @@
 --}}
 @php
   $highlightDiff = $highlightDiff ?? false;
+  $canAssign     = $canAssign ?? false;
   $checkType     = $checkType ?? \App\Enums\InventoryCheckType::Both;
   $canEditQty    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Quantity, \App\Enums\InventoryCheckType::Both], true);
   $canEditLoc    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true);
@@ -17,6 +18,11 @@
   <table class="table table-hover align-middle mb-0">
     <thead class="table-light">
       <tr>
+        @if($canAssign)
+        <th class="text-center">
+            <input type="checkbox" class="form-check-input" id="checkAllDetails" aria-label="Chọn tất cả">
+        </th>
+        @endif
         <th class="text-center" style="width:4%">#</th>
         <th>Vật tư</th>
         <th style="width:8%">ĐVT</th>
@@ -64,6 +70,14 @@
           : '';
       @endphp
       <tr class="{{ $rowClass }}">
+        @if($canAssign)
+            <td class="text-center">
+            <input type="checkbox" class="form-check-input js-detail-check"
+                    name="detail_ids[]" value="{{ $detail->id }}" form="assignForm"
+                    aria-label="Chọn dòng {{ $detail->id }}">
+            </td>
+        @endif
+
         <td class="text-body-secondary small text-center">{{ $loop->iteration }}</td>
 
         {{-- Vật tư --}}
@@ -176,21 +190,21 @@
         </td>
       </tr>
       @empty
-      <tr>
-        <td colspan="11" class="text-center text-body-secondary py-5">
-          <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
+        <tr>
+        <td colspan="{{ $canAssign ? 12 : 11 }}" class="text-center text-body-secondary py-5">
+            <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-inbox') }}"></use>
-          </svg>
-          Không có dữ liệu.
+            </svg>
+            Không có dữ liệu.
         </td>
-      </tr>
-      @endforelse
+        </tr>
+        @endforelse
     </tbody>
 
     @if($details->count() > 0 && $highlightDiff)
     <tfoot class="table-light fw-semibold">
       <tr>
-        <td colspan="6" class="text-end">Tổng:</td>
+        <td colspan="{{ $canAssign ? 7 : 6 }}" class="text-end">Tổng:</td>
         <td class="text-end">{{ number_format($details->sum('system_qty'), 0) }}</td>
         <td class="text-end">
           @php $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty'); @endphp

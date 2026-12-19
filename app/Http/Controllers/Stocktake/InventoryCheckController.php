@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Stocktake;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Stocktake\InventoryCheckRequest;
+use App\Http\Requests\Stocktake\AssignCounterRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
+use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\Stocktake\InventoryCheckService;
 use Illuminate\Http\Request;
@@ -20,6 +22,7 @@ class InventoryCheckController extends Controller
         private InventoryCheckRepositoryInterface $checkRepository,
         private WarehouseRepositoryInterface $warehouseRepository,
         private LocationRepositoryInterface $locationRepository,
+        private EmployeeRepositoryInterface $employeeRepository,
     ) {}
 
     public function index(Request $request): View
@@ -78,6 +81,7 @@ class InventoryCheckController extends Controller
         return view('stocktake.show', [
             'inventoryCheck'  => $inventoryCheck,
             'locationOptions' => $this->locationRepository->allInternalOrdered(),
+            'counterOptions' => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
         ]);
     }
 
@@ -146,6 +150,28 @@ class InventoryCheckController extends Controller
 
         return redirect()->route('stocktakes.show', $stocktake)
             ->with('success', 'Đã lưu số liệu đếm.');
+    }
+
+    public function assignCounter(AssignCounterRequest $request, InventoryCheck $stocktake)
+    {
+        Gate::authorize('manage', $stocktake);
+
+        $employeeId = $request->validated('employee_id');
+
+        try {
+            $count = $this->checkService->assignCounter(
+                $stocktake,
+                $request->validated('detail_ids'),
+                $employeeId ? (int) $employeeId : null
+            );
+        } catch (\DomainException $e) {
+            return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('stocktakes.show', $stocktake)
+            ->with('success', $employeeId
+                ? "Đã giao người đếm cho {$count} dòng."
+                : "Đã bỏ gán người đếm ở {$count} dòng.");
     }
 
     public function complete(InventoryCheck $stocktake)
