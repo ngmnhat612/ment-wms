@@ -48,7 +48,7 @@ class StockIssueService
             $issue = $this->issueRepository->create([
                 'warehouse_id'         => $header['warehouse_id'],
                 'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
-                'code'                 => $header['code'] ?: $this->issueRepository->generateCode(),
+                'code'                 => ($header['code'] ?? null) ?: $this->issueRepository->generateCode(),
                 'created_by'           => Auth::id(),
                 'status'               => DocumentStatus::Draft->value,
                 'note'                 => $header['note'] ?? null,
