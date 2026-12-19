@@ -41,18 +41,7 @@
           @endforeach
         </select>
 
-        @php
-          $hasFilter = request('search') || (request('status') !== null && request('status') !== '');
-        @endphp
-        @if ($hasFilter)
-          <a href="{{ route('master.category.index') }}" class="btn btn-outline-secondary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-          </a>
-        @else
-          <button type="submit" class="btn btn-primary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-          </button>
-        @endif
+        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.category.index')" />
       </form>
     </div>
 
@@ -132,8 +121,7 @@
           </tbody>
         </table>
       </div>
-    </div>git commit -m "A1: thêm x-ui.empty-state, dùng thử ở Danh mục vật tư"
-
+    </div>
       <x-ui.pagination :paginator="$categories" label="danh mục" />
   </div>
 

@@ -73,18 +73,7 @@
           @endforeach
         </select>
 
-        @php
-          $hasFilter = request()->hasAny(['search','category_id','location_id','status']);
-        @endphp
-        @if ($hasFilter)
-          <a href="{{ route('inventory.index') }}" class="btn btn-outline-secondary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-          </a>
-        @else
-          <button type="submit" class="btn btn-primary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-          </button>
-        @endif
+        <x-ui.filter-button :fields="['search', 'category_id', 'location_id', 'status']" :reset-url="route('inventory.index')" />
       </form>
     </div>
 

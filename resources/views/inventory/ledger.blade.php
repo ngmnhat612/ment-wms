@@ -140,15 +140,7 @@
           </div>
 
           <div class="col-sm-6 col-lg-1 d-flex gap-1">
-            <button type="submit" class="btn btn-primary flex-fill">
-              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-            </button>
-            @if(request()->hasAny(['product_id','location_id','transaction_type','direction','causer_id','search']))
-              <a href="{{ route('inventory.ledger', ['date_from' => $dateFrom, 'date_to' => $dateTo]) }}"
-                 class="btn btn-outline-danger" title="Xóa lọc">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-x') }}"></use></svg>
-              </a>
-            @endif
+            <x-ui.filter-button :fields="['product_id', 'location_id', 'transaction_type', 'direction', 'causer_id', 'search']" :reset-url="route('inventory.ledger', ['date_from' => $dateFrom, 'date_to' => $dateTo])" />
           </div>
 
         </div>
