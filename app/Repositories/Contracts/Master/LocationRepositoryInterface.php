@@ -57,6 +57,9 @@ interface LocationRepositoryInterface
      */
     public function allInternalOrdered(): Collection;
 
+    /** Vị trí nội bộ của một kho, sắp theo mã (dùng cho dropdown "Vị trí thực tế" khi kiểm kê). */
+    public function internalByWarehouse(int $warehouseId): Collection;
+
     /**
      * Tạo mới vị trí.
      */

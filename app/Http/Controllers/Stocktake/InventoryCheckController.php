@@ -86,7 +86,7 @@ class InventoryCheckController extends Controller
         return view('stocktake.show', [
             'inventoryCheck'  => $inventoryCheck,
             'visibleDetails'  => $this->filterDetails($request, $inventoryCheck),
-            'locationOptions' => $this->locationRepository->allInternalOrdered(),
+            'locationOptions' => $this->locationRepository->internalByWarehouse((int) $inventoryCheck->warehouse_id),
             'counterOptions'  => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
         ]);
     }
