@@ -16,6 +16,7 @@
   $type         = $inventoryCheck->check_type;
   $activeFreeze = $inventoryCheck->activeFreeze;
   $details      = $inventoryCheck->details;
+  $visibleDetails = $visibleDetails ?? $details;
 
   // Nút "Điều chỉnh" hiển thị khi có BẤT KỲ dòng nào lệch SỐ LƯỢNG
   // (diff_qty != 0) HOẶC lệch VỊ TRÍ (actual_location_id đã kiểm khác
@@ -206,6 +207,27 @@
     <span class="fw-semibold">Chi tiết kiểm kê</span>
   </div>
 
+  <div class="p-3 border-bottom">
+    <x-ui.filter-bar>
+        <div class="col-md-4">
+        <select class="form-select" name="assignee" aria-label="Lọc theo người đếm" onchange="this.form.submit()">
+            <option value="">Tất cả người đếm</option>
+            <option value="none" @selected(request('assignee') === 'none')>Chưa giao</option>
+            @foreach($counterOptions as $emp)
+            <option value="{{ $emp->id }}" @selected((string) request('assignee') === (string) $emp->id)>{{ $emp->name }}</option>
+            @endforeach
+        </select>
+        </div>
+        <div class="col-md-4">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="only_diff" id="onlyDiff" value="1"
+                @checked(request()->boolean('only_diff')) onchange="this.form.submit()">
+            <label class="form-check-label" for="onlyDiff">Chỉ dòng chênh lệch</label>
+        </div>
+        </div>
+    </x-ui.filter-bar>
+    </div>
+
   <div class="card-body p-0">
     @php
       $canAssign = in_array($status, [
@@ -243,7 +265,7 @@
       @method('PUT')
 
       @include('stocktake.partials.lines-table', [
-        'details'         => $details,
+        'details'         => $visibleDetails,
         'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress,
         'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
         'checkType'       => $type,

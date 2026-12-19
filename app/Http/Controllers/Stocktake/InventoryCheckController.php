@@ -14,6 +14,7 @@ use App\Services\Stocktake\InventoryCheckService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use App\Enums\InventoryCheckType;
 
 class InventoryCheckController extends Controller
 {
@@ -72,16 +73,37 @@ class InventoryCheckController extends Controller
             ->with('success', 'Đã tạo phiếu kiểm kê thành công.');
     }
 
-    public function show(InventoryCheck $stocktake): View
+    public function show(Request $request, InventoryCheck $stocktake): View
     {
         Gate::authorize('view', $stocktake);
 
         $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
 
+        // Lọc "chỉ dòng chênh lệch": loại chênh lệch theo check_type, khớp badge "Lệch" ở lines-table
+        $visibleDetails = $request->boolean('only_diff')
+            ? $this->checkService->getDiscrepancyDetails(
+                $inventoryCheck,
+                match ($inventoryCheck->check_type) {
+                    InventoryCheckType::Quantity => 'quantity',
+                    InventoryCheckType::Location => 'location',
+                    default                      => 'all',
+                }
+            )
+            : $inventoryCheck->details;
+
+        // Lọc theo người đếm: 'none' = chưa giao; số = id nhân viên
+        $assignee = (string) $request->query('assignee', '');
+        if ($assignee === 'none') {
+            $visibleDetails = $visibleDetails->whereNull('assignment_id');
+        } elseif (ctype_digit($assignee)) {
+            $visibleDetails = $visibleDetails->where('assignment_id', (int) $assignee);
+        }
+
         return view('stocktake.show', [
             'inventoryCheck'  => $inventoryCheck,
+            'visibleDetails'  => $visibleDetails->values(),
             'locationOptions' => $this->locationRepository->allInternalOrdered(),
-            'counterOptions' => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
+            'counterOptions'  => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
         ]);
     }
 
