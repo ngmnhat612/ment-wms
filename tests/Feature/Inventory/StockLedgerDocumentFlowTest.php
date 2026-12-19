@@ -35,7 +35,7 @@ class StockLedgerDocumentFlowTest extends TestCase
         parent::setUp();
         $this->account   = Account::factory()->create();
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create();
+        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
         $this->product   = Product::factory()->create();
         $this->lot       = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'LO1', 'lot_number' => 1]);
         $this->actingAs($this->account);
