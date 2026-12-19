@@ -221,6 +221,13 @@ Route::middleware('auth')->group(function () {
     Route::post('stocktakes/{stocktake}/assign-counter', [InventoryCheckController::class, 'assignCounter'])
         ->name('stocktakes.assign-counter');
 
+    // ── A: kiểm kê vận hành (A10) ──
+    Route::post('stocktakes/{stocktake}/assign-counter', [InventoryCheckController::class, 'assignCounter'])
+        ->name('stocktakes.assign-counter');
+    Route::get('stocktakes/{stocktake}/print', [InventoryCheckController::class, 'printSheet'])
+        ->name('stocktakes.print');
+    // ── /A ──
+
     // ── PHIẾU ĐIỀU CHỈNH ──────────────────────────────────────────────────────
     Route::get('stocktakes/{stocktake}/adjustment/create', [StockAdjustmentController::class, 'create'])
         ->name('stocktakes.adjustment.create');

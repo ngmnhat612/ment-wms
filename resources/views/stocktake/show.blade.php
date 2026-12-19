@@ -61,6 +61,14 @@
       </a>
     @endif
 
+    @if($details->isNotEmpty())
+    <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+        target="_blank" class="btn btn-outline-secondary">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use></svg>
+        In phiếu kiểm kê
+    </a>
+    @endif
+
     {{-- IN_PROGRESS --}}
     @if($status === \App\Enums\InventoryCheckStatus::InProgress)
       <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"
