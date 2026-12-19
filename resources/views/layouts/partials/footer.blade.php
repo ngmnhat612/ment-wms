@@ -37,7 +37,7 @@
         });
     }
 
-    document.body.addEventListener('htmx:afterSwap', disableNativeValidationOnModals);
+    // document.body.addEventListener('htmx:afterSwap', disableNativeValidationOnModals);
     document.addEventListener('DOMContentLoaded', disableNativeValidationOnModals);
 })();
 </script>
