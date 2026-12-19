@@ -66,18 +66,7 @@
           @endforeach
         </select>
 
-        @php
-          $hasFilter = request('search') || (request('status') !== null && request('status') !== '');
-        @endphp
-        @if ($hasFilter)
-          <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-          </a>
-        @else
-          <button type="submit" class="btn btn-primary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-          </button>
-        @endif
+        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.sn.index')" />
       </form>
     </div>
 

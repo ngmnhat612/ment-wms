@@ -115,19 +115,7 @@
 
         {{-- CỘT 3: Nút Lọc --}}
         <div class="flex-shrink-0">
-          @php
-            $hasFilter = request('search') || request('search_spec') || request('category_id') || request('tracking_type') || (request('status') !== null && request('status') !== '');
-          @endphp
-
-          <button type="submit" class="btn btn-primary {{ $hasFilter ? 'd-none' : '' }}">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-          </button>
-
-          @if ($hasFilter)
-            <a href="{{ route('master.product.index') }}" class="btn btn-outline-secondary">
-              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-            </a>
-          @endif
+          <x-ui.filter-button :fields="['search', 'search_spec', 'category_id', 'tracking_type', 'status']" :reset-url="route('master.product.index')" />
         </div>
 
       </form>

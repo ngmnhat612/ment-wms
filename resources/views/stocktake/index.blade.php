@@ -116,18 +116,7 @@
 
         {{-- CỘT 3: Nút Lọc --}}
         <div class="flex-shrink-0">
-        @php
-            $hasFilter = request('search') || request('check_scope') || request('check_type') || request('status') || request('date_from') || request('date_to');
-        @endphp
-        @if ($hasFilter)
-            <a href="{{ url()->current() }}" class="btn btn-outline-secondary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter-x') }}"></use></svg>
-            </a>
-        @else
-            <button type="submit" class="btn btn-primary">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-            </button>
-        @endif
+        <x-ui.filter-button :fields="['search', 'check_scope', 'check_type', 'status', 'date_from', 'date_to']" />
         </div>
 
     </form>

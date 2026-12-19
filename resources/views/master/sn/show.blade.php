@@ -60,14 +60,7 @@
           </div>
 
           <div class="col-sm-6 col-lg-2 d-flex gap-1">
-            <button type="submit" class="btn btn-primary flex-fill">
-              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-filter') }}"></use></svg>
-            </button>
-            @if($direction || $search || $dateFrom || $dateTo)
-              <a href="{{ route('master.sn.show', $sn) }}" class="btn btn-outline-danger" title="Xóa lọc">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-x') }}"></use></svg>
-              </a>
-            @endif
+            <x-ui.filter-button :active="$direction || $search || $dateFrom || $dateTo" :reset-url="route('master.sn.show', $sn)" />
           </div>
 
         </div>
