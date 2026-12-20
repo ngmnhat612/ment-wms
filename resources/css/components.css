@@ -1,2 +1,26 @@
 /* CSS dùng chung cho component x-ui.* (nạp trong layouts/partials/head.blade.php) */
 .ui-pagination .pagination { margin-bottom: 0; }
+
+.col-min-100 {
+    min-width: 100px;
+}
+
+.col-min-120 {
+    min-width: 120px;
+}
+
+.col-min-140 {
+    min-width: 140px;
+}
+
+.col-min-150 {
+    min-width: 150px;
+}
+
+.col-min-160 {
+    min-width: 160px;
+}
+
+.col-min-180 {
+    min-width: 180px;
+}
