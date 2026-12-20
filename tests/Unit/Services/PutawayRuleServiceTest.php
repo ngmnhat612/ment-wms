@@ -7,6 +7,7 @@ use App\Models\Master\Product;
 use App\Models\Master\PutawayRule;
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\PutawayRuleRepositoryInterface;
+use App\Repositories\Contracts\Master\PutawayRuleFormDataRepositoryInterface;
 use App\Services\Master\PutawayRuleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -24,13 +25,15 @@ class PutawayRuleServiceTest extends TestCase
     use RefreshDatabase, MockeryPHPUnitIntegration;
 
     private PutawayRuleRepositoryInterface $repo;
+    private PutawayRuleFormDataRepositoryInterface $formData;
     private PutawayRuleService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(PutawayRuleRepositoryInterface::class);
-        $this->service = new PutawayRuleService($this->repo);
+        $this->repo     = Mockery::mock(PutawayRuleRepositoryInterface::class);
+        $this->formData = Mockery::mock(PutawayRuleFormDataRepositoryInterface::class);
+        $this->service  = new PutawayRuleService($this->repo, $this->formData);
     }
 
     // ===== CREATE =====

@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Models\Master\ReorderRule;
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
+use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
 use App\Services\Master\ReorderRuleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -20,13 +21,15 @@ class ReorderRuleServiceTest extends TestCase
     use RefreshDatabase, MockeryPHPUnitIntegration;
 
     private ReorderRuleRepositoryInterface $repo;
+    private ReorderRuleFormDataRepositoryInterface $formData;
     private ReorderRuleService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(ReorderRuleRepositoryInterface::class);
-        $this->service = new ReorderRuleService($this->repo);
+        $this->repo     = Mockery::mock(ReorderRuleRepositoryInterface::class);
+        $this->formData = Mockery::mock(ReorderRuleFormDataRepositoryInterface::class);
+        $this->service  = new ReorderRuleService($this->repo, $this->formData);
     }
 
     // ===== CREATE =====
