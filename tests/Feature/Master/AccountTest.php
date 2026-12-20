@@ -181,7 +181,7 @@ class AccountTest extends TestCase
         $response = $this->delete(route('master.employee.account.destroy', $employee));
 
         $response->assertRedirect(route('master.employee.index'));
-        $this->assertSoftDeleted('accounts', ['id' => $account->id]);
+        $this->assertDatabaseMissing('accounts', ['id' => $account->id]);
         $this->assertDatabaseHas('employees', ['id' => $employee->id]);
     }
 
