@@ -38,7 +38,7 @@ class PutawayRuleServiceTest extends TestCase
 
     // ===== CREATE =====
 
-    public function test_create_calls_repository_create_when_no_trashed_rule_exists(): void
+    public function test_create_passes_data_straight_to_repository(): void
     {
         $data = [
             'warehouse_id' => 1,
@@ -49,64 +49,11 @@ class PutawayRuleServiceTest extends TestCase
             'status'       => 1,
         ];
 
-        $this->repo->shouldReceive('findTrashed')->once()->with(1, 2, null)->andReturn(null);
-        $this->repo->shouldNotReceive('restoreAndUpdate');
         $this->repo->shouldReceive('create')->once()->with($data)->andReturn(new PutawayRule($data));
 
         $result = $this->service->create($data);
 
         $this->assertSame(3, $result->location_id);
-    }
-
-    public function test_create_for_category_rule_looks_up_trashed_by_category(): void
-    {
-        $data = [
-            'warehouse_id' => 5,
-            'product_id'   => null,
-            'category_id'  => 7,
-            'location_id'  => 8,
-            'status'       => 1,
-        ];
-
-        $this->repo->shouldReceive('findTrashed')->once()->with(5, null, 7)->andReturn(null);
-        $this->repo->shouldReceive('create')->once()->andReturn(new PutawayRule($data));
-
-        $this->service->create($data);
-    }
-
-    /**
-     * NOTE: hành vi đặc trưng riêng của PutawayRule, không giống bất kỳ service nào trước đó
-     * (Uom/Sn/Supplier/Department chỉ create() thẳng, không có bước kiểm tra bản ghi đã xóa mềm).
-     * Nếu cặp warehouse+product (hoặc warehouse+category) từng có rule bị soft-delete,
-     * create() sẽ RESTORE bản ghi cũ và cập nhật location/note/status, KHÔNG tạo bản ghi mới.
-     */
-    public function test_create_restores_trashed_rule_instead_of_creating_new_one(): void
-    {
-        $trashed = Mockery::mock(PutawayRule::class)->makePartial();
-
-        $data = [
-            'warehouse_id' => 1,
-            'product_id'   => 2,
-            'category_id'  => null,
-            'location_id'  => 99,
-            'note'         => 'Ghi chú mới',
-            'status'       => 1,
-        ];
-
-        $this->repo->shouldReceive('findTrashed')->once()->with(1, 2, null)->andReturn($trashed);
-        $this->repo->shouldReceive('restoreAndUpdate')
-            ->once()
-            ->with($trashed, [
-                'location_id' => 99,
-                'note'        => 'Ghi chú mới',
-                'status'      => 1,
-            ])
-            ->andReturn($trashed);
-        $this->repo->shouldNotReceive('create');
-
-        $result = $this->service->create($data);
-
-        $this->assertSame($trashed, $result);
     }
 
     // ===== UPDATE =====
@@ -151,7 +98,6 @@ class PutawayRuleServiceTest extends TestCase
 
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn($existing);
         $this->repo->shouldReceive('update')->once()->with($existing, ['location_id' => 5])->andReturn(true);
-        $this->repo->shouldNotReceive('findTrashed');
         $this->repo->shouldNotReceive('create');
 
         $this->service->syncForProduct(2, 1, 5);
@@ -160,7 +106,6 @@ class PutawayRuleServiceTest extends TestCase
     public function test_sync_for_product_creates_new_product_rule_when_none_exists(): void
     {
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn(null);
-        $this->repo->shouldReceive('findTrashed')->once()->with(1, 2, null)->andReturn(null);
         $this->repo->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($data) =>

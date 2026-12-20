@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Sn;
 use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
@@ -13,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 class SnServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private SnRepositoryInterface $repo;
     private SnLedgerRepositoryInterface $ledgerRepo;
@@ -52,14 +53,14 @@ class SnServiceTest extends TestCase
         $this->assertSame('DA0001', $result->code);
     }
 
-    public function test_create_normalizes_manual_code_to_uppercase_and_trims(): void
+    public function test_create_trims_manual_code_but_does_not_uppercase_it(): void
     {
         $this->codeGen->shouldNotReceive('generateCode');
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) => $data['code'] === 'DA01'))
-            ->andReturn(new Sn(['code' => 'DA01', 'name' => 'Dự án B']));
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'da01'))
+            ->andReturn(new Sn(['code' => 'da01', 'name' => 'Dự án B']));
 
         $this->service->create(['code' => ' da01 ', 'name' => 'Dự án B', 'status' => 1]);
     }
@@ -117,19 +118,30 @@ class SnServiceTest extends TestCase
 
     // ===== DELETE =====
 
-    /**
-     * NOTE: khác với UomService::delete (kiểm tra hasProducts trước khi xóa),
-     * SnService::delete gọi thẳng repository, không kiểm tra ràng buộc nào.
-     */
-    public function test_delete_calls_repository_delete_directly_without_dependency_check(): void
+    public function test_delete_removes_sn_when_not_in_use(): void
     {
         $sn = new Sn(['name' => 'Dự án A']);
+        $sn->id = 1;
 
-        $this->repo->shouldNotReceive('search');
+        $service = $this->serviceWithUsages(SnService::class, [$this->repo, $this->ledgerRepo, $this->codeGen], []);
         $this->repo->shouldReceive('delete')->once()->with($sn)->andReturn(true);
 
-        $this->service->delete($sn);
+        $service->delete($sn);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
+    }
+
+    public function test_delete_throws_exception_when_sn_is_in_use(): void
+    {
+        $sn = new Sn(['name' => 'Dự án A']);
+        $sn->id = 1;
+
+        $service = $this->serviceWithUsages(SnService::class, [$this->repo, $this->ledgerRepo, $this->codeGen], ['Nhật ký sê-ri']);
+        $this->repo->shouldNotReceive('delete');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Không thể xóa Dự án "Dự án A" vì đang được sử dụng bởi: Nhật ký sê-ri.');
+
+        $service->delete($sn);
     }
 }

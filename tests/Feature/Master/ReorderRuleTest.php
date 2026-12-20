@@ -195,18 +195,16 @@ class ReorderRuleTest extends TestCase
     }
 
     /**
-     * NOTE: cùng cơ chế với PutawayRule. Rule unique loại trừ bản ghi đã soft-delete
-     * (whereNull('deleted_at')) nên gửi lại đúng product+warehouse của rule đã xóa
-     * vẫn qua validate — và ReorderRuleService::create() sẽ RESTORE bản ghi cũ
-     * (cập nhật employee_id/min_qty/max_qty/note/status) thay vì tạo bản ghi mới.
+     * Master data xóa cứng (bảng reorder_rules không có deleted_at), nên sau khi
+     * xóa có thể tạo lại đúng product + warehouse đó như một bản ghi mới.
      */
-    public function test_store_restores_trashed_rule_when_same_target_previously_deleted(): void
+    public function test_store_creates_new_rule_when_same_target_previously_deleted(): void
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
         $product   = Product::factory()->create();
         $oldRule   = ReorderRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
-        $oldRule->delete(); // soft delete
+        $oldRule->delete();
 
         $newEmployee = Employee::factory()->create();
 
@@ -218,13 +216,13 @@ class ReorderRuleTest extends TestCase
         $response = $this->post(route('master.reorder-rule.store'), $payload);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
-        $this->assertDatabaseCount('reorder_rules', 1); // không tạo thêm bản ghi mới
+        $this->assertDatabaseCount('reorder_rules', 1);
         $this->assertDatabaseHas('reorder_rules', [
-            'id'          => $oldRule->id,
-            'employee_id' => $newEmployee->id,
-            'min_qty'     => 20,
-            'max_qty'     => 80,
-            'deleted_at'  => null, // đã được restore
+            'product_id'   => $product->id,
+            'warehouse_id' => $warehouse->id,
+            'employee_id'  => $newEmployee->id,
+            'min_qty'      => 20,
+            'max_qty'      => 80,
         ]);
     }
 
@@ -291,7 +289,7 @@ class ReorderRuleTest extends TestCase
         $response = $this->delete(route('master.reorder-rule.destroy', $rule));
 
         $response->assertRedirect(route('master.reorder-rule.index'));
-        $this->assertSoftDeleted('reorder_rules', ['id' => $rule->id]);
+        $this->assertDatabaseMissing('reorder_rules', ['id' => $rule->id]);
     }
 
     // =========================================================
@@ -334,7 +332,7 @@ class ReorderRuleTest extends TestCase
         $response = $this->delete(route('master.reorder-rule.destroy', $rule));
 
         $response->assertRedirect(route('master.reorder-rule.index'));
-        $this->assertSoftDeleted('reorder_rules', ['id' => $rule->id]);
+        $this->assertDatabaseMissing('reorder_rules', ['id' => $rule->id]);
     }
 
     // =========================================================

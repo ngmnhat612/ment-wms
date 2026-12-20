@@ -277,7 +277,7 @@ class EmployeeTest extends TestCase
 
         $response->assertRedirect(route('master.employee.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('employees', ['id' => $employee->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('employees', ['id' => $employee->id]);
     }
 
     // =========================================================

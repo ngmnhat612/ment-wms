@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Supplier;
 use App\Repositories\Contracts\Master\SupplierRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
@@ -12,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 
 class SupplierServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private SupplierRepositoryInterface $repo;
     private CodeGeneratorService $codeGen;
@@ -145,28 +146,30 @@ class SupplierServiceTest extends TestCase
 
     // ===== DELETE =====
 
-    public function test_delete_removes_supplier_when_no_stock_receipts(): void
+    public function test_delete_removes_supplier_when_not_in_use(): void
     {
         $supplier = new Supplier(['name' => 'Công ty A']);
+        $supplier->id = 1;
 
-        $this->repo->shouldReceive('hasStockReceipts')->once()->with($supplier)->andReturn(false);
+        $service = $this->serviceWithUsages(SupplierService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('delete')->once()->with($supplier)->andReturn(true);
 
-        $this->service->delete($supplier);
+        $service->delete($supplier);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
-    public function test_delete_throws_exception_when_supplier_has_stock_receipts(): void
+    public function test_delete_throws_exception_when_supplier_is_in_use(): void
     {
         $supplier = new Supplier(['name' => 'Công ty A']);
+        $supplier->id = 1;
 
-        $this->repo->shouldReceive('hasStockReceipts')->once()->with($supplier)->andReturn(true);
+        $service = $this->serviceWithUsages(SupplierService::class, [$this->repo, $this->codeGen], ['Phiếu nhập kho']);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa "Công ty A" vì đang có phiếu nhập kho liên quan.');
+        $this->expectExceptionMessage('Không thể xóa Nhà cung cấp "Công ty A" vì đang được sử dụng bởi: Phiếu nhập kho.');
 
-        $this->service->delete($supplier);
+        $service->delete($supplier);
     }
 }

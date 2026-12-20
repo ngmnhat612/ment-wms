@@ -192,7 +192,7 @@ class AccountTest extends TestCase
         $response = $this->delete(route('master.employee.account.destroy', $admin->employee));
 
         $response->assertForbidden();
-        $this->assertDatabaseHas('accounts', ['id' => $admin->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('accounts', ['id' => $admin->id]);
     }
 
     public function test_admin_cannot_delete_protected_account(): void

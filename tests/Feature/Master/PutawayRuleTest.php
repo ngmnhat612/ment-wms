@@ -236,29 +236,27 @@ class PutawayRuleTest extends TestCase
     }
 
     /**
-     * NOTE: hành vi đặc trưng của PutawayRule. Rule unique validate loại trừ bản ghi
-     * đã soft-delete (whereNull('deleted_at')) nên việc gửi lại đúng warehouse+product
-     * của một rule đã xóa mềm vẫn qua được validate — và PutawayRuleService::create()
-     * sẽ RESTORE bản ghi cũ (cập nhật location/note/status) thay vì tạo bản ghi mới.
+     * Master data xóa cứng (bảng putaway_rules không có deleted_at), nên sau khi
+     * xóa có thể tạo lại đúng warehouse + product đó như một bản ghi mới.
      */
-    public function test_store_restores_trashed_rule_when_same_target_previously_deleted(): void
+    public function test_store_creates_new_rule_when_same_target_previously_deleted(): void
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
         $product   = Product::factory()->create();
         $oldRule   = PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
-        $oldRule->delete(); // soft delete
+        $oldRule->delete();
 
         $newLocation = Location::factory()->create();
 
         $response = $this->post(route('master.putaway-rule.store'), $this->productRulePayload($warehouse, $product, $newLocation));
 
         $response->assertRedirect(route('master.putaway-rule.index'));
-        $this->assertDatabaseCount('putaway_rules', 1); // không tạo thêm bản ghi mới
+        $this->assertDatabaseCount('putaway_rules', 1);
         $this->assertDatabaseHas('putaway_rules', [
-            'id'          => $oldRule->id,
-            'location_id' => $newLocation->id,
-            'deleted_at'  => null, // đã được restore
+            'warehouse_id' => $warehouse->id,
+            'product_id'   => $product->id,
+            'location_id'  => $newLocation->id,
         ]);
     }
 
@@ -347,7 +345,7 @@ class PutawayRuleTest extends TestCase
         $response = $this->delete(route('master.putaway-rule.destroy', $rule));
 
         $response->assertRedirect(route('master.putaway-rule.index'));
-        $this->assertSoftDeleted('putaway_rules', ['id' => $rule->id]);
+        $this->assertDatabaseMissing('putaway_rules', ['id' => $rule->id]);
     }
 
     // =========================================================
@@ -389,7 +387,7 @@ class PutawayRuleTest extends TestCase
         $response = $this->delete(route('master.putaway-rule.destroy', $rule));
 
         $response->assertRedirect(route('master.putaway-rule.index'));
-        $this->assertSoftDeleted('putaway_rules', ['id' => $rule->id]);
+        $this->assertDatabaseMissing('putaway_rules', ['id' => $rule->id]);
     }
 
     // =========================================================

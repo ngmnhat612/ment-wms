@@ -204,7 +204,7 @@ class DepartmentTest extends TestCase
 
         $response->assertRedirect(route('master.department.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('departments', ['id' => $department->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('departments', ['id' => $department->id]);
     }
 
     // =========================================================

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Enums\LocationType;
 use App\Models\Master\Location;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
@@ -14,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 
 class LocationServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private LocationRepositoryInterface $repo;
     private CodeGeneratorService $codeGen;
@@ -226,64 +227,66 @@ class LocationServiceTest extends TestCase
     // ===== DELETE =====
     // =========================================================
 
-    public function test_delete_removes_location_when_no_children_stock_or_root(): void
+    public function test_delete_removes_location_when_no_children_root_or_usage(): void
     {
-        $location = Mockery::mock(Location::class)->makePartial();
-        $location->name = 'Kệ A1';
+        $location = new Location(['name' => 'Kệ A1']);
+        $location->id = 1;
 
+        $service = $this->serviceWithUsages(LocationService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('hasChildren')->once()->with($location)->andReturn(false);
-        $this->repo->shouldReceive('hasStock')->once()->with($location)->andReturn(false);
         $this->repo->shouldReceive('isRootLocation')->once()->with($location)->andReturn(false);
         $this->repo->shouldReceive('delete')->once()->with($location)->andReturn(true);
 
-        $this->service->delete($location);
+        $service->delete($location);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
     public function test_delete_throws_exception_when_location_has_children(): void
     {
-        $location = Mockery::mock(Location::class)->makePartial();
-        $location->name = 'Kệ A1';
+        $location = new Location(['name' => 'Kệ A1']);
+        $location->id = 1;
 
+        $service = $this->serviceWithUsages(LocationService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('hasChildren')->once()->with($location)->andReturn(true);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Không thể xóa "Kệ A1" vì có vị trí con.');
 
-        $this->service->delete($location);
-    }
-
-    public function test_delete_throws_exception_when_location_has_stock(): void
-    {
-        $location = Mockery::mock(Location::class)->makePartial();
-        $location->name = 'Kệ A1';
-
-        $this->repo->shouldReceive('hasChildren')->once()->with($location)->andReturn(false);
-        $this->repo->shouldReceive('hasStock')->once()->with($location)->andReturn(true);
-        $this->repo->shouldNotReceive('delete');
-
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa "Kệ A1" vì đang có tồn kho.');
-
-        $this->service->delete($location);
+        $service->delete($location);
     }
 
     public function test_delete_throws_exception_when_location_is_root_of_warehouse(): void
     {
-        $location = Mockery::mock(Location::class)->makePartial();
-        $location->name = 'Kho tổng';
+        $location = new Location(['name' => 'Kho tổng']);
+        $location->id = 1;
 
+        $service = $this->serviceWithUsages(LocationService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('hasChildren')->once()->with($location)->andReturn(false);
-        $this->repo->shouldReceive('hasStock')->once()->with($location)->andReturn(false);
         $this->repo->shouldReceive('isRootLocation')->once()->with($location)->andReturn(true);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Không thể xóa vị trí gốc của kho "Kho tổng".');
 
-        $this->service->delete($location);
+        $service->delete($location);
+    }
+
+    public function test_delete_throws_exception_when_location_is_in_use(): void
+    {
+        $location = new Location(['name' => 'Kệ A1']);
+        $location->id = 1;
+
+        $service = $this->serviceWithUsages(LocationService::class, [$this->repo, $this->codeGen], ['Tồn kho']);
+        $this->repo->shouldReceive('hasChildren')->once()->with($location)->andReturn(false);
+        $this->repo->shouldReceive('isRootLocation')->once()->with($location)->andReturn(false);
+        $this->repo->shouldNotReceive('delete');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Không thể xóa Vị trí "Kệ A1" vì đang được sử dụng bởi: Tồn kho.');
+
+        $service->delete($location);
     }
 
     // =========================================================

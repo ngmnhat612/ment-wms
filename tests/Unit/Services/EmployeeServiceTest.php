@@ -10,32 +10,32 @@ use App\Services\Master\AccountService;
 use App\Services\Master\EmployeeService;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class EmployeeServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private EmployeeRepositoryInterface $repo;
     private AccountService $accountService;
     private CodeGeneratorService $codeGen;
     private EmployeeService $service;
+    private EmployeeService $deleteService;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        // EmployeeService::update()/delete() bọc logic trong DB::transaction().
-        // Mock facade DB bằng alias mock của Mockery (không cần bootstrap
-        // Laravel container thật) để transaction() chạy thẳng callback.
-        $db = Mockery::mock('alias:Illuminate\Support\Facades\DB');
-        $db->shouldReceive('transaction')
-            ->andReturnUsing(fn (callable $callback) => $callback());
-
         $this->repo           = Mockery::mock(EmployeeRepositoryInterface::class);
         $this->accountService = Mockery::mock(AccountService::class);
         $this->codeGen        = Mockery::mock(CodeGeneratorService::class);
         $this->service         = new EmployeeService($this->repo, $this->accountService, $this->codeGen);
+        $this->deleteService = $this->serviceWithUsages(
+            EmployeeService::class,
+            [$this->repo, $this->accountService, $this->codeGen],
+            [],
+        );
     }
 
     // ===== CREATE =====
@@ -162,11 +162,13 @@ class EmployeeServiceTest extends TestCase
     public function test_delete_removes_employee_without_account(): void
     {
         $employee = Mockery::mock(Employee::class)->makePartial();
+        $employee->id = 1;
+        $employee->name = 'Nguyễn Văn A';
         $employee->account = null;
 
         $this->repo->shouldReceive('delete')->once()->with($employee)->andReturn(true);
 
-        $this->service->delete($employee);
+        $this->deleteService->delete($employee);
 
         $this->assertTrue(true); // không throw
     }
@@ -177,12 +179,14 @@ class EmployeeServiceTest extends TestCase
         $account->is_protected = false;
 
         $employee = Mockery::mock(Employee::class)->makePartial();
+        $employee->id = 1;
+        $employee->name = 'Nguyễn Văn A';
         $employee->account = $account;
 
         $this->accountService->shouldReceive('delete')->once()->with($account);
         $this->repo->shouldReceive('delete')->once()->with($employee)->andReturn(true);
 
-        $this->service->delete($employee);
+        $this->deleteService->delete($employee);
 
         $this->assertTrue(true); // không throw
     }
@@ -193,6 +197,7 @@ class EmployeeServiceTest extends TestCase
         $account->is_protected = true;
 
         $employee = Mockery::mock(Employee::class)->makePartial();
+        $employee->id = 1;
         $employee->name    = 'Nguyễn Văn A';
         $employee->account = $account;
 
@@ -202,6 +207,6 @@ class EmployeeServiceTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Không thể xoá nhân viên "Nguyễn Văn A" vì tài khoản được bảo vệ.');
 
-        $this->service->delete($employee);
+        $this->deleteService->delete($employee);
     }
 }
