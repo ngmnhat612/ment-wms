@@ -6,6 +6,7 @@ use App\Models\Master\Category;
 use App\Models\Master\Product;
 use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
+use App\Repositories\Contracts\Master\UomRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Master\ProductService;
 use App\Services\Master\PutawayRuleService;
@@ -20,6 +21,7 @@ class ProductServiceTest extends TestCase
     use RefreshDatabase, MockeryPHPUnitIntegration;
 
     private ProductRepositoryInterface $productRepo;
+    private UomRepositoryInterface $uomRepo;
     private CodeGeneratorService $codeGen;
     private ReorderRuleService $reorderRuleService;
     private PutawayRuleService $putawayRuleService;
@@ -30,12 +32,14 @@ class ProductServiceTest extends TestCase
         parent::setUp();
 
         $this->productRepo        = Mockery::mock(ProductRepositoryInterface::class);
+        $this->uomRepo            = Mockery::mock(UomRepositoryInterface::class);
         $this->codeGen            = Mockery::mock(CodeGeneratorService::class);
         $this->reorderRuleService = Mockery::mock(ReorderRuleService::class);
         $this->putawayRuleService = Mockery::mock(PutawayRuleService::class);
 
         $this->service = new ProductService(
             $this->productRepo,
+            $this->uomRepo,
             $this->codeGen,
             $this->reorderRuleService,
             $this->putawayRuleService,

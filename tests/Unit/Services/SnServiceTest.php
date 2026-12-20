@@ -4,6 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Models\Master\Sn;
 use App\Repositories\Contracts\Master\SnRepositoryInterface;
+use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Master\SnService;
 use Mockery;
@@ -15,15 +16,17 @@ class SnServiceTest extends TestCase
     use MockeryPHPUnitIntegration;
 
     private SnRepositoryInterface $repo;
+    private SnLedgerRepositoryInterface $ledgerRepo;
     private CodeGeneratorService $codeGen;
     private SnService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(SnRepositoryInterface::class);
-        $this->codeGen = Mockery::mock(CodeGeneratorService::class);
-        $this->service = new SnService($this->repo, $this->codeGen);
+        $this->repo       = Mockery::mock(SnRepositoryInterface::class);
+        $this->ledgerRepo = Mockery::mock(SnLedgerRepositoryInterface::class);
+        $this->codeGen    = Mockery::mock(CodeGeneratorService::class);
+        $this->service    = new SnService($this->repo, $this->ledgerRepo, $this->codeGen);
     }
 
     // ===== CREATE =====
