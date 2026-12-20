@@ -41,41 +41,42 @@
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-  <div>
-    <h4 class="mb-0 fw-semibold d-flex align-items-center gap-2">
-      {{ $inventoryCheck->code }}
-      <span class="{{ $status->badgeClass() }}" style="font-size: 0.8rem;">
-        {{ $status->label() }}
-      </span>
-    </h4>
-  </div>
+<x-ui.page-header :title="$inventoryCheck->code">
+  <x-slot:badge>
+    <x-ui.status-badge :status="$status" />
+  </x-slot:badge>
 
-  <div class="d-flex gap-2 flex-wrap">
+  <x-slot:actions>
     {{-- DRAFT --}}
     @if($canEdit)
-      <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#startModal">
+      <button type="button" class="btn btn-success"
+              data-coreui-toggle="modal" data-coreui-target="#startModal">
         Bắt đầu
       </button>
+
       <a href="{{ route('stocktakes.edit', $inventoryCheck) }}" class="btn btn-primary">
         Chỉnh sửa
       </a>
     @endif
 
     @if($details->isNotEmpty())
-    <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-        target="_blank" class="btn btn-outline-secondary">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use></svg>
+      <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+         target="_blank" class="btn btn-outline-secondary">
+        <svg class="icon me-1">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
+        </svg>
         In phiếu kiểm kê
-    </a>
+      </a>
     @endif
 
     @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Completed], true))
-    <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-        class="btn btn-outline-success">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+      <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+         class="btn btn-outline-success">
+        <svg class="icon me-1">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use>
+        </svg>
         Xuất Excel chênh lệch
-    </a>
+      </a>
     @endif
 
     {{-- IN_PROGRESS --}}
@@ -98,8 +99,8 @@
     <a href="{{ route('stocktakes.index') }}" class="btn btn-outline-secondary">
       Quay lại
     </a>
-  </div>
-</div>
+  </x-slot:actions>
+</x-ui.page-header>
 
 @if($status === \App\Enums\InventoryCheckStatus::InProgress && $uncountedCount > 0)
   <div class="alert alert-warning" role="alert">
@@ -208,7 +209,7 @@
             <td class="small">{{ $adj->approvedBy->employee->name ?? '-' }}</td>
             <td class="small">{{ $adj->adjustment_date ? \Carbon\Carbon::parse($adj->adjustment_date)->format('d/m/Y') : '-' }}</td>
             <td class="text-center">
-              <span class="{{ $adj->status->badgeClass() }}" style="font-size:10px">{{ $adj->status->label() }}</span>
+              <x-ui.status-badge :status="$adj->status" />
             </td>
             <td class="text-center">
               <a href="{{ route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) }}" class="btn btn-sm btn-outline-primary">

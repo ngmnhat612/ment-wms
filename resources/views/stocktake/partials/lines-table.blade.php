@@ -185,15 +185,8 @@
         </td>
       </tr>
       @empty
-        <tr>
-        <td colspan="{{ $canAssign ? 12 : 11 }}" class="text-center text-body-secondary py-5">
-            <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-inbox') }}"></use>
-            </svg>
-            Không có dữ liệu.
-        </td>
-        </tr>
-        @endforelse
+        <x-ui.empty-state :colspan="$canAssign ? 12 : 11" icon="cil-inbox" text="Không có dữ liệu." />
+      @endforelse
     </tbody>
 
     @if($details->count() > 0 && $highlightDiff)

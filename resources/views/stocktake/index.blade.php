@@ -219,9 +219,7 @@
                   {{ $check->note ?? '-' }}
                 </td>
                 <td class="text-center">
-                  <span class="{{ $status->badgeClass() }}" style="font-size:11px">
-                    {{ $status->label() }}
-                  </span>
+                  <x-ui.status-badge :status="$status" />
                 </td>
                 <td class="text-center">
                   <a href="{{ Route::has('stocktakes.show') ? route('stocktakes.show', $check->id) : '#' }}"
@@ -229,16 +227,9 @@
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
                   </a>
                 </td>
-              </tr>
+            </tr>
             @empty
-              <tr>
-                <td colspan="9" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-clipboard') }}"></use>
-                  </svg>
-                  Chưa có phiếu kiểm kê nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="9" icon="cil-clipboard" text="Chưa có phiếu kiểm kê nào" />
             @endforelse
           </tbody>
         </table>
