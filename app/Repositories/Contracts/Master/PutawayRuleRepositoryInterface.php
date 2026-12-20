@@ -7,7 +7,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface PutawayRuleRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     public function totalCount(): int;
 

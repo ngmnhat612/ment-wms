@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class WarehouseRepository implements WarehouseRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Warehouse::with('manager');
 

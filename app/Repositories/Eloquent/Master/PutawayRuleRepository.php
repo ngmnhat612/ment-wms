@@ -9,7 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class PutawayRuleRepository implements PutawayRuleRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = PutawayRule::with(['product', 'category', 'destinationLocation']);
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class UomConversionRepository implements UomConversionRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = UomConversion::with(['fromUom', 'toUom']);
 

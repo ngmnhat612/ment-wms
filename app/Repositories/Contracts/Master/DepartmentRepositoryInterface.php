@@ -11,7 +11,7 @@ interface DepartmentRepositoryInterface
     /**
      * Tìm kiếm + lọc danh sách bộ phận (có phân trang).
      */
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     /**
      * Lấy danh sách bộ phận đang active (dùng cho dropdown).

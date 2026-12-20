@@ -11,7 +11,7 @@ interface EmployeeRepositoryInterface
     /**
      * Tìm kiếm + lọc danh sách nhân viên (có phân trang).
      */
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     /**
      * Lấy danh sách nhân viên đang active (dùng cho dropdown).

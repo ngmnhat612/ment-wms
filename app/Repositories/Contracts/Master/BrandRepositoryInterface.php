@@ -11,7 +11,7 @@ interface BrandRepositoryInterface
     /**
      * Tìm kiếm + lọc danh sách thương hiệu (có phân trang).
      */
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     /**
      * Lấy danh sách thương hiệu đang active (dùng cho dropdown).
