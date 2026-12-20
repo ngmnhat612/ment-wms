@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class BrandRepository implements BrandRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Brand::query();
 

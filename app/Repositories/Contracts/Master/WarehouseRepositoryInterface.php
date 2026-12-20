@@ -11,7 +11,7 @@ interface WarehouseRepositoryInterface
     /**
      * Tìm kiếm + lọc danh sách kho (có phân trang).
      */
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     /**
      * Tổng số kho.

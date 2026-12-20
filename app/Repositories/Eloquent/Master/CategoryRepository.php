@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 class CategoryRepository implements CategoryRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Category::with(['parent', 'putawayRule.destinationLocation']);
 

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 interface UomConversionRepositoryInterface
 {
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator;
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     public function totalCount(): int;
 

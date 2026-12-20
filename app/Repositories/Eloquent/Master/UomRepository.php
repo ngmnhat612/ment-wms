@@ -15,7 +15,7 @@ class UomRepository implements UomRepositoryInterface
         private readonly CodeGeneratorService $codeGeneratorService,
     ) {}
 
-    public function search(array $filters, int $perPage = 15): LengthAwarePaginator
+    public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Uom::query();
 
