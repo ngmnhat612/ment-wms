@@ -61,7 +61,7 @@
           <li>
               <button type="submit" form="logoutForm" class="dropdown-item">
                   <svg class="icon me-2">
-                      <use hx-boost="false" xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-account-logout') }}"></use>
+                      <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-account-logout') }}"></use>
                   </svg>
                   Đăng xuất
               </button>
@@ -73,6 +73,6 @@
 </header>
 
 {{-- Form logout — đặt ngoài header để tránh lồng form --}}
-<form id="logoutForm" method="POST" action="{{ route('logout') }}" class="d-none" hx-boost="false">
+<form id="logoutForm" method="POST" action="{{ route('logout') }}" class="d-none">
     @csrf
 </form>

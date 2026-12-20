@@ -131,14 +131,6 @@
             </tr>
           </thead>
           <tbody>
-            {{--
-                TODO (Controller/Service): gộp $receipts và $issues thành 1 collection
-                chung tên $movements, mỗi item cần có thêm 1 thuộc tính phân biệt,
-                ví dụ 'movement_type' = 'receipt' | 'issue', để Blade biết render badge
-                và route nào (receipts.show/edit hay issues.show/edit).
-                Bổ sung approved_by, note vào mỗi item — xem ghi chú cuối cuộc trò chuyện.
-                Xem gợi ý chi tiết ở StockMovementController::index().
-            --}}
             @forelse ($movements as $index => $movement)
               @php
                   $status = $movement->status;

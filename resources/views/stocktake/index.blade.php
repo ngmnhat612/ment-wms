@@ -179,12 +179,6 @@
             </tr>
           </thead>
           <tbody>
-            {{--
-                TODO (Controller/Service): mỗi item $checks cần kèm thêm thuộc tính
-                phái sinh sau (giống StockMovementController::index()):
-                  - created_by / created_by_code : join accounts để hiển thị tên + mã NV
-                Xem InventoryCheckController::index() để áp dụng tương tự StockMovementController.
-            --}}
             @forelse ($checks as $index => $check)
               @php
                   $status     = $check->status;
