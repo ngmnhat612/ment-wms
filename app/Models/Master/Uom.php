@@ -35,16 +35,6 @@ class Uom extends Model
         return $this->hasMany(Product::class, 'uom_id');
     }
 
-    public function conversionsFrom()
-    {
-        return $this->hasMany(UomConversion::class, 'from_uom_id');
-    }
-
-    public function conversionsTo()
-    {
-        return $this->hasMany(UomConversion::class, 'to_uom_id');
-    }
-
     // ===== SCOPES =====
 
     public function scopeActive($query)

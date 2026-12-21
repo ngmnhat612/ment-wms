@@ -36,16 +36,6 @@ $typeLabels = [1 => 'Sản xuất', 2 => 'Bảo trì', 3 => 'Mượn', 4 => 'Tr�
         </a>
         @endif
 
-        {{-- COMPLETED
-        @if($issue->status === \App\Enums\DocumentStatus::Completed)
-        <a href="{{ route('issues.print', $issue) }}" target="_blank" class="btn btn-outline-primary">
-            <svg class="icon me-1">
-                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
-            </svg>
-            Xuất PDF
-        </a>
-        @endif --}}
-
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
             Quay lại
         </a>

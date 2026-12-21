@@ -140,15 +140,6 @@ class StockIssueController extends Controller
             ->with('success', "Đã hủy phiếu {$issue->code}. Hàng đã được trả về trạng thái sẵn sàng.");
     }
 
-    public function printPdf(StockIssue $issue)
-    {
-        Gate::authorize('view', $issue);
-
-        return view('stock-movement.issue.print', [
-            'issue' => $this->issueRepository->findWithDetails($issue->id),
-        ]);
-    }
-
     /**
      * AJAX: vị trí + lot/serial có tồn khả dụng theo sản phẩm.
      * Toàn bộ logic (gợi ý, bung serial theo tracking_type...) nằm ở

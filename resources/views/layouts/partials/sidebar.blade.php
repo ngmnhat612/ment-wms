@@ -222,15 +222,6 @@
             Đơn vị tính
           </a>
         </li>
-        {{-- ── B: Quy đổi ĐVT ── --}}
-        <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('master.uom-conversion.*') ? 'active' : '' }}"
-             href="{{ route('master.uom-conversion.index') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Quy đổi ĐVT
-          </a>
-        </li>
-        {{-- ── /B ── --}}
         {{-- <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.brand.*') ? 'active' : '' }}"
              href="{{ route('master.brand.index') }}">

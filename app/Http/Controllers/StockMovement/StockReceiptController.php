@@ -142,15 +142,6 @@ class StockReceiptController extends Controller
         return redirect()->route('receipts.show', $receipt)->with('success', "Đã hủy phiếu {$receipt->code}.");
     }
 
-    public function printPdf(StockReceipt $receipt)
-    {
-        Gate::authorize('view', $receipt);
-
-        return view('stock-movement.receipt.print', [
-            'receipt' => $this->receiptRepository->findWithDetails($receipt->id),
-        ]);
-    }
-
     /**
      * Chuyển từng dòng của Phiếu yêu cầu nhập (đã Hoàn thành) thành 1 "line"
      * pre-fill cho form Phiếu nhập (create). Chỉ giữ lại các dòng match được

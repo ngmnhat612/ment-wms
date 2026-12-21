@@ -73,12 +73,6 @@ class UomRepository implements UomRepositoryInterface
         return $uom->delete();
     }
 
-    public function hasConversions(Uom $uom): bool
-    {
-        return $uom->conversionsFrom()->exists()
-            || $uom->conversionsTo()->exists();
-    }
-
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Uom::where('code', $code)
