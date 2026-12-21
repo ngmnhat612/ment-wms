@@ -110,8 +110,12 @@ class ActivityLogAuditTest extends TestCase
         $user = Account::factory()->create(['password' => 'password']);
         Activity::query()->delete();
 
+        $other = Account::factory()->create(['password' => 'password']);
+        Activity::query()->delete();
+
         $user->update(['status' => ActiveStatus::Inactive]);
-        $this->actingAs($user)->put(route('password.update'), [
+        // Tài khoản đã khóa bị đăng xuất ngay, nên đổi mật khẩu bằng một tài khoản khác.
+        $this->actingAs($other)->put(route('password.update'), [
             'current_password' => 'password',
             'password' => 'mat-khau-moi-123',
             'password_confirmation' => 'mat-khau-moi-123',

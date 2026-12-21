@@ -84,7 +84,8 @@ class DepartmentService
      */
     public function delete(Department $department): void
     {
-        $this->guardNotInUse('departments', 'id', $department->id, 'Bộ phận', $department->name);
+        // Quyền mặc định tự xóa theo bộ phận (cascade), không tính là "đang được sử dụng".
+        $this->guardNotInUse('departments', 'id', $department->id, 'Bộ phận', $department->name, ['role_department_permissions']);
 
         $this->departmentRepository->delete($department);
     }

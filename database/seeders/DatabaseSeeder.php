@@ -15,6 +15,10 @@ class DatabaseSeeder extends Seeder
             // 2. Bộ phận
             DepartmentSeeder::class,
 
+            // ── A: phân quyền ──
+            PermissionCatalogSeeder::class, // cần vai trò, bộ phận
+            // ── /A ──
+
             // 3. Kho mặc định + virtual root location
             WarehouseSeeder::class,
 
