@@ -7,7 +7,6 @@ use App\Models\Inventory\Stock;
 use App\Services\Inventory\StockLedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use App\Exports\AlertReportExport;
 use Maatwebsite\Excel\Facades\Excel;
 
 class StockLedgerController extends Controller
@@ -43,21 +42,24 @@ class StockLedgerController extends Controller
     {
         Gate::authorize('viewAny', Stock::class);
 
-        $headings = ['Thời gian', 'Loại GD', 'Mã phiếu', 'Mã hàng', 'Tên hàng', 'Vị trí',
-            'Lô', 'Serial', 'ĐVT', 'Chiều', 'Số lượng', 'Tồn sau GD', 'Người thực hiện'];
-
-        // Dùng lại lớp export của B (chỉ gọi, không sửa)
         return Excel::download(
-            new AlertReportExport($headings, $this->ledgerService->getExportRows($this->filters($request))),
+            $this->ledgerService->makeExport($this->filters($request)),
             'nhat-ky-giao-dich-' . now()->format('Ymd-His') . '.xlsx',
         );
+    }
+
+    public function show(int $ledger)
+    {
+        Gate::authorize('viewAny', Stock::class);
+
+        return view('inventory.ledger-show', $this->ledgerService->getDetail($ledger));
     }
 
     private function filters(Request $request): array
     {
         return array_merge(
             $request->only([
-                'product_id', 'location_id', 'transaction_type',
+                'product_id', 'warehouse_id', 'location_id', 'transaction_type',
                 'direction', 'causer_id', 'search',
             ]),
             [

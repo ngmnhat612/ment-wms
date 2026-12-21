@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent\Inventory;
 
 use App\Enums\LedgerDirection;
+use App\Enums\LedgerTransactionType;
 use App\Models\Inventory\StockLedger;
 use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -33,10 +34,12 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         $direction       = $filters['direction'] ?? null;
         $causerId        = $filters['causer_id'] ?? null;
         $search          = $filters['search'] ?? null;
+        $warehouseId     = $filters['warehouse_id'] ?? null;
 
         return StockLedger::query()
             ->join('products', 'products.id', '=', 'stock_ledger.product_id')
             ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
+            ->leftJoin('warehouses', 'warehouses.id', '=', 'stock_ledger.warehouse_id')
             ->leftJoin('uoms', 'uoms.id', '=', 'products.uom_id')
             ->leftJoin('lots', 'lots.id', '=', 'stock_ledger.lot_id')
             ->leftJoin('serials', 'serials.id', '=', 'stock_ledger.serial_id')
@@ -45,6 +48,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->when($dateFrom, fn ($q) => $q->whereDate('stock_ledger.transaction_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('stock_ledger.transaction_date', '<=', $dateTo))
             ->when($productId, fn ($q) => $q->where('stock_ledger.product_id', $productId))
+            ->when($warehouseId, fn ($q) => $q->where('stock_ledger.warehouse_id', $warehouseId))
             ->when($locationId, fn ($q) => $q->where('stock_ledger.location_id', $locationId))
             ->when($transactionType, fn ($q) => $q->where('stock_ledger.transaction_type', $transactionType))
             ->when($direction, fn ($q) => $q->where('stock_ledger.direction', $direction))
@@ -60,7 +64,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             });
     }
 
-    private function listQuery(array $filters): Builder
+    public function listQuery(array $filters): Builder
     {
         return $this->baseQuery($filters)
             ->select([
@@ -71,6 +75,8 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 'stock_ledger.reference_code',
                 'stock_ledger.quantity',
                 'stock_ledger.balance_after',
+                'stock_ledger.note',
+                'warehouses.name as warehouse_name',
                 'products.code as product_code',
                 'products.name as product_name',
                 'locations.code as location_code',
@@ -89,14 +95,32 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         return $this->listQuery($filters)->paginate($perPage)->withQueryString();
     }
 
-    public function allForExport(array $filters): Collection
+    public function findWithRelations(int $id): StockLedger
     {
-        return $this->listQuery($filters)->get();
+        return StockLedger::with(['warehouse', 'product.uom', 'location', 'lot', 'serial', 'createdBy.employee'])
+            ->findOrFail($id);
+    }
+
+    public function transferLegs(StockLedger $ledger): Collection
+    {
+        return StockLedger::with('location')
+            ->where('transfer_group', $ledger->transfer_group)
+            ->where('stock_id', $ledger->stock_id)
+            ->where('serial_id', $ledger->serial_id)
+            ->orderByDesc('direction')
+            ->get()
+            ->toBase();
+    }
+
+    public function adjustmentCheckId(int $adjustmentId): ?int
+    {
+        return DB::table('stock_adjustment')->where('id', $adjustmentId)->value('check_id');
     }
 
     public function totalsForFilters(array $filters): array
     {
         $totals = $this->baseQuery($filters)
+            ->where('stock_ledger.transaction_type', '!=', LedgerTransactionType::Transfer->value)
             ->selectRaw(
                 'SUM(CASE WHEN stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) as total_in,
                  SUM(CASE WHEN stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) as total_out',
@@ -130,6 +154,8 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
     ): Collection {
         $in  = LedgerDirection::In->value;
         $out = LedgerDirection::Out->value;
+        // Chuyển vị trí không phải nhập/xuất của kho (vẫn tính vào tồn đầu, tự triệt tiêu).
+        $transfer = LedgerTransactionType::Transfer->value;
 
         // Gộp bút toán theo (kho, vật tư): tồn đầu = vào trừ ra trước $from;
         // nhập/xuất = tổng theo direction trong [$from, $toExclusive).
@@ -145,9 +171,9 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                  SUM(CASE WHEN stock_ledger.transaction_date < ?
                           THEN (CASE WHEN stock_ledger.direction = ? THEN stock_ledger.quantity ELSE -stock_ledger.quantity END)
                           ELSE 0 END) AS opening_qty,
-                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) AS in_qty,
-                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? THEN stock_ledger.quantity ELSE 0 END) AS out_qty',
-                [$from, $in, $from, $in, $from, $out]
+                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? AND stock_ledger.transaction_type <> ? THEN stock_ledger.quantity ELSE 0 END) AS in_qty,
+                 SUM(CASE WHEN stock_ledger.transaction_date >= ? AND stock_ledger.direction = ? AND stock_ledger.transaction_type <> ? THEN stock_ledger.quantity ELSE 0 END) AS out_qty',
+                [$from, $in, $from, $in, $transfer, $from, $out, $transfer]
             );
 
         return DB::table('products')

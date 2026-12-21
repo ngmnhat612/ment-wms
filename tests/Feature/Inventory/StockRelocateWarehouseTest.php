@@ -86,6 +86,11 @@ class StockRelocateWarehouseTest extends TestCase
             'lot_id'       => $this->lot->id,
             'serial_id'    => null,
             'quantity'     => $qty,
+            // Mọi biến động tồn đều phải có chứng từ.
+            'transaction_type' => StockService::TYPE_RECEIPT,
+            'reference_id'     => 1,
+            'reference_type'   => 'stock_receipt',
+            'reference_code'   => 'PN-FIXTURE',
         ];
     }
 

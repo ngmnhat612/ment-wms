@@ -178,6 +178,8 @@ Route::middleware('auth')->group(function () {
     Route::post('inventory/update-location', [InventoryController::class, 'updateLocation'])->name('inventory.updateLocation');
     Route::get('inventory/ledger', [StockLedgerController::class, 'index'])->name('inventory.ledger');
     Route::get('inventory/ledger/export', [StockLedgerController::class, 'export'])->name('inventory.ledger.export');
+    Route::get('inventory/ledger/{ledger}', [StockLedgerController::class, 'show'])
+        ->whereNumber('ledger')->name('inventory.ledger.show');
 
     // ── YÊU CẦU NHẬP / XUẤT KHO ──────────────────────────────────────────────
     Route::get('stock-requests', [StockRequestController::class, 'index'])

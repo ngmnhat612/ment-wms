@@ -11,6 +11,7 @@ enum LedgerTransactionType: int
     case Receipt = 1;
     case Issue   = 2;
     case Adjust  = 3;
+    case Transfer = 4;
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum LedgerTransactionType: int
             self::Receipt => 'Nhập kho',
             self::Issue   => 'Xuất kho',
             self::Adjust  => 'Điều chỉnh',
+            self::Transfer => 'Chuyển vị trí',
         };
     }
 }

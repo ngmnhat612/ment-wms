@@ -85,7 +85,7 @@ class StockServiceTest extends TestCase
     {
         $lot = $this->makeLot();
 
-        $this->stock->increase($this->params($this->locA, $lot, 10) + $this->reference('PN-T1'));
+        $this->stock->increase(array_merge($this->params($this->locA, $lot, 10), $this->reference('PN-T1')));
 
         $entry = DB::table('stock_ledger')->where('reference_code', 'PN-T1')->first();
         $this->assertNotNull($entry);
@@ -95,12 +95,17 @@ class StockServiceTest extends TestCase
         $this->assertEqualsWithDelta(10, (float) $entry->balance_after, 0.0001);
     }
 
-    public function test_increase_without_reference_writes_no_ledger(): void
+    public function test_increase_without_reference_is_rejected_and_rolled_back(): void
     {
         $lot = $this->makeLot();
 
-        $this->stock->increase($this->params($this->locA, $lot, 10));
+        try {
+            $this->stock->increase(array_merge($this->params($this->locA, $lot, 10), ['reference_code' => null]));
+            $this->fail('Phải ném DomainException');
+        } catch (\DomainException) {
+        }
 
+        $this->assertSame(0, Stock::query()->count());
         $this->assertSame(0, DB::table('stock_ledger')->count());
     }
 
@@ -155,7 +160,7 @@ class StockServiceTest extends TestCase
     {
         $lot = $this->seedStock($this->locA, 10);
 
-        $this->stock->decrease($this->params($this->locA, $lot, 4) + $this->reference('PX-T1', 2, 'stock_issue'));
+        $this->stock->decrease(array_merge($this->params($this->locA, $lot, 4), $this->reference('PX-T1', 2, 'stock_issue')));
 
         $entry = DB::table('stock_ledger')->where('reference_code', 'PX-T1')->first();
         $this->assertNotNull($entry);
@@ -355,6 +360,11 @@ class StockServiceTest extends TestCase
             'lot_id'       => $lot->id,
             'serial_id'    => null,
             'quantity'     => $qty,
+            // Mọi biến động tồn đều phải có chứng từ.
+            'transaction_type' => StockService::TYPE_RECEIPT,
+            'reference_id'     => 1,
+            'reference_type'   => 'stock_receipt',
+            'reference_code'   => 'PN-FIXTURE',
         ];
     }
 

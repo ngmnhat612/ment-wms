@@ -12,6 +12,7 @@ use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Models\Master\Product;
 use App\Models\Master\Location;
 
@@ -42,6 +43,7 @@ class StockService
         self::TYPE_RECEIPT    => LedgerTransactionType::Receipt,
         self::TYPE_ISSUE      => LedgerTransactionType::Issue,
         self::TYPE_ADJUSTMENT => LedgerTransactionType::Adjust,
+        self::TYPE_TRANSFER   => LedgerTransactionType::Transfer,
     ];
 
     public function __construct(
@@ -264,6 +266,13 @@ class StockService
                 // -> chuyển toàn bộ dòng stock của Lô đó sang vị trí mới trước,
                 // giống hệt thao tác "Chỉnh sửa vị trí" (relocate) ở màn Tồn kho:
                 // previous_location_id = vị trí cũ, current_location_id = vị trí mới.
+                $moving = Stock::query()
+                    ->where('warehouse_id', $params['warehouse_id'])
+                    ->where('product_id', $params['product_id'])
+                    ->where('lot_id', $params['lot_id'])
+                    ->lockForUpdate()
+                    ->get();
+
                 Stock::query()
                     ->where('warehouse_id', $params['warehouse_id'])
                     ->where('product_id', $params['product_id'])
@@ -273,6 +282,11 @@ class StockService
                         'current_location_id'  => $params['location_id'],
                         'updated_at'            => now(),
                     ]);
+
+                $this->recordTransfer($moving, (int) $params['location_id'], [
+                    ...$params,
+                    'note' => 'Dời lô sang vị trí nhập mới',
+                ]);
 
                 $didRelocate = true;
             }
@@ -328,22 +342,16 @@ class StockService
     }
 
     /**
-     * Ghi 1 dòng nhật ký giao dịch (stock_ledger) cho thao tác increase()/
-     * decrease() vừa thực hiện thành công trên $stock, TRONG CÙNG transaction
-     * DB với thao tác đó (đảm bảo ledger luôn nhất quán với `stocks`).
-     *
-     * CHỈ ghi khi $params có đủ 3 khóa tham chiếu tới phiếu gốc
-     * ('transaction_type' khớp 1 trong 3 TYPE_* ở trên, 'reference_id',
-     * 'reference_type', 'reference_code') — các lệnh gọi nội bộ không thuộc
-     * nghiệp vụ Nhập/Xuất/Điều chỉnh (nếu có trong tương lai) sẽ không tạo
-     * ra dòng ledger "mồ côi" không có phiếu gốc để tra cứu.
+     * Ghi 1 dòng nhật ký cho increase()/decrease(), trong CÙNG transaction.
+     * Bắt buộc có loại giao dịch và chứng từ gốc: thiếu thì ném lỗi để tồn kho
+     * rollback, không để tồn đổi mà không có lịch sử.
      */
     private function recordLedger(array $params, Stock $stock, LedgerDirection $direction, float $balanceAfter): void
     {
         $type = self::LEDGER_TYPE_MAP[$params['transaction_type'] ?? null] ?? null;
 
         if (! $type || empty($params['reference_id']) || empty($params['reference_type']) || empty($params['reference_code'])) {
-            return;
+            throw new \DomainException('Thiếu thông tin chứng từ nên không thể cập nhật tồn kho.');
         }
 
         $this->ledgerRepository->record([
@@ -362,7 +370,57 @@ class StockService
             'balance_after'     => $balanceAfter,
             'transaction_date'  => now(),
             'created_by'        => $params['created_by'] ?? Auth::id(),
+            'note'              => $params['note'] ?? null,
         ]);
+    }
+
+    /**
+     * Ghi chuyển vị trí: mỗi dòng tồn còn hàng tạo 1 bút toán Ra (vị trí cũ) và
+     * 1 bút toán Vào (vị trí mới), cùng transfer_group. Tổng tồn kho không đổi.
+     *
+     * @param  Collection<int, Stock>  $stocks  dòng tồn TRƯỚC khi đổi vị trí
+     * @param  array  $ref  reference_id/type/code của phiếu gây ra; bỏ trống khi chuyển nhanh
+     */
+    private function recordTransfer(Collection $stocks, int $toLocationId, array $ref): void
+    {
+        $group = (string) Str::uuid();
+        $now   = now();
+        $code  = $ref['reference_code'] ?? 'CV-' . $now->format('ymdHis') . '-' . strtoupper(substr($group, 0, 4));
+
+        foreach ($stocks as $stock) {
+            $quantity = (float) $stock->quantity;
+
+            if ($quantity <= 0.0001 || (int) $stock->current_location_id === $toLocationId) {
+                continue;
+            }
+
+            $legs = [
+                [$stock->current_location_id, LedgerDirection::Out, 0],
+                [$toLocationId, LedgerDirection::In, $quantity],
+            ];
+
+            foreach ($legs as [$locationId, $direction, $after]) {
+                $this->ledgerRepository->record([
+                    'warehouse_id'     => $stock->warehouse_id,
+                    'product_id'       => $stock->product_id,
+                    'stock_id'         => $stock->id,
+                    'lot_id'           => $stock->lot_id,
+                    'serial_id'        => $stock->serial_id,
+                    'location_id'      => $locationId,
+                    'transaction_type' => LedgerTransactionType::Transfer->value,
+                    'reference_id'     => $ref['reference_id'] ?? null,
+                    'reference_type'   => $ref['reference_type'] ?? 'stock_relocate',
+                    'reference_code'   => $code,
+                    'direction'        => $direction->value,
+                    'quantity'         => $quantity,
+                    'balance_after'    => $after,
+                    'transaction_date' => $now,
+                    'created_by'       => $ref['created_by'] ?? Auth::id(),
+                    'note'             => $ref['note'] ?? null,
+                    'transfer_group'   => $group,
+                ]);
+            }
+        }
     }
 
     /**
@@ -400,11 +458,14 @@ class StockService
             );
 
             // Chỉ chuyển trong cùng kho, đích phải là vị trí nội bộ.
-            // relocate() không đổi stocks.warehouse_id và không ghi ledger.
+            // relocate() không đổi stocks.warehouse_id.
             $to = Location::query()->find($params['to_location_id']);
             if (! $to || ! $to->isInternal() || (int) $to->warehouse_id !== (int) $stocks->first()->warehouse_id) {
                 throw new \DomainException('Không thể chuyển tồn sang vị trí của kho khác.');
             }
+
+            // Ghi trước khi đổi vị trí để còn vị trí nguồn.
+            $this->recordTransfer($stocks, (int) $params['to_location_id'], $params);
 
             foreach ($stocks as $stock) {
                 $stock->update([
