@@ -9,31 +9,6 @@
 
 @section('content')
 
-  {{-- SORT HELPER --}}
-  @php
-    $sort = request('sort', '');
-    $dir  = request('dir', '');
-    $nextDir = function($col) use ($sort, $dir) {
-      if ($sort !== $col) return 'asc';
-      if ($dir === 'asc')  return 'desc';
-      return '';
-    };
-    $sortUrl = function($col) use ($sort, $dir, $nextDir) {
-      $nd = $nextDir($col);
-      if ($nd === '') return request()->fullUrlWithQuery(['sort' => '', 'dir' => '', 'page' => 1]);
-      return request()->fullUrlWithQuery(['sort' => $col, 'dir' => $nd, 'page' => 1]);
-    };
-    $sortIcon = function($col) use ($sort, $dir) {
-      if ($sort !== $col || $dir === '') {
-        $icon = 'cil-swap-vertical';
-      } elseif ($dir === 'asc') {
-        $icon = 'cil-sort-alpha-down';
-      } else {
-        $icon = 'cil-sort-alpha-up';
-      }
-      return "<svg class=\"icon icon-sm ms-1\"><use xlink:href=\"" . asset('vendor/coreui/icons/sprites/free.svg#' . $icon) . "\"></use></svg>";
-    };
-  @endphp
 
   {{-- BẢNG TỒN KHO --}}
   <div class="card">
@@ -83,16 +58,8 @@
           <thead class="table-light">
             <tr>
               <th class="text-center align-middle" style="width:4%">#</th>
-              <th class="align-middle" style="width:8%">
-                <a href="{{ $sortUrl('product_code') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Mã {!! $sortIcon('product_code') !!}
-                </a>
-              </th>
-              <th class="align-middle" style="min-width:200px">
-                <a href="{{ $sortUrl('product_name') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Tên {!! $sortIcon('product_name') !!}
-                </a>
-              </th>
+              <x-ui.sort-th col="product_code" label="Mã" class="align-middle" style="width:8%" />
+              <x-ui.sort-th col="product_name" label="Tên" class="align-middle" style="min-width:200px" />
               <th class="align-middle" style="width:8%">Danh mục</th>
               <th class="align-middle" style="width:8%">ĐVT</th>
               <th class="text-center" style="width:16%">
@@ -103,22 +70,10 @@
                 </div>
               </th>
               <th class="text-center align-middle" style="width:4%">Lô</th>
-              <th class="text-end align-middle" style="width:8%">
-                <a href="{{ $sortUrl('expiry_date') }}" class="text-decoration-none text-body d-inline-flex align-items-center justify-content-end w-100">
-                  HSD {!! $sortIcon('expiry_date') !!}
-                </a>
-              </th>
-              <th class="text-end align-middle" style="width:8%">
-                <a href="{{ $sortUrl('quantity') }}" class="text-decoration-none text-body d-inline-flex align-items-center justify-content-end w-100">
-                  Tồn kho {!! $sortIcon('quantity') !!}
-                </a>
-              </th>
+              <x-ui.sort-th col="expiry_date" label="HSD" class="text-end align-middle" style="width:8%" />
+              <x-ui.sort-th col="quantity" label="Tồn kho" class="text-end align-middle" style="width:8%" />
               <th class="text-end align-middle" style="width:8%">Đang giữ</th>
-              <th class="text-end align-middle" style="width:8%">
-                <a href="{{ $sortUrl('available_qty') }}" class="text-decoration-none text-body d-inline-flex align-items-center justify-content-end w-100">
-                  Khả dụng {!! $sortIcon('available_qty') !!}
-                </a>
-              </th>
+              <x-ui.sort-th col="available_qty" label="Khả dụng" class="text-end align-middle" style="width:8%" />
               <th class="text-center align-middle" style="width:8%">Trạng thái</th>
               <th class="text-center align-middle" style="width:8%">Thao tác</th>
             </tr>
@@ -129,8 +84,6 @@
               $statusEnum  = $row->status instanceof \App\Enums\LotSerialStatus
                   ? $row->status
                   : \App\Enums\LotSerialStatus::tryFrom((int) $row->status);
-              $statusText  = $statusEnum?->label() ?? '?';
-              $statusBadge = $statusEnum?->badgeClass() ?? 'badge bg-secondary-subtle text-secondary border border-secondary-subtle';
 
               $available = (float)$row->available_qty;
               $qty       = (float)$row->quantity;
@@ -218,9 +171,11 @@
                 {{ number_format($available, 0) }}
               </td>
               <td class="text-center">
-                <span class="{{ $statusBadge }}">
-                  {{ $statusText }}
-                </span>
+                @if($statusEnum)
+                  <x-ui.status-badge :status="$statusEnum" />
+                @else
+                  <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">?</span>
+                @endif
               </td>
               <td class="text-center">
                 <div class="d-flex gap-1 justify-content-center">

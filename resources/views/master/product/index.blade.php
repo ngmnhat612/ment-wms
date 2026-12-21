@@ -10,31 +10,6 @@
 
 @section('content')
 
-  {{-- SORT HELPER --}}
-  @php
-    $sort = request('sort', '');
-    $dir  = request('dir', '');
-    $nextDir = function($col) use ($sort, $dir) {
-      if ($sort !== $col) return 'asc';
-      if ($dir === 'asc')  return 'desc';
-      return '';
-    };
-    $sortUrl = function($col) use ($sort, $dir, $nextDir) {
-      $nd = $nextDir($col);
-      if ($nd === '') return request()->fullUrlWithQuery(['sort' => '', 'dir' => '', 'page' => 1]);
-      return request()->fullUrlWithQuery(['sort' => $col, 'dir' => $nd, 'page' => 1]);
-    };
-    $sortIcon = function($col) use ($sort, $dir) {
-      if ($sort !== $col || $dir === '') {
-        $icon = 'cil-swap-vertical';
-      } elseif ($dir === 'asc') {
-        $icon = 'cil-sort-alpha-down';
-      } else {
-        $icon = 'cil-sort-alpha-up';
-      }
-      return "<svg class=\"icon icon-sm ms-1\"><use xlink:href=\"" . asset('vendor/coreui/icons/sprites/free.svg#' . $icon) . "\"></use></svg>";
-    };
-  @endphp
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
@@ -128,21 +103,9 @@
             <tr>
               <th class="text-center" style="width:4%">#</th>
               <th style="width:6%">Ảnh</th>
-              <th style="width:8%">
-                <a href="{{ $sortUrl('code') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Mã MenT {!! $sortIcon('code') !!}
-                </a>
-              </th>
-              <th>
-                <a href="{{ $sortUrl('name') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  Tên {!! $sortIcon('name') !!}
-                </a>
-              </th>
-              <th style="width:14%">
-                <a href="{{ $sortUrl('specification') }}" class="text-decoration-none text-body d-inline-flex align-items-center">
-                  TSKT {!! $sortIcon('specification') !!}
-                </a>
-              </th>
+              <x-ui.sort-th col="code" label="Mã MenT" style="width:8%" />
+              <x-ui.sort-th col="name" label="Tên" />
+              <x-ui.sort-th col="specification" label="TSKT" style="width:14%" />
               <th style="width:8%">Danh mục</th>
               <th style="width:8%">ĐVT</th>
               <th style="width:8%">Theo dõi</th>
@@ -181,11 +144,7 @@
                 <td class="small">{{ $product->uom?->name ?? '-' }}</td>
                 <td class="small">{{ $product->tracking_type?->label() ?? '-' }}</td>
                 <td class="text-center">
-                  @if ($product->status === \App\Enums\ActiveStatus::Active)
-                    <span class="badge bg-success-subtle text-success border border-success-subtle">Hoạt động</span>
-                  @else
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Ngừng</span>
-                  @endif
+                  <x-ui.status-badge :status="$product->status" />
                 </td>
                 <td class="text-center">
                   <button class="btn btn-sm btn-outline-primary me-1"
@@ -506,35 +465,7 @@
   </div>
 
   {{-- MODAL XÁC NHẬN XÓA --}}
-  <div class="modal fade" id="deleteModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content">
-        <div class="modal-header border-0 pb-0">
-          <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-        </div>
-        <div class="modal-body text-center px-4 pb-2">
-          <svg class="icon icon-3xl text-danger mb-3">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-          </svg>
-          <h6 class="fw-semibold mb-1">Xác nhận xóa</h6>
-          <p class="text-body-secondary small mb-0">
-            Bạn có chắc muốn xóa vật tư<br>
-            <strong id="deleteProductName" class="text-body"></strong>?
-          </p>
-          <p></p>
-        </div>
-        <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm"
-                  data-coreui-dismiss="modal">Hủy</button>
-          <form id="deleteForm" method="POST" class="d-inline">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
+  <x-ui.delete-modal noun="vật tư" :base="url('master/product')" />
 
   <div id="imgPreviewPopup" style="
     display:none;
@@ -797,11 +728,6 @@
   }
 
   // ===== XÓA VẬT TƯ =====
-  function confirmDelete(id, name) {
-    document.getElementById('deleteProductName').textContent = name;
-    document.getElementById('deleteForm').action = `${routeBase}/${id}`;
-    new coreui.Modal(document.getElementById('deleteModal')).show();
-  }
 
   // ===== AUTO UPPERCASE MÃ =====
   document.getElementById('pCode').addEventListener('input', function () {

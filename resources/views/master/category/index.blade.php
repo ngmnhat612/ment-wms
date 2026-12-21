@@ -88,11 +88,7 @@
                  {{ truncate_text($cat->note) }}
                 </td>
                 <td class="text-center">
-                  @if ($cat->status === \App\Enums\ActiveStatus::Active)
-                    <span class="badge bg-success-subtle text-success border border-success-subtle">Hoạt động</span>
-                  @else
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Ngừng</span>
-                  @endif
+                  <x-ui.status-badge :status="$cat->status" />
                 </td>
                 <td class="text-center">
                   <button class="btn btn-sm btn-outline-primary me-1"

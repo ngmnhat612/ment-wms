@@ -9,31 +9,6 @@
 
 @section('content')
 
-  {{-- SORT HELPER --}}
-  @php
-    $sort = request('sort', '');
-    $dir  = request('dir', '');
-    $nextDir = function($col) use ($sort, $dir) {
-      if ($sort !== $col) return 'asc';
-      if ($dir === 'asc')  return 'desc';
-      return '';
-    };
-    $sortUrl = function($col) use ($sort, $dir, $nextDir) {
-      $nd = $nextDir($col);
-      if ($nd === '') return request()->fullUrlWithQuery(['sort' => '', 'dir' => '', 'page' => 1]);
-      return request()->fullUrlWithQuery(['sort' => $col, 'dir' => $nd, 'page' => 1]);
-    };
-    $sortIcon = function($col) use ($sort, $dir) {
-      if ($sort !== $col || $dir === '') {
-        $icon = 'cil-swap-vertical';
-      } elseif ($dir === 'asc') {
-        $icon = 'cil-sort-alpha-down';
-      } else {
-        $icon = 'cil-sort-alpha-up';
-      }
-      return "<svg class=\"icon icon-sm ms-1\"><use xlink:href=\"" . asset('vendor/coreui/icons/sprites/free.svg#' . $icon) . "\"></use></svg>";
-    };
-  @endphp
 
   {{-- HEADER --}}
   <x-ui.page-header>
@@ -96,36 +71,12 @@
             <tr>
                 <th class="text-center" style="width:4%">#</th>
                 <th style="width:6%">Loại</th>
-                <th style="width:10%">
-                    <a href="{{ $sortUrl('code') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                        Mã phiếu {!! $sortIcon('code') !!}
-                    </a>
-                </th>
-                <th style="width:10%">
-                  <a href="{{ $sortUrl('linked_code') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                      Phiếu liên kết {!! $sortIcon('linked_code') !!}
-                  </a>
-              </th>
-                <th>
-                    <a href="{{ $sortUrl('created_by') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                        Người tạo {!! $sortIcon('created_by') !!}
-                    </a>
-                </th>
-                <th>
-                    <a href="{{ $sortUrl('approved_by') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                        Người duyệt {!! $sortIcon('approved_by') !!}
-                    </a>
-                </th>
-                <th style="width:10%">
-                    <a href="{{ $sortUrl('doc_date') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                        Ngày {!! $sortIcon('doc_date') !!}
-                    </a>
-                </th>
-                <th style="width:16%">
-                    <a href="{{ $sortUrl('note') }}" class="text-decoration-none text-reset d-inline-flex align-items-center">
-                        Ghi chú {!! $sortIcon('note') !!}
-                    </a>
-                </th>
+                <x-ui.sort-th col="code" label="Mã phiếu" style="width:10%" />
+                <x-ui.sort-th col="linked_code" label="Phiếu liên kết" style="width:10%" />
+                <x-ui.sort-th col="created_by" label="Người tạo" />
+                <x-ui.sort-th col="approved_by" label="Người duyệt" />
+                <x-ui.sort-th col="doc_date" label="Ngày" style="width:10%" />
+                <x-ui.sort-th col="note" label="Ghi chú" style="width:16%" />
                 <th class="text-center" style="width:8%">Trạng thái</th>
                 <th class="text-center" style="width:10%">Thao tác</th>
             </tr>
@@ -188,9 +139,7 @@
                   {{ $movement->note ?? '-' }}
                 </td>
                 <td class="text-center small">
-                  <span class="{{ $status->badgeClass() }}" style="font-size:11px">
-                    {{ $status->label('movement') }}
-                  </span>
+                  <x-ui.status-badge :status="$status" style="font-size:11px" />
                 </td>
                 <td class="text-center">
                   <a href="{{ Route::has($showRoute) ? route($showRoute, $movement->id) : '#' }}"

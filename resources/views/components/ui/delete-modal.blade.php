@@ -1,4 +1,5 @@
-{{-- Modal xác nhận xóa dùng chung. Mở bằng: onclick="confirmDelete({{ $item->id }}, '{{ addslashes($item->name) }}')" --}}
+{{-- Modal xác nhận xóa dùng chung. Mở bằng: onclick="confirmDelete({{ $item->id }}, '{{ addslashes($item->name) }}')"
+     Slot (tùy chọn): nội dung cảnh báo thêm, hiện dưới câu hỏi xác nhận. --}}
 @props(['noun', 'base', 'id' => 'deleteModal'])
 
 <div class="modal fade" id="{{ $id }}" tabindex="-1" data-delete-base="{{ $base }}">
@@ -12,10 +13,11 @@
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
                 </svg>
                 <h6 class="fw-semibold mb-1">Xác nhận xóa</h6>
-                <p class="text-body-secondary small mb-3">
+                <p class="text-body-secondary small {{ $slot->isEmpty() ? 'mb-3' : 'mb-0' }}">
                     Bạn có chắc muốn xóa {{ $noun }}<br>
                     <strong data-delete-name class="text-body"></strong>?
                 </p>
+                {{ $slot }}
             </div>
             <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Hủy</button>

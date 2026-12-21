@@ -13,7 +13,7 @@ enum ActiveStatus: int
     public function label(): string
     {
         return match($this) {
-            self::Active   => 'Đang hoạt động',
+            self::Active   => 'Hoạt động',
             self::Inactive => 'Ngưng hoạt động',
         };
     }
@@ -21,8 +21,8 @@ enum ActiveStatus: int
     public function badgeClass(): string
     {
         return match($this) {
-            self::Active   => 'badge bg-success',
-            self::Inactive => 'badge bg-secondary',
+            self::Active   => 'badge bg-success-subtle text-success border border-success-subtle',
+            self::Inactive => 'badge bg-secondary-subtle text-secondary border border-secondary-subtle',
         };
     }
 }
