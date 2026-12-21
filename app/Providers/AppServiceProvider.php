@@ -11,6 +11,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // ── A: phân quyền ──
+        $this->app->scoped(\App\Services\Permission\PermissionResolver::class);
+        // ── /A ──
         //
     }
 
