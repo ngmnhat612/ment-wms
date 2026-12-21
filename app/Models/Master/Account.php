@@ -18,6 +18,21 @@ class Account extends Authenticatable
 
     protected $table = 'accounts';
 
+    protected function activityLogName(): string
+    {
+        return 'account';
+    }
+
+    /** Đổi trạng thái tài khoản = khóa / mở khóa. */
+    public function tapActivity(\Spatie\Activitylog\Contracts\Activity $activity, ?string $eventName): void
+    {
+        if ($eventName === 'updated' && $this->wasChanged('status')) {
+            $locked = ! $this->isActive();
+            $activity->event = $locked ? 'locked' : 'unlocked';
+            $activity->description = ($locked ? 'Khóa' : 'Mở khóa') . " tài khoản \"{$this->username}\"";
+        }
+    }
+
     protected $fillable = [
         'employee_id',
         'username',

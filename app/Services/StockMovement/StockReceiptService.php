@@ -26,6 +26,8 @@ use App\Services\Concerns\CodeGeneratorService;
 
 class StockReceiptService
 {
+    use \App\Services\Concerns\AuditsDocumentChanges;
+
     public function __construct(
         private StockReceiptRepositoryInterface $receiptRepository,
         private StockService $stockService,
@@ -83,13 +85,15 @@ class StockReceiptService
             $oldLotIds    = $receipt->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
             $oldSerialIds = $receipt->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
 
-            $this->receiptRepository->update($receipt, [
-                'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
-                'note'                => $header['note'] ?? null,
-                'receipt_date'        => $header['receipt_date'],
-            ]);
+            $this->auditedUpdate($receipt, 'lines', function () use ($receipt, $header, $lineRows) {
+                $this->receiptRepository->update($receipt, [
+                    'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
+                    'note'                => $header['note'] ?? null,
+                    'receipt_date'        => $header['receipt_date'],
+                ]);
 
-            $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+                $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+            });
 
             // Dọn Sê-ri TRƯỚC, Lô SAU (xem lý do ở docblock phía trên).
             $this->releaseUnusedSerials($oldSerialIds);

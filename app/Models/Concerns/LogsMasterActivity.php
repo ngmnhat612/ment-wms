@@ -18,7 +18,7 @@ trait LogsMasterActivity
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->useLogName('master')
+            ->useLogName($this->activityLogName())
             ->logFillable()
             ->logExcept($this->getHidden())
             ->logOnlyDirty()
@@ -31,6 +31,18 @@ trait LogsMasterActivity
             });
     }
 
+    protected function activityLogName(): string
+    {
+        return 'master';
+    }
+
+    public function activityCode(): ?string
+    {
+        $code = $this->getAttribute('code') ?? $this->getAttribute('username');
+
+        return $code === null ? null : (string) $code;
+    }
+
     protected function activityNoun(): string
     {
         return property_exists($this, 'activityNoun')
@@ -38,7 +50,7 @@ trait LogsMasterActivity
             : Str::headline(class_basename($this));
     }
 
-    protected function activityLabel(): string
+    public function activityLabel(): string
     {
         return (string) ($this->getAttribute('name')
             ?? $this->getAttribute('code')

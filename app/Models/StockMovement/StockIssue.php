@@ -7,12 +7,15 @@ use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use App\Models\StockRequest\StockOutRequest;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
+use App\Models\Concerns\LogsDocumentActivity;
 
 class StockIssue extends Model
 {
-    use LogsActivity;
+    use LogsDocumentActivity;
+
+    protected string $activityNoun = 'phiếu xuất kho';
+    protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'stock_out_request_id', 'issue_date', 'note'];
+
 
     protected $table = 'stock_issue';
 
@@ -86,16 +89,4 @@ class StockIssue extends Model
         return $query->where('status', DocumentStatus::Cancelled);
     }
 
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logOnly(['code', 'status', 'warehouse_id', 'stock_out_request_id', 'issue_date', 'note'])
-            ->logOnlyDirty()
-            ->setDescriptionForEvent(fn (string $event) => match ($event) {
-                'created' => "Tạo phiếu xuất kho \"{$this->code}\"",
-                'updated' => "Cập nhật phiếu xuất kho \"{$this->code}\"",
-                'deleted' => "Xóa phiếu xuất kho \"{$this->code}\"",
-                default   => $event,
-            });
-    }
 }

@@ -169,6 +169,8 @@ class InventoryCheckService
                 ->get()
                 ->keyBy('id');
 
+            $old = $new = [];
+
             foreach ($rows as $row) {
                 $detail = $details->get($row['id'] ?? null);
 
@@ -197,15 +199,27 @@ class InventoryCheckService
                     $this->assertValidActualLocation($inventoryCheck, (int) $actualLocationId);
                 }
 
-                $detail->update([
+                $detail->fill([
                     'actual_qty'         => $actualQtyToSave,
                     'actual_location_id' => $actualLocationId,
                 ]);
+
+                foreach (array_keys($detail->getDirty()) as $field) {
+                    $key = "dòng {$detail->id} · {$field}";
+                    $old[$key] = $detail->getOriginal($field);
+                    $new[$key] = $detail->getAttribute($field);
+                }
+
+                $detail->save();
 
                 // diff_qty là computed column (storedAs) ở SQL Server — model
                 // trong bộ nhớ KHÔNG tự cập nhật giá trị này sau update(),
                 // nên phải refresh() để lấy đúng giá trị DB vừa tính lại.
                 $detail->refresh();
+            }
+
+            if ($new) {
+                $this->logCheck($inventoryCheck, 'counted', 'Nhập kết quả đếm', ['old' => $old, 'attributes' => $new]);
             }
         });
     }
@@ -267,9 +281,27 @@ class InventoryCheckService
             throw new \DomainException('Người đếm phải là nhân viên đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
         }
 
-        return DB::transaction(
-            fn () => $this->checkRepository->assignCounter($inventoryCheck, $detailIds, $employeeId)
-        );
+        return DB::transaction(function () use ($inventoryCheck, $detailIds, $employeeId) {
+            $count = $this->checkRepository->assignCounter($inventoryCheck, $detailIds, $employeeId);
+
+            if ($count > 0) {
+                $this->logCheck($inventoryCheck, 'assigned', 'Giao người đếm', [
+                    'attributes' => ['employee_id' => $employeeId, 'detail_ids' => array_values($detailIds)],
+                ]);
+            }
+
+            return $count;
+        });
+    }
+
+    private function logCheck(InventoryCheck $check, string $event, string $verb, array $properties): void
+    {
+        activity('stocktake')
+            ->performedOn($check)
+            ->event($event)
+            ->withProperties($properties)
+            ->tap(fn ($log) => $log->description = $check->activityDescription($verb))
+            ->log($event);
     }
 
     /**

@@ -2,10 +2,15 @@
 
 namespace App\Models\Master;
 
+use App\Models\Concerns\LogsMasterActivity;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class WarehouseEmployee extends Pivot
 {
+    use LogsMasterActivity;
+
+    protected string $activityNoun = 'phân công kho';
+
     protected $table = 'warehouse_employees';
 
     public $incrementing = true; // bảng có PK id riêng

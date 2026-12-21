@@ -34,7 +34,7 @@ class AccountService
                 'status'      => $data['account_status'] ?? 1,
             ]);
 
-            $account->syncRoles([$data['role']]);
+            $this->syncRole($account, $data['role']);
 
             return $account;
         });
@@ -54,10 +54,38 @@ class AccountService
 
             $this->accountRepository->update($account, $payload);
 
-            $account->syncRoles([$data['role']]);
+            if (!empty($data['new_password'])) {
+                $this->logPasswordChange($account, 'Đặt lại mật khẩu');
+            }
+
+            $this->syncRole($account, $data['role']);
         });
 
         return $account->fresh();
+    }
+
+    public function logPasswordChange(Account $account, string $action = 'Đổi mật khẩu'): void
+    {
+        activity('account')
+            ->performedOn($account)
+            ->event('password_changed')
+            ->log("{$action} tài khoản \"{$account->username}\"");
+    }
+
+    /** Gán vai trò và ghi nhật ký khi vai trò thực sự thay đổi. */
+    private function syncRole(Account $account, string $role): void
+    {
+        $old = $account->roles()->pluck('name')->all();
+        $account->syncRoles([$role]);
+        $new = $account->roles()->pluck('name')->all();
+
+        if ($old !== $new) {
+            activity('account')
+                ->performedOn($account)
+                ->event('role_changed')
+                ->withProperties(['old' => ['role' => $old], 'attributes' => ['role' => $new]])
+                ->log("Thay đổi vai trò tài khoản \"{$account->username}\"");
+        }
     }
 
     /**

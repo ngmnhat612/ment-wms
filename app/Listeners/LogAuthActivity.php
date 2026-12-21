@@ -3,8 +3,10 @@
 namespace App\Listeners;
 
 use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Support\Str;
 
 /** A4: ghi nhật ký đăng nhập, đăng xuất, đăng nhập thất bại. */
 class LogAuthActivity
@@ -24,10 +26,30 @@ class LogAuthActivity
     public function onFailed(Failed $event): void
     {
         // Chỉ lấy username; không bao giờ ghi mật khẩu.
+        $locked = $event->user && ! $event->user->isActive();
+
+        $this->failure(
+            'login_failed',
+            $locked ? 'Đăng nhập thất bại (tài khoản bị khóa)' : 'Đăng nhập thất bại',
+            $event->credentials['username'] ?? null
+        );
+    }
+
+    public function onLockout(Lockout $event): void
+    {
+        $this->failure('lockout', 'Tạm khóa đăng nhập do nhập sai nhiều lần', $event->request->input('username'));
+    }
+
+    private function failure(string $event, string $description, ?string $username): void
+    {
         activity('auth')
-            ->event('login_failed')
-            ->withProperties(['username' => $event->credentials['username'] ?? null, 'ip' => request()->ip()])
-            ->log('Đăng nhập thất bại');
+            ->event($event)
+            ->withProperties([
+                'username'   => $username === null ? null : Str::limit($username, 50, ''),
+                'ip'         => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ])
+            ->log($description);
     }
 
     private function record(string $event, string $description, $user): void

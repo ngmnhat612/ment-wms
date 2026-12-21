@@ -24,3 +24,9 @@
 .col-min-180 {
     min-width: 180px;
 }
+
+/* A4: giữ xuống dòng khi so sánh dữ liệu nhật ký */
+.text-wrap-pre {
+  white-space: pre-wrap;
+  font-family: inherit;
+}

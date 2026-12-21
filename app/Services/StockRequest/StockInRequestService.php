@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class StockInRequestService
 {
+    use \App\Services\Concerns\AuditsDocumentChanges;
+
     public function __construct(
         private StockInRequestRepositoryInterface $repository,
     ) {}
@@ -42,8 +44,10 @@ class StockInRequestService
         }
 
         return DB::transaction(function () use ($stockInRequest, $headerData, $detailRows) {
-            $this->repository->update($stockInRequest, $headerData);
-            $this->repository->replaceDetails($stockInRequest, $detailRows);
+            $this->auditedUpdate($stockInRequest, 'details', function () use ($stockInRequest, $headerData, $detailRows) {
+                $this->repository->update($stockInRequest, $headerData);
+                $this->repository->replaceDetails($stockInRequest, $detailRows);
+            });
 
             return $this->repository->findWithDetails($stockInRequest->id);
         });

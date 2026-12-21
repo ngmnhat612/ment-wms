@@ -80,6 +80,7 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
 
     public function deleteByProduct(int $productId): void
     {
-        ReorderRule::where('product_id', $productId)->delete();
+        // Xóa từng model để phát sự kiện ghi nhật ký.
+        ReorderRule::where('product_id', $productId)->get()->each->delete();
     }
 }

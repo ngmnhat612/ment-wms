@@ -7,12 +7,20 @@ use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use App\Models\StockRequest\StockInRequest;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
+use App\Models\Concerns\LogsDocumentActivity;
 
 class StockReceipt extends Model
 {
-    use LogsActivity;
+    use LogsDocumentActivity;
+
+    protected string $activityNoun = 'phiếu nhập kho';
+    protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'stock_in_request_id', 'receipt_date', 'note'];
+
+    protected function completedEvent(): string
+    {
+        return 'approved';
+    }
+
 
     protected $table = 'stock_receipt';
 
@@ -86,16 +94,4 @@ class StockReceipt extends Model
         return $query->where('status', DocumentStatus::Cancelled);
     }
 
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logOnly(['code', 'status', 'warehouse_id', 'stock_in_request_id', 'receipt_date', 'note'])
-            ->logOnlyDirty()
-            ->setDescriptionForEvent(fn (string $event) => match ($event) {
-                'created' => "Tạo phiếu nhập kho \"{$this->code}\"",
-                'updated' => "Cập nhật phiếu nhập kho \"{$this->code}\"",
-                'deleted' => "Xóa phiếu nhập kho \"{$this->code}\"",
-                default   => $event,
-            });
-    }
 }

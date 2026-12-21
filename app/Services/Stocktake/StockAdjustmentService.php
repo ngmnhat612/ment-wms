@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 
 class StockAdjustmentService
 {
+    use \App\Services\Concerns\AuditsDocumentChanges;
+
     public function __construct(
         private StockAdjustmentRepositoryInterface $adjustmentRepository,
         private SerialRepositoryInterface $serialRepository,
@@ -402,13 +404,15 @@ class StockAdjustmentService
 
             $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
 
-            $adjustment->update([
-                'adjustment_date' => $header['adjustment_date'],
-                'note'            => $header['note'] ?? null,
-            ]);
+            $this->auditedUpdate($adjustment, 'details', function () use ($adjustment, $header, $expandedDetails) {
+                $adjustment->update([
+                    'adjustment_date' => $header['adjustment_date'],
+                    'note'            => $header['note'] ?? null,
+                ]);
 
-            $this->adjustmentRepository->deleteDetails($adjustment);
-            $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+                $this->adjustmentRepository->deleteDetails($adjustment);
+                $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+            });
 
             $this->releaseUnusedSerials($oldNewlyCreatedSerialIds);
 
