@@ -291,6 +291,17 @@
     </li>
     @endcanany
 
+    @can('permission.manage')
+    <li class="nav-item">
+      <a class="nav-link {{ request()->routeIs('permissions.*') ? 'active' : '' }}" href="{{ route('permissions.defaults') }}">
+        <svg class="nav-icon">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-lock-locked') }}"></use>
+        </svg>
+        Phân quyền
+      </a>
+    </li>
+    @endcan
+
     {{-- ── A: Nhật ký hệ thống ── --}}
     @can('activity-log.view')
     <li class="nav-item">

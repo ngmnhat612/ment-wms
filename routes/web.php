@@ -62,6 +62,17 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('activity')->name('activity-log.show');
     // ── /A ──
 
+    // ── A: Phân quyền (chỉ Admin) ──
+    Route::prefix('permissions')->name('permissions.')->controller(\App\Http\Controllers\PermissionController::class)->group(function () {
+        Route::get('/', 'defaults')->name('defaults');
+        Route::put('/', 'saveDefaults')->name('defaults.save');
+        Route::get('accounts', 'accounts')->name('accounts');
+        Route::get('accounts/{account}', 'account')->name('account');
+        Route::put('accounts/{account}', 'saveAccount')->name('account.save');
+        Route::delete('accounts/{account}', 'restoreAccount')->name('account.restore');
+    });
+    // ── /A ──
+
     // ── A: Profile routes ──
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

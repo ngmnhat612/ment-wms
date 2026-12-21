@@ -73,7 +73,7 @@ class ActivityLogPresenter
         'employee_id' => \App\Models\Master\Employee::class,
     ];
 
-    private const OVERRIDES = ['allow' => 'Cấp thêm', 'deny' => 'Từ chối', 'default' => 'Theo mặc định'];
+    private const OVERRIDES = ['allow' => 'Cấp thêm', 'deny' => 'Từ chối', 'default' => 'Theo mặc định', 'on' => 'Có', 'off' => 'Không'];
 
     private const SENSITIVE = '/password|token|secret/i';
 
