@@ -30,6 +30,7 @@ use Tests\TestCase;
  */
 class StockIssueTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Account $admin;
@@ -310,8 +311,7 @@ class StockIssueTest extends TestCase
     {
         $issue = $this->makeIssue(4);
 
-        $staff = Account::factory()->create();
-        $staff->assignRole('Nhân viên');
+        $staff = $this->memberOf('Kế toán');
         $this->actingAs($staff);
 
         $this->get(route('issues.show', $issue))->assertOk();

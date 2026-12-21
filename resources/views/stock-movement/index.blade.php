@@ -13,16 +13,20 @@
   {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
+    @can('receipt.create')
     <a href="{{ Route::has('receipts.create') ? route('receipts.create') : '#' }}"
        class="btn btn-primary {{ Route::has('receipts.create') ? '' : 'disabled' }}">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Nhập
     </a>
+    @endcan
+    @can('issue.create')
     <a href="{{ Route::has('issues.create') ? route('issues.create') : '#' }}"
        class="btn btn-primary {{ Route::has('issues.create') ? '' : 'disabled' }}">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Xuất
     </a>
+    @endcan
     </x-slot:actions>
     </x-ui.page-header>
 

@@ -49,14 +49,18 @@
   <x-slot:actions>
     {{-- DRAFT --}}
     @if($canEdit)
+      @can('manage', $inventoryCheck)
       <button type="button" class="btn btn-success"
               data-coreui-toggle="modal" data-coreui-target="#startModal">
         Bắt đầu
       </button>
+      @endcan
 
+      @can('update', $inventoryCheck)
       <a href="{{ route('stocktakes.edit', $inventoryCheck) }}" class="btn btn-primary">
         Chỉnh sửa
       </a>
+      @endcan
     @endif
 
     @if($details->isNotEmpty())
@@ -70,6 +74,7 @@
     @endif
 
     @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Completed], true))
+      @can('export', $inventoryCheck)
       <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
          class="btn btn-outline-success">
         <svg class="icon me-1">
@@ -77,10 +82,12 @@
         </svg>
         Xuất Excel chênh lệch
       </a>
+      @endcan
     @endif
 
     {{-- IN_PROGRESS --}}
     @if($status === \App\Enums\InventoryCheckStatus::InProgress)
+      @can('manage', $inventoryCheck)
       <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"
             onsubmit="return confirm('Hoàn thành kiểm kê? Số liệu tồn thực tế sẽ được chốt lại.')">
         @csrf
@@ -88,12 +95,15 @@
           Hoàn thành
         </button>
       </form>
+      @endcan
     @endif
 
     @if($status === \App\Enums\InventoryCheckStatus::Completed && $hasDiff)
+      @can('adjustment.create')
       <a href="{{ route('stocktakes.adjustment.create', $inventoryCheck) }}" class="btn btn-warning">
         Điều chỉnh
       </a>
+      @endcan
     @endif
 
     <a href="{{ route('stocktakes.index') }}" class="btn btn-outline-secondary">
@@ -286,9 +296,11 @@
     @if($status === \App\Enums\InventoryCheckStatus::InProgress
         && in_array($type, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true))
     <div class="px-3 pt-3">
+        @can('manage', $inventoryCheck)
         <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllInPlace">
         Đánh dấu tất cả đúng vị trí
         </button>
+        @endcan
         <small class="text-body-secondary ms-2">Chỉ điền cho dòng chưa chọn vị trí thực tế. Sau đó bấm Lưu.</small>
     </div>
     @endif
@@ -300,14 +312,14 @@
 
       @include('stocktake.partials.lines-table', [
         'details'         => $visibleDetails,
-        'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress,
+        'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck),
         'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
         'checkType'       => $type,
         'locationOptions' => $locationOptions ?? [],
         'canAssign'       => $canAssign,
       ])
 
-      @if($status === \App\Enums\InventoryCheckStatus::InProgress)
+      @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck))
       <div class="card-footer d-flex justify-content-end">
         <button type="submit" class="btn btn-primary">
           <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
@@ -322,9 +334,11 @@
 {{-- ── NÚT HỦY ── --}}
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
+  @can('cancel', $inventoryCheck)
   <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#cancelModal">
     Hủy
   </button>
+  @endcan
 </div>
 @endif
 

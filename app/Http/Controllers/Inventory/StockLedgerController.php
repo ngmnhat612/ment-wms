@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
-use App\Models\Inventory\Stock;
 use App\Services\Inventory\StockLedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +24,7 @@ class StockLedgerController extends Controller
      */
     public function index(Request $request)
     {
-        Gate::authorize('viewAny', Stock::class);
+        Gate::authorize('ledger.view');
 
         $filters = $this->filters($request);
         $data    = $this->ledgerService->getLedgerList($filters);
@@ -40,7 +39,7 @@ class StockLedgerController extends Controller
 
     public function export(Request $request)
     {
-        Gate::authorize('viewAny', Stock::class);
+        Gate::authorize('ledger.export');
 
         return Excel::download(
             $this->ledgerService->makeExport($this->filters($request)),
@@ -50,7 +49,7 @@ class StockLedgerController extends Controller
 
     public function show(int $ledger)
     {
-        Gate::authorize('viewAny', Stock::class);
+        Gate::authorize('ledger.view');
 
         return view('inventory.ledger-show', $this->ledgerService->getDetail($ledger));
     }

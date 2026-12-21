@@ -46,6 +46,7 @@
   </div>
   <div class="d-flex gap-2 flex-wrap">
     @if($canComplete)
+      @can('complete', $adjustment)
       <form method="POST" action="{{ route('stocktakes.adjustment.complete', [$inventoryCheck, $adjustment]) }}"
             onsubmit="return confirm('Xác nhận điều chỉnh? Tồn kho sẽ được cập nhật ngay lập tức và không thể hoàn tác.')">
         @csrf
@@ -53,12 +54,15 @@
           Duyệt
         </button>
       </form>
+      @endcan
     @endif
 
     @if($canCancel)
+      @can('update', $adjustment)
       <a href="{{ route('stocktakes.adjustment.edit', [$inventoryCheck, $adjustment]) }}" class="btn btn-primary">
         Chỉnh sửa
       </a>
+      @endcan
     @endif
 
     <a href="{{ route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">
@@ -181,9 +185,11 @@
 
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
+  @can('cancel', $adjustment)
   <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#cancelModal">
     Hủy
   </button>
+  @endcan
 </div>
 
 {{-- Modal xác nhận Hủy — nút bên trên chỉ mở modal này, KHÔNG submit trực

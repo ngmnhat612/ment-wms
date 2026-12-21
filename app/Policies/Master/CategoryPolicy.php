@@ -4,34 +4,31 @@ namespace App\Policies\Master;
 
 use App\Models\Master\Account;
 use App\Models\Master\Category;
-use App\Policies\Concerns\HasRoleDepartmentAuthorization;
 
 class CategoryPolicy
 {
-    use HasRoleDepartmentAuthorization;
-
     public function viewAny(Account $account): bool
     {
-        return true;
+        return $account->can('category.view');
     }
 
     public function view(Account $account, Category $category): bool
     {
-        return true;
+        return $account->can('category.view');
     }
 
     public function create(Account $account): bool
     {
-        return $this->allow($account);
+        return $account->can('category.create');
     }
 
     public function update(Account $account, Category $category): bool
     {
-        return $this->allow($account);
+        return $account->can('category.edit');
     }
 
     public function delete(Account $account, Category $category): bool
     {
-        return $this->allow($account);
+        return $account->can('category.delete');
     }
 }

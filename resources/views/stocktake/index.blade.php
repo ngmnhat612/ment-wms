@@ -37,11 +37,13 @@
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end gap-2 mb-4">
+    @can('stocktake.create')
     <a href="{{ Route::has('stocktakes.create') ? route('stocktakes.create') : '#' }}"
        class="btn btn-primary {{ Route::has('stocktakes.create') ? '' : 'disabled' }}">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Kiểm kê
     </a>
+    @endcan
   </div>
 
   {{-- BẢNG DANH SÁCH --}}

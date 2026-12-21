@@ -2,53 +2,39 @@
 
 namespace App\Policies\StockMovement;
 
+use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
 use App\Models\StockMovement\StockReceipt;
-use App\Policies\Concerns\HasRoleDepartmentAuthorization;
 
 class StockReceiptPolicy
 {
-    use HasRoleDepartmentAuthorization;
-
-    /**
-     * Mọi user đã đăng nhập đều xem được danh sách phiếu nhập.
-     */
     public function viewAny(Account $account): bool
     {
-        return true;
+        return $account->can('receipt.view');
     }
 
-    /**
-     * Mọi user đã đăng nhập đều xem được chi tiết phiếu nhập.
-     */
     public function view(Account $account, StockReceipt $stockReceipt): bool
     {
-        return true;
+        return $account->can('receipt.view');
     }
 
-    /**
-     * Admin hoặc Quản lý bộ phận Kho được tạo phiếu nhập.
-     */
     public function create(Account $account): bool
     {
-        return $this->allow($account);
+        return $account->can('receipt.create');
     }
 
-    /**
-     * Admin hoặc Quản lý bộ phận Kho được duyệt phiếu nhập.
-     */
     public function approve(Account $account, StockReceipt $stockReceipt): bool
     {
-        return $this->allow($account);
+        return $account->can('receipt.approve');
     }
 
     public function update(Account $account, StockReceipt $stockReceipt): bool
     {
-        return $this->allow($account);
+        return $account->can('receipt.edit') && ($stockReceipt->status === DocumentStatus::Draft || $account->can('receipt.approve'));
     }
 
     public function cancel(Account $account, StockReceipt $stockReceipt): bool
     {
-        return $this->allow($account);
+        return $account->can('receipt.cancel') && ($stockReceipt->status === DocumentStatus::Draft || $account->can('receipt.approve'));
     }
 }

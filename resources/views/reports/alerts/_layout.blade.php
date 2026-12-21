@@ -34,7 +34,9 @@
         </div>
         @yield('days-filter')
         <x-slot:actions>
+          @can('report.export')
           <a href="{{ route($exportRoute, request()->except('page')) }}" class="btn btn-outline-secondary">Xuất Excel</a>
+          @endcan
         </x-slot:actions>
       </x-ui.filter-bar>
     </div>

@@ -211,7 +211,7 @@ class InventoryCheckController extends Controller
 
     public function exportDiscrepancy(Request $request, InventoryCheck $stocktake)
     {
-        Gate::authorize('view', $stocktake);
+        Gate::authorize('export', $stocktake);
 
         $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
 

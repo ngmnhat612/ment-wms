@@ -43,6 +43,7 @@ class ReportController extends Controller
 
     public function exportExcel(StockSummaryRequest $request)
     {
+        Gate::authorize('report.export');
         return $this->summary($request, fn (array $report) => Excel::download(
             new StockSummaryExport(ReportService::EXPORT_HEADINGS, $this->service->exportRows($report['rows'])),
             $this->fileName($report['filters'], 'xlsx'),
@@ -51,6 +52,7 @@ class ReportController extends Controller
 
     public function exportPdf(StockSummaryRequest $request)
     {
+        Gate::authorize('report.export');
         return $this->summary($request, fn (array $report) => Pdf::loadView('reports.pdf', [
             'rows' => $report['rows'],
             'filters' => $report['filters'],

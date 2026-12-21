@@ -110,7 +110,7 @@ class AuthServiceProvider extends ServiceProvider
         // ── A: Nhật ký hệ thống ──
         \Illuminate\Support\Facades\Gate::define(
             'activity-log.view',
-            fn (\App\Models\Master\Account $account) => $account->hasRole('Admin')
+            fn (\App\Models\Master\Account $account) => $account->can('activity_log.view')
         );
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\App\Listeners\LogAuthActivity::class, 'onLogin']);
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Listeners\LogAuthActivity::class, 'onLogout']);

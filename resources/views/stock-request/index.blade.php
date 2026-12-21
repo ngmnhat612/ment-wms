@@ -12,14 +12,18 @@
   {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
+      @can('stock_request.create')
       <a href="{{ route('stock-in-requests.create') }}" class="btn btn-primary">
         <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
         Yêu cầu nhập
       </a>
+      @endcan
+      @can('stock_request.create')
       <a href="{{ route('stock-out-requests.create') }}" class="btn btn-primary">
         <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
         Yêu cầu xuất
       </a>
+      @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -120,11 +124,13 @@
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
                   </a>
                   @if ($status === \App\Enums\DocumentStatus::Draft)
+                    @can('stock_request.delete')
                     <button class="btn btn-sm btn-outline-danger"
                             onclick="confirmDelete({{ $stockRequest->id }}, '{{ addslashes($stockRequest->code) }}', '{{ $isIn ? 'deleteModalIn' : 'deleteModalOut' }}')"
                             title="Xóa">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                     </button>
+                    @endcan
                   @endif
                 </td>
               </tr>

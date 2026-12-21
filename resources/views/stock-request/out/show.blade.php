@@ -18,20 +18,26 @@
     <x-slot:actions>
         {{-- DRAFT --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
+        @can('complete', $stockOutRequest)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
             Hoàn thành
         </button>
+        @endcan
 
+        @can('update', $stockOutRequest)
         <a href="{{ route('stock-out-requests.edit', $stockOutRequest) }}" class="btn btn-primary">
             Chỉnh sửa
         </a>
+        @endcan
         @endif
 
         {{-- COMPLETED --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Completed)
+        @can('issue.create')
         <a href="{{ route('issues.create') }}" class="btn btn-primary">
             Xuất
         </a>
+        @endcan
         @endif
 
         <a href="{{ route('stock-requests.index') }}" class="btn btn-outline-secondary">
@@ -146,10 +152,12 @@
 {{-- ── NÚT HỦY ── --}}
 @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
+    @can('cancel', $stockOutRequest)
     <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal"
         data-coreui-target="#cancelModal">
         Hủy
     </button>
+    @endcan
 </div>
 @endif
 

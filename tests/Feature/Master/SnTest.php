@@ -12,6 +12,7 @@ use Tests\TestCase;
 
 class SnTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     protected function setUp(): void

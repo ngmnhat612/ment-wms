@@ -18,6 +18,7 @@ use Tests\TestCase;
 
 class StockLedgerTransferTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Warehouse $warehouse;
@@ -29,7 +30,7 @@ class StockLedgerTransferTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
         $this->warehouse = Warehouse::factory()->create();
         $this->product   = Product::factory()->create();
         $this->a         = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);

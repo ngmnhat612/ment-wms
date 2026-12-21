@@ -24,6 +24,7 @@ use Tests\TestCase;
  */
 class InventoryCheckTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
     use BuildsStocktakeFixtures;
 
@@ -257,8 +258,7 @@ class InventoryCheckTest extends TestCase
     {
         $check = $this->createCheck();
 
-        $staff = Account::factory()->create();
-        $staff->assignRole('Nhân viên');
+        $staff = $this->memberOf('Kho');
         $this->actingAs($staff);
 
         $this->get(route('stocktakes.index'))->assertOk();

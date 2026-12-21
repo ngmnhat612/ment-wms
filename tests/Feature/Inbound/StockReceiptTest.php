@@ -26,6 +26,7 @@ use Tests\TestCase;
  */
 class StockReceiptTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Account $admin;
@@ -269,8 +270,7 @@ class StockReceiptTest extends TestCase
     {
         $receipt = $this->makeReceipt(10);
 
-        $staff = Account::factory()->create();
-        $staff->assignRole('Nhân viên');
+        $staff = $this->memberOf('Kế toán');
         $this->actingAs($staff);
 
         $this->get(route('receipts.show', $receipt))->assertOk();
@@ -283,6 +283,20 @@ class StockReceiptTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $receipt->fresh()->status);
         $this->assertSame(0, Stock::count());
         $this->assertSame(1, StockReceipt::count());
+    }
+
+    public function test_warehouse_staff_can_edit_draft_but_not_approve(): void
+    {
+        $receipt = $this->makeReceipt(10);
+        $this->actingAs($this->memberOf('Kho'));
+
+        $this->get(route('receipts.show', $receipt))->assertOk()
+            ->assertSee(route('receipts.edit', $receipt))
+            ->assertSee('Hủy')
+            ->assertDontSee('data-coreui-target="#confirmModal"', false);
+        $this->post(route('receipts.approve', $receipt))->assertForbidden();
+        $this->post(route('receipts.cancel', $receipt))->assertSessionHas('success');
+        $this->post(route('receipts.cancel', $receipt))->assertForbidden();
     }
 
     public function test_manager_of_other_department_is_forbidden_but_warehouse_manager_can_approve(): void

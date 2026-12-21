@@ -13,10 +13,12 @@
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
+    @can('product.create')
     <button class="btn btn-primary" onclick="openForm()">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Thêm mới
     </button>
+    @endcan
   </div>
 
   {{-- BẢNG DANH SÁCH --}}
@@ -147,16 +149,20 @@
                   <x-ui.status-badge :status="$product->status" />
                 </td>
                 <td class="text-center">
+                  @can('product.edit')
                   <button class="btn btn-sm btn-outline-primary me-1"
                           onclick="openForm({{ $product->id }})"
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  @endcan
+                  @can('product.delete')
                   <button class="btn btn-sm btn-outline-danger"
                           onclick="confirmDelete({{ $product->id }}, '{{ addslashes($product->name) }}')"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
+                  @endcan
                 </td>
               </tr>
             @empty

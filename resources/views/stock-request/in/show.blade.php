@@ -18,21 +18,27 @@
     <x-slot:actions>
         {{-- DRAFT --}}
         @if($stockInRequest->status === \App\Enums\DocumentStatus::Draft)
+        @can('complete', $stockInRequest)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
             Hoàn thành
         </button>
+        @endcan
 
+        @can('update', $stockInRequest)
         <a href="{{ route('stock-in-requests.edit', $stockInRequest) }}" class="btn btn-primary">
             Chỉnh sửa
         </a>
+        @endcan
         @endif
 
         {{-- COMPLETED --}}
         @if($stockInRequest->status === \App\Enums\DocumentStatus::Completed)
+        @can('receipt.create')
         <a href="{{ route('receipts.create', ['stock_in_request_id' => $stockInRequest->id]) }}" class="btn btn-primary">
             <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-thick-from-top') }}"></use></svg>
             Nhập
         </a>
+        @endcan
         @endif
 
         <a href="{{ route('stock-requests.index') }}" class="btn btn-outline-secondary">
@@ -151,10 +157,12 @@
 {{-- ── NÚT HỦY ── --}}
 @if($stockInRequest->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
+    @can('cancel', $stockInRequest)
     <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal"
         data-coreui-target="#cancelModal">
         Hủy
     </button>
+    @endcan
 </div>
 @endif
 

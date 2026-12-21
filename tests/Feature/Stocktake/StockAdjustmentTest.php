@@ -30,6 +30,7 @@ use Tests\TestCase;
  */
 class StockAdjustmentTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
     use BuildsStocktakeFixtures;
 
@@ -368,8 +369,7 @@ class StockAdjustmentTest extends TestCase
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adj   = $this->makeAdjustment($check);
 
-        $staff = Account::factory()->create();
-        $staff->assignRole('Nhân viên');
+        $staff = $this->memberOf('Kho');
         $this->actingAs($staff);
 
         $this->get(route('stocktakes.adjustment.show', [$check, $adj]))->assertOk();

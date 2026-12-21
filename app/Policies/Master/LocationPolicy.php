@@ -4,34 +4,31 @@ namespace App\Policies\Master;
 
 use App\Models\Master\Account;
 use App\Models\Master\Location;
-use App\Policies\Concerns\HasRoleDepartmentAuthorization;
 
 class LocationPolicy
 {
-    use HasRoleDepartmentAuthorization;
-
     public function viewAny(Account $account): bool
     {
-        return true;
+        return $account->can('location.view');
     }
 
     public function view(Account $account, Location $location): bool
     {
-        return true;
+        return $account->can('location.view');
     }
 
     public function create(Account $account): bool
     {
-        return $this->allow($account);
+        return $account->can('location.create');
     }
 
     public function update(Account $account, Location $location): bool
     {
-        return $this->allow($account);
+        return $account->can('location.edit');
     }
 
     public function delete(Account $account, Location $location): bool
     {
-        return $this->allow($account);
+        return $account->can('location.delete');
     }
 }
