@@ -28,7 +28,6 @@ trait ChecksForeignKeyUsage
             'employees'                 => 'Nhân viên',
             'accounts'                  => 'Tài khoản',
             'categories'                => 'Danh mục',
-            'uom_conversions'           => 'Quy đổi đơn vị tính',
             'stock_receipt'             => 'Phiếu nhập kho',
             'stock_issue'               => 'Phiếu xuất kho',
             'stocks'                    => 'Tồn kho',

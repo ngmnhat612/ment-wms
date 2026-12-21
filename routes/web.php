@@ -14,7 +14,6 @@ use App\Http\Controllers\ReportAlertController;
 
 // ── MASTER DATA ───────────────────────────────────────────────────────────────
 use App\Http\Controllers\Master\UomController;
-use App\Http\Controllers\Master\UomConversionController;
 use App\Http\Controllers\Master\CategoryController;
 use App\Http\Controllers\Master\BrandController;
 use App\Http\Controllers\Master\SupplierController;
@@ -149,11 +148,6 @@ Route::middleware('auth')->group(function () {
             ->name('sn.checkCode');
         Route::resource('sn', SnController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
-
-        // ── B: Quy đổi ĐVT ──
-        Route::resource('uom-conversion', UomConversionController::class)
-            ->only(['index', 'store', 'update', 'destroy']);
-        // ── /B ──
     });
 
     // ── NHẬP / XUẤT KHO (trang gộp) ─────────────────────────────────────────────
@@ -162,8 +156,6 @@ Route::middleware('auth')->group(function () {
 
     // ── NHẬP KHO ─────────────────────────────────────────────────────────────
     Route::resource('receipts', StockReceiptController::class)->except(['index', 'destroy']);
-    Route::get('receipts/{receipt}/print', [StockReceiptController::class, 'printPdf'])
-        ->name('receipts.print');
     Route::post('receipts/{receipt}/approve', [StockReceiptController::class, 'approve'])
         ->name('receipts.approve');
     Route::post('receipts/{receipt}/cancel', [StockReceiptController::class, 'cancel'])
@@ -175,8 +167,6 @@ Route::middleware('auth')->group(function () {
     Route::get('issues/stock-locations/{product}', [StockIssueController::class, 'stockLocations'])
         ->name('issues.stock-locations');
     Route::resource('issues', StockIssueController::class)->except(['index', 'destroy']);
-    Route::get('issues/{issue}/print', [StockIssueController::class, 'printPdf'])
-        ->name('issues.print');
     Route::post('issues/{issue}/complete', [StockIssueController::class, 'complete'])
         ->name('issues.complete');
     Route::post('issues/{issue}/cancel', [StockIssueController::class, 'cancel'])

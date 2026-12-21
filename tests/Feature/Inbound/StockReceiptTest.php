@@ -252,7 +252,6 @@ class StockReceiptTest extends TestCase
         $this->get(route('receipts.create'))->assertOk();
         $this->get(route('receipts.show', $receipt))->assertOk();
         $this->get(route('receipts.edit', $receipt))->assertOk();
-        $this->get(route('receipts.print', $receipt))->assertOk();
     }
 
     // ───────────── Phân quyền ─────────────

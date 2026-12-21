@@ -45,7 +45,6 @@ class DatabaseSeeder extends Seeder
             // ── B: demo ──
             BrandSeeder::class,
             SupplierSeeder::class,
-            UomConversionSeeder::class,
             LotSerialSeeder::class,      // cần vật tư, vị trí, tài khoản, NCC
             ReorderRuleSeeder::class,    // cần vật tư demo
             DemoStocktakeSeeder::class,  // cần tồn kho

@@ -21,7 +21,7 @@ class DemoSeederTest extends TestCase
     use RefreshDatabase;
 
     private const TABLES = [
-        'uoms', 'categories', 'products', 'sns', 'brands', 'suppliers', 'uom_conversions',
+        'uoms', 'categories', 'products', 'sns', 'brands', 'suppliers',
         'lots', 'serials', 'stocks', 'stock_ledger', 'stock_receipt', 'stock_issue',
         'reorder_rules', 'inventory_check', 'inventory_check_detail',
     ];
