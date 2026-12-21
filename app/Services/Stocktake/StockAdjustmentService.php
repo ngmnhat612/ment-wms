@@ -190,6 +190,10 @@ class StockAdjustmentService
                             'lot_id'           => $detail->lot_id,
                             'from_location_id' => $detail->system_location_id,
                             'to_location_id'   => $detail->actual_location_id,
+                            'reference_id'     => $adjustment->id,
+                            'reference_type'   => 'stock_adjustment',
+                            'reference_code'   => $adjustment->code,
+                            'note'             => $detail->note ?: $adjustment->note,
                         ]);
 
                         $relocated[$key] = true;
@@ -214,6 +218,7 @@ class StockAdjustmentService
                     'reference_type'   => 'stock_adjustment',
                     'reference_code'   => $adjustment->code,
                     'created_by'       => Auth::id(),
+                    'note'             => $detail->note ?: $adjustment->note,
                 ];
 
                 if ($diff > 0) {

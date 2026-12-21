@@ -20,8 +20,15 @@ interface StockLedgerRepositoryInterface
      */
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator;
 
-    /** Toàn bộ bút toán theo bộ lọc (không phân trang), dùng để xuất Excel. */
-    public function allForExport(array $filters): Collection;
+    /** Truy vấn danh sách theo bộ lọc (chưa phân trang), dùng để xuất Excel theo chunk. */
+    public function listQuery(array $filters): \Illuminate\Database\Eloquent\Builder;
+
+    public function findWithRelations(int $id): StockLedger;
+
+    /** Hai bút toán (Ra, Vào) của cùng một dòng tồn trong một lần chuyển. */
+    public function transferLegs(StockLedger $ledger): Collection;
+
+    public function adjustmentCheckId(int $adjustmentId): ?int;
 
     /**
      * Tổng số lượng Nhập / Xuất trong kỳ đang lọc (KPI cards).

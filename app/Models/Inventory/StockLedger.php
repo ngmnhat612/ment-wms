@@ -36,6 +36,8 @@ class StockLedger extends Model
         'balance_after',
         'transaction_date',
         'created_by',
+        'note',
+        'transfer_group',
     ];
 
     protected function casts(): array
@@ -47,6 +49,12 @@ class StockLedger extends Model
             'transaction_type' => LedgerTransactionType::class,
             'direction'        => LedgerDirection::class,
         ];
+    }
+
+    /** Tồn trước giao dịch (theo dòng tồn), suy ra từ tồn sau và chiều. */
+    public static function balanceBefore(float $after, float $quantity, LedgerDirection $direction): float
+    {
+        return round($direction === LedgerDirection::In ? $after - $quantity : $after + $quantity, 3);
     }
 
     // ===== RELATIONSHIPS =====

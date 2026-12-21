@@ -232,7 +232,10 @@ class StockAdjustmentTest extends TestCase
         $stock = Stock::query()->where('product_id', $this->product->id)->sole();
         $this->assertSame($this->locB->id, (int) $stock->current_location_id);
         $this->assertEquals(10, $stock->quantity);
-        $this->assertSame(0, StockLedger::query()->count(), 'Chuyển vị trí không đổi số lượng nên không có bút toán.');
+        $legs = StockLedger::query()->where('transaction_type', \App\Enums\LedgerTransactionType::Transfer->value)->get();
+        $this->assertSame(2, $legs->count(), 'Chuyển vị trí ghi một cặp Ra/Vào.');
+        $this->assertSame([$adjustment->code], $legs->pluck('reference_code')->unique()->values()->all());
+        $this->assertSame(2, StockLedger::query()->count());
     }
 
     public function test_both_check_applies_location_then_quantity_at_actual_location(): void
@@ -245,7 +248,9 @@ class StockAdjustmentTest extends TestCase
         $stock = Stock::query()->where('product_id', $this->product->id)->sole();
         $this->assertSame($this->locC->id, (int) $stock->current_location_id);
         $this->assertEquals(12, $stock->quantity);
-        $row = $this->ledgerRows()->sole();
+        $row = $this->ledgerRows()
+            ->reject(fn ($l) => $l->transaction_type === \App\Enums\LedgerTransactionType::Transfer)
+            ->sole();
         $this->assertSame($this->locC->id, (int) $row->location_id);
         $this->assertSame(LedgerDirection::In, $row->direction);
         $this->assertEquals(12, $row->balance_after);

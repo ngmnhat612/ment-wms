@@ -35,7 +35,7 @@
         <div class="card-body d-flex align-items-center gap-3">
           <svg class="icon icon-2xl text-success"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-thick-bottom') }}"></use></svg>
           <div>
-            <div class="fs-5 fw-semibold text-success">+{{ number_format($totalIn ?? 0) }}</div>
+            <div class="fs-5 fw-semibold text-success">+{{ format_qty($totalIn ?? 0, 3, '0') }}</div>
             <div class="text-body-secondary small">Tổng nhập trong kỳ</div>
           </div>
         </div>
@@ -46,7 +46,7 @@
         <div class="card-body d-flex align-items-center gap-3">
           <svg class="icon icon-2xl text-warning"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-thick-top') }}"></use></svg>
           <div>
-            <div class="fs-5 fw-semibold text-warning">-{{ number_format($totalOut ?? 0) }}</div>
+            <div class="fs-5 fw-semibold text-warning">-{{ format_qty($totalOut ?? 0, 3, '0') }}</div>
             <div class="text-body-secondary small">Tổng xuất trong kỳ</div>
           </div>
         </div>
@@ -78,6 +78,16 @@
                 <option value="{{ $prod->id }}" {{ request('product_id') == $prod->id ? 'selected' : '' }}>
                   {{ $prod->name }}
                 </option>
+              @endforeach
+            </select>
+          </div>
+
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label mb-1 small fw-medium">Kho</label>
+            <select class="form-select" name="warehouse_id">
+              <option value="">Tất cả</option>
+              @foreach ($warehouses as $wh)
+                <option value="{{ $wh->id }}" @selected(request('warehouse_id') == $wh->id)>{{ $wh->name }}</option>
               @endforeach
             </select>
           </div>
@@ -140,7 +150,7 @@
           </div>
 
           <div class="col-sm-6 col-lg-1 d-flex gap-1">
-            <x-ui.filter-button :fields="['product_id', 'location_id', 'transaction_type', 'direction', 'causer_id', 'search']" :reset-url="route('inventory.ledger', ['date_from' => $dateFrom, 'date_to' => $dateTo])" />
+            <x-ui.filter-button :fields="['product_id', 'warehouse_id', 'location_id', 'transaction_type', 'direction', 'causer_id', 'search']" :reset-url="route('inventory.ledger', ['date_from' => $dateFrom, 'date_to' => $dateTo])" />
           </div>
 
         </div>
@@ -184,43 +194,41 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
+              <th>Mã GD</th>
               <th class="text-nowrap">Thời gian</th>
-              <th style="width:120px">Loại GD</th>
-              <th style="width:130px">Mã phiếu</th>
-              <th style="min-width:180px">Hàng hóa</th>
+              <th>Loại GD</th>
+              <th>Mã phiếu</th>
+              <th>Hàng hóa</th>
+              <th>Kho</th>
               <th>Vị trí</th>
               <th>Lô / Serial</th>
-              <th style="width:55px">ĐVT</th>
-              <th class="text-end" style="width:100px">Số lượng</th>
-              <th class="text-end" style="width:100px">Tồn sau GD</th>
+              <th>ĐVT</th>
+              <th class="text-end">Số lượng</th>
+              <th class="text-end">Tồn trước</th>
+              <th class="text-end">Tồn sau</th>
               <th>Người thực hiện</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($ledgers ?? [] as $row)
             @php
-              $typeMap = [
-                \App\Enums\LedgerTransactionType::Receipt->value => ['Nhập kho',   'success'],
-                \App\Enums\LedgerTransactionType::Issue->value   => ['Xuất kho',   'warning'],
-                \App\Enums\LedgerTransactionType::Adjust->value  => ['Điều chỉnh', 'secondary'],
-              ];
-              $typeValue = $row->transaction_type instanceof \App\Enums\LedgerTransactionType
-                ? $row->transaction_type->value
-                : $row->transaction_type;
-              [$typeText, $typeColor] = $typeMap[$typeValue] ?? [$typeValue, 'secondary'];
-
-              $directionValue = $row->direction instanceof \App\Enums\LedgerDirection
-                ? $row->direction->value
-                : $row->direction;
-              $isIn = (int) $directionValue === \App\Enums\LedgerDirection::In->value;
+              $isIn = $row->direction === \App\Enums\LedgerDirection::In;
+              $typeColor = match ($row->transaction_type) {
+                \App\Enums\LedgerTransactionType::Receipt => 'success',
+                \App\Enums\LedgerTransactionType::Issue => 'warning',
+                \App\Enums\LedgerTransactionType::Transfer => 'info',
+                default => 'secondary',
+              };
+              $before = \App\Models\Inventory\StockLedger::balanceBefore((float) $row->balance_after, (float) $row->quantity, $row->direction);
             @endphp
             <tr>
+              <td><a href="{{ route('inventory.ledger.show', $row->id) }}">#{{ $row->id }}</a></td>
               <td class="small text-body-secondary text-nowrap">
                 {{ \Carbon\Carbon::parse($row->transaction_date)->format('d/m/Y H:i') }}
               </td>
               <td>
-                <span class="badge bg-{{ $typeColor }}-subtle text-{{ $typeColor }}-emphasis border border-{{ $typeColor }}-subtle rounded-pill" style="font-size:11px">
-                  {{ $typeText }}
+                <span class="badge bg-{{ $typeColor }}-subtle text-{{ $typeColor }}-emphasis border border-{{ $typeColor }}-subtle rounded-pill">
+                  {{ $row->transaction_type->label() }}
                 </span>
               </td>
               <td>
@@ -228,8 +236,9 @@
               </td>
               <td>
                 <div class="fw-medium small">{{ $row->product_name }}</div>
-                <div class="text-body-secondary" style="font-size:11px">{{ $row->product_code }}</div>
+                <div class="text-body-secondary small">{{ $row->product_code }}</div>
               </td>
+              <td class="small">{{ $row->warehouse_name }}</td>
               <td class="small">
                 <code class="text-secondary">{{ $row->location_code }}</code>
                 <span class="text-body-secondary">{{ $row->location_name }}</span>
@@ -248,10 +257,11 @@
               </td>
               <td class="small text-body-secondary">{{ $row->uom_name }}</td>
               <td class="text-end fw-semibold {{ $isIn ? 'text-success' : 'text-warning' }}">
-                {{ $isIn ? '+' : '-' }}{{ number_format((float)$row->quantity, 0) }}
+                {{ $isIn ? '+' : '-' }}{{ format_qty($row->quantity) }}
               </td>
+              <td class="text-end text-body-secondary small font-monospace">{{ format_qty($before, 3, '0') }}</td>
               <td class="text-end text-body-secondary small font-monospace">
-                {{ number_format((float)$row->balance_after, 0) }}
+                {{ format_qty($row->balance_after, 3, '0') }}
               </td>
               <td class="small text-body-secondary">
                 {{ $row->created_by_name ?? '—' }}
@@ -259,7 +269,7 @@
             </tr>
             @empty
             <tr>
-              <td colspan="10" class="text-center text-body-secondary py-5">
+              <td colspan="13" class="text-center text-body-secondary py-5">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                   <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
                 </svg>

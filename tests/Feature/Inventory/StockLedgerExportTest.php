@@ -41,7 +41,7 @@ class StockLedgerExportTest extends TestCase
 
         Excel::assertDownloaded(
             'nhat-ky-giao-dich-20261217-100000.xlsx',
-            fn ($export) => count($export->array()) === 1 && $export->array()[0][10] === -4.0,
+            fn ($export) => $export->query()->count() === 1 && $export->map($export->query()->first())[12] === -4.0,
         );
     }
 }

@@ -2,7 +2,11 @@
 
 namespace App\Services\Inventory;
 
+use App\Enums\LedgerDirection;
+use App\Exports\StockLedgerExport;
+use App\Models\Inventory\StockLedger;
 use App\Models\Master\Location;
+use App\Models\Master\Warehouse;
 use App\Models\Master\Product;
 use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
@@ -37,26 +41,41 @@ class StockLedgerService
         ];
     }
 
-    /** Các dòng dữ liệu cho file Excel, theo đúng bộ lọc của màn hình. */
-    public function getExportRows(array $filters): array
+    /** File Excel theo đúng bộ lọc của màn hình. */
+    public function makeExport(array $filters): StockLedgerExport
     {
-        return $this->ledgerRepository->allForExport($filters)
-            ->map(fn ($r) => [
-                $r->transaction_date->format('d/m/Y H:i'),
-                $r->transaction_type->label(),
-                $r->reference_code,
-                $r->product_code,
-                $r->product_name,
-                $r->location_code,
-                $r->lot_number,
-                $r->serial_number,
-                $r->uom_name,
-                $r->direction->label(),
-                ($r->direction === \App\Enums\LedgerDirection::In ? 1 : -1) * (float) $r->quantity,
-                (float) $r->balance_after,
-                $r->created_by_name,
-            ])
-            ->all();
+        return new StockLedgerExport($this->ledgerRepository->listQuery($filters));
+    }
+
+    /** Dữ liệu trang chi tiết: bút toán, vị trí nguồn/đích, link chứng từ. */
+    public function getDetail(int $id): array
+    {
+        $ledger = $this->ledgerRepository->findWithRelations($id);
+        $legs   = $ledger->transfer_group ? $this->ledgerRepository->transferLegs($ledger) : collect();
+
+        return [
+            'ledger'        => $ledger,
+            'balanceBefore' => StockLedger::balanceBefore((float) $ledger->balance_after, (float) $ledger->quantity, $ledger->direction),
+            'fromLeg'       => $legs->first(fn ($l) => $l->direction === LedgerDirection::Out),
+            'toLeg'         => $legs->first(fn ($l) => $l->direction === LedgerDirection::In),
+            'documentUrl'   => $this->documentUrl($ledger),
+        ];
+    }
+
+    private function documentUrl(StockLedger $ledger): ?string
+    {
+        if (! $ledger->reference_id) {
+            return null;
+        }
+
+        return match ($ledger->reference_type) {
+            'stock_receipt'    => route('receipts.show', $ledger->reference_id),
+            'stock_issue'      => route('issues.show', $ledger->reference_id),
+            'stock_adjustment' => ($checkId = $this->ledgerRepository->adjustmentCheckId((int) $ledger->reference_id))
+                ? route('stocktakes.adjustment.show', [$checkId, $ledger->reference_id])
+                : null,
+            default            => null,
+        };
     }
 
     /**
@@ -70,6 +89,7 @@ class StockLedgerService
             'products'  => $this->productRepository->allOrdered(),
             'locations' => $this->locationRepository->allInternalOrdered(),
             'users'     => $this->ledgerRepository->distinctCausers(),
+            'warehouses' => Warehouse::orderBy('name')->get(['id', 'name']),
         ];
     }
 

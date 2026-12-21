@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\ActiveStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\LedgerDirection;
+use App\Enums\LedgerTransactionType;
 use App\Enums\LocationType;
 use App\Models\Master\Product;
 use Illuminate\Support\Carbon;
@@ -78,6 +79,7 @@ class DashboardService
             ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
             ->where('locations.type', LocationType::Internal->value)
             ->where('stock_ledger.transaction_date', '>=', $from)
+            ->where('stock_ledger.transaction_type', '!=', LedgerTransactionType::Transfer->value)
             ->selectRaw("{$day} AS day, stock_ledger.direction AS direction, SUM(stock_ledger.quantity) AS qty")
             ->groupByRaw("{$day}, stock_ledger.direction")
             ->get();
