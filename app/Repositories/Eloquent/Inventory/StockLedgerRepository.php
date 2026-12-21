@@ -127,6 +127,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         ?int $warehouseId = null,
         ?int $productId = null,
         ?array $categoryIds = null,
+        bool $onlyWithLedger = false,
     ): Collection {
         $in  = LedgerDirection::In->value;
         $out = LedgerDirection::Out->value;
@@ -150,12 +151,19 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 [$from, $in, $from, $in, $from, $out]
             );
 
-        return DB::table('products')
-            ->crossJoin('warehouses')
-            ->leftJoinSub($ledger, 'l', function ($join) {
-                $join->on('l.product_id', '=', 'products.id')
-                    ->on('l.warehouse_id', '=', 'warehouses.id');
-            })
+        // Chỉ cần cặp có bút toán thì đi từ $ledger, khỏi ghép mọi vật tư × mọi kho.
+        $query = $onlyWithLedger
+            ? DB::query()->fromSub($ledger, 'l')
+                ->join('products', 'products.id', '=', 'l.product_id')
+                ->join('warehouses', 'warehouses.id', '=', 'l.warehouse_id')
+            : DB::table('products')
+                ->crossJoin('warehouses')
+                ->leftJoinSub($ledger, 'l', function ($join) {
+                    $join->on('l.product_id', '=', 'products.id')
+                        ->on('l.warehouse_id', '=', 'warehouses.id');
+                });
+
+        return $query
             ->leftJoin('uoms', 'uoms.id', '=', 'products.uom_id')
             ->when($warehouseId, fn ($q) => $q->where('warehouses.id', $warehouseId))
             ->when($productId, fn ($q) => $q->where('products.id', $productId))

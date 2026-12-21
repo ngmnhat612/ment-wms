@@ -100,6 +100,27 @@ class StockLedgerPeriodSummaryTest extends TestCase
         $this->assertSame([0.0, 0.0, 0.0, 0.0], [$row->opening_qty, $row->in_qty, $row->out_qty, $row->closing_qty]);
     }
 
+    public function test_only_with_ledger_drops_pairs_without_entries_and_keeps_same_numbers(): void
+    {
+        $other = Warehouse::factory()->create();
+        $moved = Product::factory()->create();
+        $old = Product::factory()->create();    // chỉ có tồn đầu
+        $future = Product::factory()->create(); // chỉ phát sinh sau kỳ
+        Product::factory()->create();           // không phát sinh
+        $this->entry($moved, LedgerDirection::In, 10, '2026-12-02 08:00:00');
+        $this->entry($old, LedgerDirection::In, 4, '2026-11-02 08:00:00', warehouse: $other);
+        $this->entry($future, LedgerDirection::In, 9, '2027-01-02 08:00:00');
+
+        $rows = $this->service->getPeriodSummary('2026-12-01', '2026-12-31', onlyWithLedger: true);
+
+        $this->assertEqualsCanonicalizing([$moved->id, $old->id], $rows->pluck('product_id')->all());
+        $this->assertSame(10.0, $this->row($rows, $moved)->closing_qty);
+        $this->assertSame(4.0, $this->row($rows, $old, $other)->opening_qty);
+
+        $one = $this->service->getPeriodSummary('2026-12-01', '2026-12-31', $other->id, onlyWithLedger: true);
+        $this->assertSame([$old->id], $one->pluck('product_id')->all());
+    }
+
     public function test_adjustments_count_by_direction(): void
     {
         $p = Product::factory()->create();

@@ -41,6 +41,7 @@ interface StockLedgerRepositoryInterface
      * tư không phát sinh. Chỉ tính bút toán ở vị trí nội bộ, theo `direction`.
      * $from tính từ 00:00 của ngày đầu kỳ; $toExclusive là mốc LOẠI TRỪ
      * (00:00 ngày sau ngày cuối kỳ). Giá trị số lượng có thể là chuỗi tùy driver.
+     * $onlyWithLedger = true: chỉ trả cặp đã có bút toán trước $toExclusive.
      */
     public function periodSummary(
         string $from,
@@ -48,5 +49,6 @@ interface StockLedgerRepositoryInterface
         ?int $warehouseId = null,
         ?int $productId = null,
         ?array $categoryIds = null,
+        bool $onlyWithLedger = false,
     ): Collection;
 }
