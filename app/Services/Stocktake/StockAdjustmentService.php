@@ -113,17 +113,21 @@ class StockAdjustmentService
 
             $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
 
-            $adjustment = $this->adjustmentRepository->create([
-                'warehouse_id'     => $inventoryCheck->warehouse_id,
-                'code'             => $header['code'] ?? $this->adjustmentRepository->generateCode(),
-                'check_id'         => $inventoryCheck->id,
-                'created_by'       => Auth::id(),
-                'status'           => DocumentStatus::Draft->value,
-                'adjustment_date'  => $header['adjustment_date'],
-                'note'             => $header['note'] ?? null,
-            ]);
+            $adjustment = $this->auditedCreate('details', function () use ($inventoryCheck, $header, $expandedDetails) {
+                $adjustment = $this->adjustmentRepository->create([
+                    'warehouse_id'     => $inventoryCheck->warehouse_id,
+                    'code'             => $header['code'] ?? $this->adjustmentRepository->generateCode(),
+                    'check_id'         => $inventoryCheck->id,
+                    'created_by'       => Auth::id(),
+                    'status'           => DocumentStatus::Draft->value,
+                    'adjustment_date'  => $header['adjustment_date'],
+                    'note'             => $header['note'] ?? null,
+                ]);
 
-            $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+                $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+
+                return $adjustment;
+            });
 
             // Khóa các dòng gốc lại ngay — ngăn phiếu điều chỉnh khác chọn
             // trùng, kể cả khi phiếu này còn Draft (chưa Duyệt).

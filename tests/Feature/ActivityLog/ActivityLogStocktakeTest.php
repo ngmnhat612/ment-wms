@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\ActivityLog;
 
+use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckType;
+use App\Models\Master\Employee;
+use App\Services\Master\WarehouseEmployeeService;
+use App\Services\Stocktake\StockAdjustmentService;
 use App\Services\Stocktake\InventoryCheckService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
@@ -34,5 +38,84 @@ class ActivityLogStocktakeTest extends TestCase
         sort($tail);
 
         return array_merge($events, $tail);
+    }
+
+    public function test_adjustment_create_and_update_log_their_lines_once(): void
+    {
+        $this->buildFixtures();
+        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $checks   = app(InventoryCheckService::class);
+        $detailId = $check->details()->value('id');
+        $checks->updateDetails($check, [['id' => $detailId, 'actual_qty' => 8]]);
+        $checks->complete($check->fresh());
+        Activity::query()->delete();
+
+        $service    = app(StockAdjustmentService::class);
+        $adjustment = $service->create($check->fresh(), ['adjustment_date' => now()->toDateString()], [$detailId]);
+
+        $log = Activity::query()->sole();
+        $this->assertSame('created', $log->event);
+        $this->assertSame('L1', $log->properties['attributes']['details'][0]['lot_id']);
+
+        Activity::query()->delete();
+        $service->update($adjustment, ['adjustment_date' => now()->toDateString(), 'note' => 'sửa'], [$detailId]);
+
+        $this->assertSame(['updated'], Activity::query()->pluck('event')->all());
+    }
+
+    public function test_assigning_counter_is_logged(): void
+    {
+        $this->buildFixtures();
+        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $employee = Employee::factory()->create();
+        $this->warehouse->employees()->attach($employee->id);
+        Activity::query()->delete();
+
+        app(InventoryCheckService::class)->assignCounter($check, [$check->details()->value('id')], $employee->id);
+
+        $log = Activity::query()->sole();
+        $this->assertSame('assigned', $log->event);
+        $this->assertEquals($employee->id, $log->properties['attributes']['employee_id']);
+    }
+
+    public function test_changing_checked_locations_is_logged(): void
+    {
+        $this->buildFixtures();
+        $service = app(InventoryCheckService::class);
+        $header  = [
+            'warehouse_id' => $this->warehouse->id, 'check_scope' => InventoryCheckScope::ByArea->value,
+            'check_type' => InventoryCheckType::Quantity->value, 'check_date' => now()->toDateString(),
+        ];
+        $check = $service->create($header, [$this->locA->id]);
+        $this->assertSame(['created'], Activity::query()->where('subject_type', $check::class)->pluck('event')->all());
+        Activity::query()->delete();
+
+        $service->update($check, $header, [$this->locB->id]);
+
+        $log = Activity::query()->sole();
+        $this->assertEquals($this->locB->id, $log->properties['attributes']['selectedLocations'][0]['location_id']);
+    }
+
+    public function test_replacing_primary_employee_is_logged(): void
+    {
+        $this->buildFixtures();
+        $service = app(WarehouseEmployeeService::class);
+        $data    = fn () => ['warehouse_id' => $this->warehouse->id, 'employee_id' => Employee::factory()->create()->id, 'is_primary' => true];
+        $first   = $service->assign($data());
+        Activity::query()->delete();
+
+        $service->assign($data());
+
+        $this->assertSame(['updated', 'created'], Activity::query()->where('subject_type', $first::class)->orderBy('id')->pluck('event')->all());
+    }
+
+    public function test_lockout_is_logged(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->post(route('login'), ['username' => 'ai-do', 'password' => 'sai']);
+        }
+
+        $this->assertSame(1, Activity::query()->where('event', 'lockout')->count());
+        $this->assertSame(5, Activity::query()->where('event', 'login_failed')->count());
     }
 }

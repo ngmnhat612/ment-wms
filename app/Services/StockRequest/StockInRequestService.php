@@ -26,9 +26,13 @@ class StockInRequestService
             $headerData['status']     = DocumentStatus::Draft;
             $headerData['code']       = $headerData['code'] ?? $this->repository->generateCode();
 
-            $stockInRequest = $this->repository->create($headerData);
+            $stockInRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
+                $stockInRequest = $this->repository->create($headerData);
 
-            $this->repository->replaceDetails($stockInRequest, $detailRows);
+                $this->repository->replaceDetails($stockInRequest, $detailRows);
+
+                return $stockInRequest;
+            });
 
             return $this->repository->findWithDetails($stockInRequest->id);
         });

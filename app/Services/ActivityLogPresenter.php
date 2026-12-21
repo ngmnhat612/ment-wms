@@ -53,6 +53,9 @@ class ActivityLogPresenter
         'actual_location_id' => 'Vị trí thực tế', 'product_code' => 'Mã vật tư',
         'product_name' => 'Tên vật tư', 'uom_name' => 'ĐVT', 'lot_number' => 'Số lô',
         'serial_number' => 'Số sê-ri', 'expiry_date' => 'Hạn dùng', 'detail_ids' => 'Dòng kiểm kê',
+        'lot_id' => 'Lô', 'serial_id' => 'Sê-ri', 'sn_id' => 'Dự án/SN', 'receiver_id' => 'Người nhận',
+        'requester_id' => 'Người yêu cầu', 'qc_employee_id' => 'Người QC',
+        'system_location_id' => 'Vị trí hệ thống', 'selectedLocations' => 'Khu vực kiểm kê',
     ];
 
     private const RELATIONS = [

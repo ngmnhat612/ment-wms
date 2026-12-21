@@ -47,17 +47,21 @@ class StockReceiptService
     public function create(array $header, array $lineRows): StockReceipt
     {
         return DB::transaction(function () use ($header, $lineRows) {
-            $receipt = $this->receiptRepository->create([
-                'warehouse_id'        => $header['warehouse_id'],
-                'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
-                'code'                => $header['code'] ?: $this->receiptRepository->generateCode(),
-                'created_by'          => Auth::id(),
-                'status'              => DocumentStatus::Draft->value,
-                'note'                => $header['note'] ?? null,
-                'receipt_date'        => $header['receipt_date'],
-            ]);
+            $receipt = $this->auditedCreate('lines', function () use ($header, $lineRows) {
+                $receipt = $this->receiptRepository->create([
+                    'warehouse_id'        => $header['warehouse_id'],
+                    'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
+                    'code'                => $header['code'] ?: $this->receiptRepository->generateCode(),
+                    'created_by'          => Auth::id(),
+                    'status'              => DocumentStatus::Draft->value,
+                    'note'                => $header['note'] ?? null,
+                    'receipt_date'        => $header['receipt_date'],
+                ]);
 
-            $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+                $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+
+                return $receipt;
+            });
 
             return $receipt;
         });
