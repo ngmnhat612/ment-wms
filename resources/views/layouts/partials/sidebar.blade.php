@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', function () {
   @view-transition { navigation: auto; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
   #sidebar { view-transition-name: sidebar; }
-  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; }
 </style>
 <script>
 // Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
