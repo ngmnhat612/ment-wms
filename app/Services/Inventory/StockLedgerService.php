@@ -81,6 +81,8 @@ class StockLedgerService
      * - opening_qty = (vào − ra) trước $dateFrom; in_qty/out_qty theo `direction`
      *   (phiếu điều chỉnh tính theo hướng của bút toán); closing_qty = opening + in − out.
      * - Giữ cả vật tư không phát sinh (các cột = 0). Chỉ tính vị trí nội bộ.
+     * - $onlyWithLedger = true: bỏ cặp chưa từng có bút toán đến hết $dateTo
+     *   (lọc ngay trong SQL, dùng khi không cần các dòng bằng 0).
      *
      * @return Collection<int, object{warehouse_id:int, product_id:int, product_code:string,
      *   product_name:string, category_id:?int, uom_name:?string,
@@ -94,6 +96,7 @@ class StockLedgerService
         ?int $warehouseId = null,
         ?int $productId = null,
         ?array $categoryIds = null,
+        bool $onlyWithLedger = false,
     ): Collection {
         try {
             $from = Carbon::createFromFormat('Y-m-d', $dateFrom)->startOfDay();
@@ -113,6 +116,7 @@ class StockLedgerService
                 $warehouseId,
                 $productId,
                 $categoryIds,
+                $onlyWithLedger,
             )
             ->map(function ($row) {
                 $row->opening_qty = round((float) $row->opening_qty, 3);

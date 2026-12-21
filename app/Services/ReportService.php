@@ -46,8 +46,9 @@ class ReportService
                 $filters['warehouse_id'],
                 $filters['product_id'],
                 $this->categoryIds($filters['category_id']) ?: null,
+                onlyWithLedger: true,
             )
-            // getPeriodSummary trả mọi cặp kho × vật tư; chỉ giữ dòng có số.
+            // Cặp có bút toán vẫn có thể bằng 0 hết (đã xuất sạch trước kỳ); ẩn đi.
             ->reject(fn ($r) => $r->opening_qty == 0 && $r->in_qty == 0 && $r->out_qty == 0 && $r->closing_qty == 0)
             ->map(function ($row) use ($warehouses, $categories) {
                 $row->warehouse_name = $warehouses->get($row->warehouse_id)->name ?? '—';
