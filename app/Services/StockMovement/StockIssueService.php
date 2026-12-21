@@ -19,6 +19,8 @@ use App\Services\Inventory\StockService;
 
 class StockIssueService
 {
+    use \App\Services\Concerns\AuditsDocumentChanges;
+
     public function __construct(
         private StockIssueRepositoryInterface $issueRepository,
         private StockService $stockService,
@@ -79,17 +81,19 @@ class StockIssueService
             $issue->load('lines.details');
             $this->releaseIssue($issue);
 
-            $this->issueRepository->update($issue, [
-                'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
-                'note'                 => $header['note'] ?? null,
-                'issue_date'           => $header['issue_date'],
-            ]);
+            $this->auditedUpdate($issue, 'lines', function () use ($issue, $header, $lineRows) {
+                $this->issueRepository->update($issue, [
+                    'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
+                    'note'                 => $header['note'] ?? null,
+                    'issue_date'           => $header['issue_date'],
+                ]);
 
-            $preparedLines = $this->prepareLineRows($lineRows);
+                $preparedLines = $this->prepareLineRows($lineRows);
 
-            $this->issueRepository->replaceDetails($issue, $preparedLines);
+                $this->issueRepository->replaceDetails($issue, $preparedLines);
 
-            $this->reserveLines($issue, $preparedLines);
+                $this->reserveLines($issue, $preparedLines);
+            });
 
             return $issue->fresh();
         });

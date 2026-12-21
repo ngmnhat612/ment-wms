@@ -68,6 +68,13 @@ class RepositoryServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // ── A: Nhật ký hệ thống ──
+        $this->app->bind(
+            \App\Repositories\Contracts\ActivityLogRepositoryInterface::class,
+            \App\Repositories\Eloquent\ActivityLogRepository::class
+        );
+        // ── /A ──
+
         $this->app->bind(
             ProductRepositoryInterface::class,
             ProductRepository::class,

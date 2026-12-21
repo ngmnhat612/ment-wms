@@ -6,12 +6,20 @@ use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
+use App\Models\Concerns\LogsDocumentActivity;
 
 class StockAdjustment extends Model
 {
-    use LogsActivity;
+    use LogsDocumentActivity;
+
+    protected string $activityNoun = 'phiếu điều chỉnh';
+    protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'check_id', 'adjustment_date', 'note'];
+
+    protected function activityLogName(): string
+    {
+        return 'stocktake';
+    }
+
 
     protected $table = 'stock_adjustment';
 
@@ -76,16 +84,4 @@ class StockAdjustment extends Model
         return $query->where('status', DocumentStatus::Cancelled);
     }
 
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logOnly(['code', 'status', 'warehouse_id', 'check_id', 'adjustment_date', 'note'])
-            ->logOnlyDirty()
-            ->setDescriptionForEvent(fn (string $event) => match ($event) {
-                'created' => "Tạo phiếu điều chỉnh \"{$this->code}\"",
-                'updated' => "Cập nhật phiếu điều chỉnh \"{$this->code}\"",
-                'deleted' => "Xóa phiếu điều chỉnh \"{$this->code}\"",
-                default   => $event,
-            });
-    }
 }

@@ -6,9 +6,15 @@ use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\LogsDocumentActivity;
 
 class StockOutRequest extends Model
 {
+    use LogsDocumentActivity;
+
+    protected string $activityNoun = 'phiếu yêu cầu xuất';
+    protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'request_date', 'note'];
+
     protected $table = 'stock_out_request';
 
     protected $fillable = [

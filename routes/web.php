@@ -58,6 +58,8 @@ Route::middleware('auth')->group(function () {
 
     // ── A: Nhật ký hệ thống ──
     Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
+    Route::get('activity-log/{activity}', [ActivityLogController::class, 'show'])
+        ->whereNumber('activity')->name('activity-log.show');
     // ── /A ──
 
     // ── A: Profile routes ──

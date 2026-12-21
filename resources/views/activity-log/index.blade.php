@@ -8,15 +8,6 @@
 @endsection
 
 @section('content')
-@php
-  $eventLabels = [
-      'created' => ['Tạo', 'success'], 'updated' => ['Sửa', 'info'], 'deleted' => ['Xóa', 'danger'],
-      'login' => ['Đăng nhập', 'primary'], 'logout' => ['Đăng xuất', 'secondary'],
-      'login_failed' => ['Đăng nhập lỗi', 'warning'],
-  ];
-  $show = fn ($v) => is_null($v) ? '—' : (is_scalar($v) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE));
-@endphp
-
   <x-ui.page-header title="Nhật ký hệ thống" />
 
   <div class="card">
@@ -31,10 +22,16 @@
         <div class="col-md-2">
           <select class="form-select" name="causer_id">
             <option value="">Người dùng</option>
-            @foreach ($accounts as $account)
-              <option value="{{ $account->id }}" @selected(request('causer_id') == $account->id)>
-                {{ $account->employee?->name ?? $account->username }} ({{ $account->username }})
-              </option>
+            @foreach ($accounts as $id => $label)
+              <option value="{{ $id }}" @selected(request('causer_id') == $id)>{{ $label }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select class="form-select" name="log_name">
+            <option value="">Nhóm hoạt động</option>
+            @foreach ($logNames as $name)
+              <option value="{{ $name }}" @selected(request('log_name') === $name)>{{ $presenter->logName($name) }}</option>
             @endforeach
           </select>
         </div>
@@ -42,16 +39,27 @@
           <select class="form-select" name="event">
             <option value="">Hành động</option>
             @foreach ($events as $ev)
-              <option value="{{ $ev }}" @selected(request('event') === $ev)>{{ $eventLabels[$ev][0] ?? $ev }}</option>
+              <option value="{{ $ev }}" @selected(request('event') === $ev)>{{ $presenter->event($ev)[0] }}</option>
             @endforeach
           </select>
         </div>
         <div class="col-md-2">
           <select class="form-select" name="subject_type">
-            <option value="">Đối tượng</option>
+            <option value="">Loại đối tượng</option>
             @foreach ($subjectTypes as $type)
-              <option value="{{ $type }}" @selected(request('subject_type') === $type)>{{ class_basename($type) }}</option>
+              <option value="{{ $type }}" @selected(request('subject_type') === $type)>{{ $presenter->subjectType($type) }}</option>
             @endforeach
+          </select>
+        </div>
+        <div class="col-md-2">
+          <input type="text" class="form-control" name="subject_code" maxlength="50"
+                 value="{{ request('subject_code') }}" placeholder="Mã đối tượng">
+        </div>
+        <div class="col-md-2">
+          <select class="form-select" name="result">
+            <option value="">Kết quả</option>
+            <option value="success" @selected(request('result') === 'success')>Thành công</option>
+            <option value="failed" @selected(request('result') === 'failed')>Thất bại</option>
           </select>
         </div>
         <div class="col-md-2">
@@ -65,63 +73,35 @@
       <table class="table table-hover align-middle mb-0">
         <thead>
           <tr>
-            <th style="width:150px">Thời gian</th>
+            <th>Thời gian</th>
             <th>Người dùng</th>
-            <th style="width:130px">Hành động</th>
-            <th>Mô tả</th>
+            <th>Nhóm</th>
+            <th>Hành động</th>
             <th>Đối tượng</th>
-            <th style="width:260px">Dữ liệu cũ → mới</th>
+            <th>Mã</th>
+            <th>Mô tả</th>
+            <th>Kết quả</th>
+            <th class="text-center">Chi tiết</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($logs as $log)
-            @php
-              $new = $log->properties->get('attributes', []);
-              $old = $log->properties->get('old', []);
-              [$evLabel, $evColor] = $eventLabels[$log->event] ?? [$log->event ?? '—', 'secondary'];
-            @endphp
+            @php [$evLabel, $evColor] = $presenter->event($log->event); @endphp
             <tr>
               <td class="text-nowrap">{{ $log->created_at?->format('d/m/Y H:i:s') }}</td>
-              <td>
-                @if ($log->causer)
-                  {{ $log->causer->employee?->name ?? $log->causer->username }}
-                  <div class="small text-body-secondary">{{ $log->causer->username }}</div>
-                @else
-                  <span class="text-body-secondary">{{ $log->properties->get('username') ?? 'Hệ thống' }}</span>
-                @endif
-              </td>
-              <td><span class="badge text-bg-{{ $evColor }}">{{ $evLabel }}</span></td>
+              <td>{{ $presenter->causer($log) }}</td>
+              <td>{{ $presenter->logName($log->log_name) }}</td>
+              <td><span class="badge bg-{{ $evColor }}-subtle text-{{ $evColor }} border border-{{ $evColor }}-subtle">{{ $evLabel }}</span></td>
+              <td>{{ $presenter->subjectType($log->subject_type) }}</td>
+              <td>{{ $log->properties->get('subject_code') ?? ($log->subject_id ? '#' . $log->subject_id : '—') }}</td>
               <td>{{ $log->description }}</td>
-              <td>
-                @if ($log->subject_type)
-                  {{ class_basename($log->subject_type) }} #{{ $log->subject_id }}
-                @else
-                  —
-                @endif
-              </td>
-              <td>
-                @if ($new || $old)
-                  <details>
-                    <summary class="small text-primary" style="cursor:pointer">Xem thay đổi</summary>
-                    <table class="table table-sm mb-0 mt-1">
-                      @foreach ($new as $field => $value)
-                        <tr>
-                          <td class="small fw-medium">{{ $field }}</td>
-                          <td class="small text-danger">{{ $show($old[$field] ?? null) }}</td>
-                          <td class="small text-success">{{ $show($value) }}</td>
-                        </tr>
-                      @endforeach
-                    </table>
-                  </details>
-                @elseif ($log->properties->get('ip'))
-                  <span class="small text-body-secondary">IP {{ $log->properties->get('ip') }}</span>
-                @else
-                  —
-                @endif
+              <td>{{ $presenter->failed($log) ? 'Thất bại' : 'Thành công' }}</td>
+              <td class="text-center">
+                <a href="{{ route('activity-log.show', $log->id) }}">Xem</a>
               </td>
             </tr>
           @empty
-            <x-ui.empty-state :colspan="6" text="Chưa có nhật ký nào" />
+            <x-ui.empty-state :colspan="9" text="Chưa có nhật ký nào" />
           @endforelse
         </tbody>
       </table>

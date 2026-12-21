@@ -5,6 +5,7 @@ namespace App\Http\Requests\Auth;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -40,21 +41,20 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('username', 'password'), $this->boolean('remember'))) {
+        // attemptWhen: tài khoản bị khóa phát sự kiện Failed, không phát Login/Logout.
+        $active = fn ($account) => $account->isActive();
+
+        if (! Auth::attemptWhen($this->only('username', 'password'), $active, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
-            throw ValidationException::withMessages([
-                'username' => 'Tên đăng nhập hoặc mật khẩu không đúng.',
-            ]);
-        }
-
-        // Kiểm tra tài khoản Active
-        if (! Auth::user()->isActive()) {
-            Auth::logout();
-            RateLimiter::hit($this->throttleKey());
+            $account = Auth::getLastAttempted();
+            $locked  = $account && ! $account->isActive()
+                && Hash::check($this->input('password'), $account->password);
 
             throw ValidationException::withMessages([
-                'username' => 'Tài khoản của bạn đã bị vô hiệu hóa.',
+                'username' => $locked
+                    ? 'Tài khoản của bạn đã bị vô hiệu hóa.'
+                    : 'Tên đăng nhập hoặc mật khẩu không đúng.',
             ]);
         }
 

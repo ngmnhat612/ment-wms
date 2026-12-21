@@ -6,10 +6,42 @@ use App\Enums\InventoryCheckScope;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\Contracts\Activity;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class InventoryFreeze extends Model
 {
+    use LogsActivity;
+
     protected $table = 'inventory_freeze';
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('stocktake')
+            ->logOnly(['check_id', 'warehouse_id', 'check_type', 'unfrozen_at'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName): void
+    {
+        $unfrozen = $eventName === 'updated' && $this->unfrozen_at;
+        $activity->event = $unfrozen ? 'unfrozen' : 'frozen';
+        $activity->description = ($unfrozen ? 'Mở khóa kho' : 'Khóa kho')
+            . ' cho phiếu kiểm kê "' . $this->inventoryCheck?->code . '"';
+    }
+
+    public function activityLabel(): string
+    {
+        return (string) ($this->inventoryCheck?->code ?? '#' . $this->getKey());
+    }
+
+    public function activityCode(): ?string
+    {
+        return $this->inventoryCheck?->code;
+    }
 
     protected $fillable = [
         'check_id', 'warehouse_id', 'check_type', 'frozen_by', 'frozen_at', 'unfrozen_at',

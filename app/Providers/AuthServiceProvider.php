@@ -103,6 +103,7 @@ class AuthServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\App\Listeners\LogAuthActivity::class, 'onLogin']);
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Listeners\LogAuthActivity::class, 'onLogout']);
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Failed::class, [\App\Listeners\LogAuthActivity::class, 'onFailed']);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Lockout::class, [\App\Listeners\LogAuthActivity::class, 'onLockout']);
         // ── /A ──
     }
 }

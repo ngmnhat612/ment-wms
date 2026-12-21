@@ -8,12 +8,20 @@ use App\Enums\InventoryCheckStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Traits\LogsActivity;
+use App\Models\Concerns\LogsDocumentActivity;
 
 class InventoryCheck extends Model
 {
-    use LogsActivity;
+    use LogsDocumentActivity;
+
+    protected string $activityNoun = 'phiếu kiểm kê';
+    protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note'];
+
+    protected function activityLogName(): string
+    {
+        return 'stocktake';
+    }
+
 
     protected $table = 'inventory_check';
 
@@ -110,16 +118,4 @@ class InventoryCheck extends Model
         return $query->where('check_scope', InventoryCheckScope::ByArea);
     }
 
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logOnly(['code', 'status', 'warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note'])
-            ->logOnlyDirty()
-            ->setDescriptionForEvent(fn (string $event) => match ($event) {
-                'created' => "Tạo phiếu kiểm kê \"{$this->code}\"",
-                'updated' => "Cập nhật phiếu kiểm kê \"{$this->code}\"",
-                'deleted' => "Xóa phiếu kiểm kê \"{$this->code}\"",
-                default   => $event,
-            });
-    }
 }
