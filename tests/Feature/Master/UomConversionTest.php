@@ -256,7 +256,7 @@ class UomConversionTest extends TestCase
 
         $this->get(route('master.uom-conversion.index'))
             ->assertOk()
-            ->assertSee('<span class="badge bg-secondary">Ngưng hoạt động</span>', false);
+            ->assertSee('<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Ngưng hoạt động</span>', false);
     }
 
     public function test_index_filters_by_search_and_status(): void

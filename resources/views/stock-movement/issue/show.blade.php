@@ -20,9 +20,7 @@ $typeLabels = [1 => 'Sản xuất', 2 => 'Bảo trì', 3 => 'Mượn', 4 => 'Tr�
     <div>
         <h4 class="mb-0 fw-semibold d-flex align-items-center gap-2">
             {{ $issue->code }}
-            <span class="{{ $issue->status->badgeClass() }}" style="font-size: 0.8rem;">
-                {{ $issue->status->label() }}
-            </span>
+            <x-ui.status-badge :status="$issue->status" style="font-size: 0.8rem;" />
         </h4>
     </div>
 
