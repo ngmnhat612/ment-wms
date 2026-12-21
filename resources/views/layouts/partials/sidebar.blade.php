@@ -13,7 +13,7 @@
     </button>
   </div>
 
-  <ul class="sidebar-nav" data-coreui="navigation" data-simplebar>
+  <ul class="sidebar-nav" data-coreui="navigation">
 
     {{-- TỔNG QUAN --}}
     <li class="nav-item">
@@ -306,6 +306,13 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @endpush
 
+<style>
+  /* Chuyển trang mượt (Chrome, Edge, Safari); trình duyệt khác bỏ qua */
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
+  #sidebar { view-transition-name: sidebar; }
+  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+</style>
 <script>
 // Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
 (function () {
@@ -313,8 +320,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const KEY = 'ment.sidebar';
   const groups = () => [...sidebar.querySelectorAll('.nav-group')];
   const name = g => g.querySelector('.nav-group-toggle').textContent.trim();
-  const scroller = () => sidebar.querySelector('.simplebar-content-wrapper')
-    || sidebar.querySelector('.sidebar-nav');
+  const nav = sidebar.querySelector('.sidebar-nav');
 
   let saved = {};
   try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
@@ -325,15 +331,15 @@ document.addEventListener('DOMContentLoaded', function () {
     if (saved.open?.includes(name(g))) g.classList.add('show');
   });
 
-  // Chờ SimpleBar dựng xong mới đặt vị trí cuộn
-  window.addEventListener('load', () => { scroller().scrollTop = saved.top || 0; });
+  // Đặt ngay, trước khi trang được vẽ
+  nav.scrollTop = saved.top || 0;
 
   window.addEventListener('pagehide', () => {
     try {
       sessionStorage.setItem(KEY, JSON.stringify({
         narrow: sidebar.classList.contains('sidebar-narrow'),
         open: groups().filter(g => g.classList.contains('show')).map(name),
-        top: scroller().scrollTop,
+        top: nav.scrollTop,
       }));
     } catch (e) {}
   });
