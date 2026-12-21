@@ -52,4 +52,9 @@ interface EmployeeRepositoryInterface
      * Kiểm tra mã đã tồn tại chưa — dùng cho validate AJAX (blur) ở form Thêm/Sửa.
      */
     public function codeExists(string $code, ?int $excludeId = null): bool;
+
+    /**
+     * Lấy danh sách nhân viên đang active theo kho hàng (dùng cho dropdown).
+     */
+    public function activeByWarehouse(int $warehouseId): Collection;
 }

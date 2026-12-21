@@ -8,6 +8,7 @@
 --}}
 @php
   $highlightDiff = $highlightDiff ?? false;
+  $canAssign     = $canAssign ?? false;
   $checkType     = $checkType ?? \App\Enums\InventoryCheckType::Both;
   $canEditQty    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Quantity, \App\Enums\InventoryCheckType::Both], true);
   $canEditLoc    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true);
@@ -17,6 +18,11 @@
   <table class="table table-hover align-middle mb-0">
     <thead class="table-light">
       <tr>
+        @if($canAssign)
+        <th class="text-center">
+            <input type="checkbox" class="form-check-input" id="checkAllDetails" aria-label="Chọn tất cả">
+        </th>
+        @endif
         <th class="text-center" style="width:4%">#</th>
         <th>Vật tư</th>
         <th style="width:8%">ĐVT</th>
@@ -64,6 +70,14 @@
           : '';
       @endphp
       <tr class="{{ $rowClass }}">
+        @if($canAssign)
+            <td class="text-center">
+            <input type="checkbox" class="form-check-input js-detail-check"
+                    name="detail_ids[]" value="{{ $detail->id }}" form="assignForm"
+                    aria-label="Chọn dòng {{ $detail->id }}">
+            </td>
+        @endif
+
         <td class="text-body-secondary small text-center">{{ $loop->iteration }}</td>
 
         {{-- Vật tư --}}
@@ -86,20 +100,15 @@
           @if($canEditLoc)
             <select name="details[{{ $loop->index }}][actual_location_id]"
                     class="form-select form-select-sm actual-location-select"
-                    data-detail-id="{{ $detail->id }}">
-              <option value="">- Giữ nguyên -</option>
-              @foreach($locationOptions ?? [] as $loc)
-                {{-- Không liệt kê lại chính Vị trí hệ thống của dòng này —
-                     nếu vật tư vẫn đúng vị trí thì chọn "- Giữ nguyên -"
-                     (value rỗng) ở trên, không cần chọn lại đúng vị trí cũ
-                     trong danh sách. Danh sách chỉ còn các vị trí KHÁC để
-                     người kiểm chọn khi phát hiện SAI vị trí. --}}
-                @continue((int) $loc->id === (int) $detail->system_location_id)
+                    data-detail-id="{{ $detail->id }}"
+                    data-system-location="{{ $detail->system_location_id }}">
+            <option value="">- Chưa kiểm -</option>
+            @foreach($locationOptions ?? [] as $loc)
                 <option value="{{ $loc->id }}"
-                  {{ old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id ? 'selected' : '' }}>
-                  {{ $loc->code }}
+                {{ old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id ? 'selected' : '' }}>
+                {{ $loc->code }}@if((int) $loc->id === (int) $detail->system_location_id) (đúng vị trí)@endif
                 </option>
-              @endforeach
+            @endforeach
             </select>
           @else
             <span class="text-body-secondary">{{ $detail->actualLocation->code ?? '-' }}</span>
@@ -176,21 +185,14 @@
         </td>
       </tr>
       @empty
-      <tr>
-        <td colspan="11" class="text-center text-body-secondary py-5">
-          <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-inbox') }}"></use>
-          </svg>
-          Không có dữ liệu.
-        </td>
-      </tr>
+        <x-ui.empty-state :colspan="$canAssign ? 12 : 11" icon="cil-inbox" text="Không có dữ liệu." />
       @endforelse
     </tbody>
 
     @if($details->count() > 0 && $highlightDiff)
     <tfoot class="table-light fw-semibold">
       <tr>
-        <td colspan="6" class="text-end">Tổng:</td>
+        <td colspan="{{ $canAssign ? 7 : 6 }}" class="text-end">Tổng:</td>
         <td class="text-end">{{ number_format($details->sum('system_qty'), 0) }}</td>
         <td class="text-end">
           @php $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty'); @endphp

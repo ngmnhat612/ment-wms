@@ -74,4 +74,13 @@ class EmployeeRepository implements EmployeeRepositoryInterface
             ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
+
+    public function activeByWarehouse(int $warehouseId): Collection
+    {
+        return Employee::query()
+            ->active()
+            ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouseId))
+            ->orderBy('name')
+            ->get();
+    }
 }

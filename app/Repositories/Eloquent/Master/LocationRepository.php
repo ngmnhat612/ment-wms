@@ -130,6 +130,14 @@ class LocationRepository implements LocationRepositoryInterface
             ->get();
     }
 
+    public function internalByWarehouse(int $warehouseId): Collection
+    {
+        return Location::where('type', LocationType::Internal->value)
+            ->where('warehouse_id', $warehouseId)
+            ->orderBy('code')
+            ->get();
+    }
+
     public function create(array $data): Location
     {
         return Location::create($data);

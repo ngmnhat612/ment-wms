@@ -218,6 +218,17 @@ Route::middleware('auth')->group(function () {
         ->name('stocktakes.cancel');
     Route::put('stocktakes/{stocktake}/details', [InventoryCheckController::class, 'updateDetails'])
         ->name('stocktakes.details.update');
+    Route::post('stocktakes/{stocktake}/assign-counter', [InventoryCheckController::class, 'assignCounter'])
+        ->name('stocktakes.assign-counter');
+
+    // ── A: kiểm kê vận hành (A10) ──
+    Route::post('stocktakes/{stocktake}/assign-counter', [InventoryCheckController::class, 'assignCounter'])
+        ->name('stocktakes.assign-counter');
+    Route::get('stocktakes/{stocktake}/print', [InventoryCheckController::class, 'printSheet'])
+        ->name('stocktakes.print');
+    Route::get('stocktakes/{stocktake}/export-discrepancy', [InventoryCheckController::class, 'exportDiscrepancy'])
+        ->name('stocktakes.export-discrepancy');
+    // ── /A ──
 
     // ── PHIẾU ĐIỀU CHỈNH ──────────────────────────────────────────────────────
     Route::get('stocktakes/{stocktake}/adjustment/create', [StockAdjustmentController::class, 'create'])

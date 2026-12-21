@@ -4,14 +4,21 @@ namespace App\Http\Controllers\Stocktake;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Stocktake\InventoryCheckRequest;
+use App\Http\Requests\Stocktake\AssignCounterRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
+use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\Stocktake\InventoryCheckService;
+use App\Enums\InventoryCheckType;
+use App\Enums\InventoryCheckStatus;
+use App\Exports\StocktakeDiscrepancyExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
 
 class InventoryCheckController extends Controller
 {
@@ -20,6 +27,7 @@ class InventoryCheckController extends Controller
         private InventoryCheckRepositoryInterface $checkRepository,
         private WarehouseRepositoryInterface $warehouseRepository,
         private LocationRepositoryInterface $locationRepository,
+        private EmployeeRepositoryInterface $employeeRepository,
     ) {}
 
     public function index(Request $request): View
@@ -69,7 +77,7 @@ class InventoryCheckController extends Controller
             ->with('success', 'Đã tạo phiếu kiểm kê thành công.');
     }
 
-    public function show(InventoryCheck $stocktake): View
+    public function show(Request $request, InventoryCheck $stocktake): View
     {
         Gate::authorize('view', $stocktake);
 
@@ -77,7 +85,12 @@ class InventoryCheckController extends Controller
 
         return view('stocktake.show', [
             'inventoryCheck'  => $inventoryCheck,
-            'locationOptions' => $this->locationRepository->allInternalOrdered(),
+            'visibleDetails'  => $this->filterDetails($request, $inventoryCheck),
+            'locationOptions' => $this->locationRepository->internalByWarehouse((int) $inventoryCheck->warehouse_id),
+            'counterOptions'  => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
+            'uncountedCount'  => $inventoryCheck->status === \App\Enums\InventoryCheckStatus::InProgress
+            ? $this->checkRepository->countUncountedDetails($inventoryCheck)
+            : 0,
         ]);
     }
 
@@ -148,6 +161,78 @@ class InventoryCheckController extends Controller
             ->with('success', 'Đã lưu số liệu đếm.');
     }
 
+    public function assignCounter(AssignCounterRequest $request, InventoryCheck $stocktake)
+    {
+        Gate::authorize('manage', $stocktake);
+
+        $employeeId = $request->validated('employee_id');
+
+        try {
+            $count = $this->checkService->assignCounter(
+                $stocktake,
+                $request->validated('detail_ids'),
+                $employeeId ? (int) $employeeId : null
+            );
+        } catch (\DomainException $e) {
+            return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('stocktakes.show', $stocktake)
+            ->with('success', $employeeId
+                ? "Đã giao người đếm cho {$count} dòng."
+                : "Đã bỏ gán người đếm ở {$count} dòng.");
+    }
+
+    public function printSheet(Request $request, InventoryCheck $stocktake): View
+    {
+        Gate::authorize('view', $stocktake);
+
+        $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
+        $assignee       = (string) $request->query('assignee', '');
+
+        // Sắp theo vị trí rồi mã vật tư để người đếm đi một lượt theo kho
+        $details = $this->filterDetails($request, $inventoryCheck)
+            ->sortBy(fn ($d) => ($d->systemLocation?->code ?? '') . '|' . ($d->product?->code ?? ''), SORT_NATURAL)
+            ->values();
+
+        $assigneeLabel = match (true) {
+            $assignee === 'none'   => 'Chưa giao người đếm',
+            ctype_digit($assignee) => $inventoryCheck->details->firstWhere('assignment_id', (int) $assignee)?->assignment?->name,
+            default                => null,
+        };
+
+        return view('stocktake.print', [
+            'inventoryCheck' => $inventoryCheck,
+            'details'        => $details,
+            'assigneeLabel'  => $assigneeLabel,
+            'showSystem'     => $request->boolean('show_system'),
+        ]);
+    }
+
+    public function exportDiscrepancy(Request $request, InventoryCheck $stocktake)
+    {
+        Gate::authorize('view', $stocktake);
+
+        $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
+
+        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::InProgress, InventoryCheckStatus::Completed], true)) {
+            return redirect()->route('stocktakes.show', $stocktake)
+                ->with('error', 'Chỉ xuất chênh lệch khi phiếu đang kiểm kê hoặc đã hoàn thành.');
+        }
+
+        $details = $this->filterDetails($request, $inventoryCheck, true);
+
+        if ($details->isEmpty()) {
+            return redirect()->route('stocktakes.show', $stocktake)
+                ->with('error', 'Không có dòng chênh lệch để xuất.');
+        }
+
+        return Excel::download(
+            new StocktakeDiscrepancyExport($details),
+            'chenh-lech-kiem-ke-' . Str::slug($inventoryCheck->code) . '.xlsx'
+        );
+    }
+
     public function complete(InventoryCheck $stocktake)
     {
         Gate::authorize('manage', $stocktake);
@@ -174,6 +259,32 @@ class InventoryCheckController extends Controller
 
         return redirect()->route('stocktakes.show', $stocktake)
             ->with('success', "Đã hủy phiếu {$stocktake->code}.");
+    }
+
+    /**
+     * Lọc dòng kiểm kê theo query: only_diff, assignee (none | id). Dùng cho show() và printSheet().
+     */
+    private function filterDetails(Request $request, InventoryCheck $inventoryCheck, bool $onlyDiff = false): \Illuminate\Support\Collection
+    {
+        $details = ($onlyDiff || $request->boolean('only_diff'))
+            ? $this->checkService->getDiscrepancyDetails(
+                $inventoryCheck,
+                match ($inventoryCheck->check_type) {
+                    InventoryCheckType::Quantity => 'quantity',
+                    InventoryCheckType::Location => 'location',
+                    default                      => 'all',
+                }
+            )
+            : $inventoryCheck->details;
+
+        $assignee = (string) $request->query('assignee', '');
+        if ($assignee === 'none') {
+            $details = $details->whereNull('assignment_id');
+        } elseif (ctype_digit($assignee)) {
+            $details = $details->where('assignment_id', (int) $assignee);
+        }
+
+        return $details->values();
     }
 
     /**

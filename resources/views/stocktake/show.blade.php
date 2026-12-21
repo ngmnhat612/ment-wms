@@ -16,6 +16,8 @@
   $type         = $inventoryCheck->check_type;
   $activeFreeze = $inventoryCheck->activeFreeze;
   $details      = $inventoryCheck->details;
+  $visibleDetails = $visibleDetails ?? $details;
+  $uncountedCount = $uncountedCount ?? 0;
 
   // Nút "Điều chỉnh" hiển thị khi có BẤT KỲ dòng nào lệch SỐ LƯỢNG
   // (diff_qty != 0) HOẶC lệch VỊ TRÍ (actual_location_id đã kiểm khác
@@ -39,24 +41,41 @@
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-  <div>
-    <h4 class="mb-0 fw-semibold d-flex align-items-center gap-2">
-      {{ $inventoryCheck->code }}
-      <span class="{{ $status->badgeClass() }}" style="font-size: 0.8rem;">
-        {{ $status->label() }}
-      </span>
-    </h4>
-  </div>
+<x-ui.page-header :title="$inventoryCheck->code">
+  <x-slot:badge>
+    <x-ui.status-badge :status="$status" />
+  </x-slot:badge>
 
-  <div class="d-flex gap-2 flex-wrap">
+  <x-slot:actions>
     {{-- DRAFT --}}
     @if($canEdit)
-      <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#startModal">
+      <button type="button" class="btn btn-success"
+              data-coreui-toggle="modal" data-coreui-target="#startModal">
         Bắt đầu
       </button>
+
       <a href="{{ route('stocktakes.edit', $inventoryCheck) }}" class="btn btn-primary">
         Chỉnh sửa
+      </a>
+    @endif
+
+    @if($details->isNotEmpty())
+      <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+         target="_blank" class="btn btn-outline-secondary">
+        <svg class="icon me-1">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
+        </svg>
+        In phiếu kiểm kê
+      </a>
+    @endif
+
+    @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Completed], true))
+      <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
+         class="btn btn-outline-success">
+        <svg class="icon me-1">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use>
+        </svg>
+        Xuất Excel chênh lệch
       </a>
     @endif
 
@@ -65,7 +84,7 @@
       <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"
             onsubmit="return confirm('Hoàn thành kiểm kê? Số liệu tồn thực tế sẽ được chốt lại.')">
         @csrf
-        <button class="btn btn-success">
+        <button class="btn btn-success" @disabled($uncountedCount > 0)>
           Hoàn thành
         </button>
       </form>
@@ -80,8 +99,14 @@
     <a href="{{ route('stocktakes.index') }}" class="btn btn-outline-secondary">
       Quay lại
     </a>
+  </x-slot:actions>
+</x-ui.page-header>
+
+@if($status === \App\Enums\InventoryCheckStatus::InProgress && $uncountedCount > 0)
+  <div class="alert alert-warning" role="alert">
+    Còn <strong>{{ $uncountedCount }}</strong> dòng chưa đếm. Cần đếm hết các dòng trước khi hoàn thành kiểm kê.
   </div>
-</div>
+@endif
 
 {{-- ── THÔNG TIN PHIẾU ── --}}
 <div class="card mb-3">
@@ -184,7 +209,7 @@
             <td class="small">{{ $adj->approvedBy->employee->name ?? '-' }}</td>
             <td class="small">{{ $adj->adjustment_date ? \Carbon\Carbon::parse($adj->adjustment_date)->format('d/m/Y') : '-' }}</td>
             <td class="text-center">
-              <span class="{{ $adj->status->badgeClass() }}" style="font-size:10px">{{ $adj->status->label() }}</span>
+              <x-ui.status-badge :status="$adj->status" />
             </td>
             <td class="text-center">
               <a href="{{ route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) }}" class="btn btn-sm btn-outline-primary">
@@ -206,17 +231,80 @@
     <span class="fw-semibold">Chi tiết kiểm kê</span>
   </div>
 
+  <div class="p-3 border-bottom">
+    <x-ui.filter-bar>
+        <div class="col-md-4">
+        <select class="form-select" name="assignee" aria-label="Lọc theo người đếm" onchange="this.form.submit()">
+            <option value="">Tất cả người đếm</option>
+            <option value="none" @selected(request('assignee') === 'none')>Chưa giao</option>
+            @foreach($counterOptions as $emp)
+            <option value="{{ $emp->id }}" @selected((string) request('assignee') === (string) $emp->id)>{{ $emp->name }}</option>
+            @endforeach
+        </select>
+        </div>
+        <div class="col-md-4">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="only_diff" id="onlyDiff" value="1"
+                @checked(request()->boolean('only_diff')) onchange="this.form.submit()">
+            <label class="form-check-label" for="onlyDiff">Chỉ dòng chênh lệch</label>
+        </div>
+        </div>
+    </x-ui.filter-bar>
+    </div>
+
   <div class="card-body p-0">
+    @php
+      $canAssign = in_array($status, [
+        \App\Enums\InventoryCheckStatus::Draft,
+        \App\Enums\InventoryCheckStatus::InProgress
+      ], true) && auth()->user()->can('manage', $inventoryCheck);
+    @endphp
+
+    {{-- Form giao người đếm --}}
+    @if($canAssign)
+    <form method="POST" action="{{ route('stocktakes.assign-counter', $inventoryCheck) }}"
+          id="assignForm" class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
+      @csrf
+
+      <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người đếm</label>
+
+      <select name="employee_id" id="assignEmployee" class="form-select w-auto">
+        <option value="">— Bỏ gán —</option>
+        @foreach($counterOptions as $emp)
+          <option value="{{ $emp->id }}">{{ $emp->name }}</option>
+        @endforeach
+      </select>
+
+      <button type="submit" class="btn btn-outline-primary">Gán cho dòng đã chọn</button>
+
+      @error('detail_ids')
+        <div class="text-danger small w-100">{{ $message }}</div>
+      @enderror
+    </form>
+    @endif
+
+    @if($status === \App\Enums\InventoryCheckStatus::InProgress
+        && in_array($type, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true))
+    <div class="px-3 pt-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllInPlace">
+        Đánh dấu tất cả đúng vị trí
+        </button>
+        <small class="text-body-secondary ms-2">Chỉ điền cho dòng chưa chọn vị trí thực tế. Sau đó bấm Lưu.</small>
+    </div>
+    @endif
+
+    {{-- Form cập nhật số liệu kiểm kê --}}
     <form method="POST" action="{{ route('stocktakes.details.update', $inventoryCheck) }}" id="detailsForm">
       @csrf
       @method('PUT')
 
       @include('stocktake.partials.lines-table', [
-        'details'      => $details,
-        'canEdit'      => $status === \App\Enums\InventoryCheckStatus::InProgress,
-        'highlightDiff' => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
-        'checkType'    => $type,
+        'details'         => $visibleDetails,
+        'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress,
+        'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
+        'checkType'       => $type,
         'locationOptions' => $locationOptions ?? [],
+        'canAssign'       => $canAssign,
       ])
 
       @if($status === \App\Enums\InventoryCheckStatus::InProgress)
@@ -303,3 +391,22 @@
 @endif
 
 @endsection
+
+@push('scripts')
+<script>
+  document.getElementById('checkAllDetails')?.addEventListener('change', (e) => {
+    document.querySelectorAll('.js-detail-check').forEach((c) => {
+      c.checked = e.target.checked;
+    });
+  });
+
+  document.getElementById('markAllInPlace')?.addEventListener('click', () => {
+    document.querySelectorAll('.actual-location-select').forEach((s) => {
+        if (s.value === '' && s.dataset.systemLocation) {
+        s.value = s.dataset.systemLocation;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    });
+  });
+</script>
+@endpush
