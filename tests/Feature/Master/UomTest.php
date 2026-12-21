@@ -6,7 +6,7 @@ use App\Models\Master\Account;
 use App\Models\Master\Product;
 use App\Models\Master\Uom;
 use App\Models\Master\Department;
-use App\Models\Master\Employee; 
+use App\Models\Master\Employee;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -196,7 +196,7 @@ class UomTest extends TestCase
 
         $response->assertRedirect(route('master.uom.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('uoms', ['id' => $uom->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('uoms', ['id' => $uom->id]);
     }
 
     // =========================================================

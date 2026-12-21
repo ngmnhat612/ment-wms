@@ -241,7 +241,7 @@ class LocationTest extends TestCase
 
         $response->assertRedirect(route('master.location.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('locations', ['id' => $parent->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('locations', ['id' => $parent->id]);
     }
 
     public function test_delete_fails_when_location_is_root_of_a_warehouse(): void
@@ -259,7 +259,7 @@ class LocationTest extends TestCase
 
         $response->assertRedirect(route('master.location.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('locations', ['id' => $location->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('locations', ['id' => $location->id]);
     }
 
     // =========================================================

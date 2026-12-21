@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\UomRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
@@ -12,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 
 class UomServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private UomRepositoryInterface $repo;
     private CodeGeneratorService $codeGen;
@@ -74,28 +75,30 @@ class UomServiceTest extends TestCase
         $this->assertSame($uom, $result);
     }
 
-    public function test_delete_removes_uom_when_not_used_by_products(): void
+    public function test_delete_removes_uom_when_not_in_use(): void
     {
         $uom = new Uom(['name' => 'Cái']);
+        $uom->id = 1;
 
-        $this->repo->shouldReceive('hasProducts')->once()->with($uom)->andReturn(false);
+        $service = $this->serviceWithUsages(UomService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('delete')->once()->with($uom)->andReturn(true);
 
-        $this->service->delete($uom);
+        $service->delete($uom);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
-    public function test_delete_throws_exception_when_uom_used_by_products(): void
+    public function test_delete_throws_exception_when_uom_is_in_use(): void
     {
         $uom = new Uom(['name' => 'Cái']);
+        $uom->id = 1;
 
-        $this->repo->shouldReceive('hasProducts')->once()->with($uom)->andReturn(true);
+        $service = $this->serviceWithUsages(UomService::class, [$this->repo, $this->codeGen], ['Vật tư']);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa "Cái" vì đã được gán cho vật tư.');
+        $this->expectExceptionMessage('Không thể xóa Đơn vị tính "Cái" vì đang được sử dụng bởi: Vật tư.');
 
-        $this->service->delete($uom);
+        $service->delete($uom);
     }
 }

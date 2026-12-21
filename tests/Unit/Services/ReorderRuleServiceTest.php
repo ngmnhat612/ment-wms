@@ -5,6 +5,7 @@ namespace Tests\Unit\Services;
 use App\Models\Master\ReorderRule;
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
+use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
 use App\Services\Master\ReorderRuleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -20,18 +21,20 @@ class ReorderRuleServiceTest extends TestCase
     use RefreshDatabase, MockeryPHPUnitIntegration;
 
     private ReorderRuleRepositoryInterface $repo;
+    private ReorderRuleFormDataRepositoryInterface $formData;
     private ReorderRuleService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(ReorderRuleRepositoryInterface::class);
-        $this->service = new ReorderRuleService($this->repo);
+        $this->repo     = Mockery::mock(ReorderRuleRepositoryInterface::class);
+        $this->formData = Mockery::mock(ReorderRuleFormDataRepositoryInterface::class);
+        $this->service  = new ReorderRuleService($this->repo, $this->formData);
     }
 
     // ===== CREATE =====
 
-    public function test_create_calls_repository_create_when_no_trashed_rule_exists(): void
+    public function test_create_passes_data_straight_to_repository(): void
     {
         $data = [
             'product_id'   => 2,
@@ -43,50 +46,11 @@ class ReorderRuleServiceTest extends TestCase
             'status'       => 1,
         ];
 
-        $this->repo->shouldReceive('findTrashed')->once()->with(2, 1)->andReturn(null);
-        $this->repo->shouldNotReceive('restoreAndUpdate');
         $this->repo->shouldReceive('create')->once()->with($data)->andReturn(new ReorderRule($data));
 
         $result = $this->service->create($data);
 
         $this->assertEquals(50, $result->max_qty);
-    }
-
-    /**
-     * NOTE: cùng cơ chế với PutawayRuleService — nếu product+warehouse từng có
-     * rule bị soft-delete, create() sẽ RESTORE bản ghi cũ (cập nhật employee_id/
-     * min_qty/max_qty/note/status) thay vì tạo bản ghi mới.
-     */
-    public function test_create_restores_trashed_rule_instead_of_creating_new_one(): void
-    {
-        $trashed = Mockery::mock(ReorderRule::class)->makePartial();
-
-        $data = [
-            'product_id'   => 2,
-            'warehouse_id' => 1,
-            'employee_id'  => 9,
-            'min_qty'      => 5,
-            'max_qty'      => 20,
-            'note'         => 'Ghi chú',
-            'status'       => 1,
-        ];
-
-        $this->repo->shouldReceive('findTrashed')->once()->with(2, 1)->andReturn($trashed);
-        $this->repo->shouldReceive('restoreAndUpdate')
-            ->once()
-            ->with($trashed, [
-                'employee_id' => 9,
-                'min_qty'     => 5,
-                'max_qty'     => 20,
-                'note'        => 'Ghi chú',
-                'status'      => 1,
-            ])
-            ->andReturn($trashed);
-        $this->repo->shouldNotReceive('create');
-
-        $result = $this->service->create($data);
-
-        $this->assertSame($trashed, $result);
     }
 
     // ===== UPDATE =====
@@ -131,7 +95,6 @@ class ReorderRuleServiceTest extends TestCase
 
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn($existing);
         $this->repo->shouldReceive('update')->once()->with($existing, ['min_qty' => 5, 'max_qty' => 20])->andReturn(true);
-        $this->repo->shouldNotReceive('findTrashed');
         $this->repo->shouldNotReceive('create');
 
         $this->service->syncForProduct(2, 1, 5, 20);
@@ -140,7 +103,6 @@ class ReorderRuleServiceTest extends TestCase
     public function test_sync_for_product_creates_new_rule_when_none_exists(): void
     {
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn(null);
-        $this->repo->shouldReceive('findTrashed')->once()->with(2, 1)->andReturn(null);
         $this->repo->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($data) =>

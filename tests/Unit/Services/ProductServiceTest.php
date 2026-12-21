@@ -6,6 +6,7 @@ use App\Models\Master\Category;
 use App\Models\Master\Product;
 use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
+use App\Repositories\Contracts\Master\UomRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Master\ProductService;
 use App\Services\Master\PutawayRuleService;
@@ -20,6 +21,7 @@ class ProductServiceTest extends TestCase
     use RefreshDatabase, MockeryPHPUnitIntegration;
 
     private ProductRepositoryInterface $productRepo;
+    private UomRepositoryInterface $uomRepo;
     private CodeGeneratorService $codeGen;
     private ReorderRuleService $reorderRuleService;
     private PutawayRuleService $putawayRuleService;
@@ -30,12 +32,14 @@ class ProductServiceTest extends TestCase
         parent::setUp();
 
         $this->productRepo        = Mockery::mock(ProductRepositoryInterface::class);
+        $this->uomRepo            = Mockery::mock(UomRepositoryInterface::class);
         $this->codeGen            = Mockery::mock(CodeGeneratorService::class);
         $this->reorderRuleService = Mockery::mock(ReorderRuleService::class);
         $this->putawayRuleService = Mockery::mock(PutawayRuleService::class);
 
         $this->service = new ProductService(
             $this->productRepo,
+            $this->uomRepo,
             $this->codeGen,
             $this->reorderRuleService,
             $this->putawayRuleService,
@@ -63,8 +67,8 @@ class ProductServiceTest extends TestCase
             ->andReturn($fakeProduct); // ← dùng lại $fakeProduct, không tạo Product mới
 
         $this->reorderRuleService->shouldReceive('defaultWarehouseId')->andReturn(1);
-        $this->reorderRuleService->shouldReceive('syncForProduct')->once();
-        $this->putawayRuleService->shouldReceive('syncForProduct')->once();
+        $this->reorderRuleService->shouldReceive('syncForNewProduct')->once();
+        $this->putawayRuleService->shouldReceive('syncForNewProduct')->once();
 
         $result = $this->service->create([
             'name'        => 'Ốc vít',
@@ -92,8 +96,8 @@ class ProductServiceTest extends TestCase
             ->andReturn($fakeProduct); // ← dùng lại $fakeProduct
 
         $this->reorderRuleService->shouldReceive('defaultWarehouseId')->andReturn(1);
-        $this->reorderRuleService->shouldReceive('syncForProduct')->once();
-        $this->putawayRuleService->shouldReceive('syncForProduct')->once();
+        $this->reorderRuleService->shouldReceive('syncForNewProduct')->once();
+        $this->putawayRuleService->shouldReceive('syncForNewProduct')->once();
 
         $result = $this->service->create([
             'code'        => ' dd1234 ',
@@ -132,26 +136,31 @@ class ProductServiceTest extends TestCase
 
     // ===== DELETE =====
 
-    public function test_delete_throws_exception_when_product_has_stock(): void
+    public function test_delete_throws_exception_when_product_is_in_use(): void
     {
-        $product = new Product(['name' => 'Ốc vít']);
+        $product = Product::factory()->create(['name' => 'Ốc vít']);
 
-        $this->productRepo->shouldReceive('hasStock')->once()->with($product)->andReturn(true);
+        $service = Mockery::mock(ProductService::class, [
+            $this->productRepo, $this->uomRepo, $this->codeGen,
+            $this->reorderRuleService, $this->putawayRuleService,
+        ])->makePartial();
+        $service->shouldAllowMockingProtectedMethods();
+        $service->shouldReceive('findUsages')->andReturn(['Tồn kho']);
+
         $this->productRepo->shouldNotReceive('delete');
         $this->reorderRuleService->shouldNotReceive('deleteForProduct');
         $this->putawayRuleService->shouldNotReceive('deleteForProduct');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa "Ốc vít" vì đang có tồn kho.');
+        $this->expectExceptionMessage('Không thể xóa Vật tư "Ốc vít" vì đang được sử dụng bởi: Tồn kho.');
 
-        $this->service->delete($product);
+        $service->delete($product);
     }
 
     public function test_delete_removes_related_rules_then_deletes_product(): void
     {
         $product = Product::factory()->create();
 
-        $this->productRepo->shouldReceive('hasStock')->once()->with($product)->andReturn(false);
         $this->reorderRuleService->shouldReceive('deleteForProduct')->once()->with($product->id);
         $this->putawayRuleService->shouldReceive('deleteForProduct')->once()->with($product->id);
         $this->productRepo->shouldReceive('delete')->once()->with($product)->andReturn(true);

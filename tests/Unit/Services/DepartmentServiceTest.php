@@ -2,18 +2,18 @@
 
 namespace Tests\Unit\Services;
 
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Department;
 use App\Repositories\Contracts\Master\DepartmentRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Master\DepartmentService;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 
 class DepartmentServiceTest extends TestCase
 {
-    use MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private DepartmentRepositoryInterface $repo;
     private CodeGeneratorService $codeGen;
@@ -81,39 +81,30 @@ class DepartmentServiceTest extends TestCase
 
     // ===== DELETE =====
 
-    /**
-     * NOTE: khác với Uom/Supplier (kiểm tra qua repository: hasProducts()/hasStockReceipts()),
-     * DepartmentService::delete() gọi trực tiếp $department->employees()->exists()
-     * trên model, không đi qua DepartmentRepositoryInterface.
-     */
-    public function test_delete_removes_department_when_no_employees(): void
+    public function test_delete_removes_department_when_not_in_use(): void
     {
-        $relation = Mockery::mock(HasMany::class);
-        $relation->shouldReceive('exists')->once()->andReturn(false);
+        $department = new Department(['name' => 'Kho']);
+        $department->id = 1;
 
-        $department = Mockery::mock(Department::class)->makePartial();
-        $department->shouldReceive('employees')->once()->andReturn($relation);
-
+        $service = $this->serviceWithUsages(DepartmentService::class, [$this->repo, $this->codeGen], []);
         $this->repo->shouldReceive('delete')->once()->with($department)->andReturn(true);
 
-        $this->service->delete($department);
+        $service->delete($department);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
-    public function test_delete_throws_exception_when_department_has_employees(): void
+    public function test_delete_throws_exception_when_department_is_in_use(): void
     {
-        $relation = Mockery::mock(HasMany::class);
-        $relation->shouldReceive('exists')->once()->andReturn(true);
+        $department = new Department(['name' => 'Kho']);
+        $department->id = 1;
 
-        $department = Mockery::mock(Department::class)->makePartial();
-        $department->shouldReceive('employees')->once()->andReturn($relation);
-
+        $service = $this->serviceWithUsages(DepartmentService::class, [$this->repo, $this->codeGen], ['Nhân viên']);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa bộ phận đã gán cho nhân viên.');
+        $this->expectExceptionMessage('Không thể xóa Bộ phận "Kho" vì đang được sử dụng bởi: Nhân viên.');
 
-        $this->service->delete($department);
+        $service->delete($department);
     }
 }

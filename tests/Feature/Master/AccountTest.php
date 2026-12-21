@@ -181,7 +181,7 @@ class AccountTest extends TestCase
         $response = $this->delete(route('master.employee.account.destroy', $employee));
 
         $response->assertRedirect(route('master.employee.index'));
-        $this->assertSoftDeleted('accounts', ['id' => $account->id]);
+        $this->assertDatabaseMissing('accounts', ['id' => $account->id]);
         $this->assertDatabaseHas('employees', ['id' => $employee->id]);
     }
 
@@ -192,7 +192,7 @@ class AccountTest extends TestCase
         $response = $this->delete(route('master.employee.account.destroy', $admin->employee));
 
         $response->assertForbidden();
-        $this->assertDatabaseHas('accounts', ['id' => $admin->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('accounts', ['id' => $admin->id]);
     }
 
     public function test_admin_cannot_delete_protected_account(): void

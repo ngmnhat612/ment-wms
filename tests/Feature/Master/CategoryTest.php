@@ -212,7 +212,7 @@ class CategoryTest extends TestCase
 
         $response->assertRedirect(route('master.category.index'));
         $response->assertSessionHas('error');
-        $this->assertDatabaseHas('categories', ['id' => $category->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('categories', ['id' => $category->id]);
     }
 
     // =========================================================
