@@ -13,7 +13,7 @@
     </button>
   </div>
 
-  <ul class="sidebar-nav" data-coreui="navigation" data-simplebar>
+  <ul class="sidebar-nav" data-coreui="navigation">
 
     {{-- TỔNG QUAN --}}
     <li class="nav-item">
@@ -305,3 +305,43 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+
+<style>
+  /* Chuyển trang mượt (Chrome, Edge, Safari); trình duyệt khác bỏ qua */
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
+  #sidebar { view-transition-name: sidebar; }
+  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+</style>
+<script>
+// Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
+(function () {
+  const sidebar = document.getElementById('sidebar');
+  const KEY = 'ment.sidebar';
+  const groups = () => [...sidebar.querySelectorAll('.nav-group')];
+  const name = g => g.querySelector('.nav-group-toggle').textContent.trim();
+  const nav = sidebar.querySelector('.sidebar-nav');
+
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
+
+  // Khôi phục ngay để đỡ nháy
+  if (saved.narrow) sidebar.classList.add('sidebar-narrow');
+  else groups().forEach(g => {
+    if (saved.open?.includes(name(g))) g.classList.add('show');
+  });
+
+  // Đặt ngay, trước khi trang được vẽ
+  nav.scrollTop = saved.top || 0;
+
+  window.addEventListener('pagehide', () => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({
+        narrow: sidebar.classList.contains('sidebar-narrow'),
+        open: groups().filter(g => g.classList.contains('show')).map(name),
+        top: nav.scrollTop,
+      }));
+    } catch (e) {}
+  });
+})();
+</script>
