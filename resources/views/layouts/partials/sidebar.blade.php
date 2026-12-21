@@ -305,3 +305,37 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+
+<script>
+// Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
+(function () {
+  const sidebar = document.getElementById('sidebar');
+  const KEY = 'ment.sidebar';
+  const groups = () => [...sidebar.querySelectorAll('.nav-group')];
+  const name = g => g.querySelector('.nav-group-toggle').textContent.trim();
+  const scroller = () => sidebar.querySelector('.simplebar-content-wrapper')
+    || sidebar.querySelector('.sidebar-nav');
+
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
+
+  // Khôi phục ngay để đỡ nháy
+  if (saved.narrow) sidebar.classList.add('sidebar-narrow');
+  else groups().forEach(g => {
+    if (saved.open?.includes(name(g))) g.classList.add('show');
+  });
+
+  // Chờ SimpleBar dựng xong mới đặt vị trí cuộn
+  window.addEventListener('load', () => { scroller().scrollTop = saved.top || 0; });
+
+  window.addEventListener('pagehide', () => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({
+        narrow: sidebar.classList.contains('sidebar-narrow'),
+        open: groups().filter(g => g.classList.contains('show')).map(name),
+        top: scroller().scrollTop,
+      }));
+    } catch (e) {}
+  });
+})();
+</script>
