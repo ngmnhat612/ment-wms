@@ -163,6 +163,9 @@ class ActivityLogAuditTest extends TestCase
             $header  = ['warehouse_id' => $warehouse->id, 'code' => "P-{$event}", $date => '2026-12-21', 'created_by' => $admin->id];
             $doc     = $service->create($header, $line($qty));
             $lotId   = $doc->details()->first()->lot_id;
+            $created = Activity::query()->where('subject_type', $doc::class)->where('subject_id', $doc->id)->sole();
+            $this->assertSame('created', $created->event);
+            $this->assertSame('LO1', $created->properties['attributes']['lines'][0]['details'][0]['lot_id']);
             Activity::query()->delete();
 
             $service->update($doc, $header, $line($qty, ['lot_id' => $lotId]));
@@ -190,5 +193,14 @@ class ActivityLogAuditTest extends TestCase
         app(AccountService::class)->update($account->fresh(), $data);
 
         $this->assertSame(['role_changed'], $this->events());
+    }
+
+    public function test_request_creation_logs_header_and_lines_once(): void
+    {
+        $this->request($this->admin());
+
+        $log = Activity::query()->where('subject_type', StockInRequest::class)->sole();
+        $this->assertSame('created', $log->event);
+        $this->assertSame('VT1', $log->properties['attributes']['details'][0]['product_code']);
     }
 }

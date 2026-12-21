@@ -34,7 +34,8 @@ class WarehouseEmployeeRepository implements WarehouseEmployeeRepositoryInterfac
     {
         WarehouseEmployee::where('warehouse_id', $warehouseId)
             ->where('is_primary', true)
-            ->update(['is_primary' => false]);
+            ->get()
+            ->each->update(['is_primary' => false]); // từng model để ghi nhật ký
     }
 
     public function clearPrimaryForWarehouseExcept(int $warehouseId, int $exceptId): void
@@ -42,6 +43,7 @@ class WarehouseEmployeeRepository implements WarehouseEmployeeRepositoryInterfac
         WarehouseEmployee::where('warehouse_id', $warehouseId)
             ->where('is_primary', true)
             ->where('id', '!=', $exceptId)
-            ->update(['is_primary' => false]);
+            ->get()
+            ->each->update(['is_primary' => false]); // từng model để ghi nhật ký
     }
 }

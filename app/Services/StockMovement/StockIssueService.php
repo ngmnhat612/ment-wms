@@ -47,21 +47,25 @@ class StockIssueService
     public function create(array $header, array $lineRows): StockIssue
     {
         return DB::transaction(function () use ($header, $lineRows) {
-            $issue = $this->issueRepository->create([
-                'warehouse_id'         => $header['warehouse_id'],
-                'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
-                'code'                 => ($header['code'] ?? null) ?: $this->issueRepository->generateCode(),
-                'created_by'           => Auth::id(),
-                'status'               => DocumentStatus::Draft->value,
-                'note'                 => $header['note'] ?? null,
-                'issue_date'           => $header['issue_date'],
-            ]);
+            $issue = $this->auditedCreate('lines', function () use ($header, $lineRows) {
+                $issue = $this->issueRepository->create([
+                    'warehouse_id'         => $header['warehouse_id'],
+                    'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
+                    'code'                 => ($header['code'] ?? null) ?: $this->issueRepository->generateCode(),
+                    'created_by'           => Auth::id(),
+                    'status'               => DocumentStatus::Draft->value,
+                    'note'                 => $header['note'] ?? null,
+                    'issue_date'           => $header['issue_date'],
+                ]);
 
-            $preparedLines = $this->prepareLineRows($lineRows);
+                $preparedLines = $this->prepareLineRows($lineRows);
 
-            $this->issueRepository->replaceDetails($issue, $preparedLines);
+                $this->issueRepository->replaceDetails($issue, $preparedLines);
 
-            $this->reserveLines($issue, $preparedLines);
+                $this->reserveLines($issue, $preparedLines);
+
+                return $issue;
+            });
 
             return $issue;
         });

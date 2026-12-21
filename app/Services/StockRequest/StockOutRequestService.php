@@ -26,9 +26,13 @@ class StockOutRequestService
             $headerData['status']     = DocumentStatus::Draft;
             $headerData['code']       = $headerData['code'] ?? $this->repository->generateCode();
 
-            $stockOutRequest = $this->repository->create($headerData);
+            $stockOutRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
+                $stockOutRequest = $this->repository->create($headerData);
 
-            $this->repository->replaceDetails($stockOutRequest, $detailRows);
+                $this->repository->replaceDetails($stockOutRequest, $detailRows);
+
+                return $stockOutRequest;
+            });
 
             return $this->repository->findWithDetails($stockOutRequest->id);
         });

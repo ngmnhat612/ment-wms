@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class InventoryCheckService
 {
+    use \App\Services\Concerns\AuditsDocumentChanges;
+
     public function __construct(
         private InventoryCheckRepositoryInterface $checkRepository,
         private InventoryFreezeRepositoryInterface $freezeRepository,
@@ -34,23 +36,27 @@ class InventoryCheckService
         $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
 
         return DB::transaction(function () use ($header, $scope, $locationIds) {
-            $inventoryCheck = $this->checkRepository->create([
-                'warehouse_id' => $header['warehouse_id'],
-                'code'         => $header['code'] ?? '' ?: $this->checkRepository->generateCode(),
-                'check_scope'  => $header['check_scope'],
-                'check_type'   => $header['check_type'],
-                'created_by'   => Auth::id(),
-                'status'       => InventoryCheckStatus::Draft->value,
-                'check_date'   => $header['check_date'],
-                'purpose'      => $header['purpose'] ?? null,
-                'note'         => $header['note'] ?? null,
-            ]);
+            $inventoryCheck = $this->auditedCreate('selectedLocations', function () use ($header, $scope, $locationIds) {
+                $inventoryCheck = $this->checkRepository->create([
+                    'warehouse_id' => $header['warehouse_id'],
+                    'code'         => $header['code'] ?? '' ?: $this->checkRepository->generateCode(),
+                    'check_scope'  => $header['check_scope'],
+                    'check_type'   => $header['check_type'],
+                    'created_by'   => Auth::id(),
+                    'status'       => InventoryCheckStatus::Draft->value,
+                    'check_date'   => $header['check_date'],
+                    'purpose'      => $header['purpose'] ?? null,
+                    'note'         => $header['note'] ?? null,
+                ]);
 
-            $this->checkRepository->syncSelectedLocations(
-                $inventoryCheck,
-                $scope === InventoryCheckScope::ByArea ? $locationIds : []
-            );
-            $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
+                $this->checkRepository->syncSelectedLocations(
+                    $inventoryCheck,
+                    $scope === InventoryCheckScope::ByArea ? $locationIds : []
+                );
+                $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
+
+                return $inventoryCheck;
+            });
 
             return $inventoryCheck;
         });
@@ -86,27 +92,29 @@ class InventoryCheckService
         );
 
         return DB::transaction(function () use ($inventoryCheck, $header, $scope, $locationIds) {
-            $updated = $this->checkRepository->update($inventoryCheck, [
-                'warehouse_id' => $header['warehouse_id'],
-                'check_scope'  => $header['check_scope'],
-                'check_type'   => $header['check_type'],
-                'check_date'   => $header['check_date'],
-                'purpose'      => $header['purpose'] ?? null,
-                'note'         => $header['note'] ?? null,
-            ]);
+            $this->auditedUpdate($inventoryCheck, 'selectedLocations', function () use ($inventoryCheck, $header, $scope, $locationIds) {
+                $this->checkRepository->update($inventoryCheck, [
+                    'warehouse_id' => $header['warehouse_id'],
+                    'check_scope'  => $header['check_scope'],
+                    'check_type'   => $header['check_type'],
+                    'check_date'   => $header['check_date'],
+                    'purpose'      => $header['purpose'] ?? null,
+                    'note'         => $header['note'] ?? null,
+                ]);
 
-            // Tái sinh Chi tiết kiểm kê theo Vị trí kiểm kê MỚI. Áp dụng cho
-            // cả 2 chiều chuyển đổi phạm vi (ByArea <-> EntireWarehouse),
-            // không chỉ khi vẫn giữ ByArea — vì warehouse_id cũng có thể đã
-            // đổi, khiến toàn bộ details cũ (thuộc kho khác) không còn hợp lệ.
-            $this->checkRepository->syncSelectedLocations(
-                $updated,
-                $scope === InventoryCheckScope::ByArea ? $locationIds : []
-            );
-            $this->checkRepository->deleteAllDetails($updated);
-            $this->checkRepository->generateDetailsFromStock($updated, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
+                // Tái sinh Chi tiết kiểm kê theo Vị trí kiểm kê MỚI. Áp dụng cho
+                // cả 2 chiều chuyển đổi phạm vi (ByArea <-> EntireWarehouse),
+                // không chỉ khi vẫn giữ ByArea — vì warehouse_id cũng có thể đã
+                // đổi, khiến toàn bộ details cũ (thuộc kho khác) không còn hợp lệ.
+                $this->checkRepository->syncSelectedLocations(
+                    $inventoryCheck,
+                    $scope === InventoryCheckScope::ByArea ? $locationIds : []
+                );
+                $this->checkRepository->deleteAllDetails($inventoryCheck);
+                $this->checkRepository->generateDetailsFromStock($inventoryCheck, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
+            });
 
-            return $updated->fresh();
+            return $inventoryCheck->fresh();
         });
     }
 
