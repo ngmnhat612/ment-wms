@@ -27,7 +27,7 @@ class UpdateBrandRequest extends FormRequest
     {
         return [
             'name.required'    => 'Vui lòng nhập tên thương hiệu.',
-            'name.max'         => 'Tên thương hiệu không quá 200 ký tự.'
+            'name.max'         => 'Tên thương hiệu không quá 200 ký tự.',
             'status.required'  => 'Vui lòng chọn trạng thái.',
         ];
     }

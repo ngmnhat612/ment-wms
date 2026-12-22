@@ -173,8 +173,6 @@ Route::middleware('auth')->group(function () {
         ->name('receipts.approve');
     Route::post('receipts/{receipt}/cancel', [StockReceiptController::class, 'cancel'])
         ->name('receipts.cancel');
-    Route::post('receipts/suggest-putaway', [StockReceiptController::class, 'suggestPutaway'])
-        ->name('receipts.suggest-putaway');
 
     // ── XUẤT KHO ─────────────────────────────────────────────────────────────
     Route::get('issues/stock-locations/{product}', [StockIssueController::class, 'stockLocations'])
@@ -227,8 +225,6 @@ Route::middleware('auth')->group(function () {
         ->name('stocktakes.assign-counter');
 
     // ── A: kiểm kê vận hành (A10) ──
-    Route::post('stocktakes/{stocktake}/assign-counter', [InventoryCheckController::class, 'assignCounter'])
-        ->name('stocktakes.assign-counter');
     Route::get('stocktakes/{stocktake}/print', [InventoryCheckController::class, 'printSheet'])
         ->name('stocktakes.print');
     Route::get('stocktakes/{stocktake}/export-discrepancy', [InventoryCheckController::class, 'exportDiscrepancy'])
@@ -236,20 +232,23 @@ Route::middleware('auth')->group(function () {
     // ── /A ──
 
     // ── PHIẾU ĐIỀU CHỈNH ──────────────────────────────────────────────────────
-    Route::get('stocktakes/{stocktake}/adjustment/create', [StockAdjustmentController::class, 'create'])
-        ->name('stocktakes.adjustment.create');
-    Route::post('stocktakes/{stocktake}/adjustment', [StockAdjustmentController::class, 'store'])
-        ->name('stocktakes.adjustment.store');
-    Route::get('stocktakes/{stocktake}/adjustment/{adjustment}/edit', [StockAdjustmentController::class, 'edit'])
-        ->name('stocktakes.adjustment.edit');
-    Route::put('stocktakes/{stocktake}/adjustment/{adjustment}', [StockAdjustmentController::class, 'update'])
-        ->name('stocktakes.adjustment.update');
-    Route::get('stocktakes/{stocktake}/adjustment/{adjustment}', [StockAdjustmentController::class, 'show'])
-        ->name('stocktakes.adjustment.show');
-    Route::post('stocktakes/{stocktake}/adjustment/{adjustment}/complete', [StockAdjustmentController::class, 'complete'])
-        ->name('stocktakes.adjustment.complete');
-    Route::post('stocktakes/{stocktake}/adjustment/{adjustment}/cancel', [StockAdjustmentController::class, 'cancel'])
-        ->name('stocktakes.adjustment.cancel');
+    // scopeBindings: phiếu điều chỉnh phải thuộc đúng kiểm kê trên URL, nếu không trả 404.
+    Route::scopeBindings()->group(function () {
+        Route::get('stocktakes/{stocktake}/adjustment/create', [StockAdjustmentController::class, 'create'])
+            ->name('stocktakes.adjustment.create');
+        Route::post('stocktakes/{stocktake}/adjustment', [StockAdjustmentController::class, 'store'])
+            ->name('stocktakes.adjustment.store');
+        Route::get('stocktakes/{stocktake}/adjustment/{adjustment}/edit', [StockAdjustmentController::class, 'edit'])
+            ->name('stocktakes.adjustment.edit');
+        Route::put('stocktakes/{stocktake}/adjustment/{adjustment}', [StockAdjustmentController::class, 'update'])
+            ->name('stocktakes.adjustment.update');
+        Route::get('stocktakes/{stocktake}/adjustment/{adjustment}', [StockAdjustmentController::class, 'show'])
+            ->name('stocktakes.adjustment.show');
+        Route::post('stocktakes/{stocktake}/adjustment/{adjustment}/complete', [StockAdjustmentController::class, 'complete'])
+            ->name('stocktakes.adjustment.complete');
+        Route::post('stocktakes/{stocktake}/adjustment/{adjustment}/cancel', [StockAdjustmentController::class, 'cancel'])
+            ->name('stocktakes.adjustment.cancel');
+    });
 
     // ── B: báo cáo cảnh báo ──
     Route::prefix('reports/alerts')->name('reports.alerts.')->controller(ReportAlertController::class)->group(function () {

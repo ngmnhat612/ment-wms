@@ -23,6 +23,8 @@ class ReportController extends Controller
 
     public function index(StockSummaryRequest $request)
     {
+        Gate::authorize('alert-report.view');
+
         return $this->summary($request, function (array $report) {
             $page = LengthAwarePaginator::resolveCurrentPage();
             $rows = $report['rows'];
