@@ -54,7 +54,7 @@ class StockReceiptService
                 $receipt = $this->receiptRepository->create([
                     'warehouse_id'        => $header['warehouse_id'],
                     'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
-                    'code'                => $header['code'] ?: $this->receiptRepository->generateCode(),
+                    'code'                => ($header['code'] ?? null) ?: $this->receiptRepository->generateCode(),
                     'created_by'          => Auth::id(),
                     'status'              => DocumentStatus::Draft->value,
                     'note'                => $header['note'] ?? null,
