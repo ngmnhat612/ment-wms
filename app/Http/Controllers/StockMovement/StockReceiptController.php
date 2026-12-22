@@ -80,6 +80,17 @@ class StockReceiptController extends Controller
         ]);
     }
 
+    public function print(StockReceipt $receipt)
+    {
+        Gate::authorize('print', $receipt);
+        abort_if($receipt->status === DocumentStatus::Cancelled, 403, 'Không thể in phiếu đã hủy.');
+
+        return view('stock-movement.receipt.print', [
+            'receipt' => $this->receiptRepository->findWithDetails($receipt->id)
+                ->load('warehouse', 'createdBy.employee', 'approvedBy.employee'),
+        ]);
+    }
+
     public function edit(StockReceipt $receipt)
     {
         Gate::authorize('update', $receipt);

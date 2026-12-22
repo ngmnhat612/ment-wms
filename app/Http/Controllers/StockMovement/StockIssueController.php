@@ -76,6 +76,17 @@ class StockIssueController extends Controller
         ]);
     }
 
+    public function print(StockIssue $issue)
+    {
+        Gate::authorize('print', $issue);
+        abort_if($issue->status === DocumentStatus::Cancelled, 403, 'Không thể in phiếu đã hủy.');
+
+        return view('stock-movement.issue.print', [
+            'issue' => $this->issueRepository->findWithDetails($issue->id)
+                ->load('warehouse', 'createdBy.employee', 'approvedBy.employee'),
+        ]);
+    }
+
     public function edit(StockIssue $issue)
     {
         Gate::authorize('update', $issue);

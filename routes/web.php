@@ -178,6 +178,8 @@ Route::middleware('auth')->group(function () {
 
     // ── NHẬP KHO ─────────────────────────────────────────────────────────────
     Route::resource('receipts', StockReceiptController::class)->except(['index', 'destroy']);
+    Route::get('receipts/{receipt}/print', [StockReceiptController::class, 'print'])
+        ->name('receipts.print');
     Route::post('receipts/{receipt}/approve', [StockReceiptController::class, 'approve'])
         ->name('receipts.approve');
     Route::post('receipts/{receipt}/cancel', [StockReceiptController::class, 'cancel'])
@@ -187,6 +189,8 @@ Route::middleware('auth')->group(function () {
     Route::get('issues/stock-locations/{product}', [StockIssueController::class, 'stockLocations'])
         ->name('issues.stock-locations');
     Route::resource('issues', StockIssueController::class)->except(['index', 'destroy']);
+    Route::get('issues/{issue}/print', [StockIssueController::class, 'print'])
+        ->name('issues.print');
     Route::post('issues/{issue}/complete', [StockIssueController::class, 'complete'])
         ->name('issues.complete');
     Route::post('issues/{issue}/cancel', [StockIssueController::class, 'cancel'])

@@ -4,6 +4,7 @@ namespace App\Policies\StockMovement;
 
 use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
+use App\Rules\ReservedWarehouseDepartmentName;
 use App\Models\StockMovement\StockReceipt;
 
 class StockReceiptPolicy
@@ -16,6 +17,13 @@ class StockReceiptPolicy
     public function view(Account $account, StockReceipt $stockReceipt): bool
     {
         return $account->can('receipt.view');
+    }
+
+    /** Chỉ người xem được phiếu và thuộc bộ phận Kho (hoặc Admin) mới được in. */
+    public function print(Account $account, StockReceipt $stockReceipt): bool
+    {
+        return $this->view($account, $stockReceipt)
+            && ($account->hasRole('Admin') || $account->isInDepartmentNamed(ReservedWarehouseDepartmentName::NAME));
     }
 
     public function create(Account $account): bool
