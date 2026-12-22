@@ -69,11 +69,20 @@ class WarehouseFlowTest extends TestCase
             ->assertSessionHasNoErrors();
         $outRequest = StockOutRequest::firstOrFail();
 
+        // Nút "Xuất" chỉ hiện khi yêu cầu đã hoàn thành
+        $this->post(route('stock-out-requests.complete', $outRequest))->assertSessionMissing('error');
+        $createUrl = route('issues.create', ['stock_out_request_id' => $outRequest->id]);
+        $this->get(route('stock-out-requests.show', $outRequest))->assertOk()->assertSee($createUrl);
+        $this->get($createUrl)->assertOk()
+            ->assertViewHas('prefillLines', fn ($lines) => $lines[0]['product_id'] === $this->product->id
+                && $lines[0]['expected_qty'] === 3.0)
+            ->assertSee($this->product->code . ' - ' . $this->product->name)
+            ->assertSee($outRequest->code);
+
         $issue = $this->issue(3, $outRequest->id);
         $this->assertStock(10, 3);
         $this->post(route('issues.complete', $issue))->assertSessionMissing('error');
         $this->assertStock(7, 0);
-        $this->post(route('stock-out-requests.complete', $outRequest))->assertSessionMissing('error');
 
         // Ledger và tổng hợp theo kỳ khớp tồn
         $this->assertSame(2, StockLedger::count());

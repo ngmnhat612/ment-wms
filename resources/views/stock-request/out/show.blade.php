@@ -34,7 +34,7 @@
         {{-- COMPLETED --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Completed)
         @can('issue.create')
-        <a href="{{ route('issues.create') }}" class="btn btn-primary">
+        <a href="{{ route('issues.create', ['stock_out_request_id' => $stockOutRequest->id]) }}" class="btn btn-primary">
             Xuất
         </a>
         @endcan

@@ -49,7 +49,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
             <div class="row g-3">
 
                 {{-- Kho xuất giữ mặc định là kho đầu tiên, không hiển thị input --}}
-                <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $issue->warehouse_id ?? optional($warehouses->first())->id) }}">
+                <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $issue->warehouse_id ?? $prefillRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
 
                 <div class="col-md-3">
                     <label class="form-label mb-1 fw-semibold">Mã phiếu</label>
@@ -68,8 +68,8 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                         list="stockOutRequestList"
                         placeholder="Nhập hoặc chọn"
                         autocomplete="off"
-                        value="{{ old('stock_out_request_code', ($issue->stockOutRequest->code ?? '')) }}"
-                        {{ $isEdit && isset($issue->stock_out_request_id) ? 'readonly' : '' }}>
+                        value="{{ old('stock_out_request_code', ($issue->stockOutRequest->code ?? $prefillRequest->code ?? '')) }}"
+                        {{ ($isEdit && isset($issue->stock_out_request_id)) || isset($prefillRequest) ? 'readonly' : '' }}>
 
                     <datalist id="stockOutRequestList">
                         @foreach($stockOutRequests ?? [] as $request)
@@ -78,7 +78,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                     </datalist>
 
                     <input type="hidden" name="stock_out_request_id" id="stock_out_request_id"
-                        value="{{ old('stock_out_request_id', $issue->stock_out_request_id ?? '') }}">
+                        value="{{ old('stock_out_request_id', $issue->stock_out_request_id ?? $prefillRequest->id ?? '') }}">
 
                     @error('stock_out_request_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
@@ -171,6 +171,8 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                             $rows = collect($linesOld);
                         } elseif ($isEdit) {
                             $rows = $issue->lines;
+                        } elseif (! empty($prefillLines)) {
+                            $rows = collect($prefillLines);
                         } else {
                             $rows = collect();
                         }

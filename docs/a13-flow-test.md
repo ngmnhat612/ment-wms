@@ -17,11 +17,13 @@ Vòng 1: 22/12/2026, nền `main` 08dbf2f (trước khi A11 merge). Chạy lại
 - **A13-L1** (đã sửa): `POST /receipts` thiếu key `code` bị 500 (`Undefined array key "code"`). Form hiện tại luôn gửi `code` nên người dùng chưa gặp. Cùng kiểu với BA-016.
 - **A13-L2** (chờ chốt): tồn 10, phiếu xuất nháp giữ 8, kiểm đếm 5, xác nhận điều chỉnh → tồn 5 nhưng giữ chỗ 8. Đề xuất: chặn xác nhận, báo phải sửa/hủy phiếu xuất nháp trước.
 
+- **A13-L3** (đã sửa): bấm Xuất từ Yêu cầu xuất thì phiếu xuất trống, không liên kết yêu cầu. Test cũ truyền thẳng ID nên không phát hiện.
+
 ## Thử tay trên SQL Server
 
 Dùng một vật tư chưa có tồn. Tài khoản `manager@warehouse.local`.
 
-- [ ] L1: tạo yêu cầu nhập 10 → phiếu nhập → Duyệt → tạo yêu cầu xuất 3 → phiếu xuất → Hoàn thành. Tồn = 7, giữ chỗ = 0, nhật ký có 2 dòng, báo cáo: nhập 10, xuất 3, cuối 7.
+- [ ] L1: tạo yêu cầu nhập 10 → phiếu nhập → Duyệt → tạo yêu cầu xuất 3 → Hoàn thành yêu cầu → bấm Xuất (vật tư, số lượng được điền sẵn) → chọn vị trí, lô, người nhận → Lưu → Hoàn thành. Tồn = 7, giữ chỗ = 0, nhật ký có 2 dòng, báo cáo: nhập 10, xuất 3, cuối 7.
 - [ ] L2: tạo phiếu xuất nháp 2 → thấy giữ chỗ 2 → Hủy → giữ chỗ 0.
 - [ ] L3: kiểm kê toàn kho → Bắt đầu → đếm 5 → Hoàn thành → tạo và xác nhận điều chỉnh. Tồn = 5, nhật ký thêm 1 dòng xuất 2.
 - [ ] L4: tái hiện A13-L2 (ghi lại kết quả).

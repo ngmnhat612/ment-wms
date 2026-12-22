@@ -8,6 +8,7 @@ use App\Enums\DocumentStatus;
 use App\Models\StockMovement\StockIssue;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\StockMovement\StockIssueService;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class StockIssueController extends Controller
         private StockIssueRepositoryInterface $issueRepository,
         private StockMovementFormDataRepositoryInterface $formDataRepository,
         private InventoryCheckRepositoryInterface $checkRepository,
+        private StockOutRequestRepositoryInterface $outRequestRepository,
     ) {}
 
     public function index(Request $request)
@@ -38,11 +40,47 @@ class StockIssueController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         Gate::authorize('create', StockIssue::class);
 
-        return view('stock-movement.issue.form', $this->formData());
+        $formData = $this->formData();
+
+        $requestId = (int) $request->query('stock_out_request_id');
+        $outRequest = $requestId ? $this->outRequestRepository->findWithDetails($requestId) : null;
+
+        if ($outRequest) {
+            $formData['prefillLines'] = $this->buildPrefillLines($outRequest, $formData['products']);
+            $formData['prefillRequest'] = $outRequest;
+        }
+
+        return view('stock-movement.issue.form', $formData);
+    }
+
+    /** Dòng điền sẵn từ Yêu cầu xuất; bỏ qua dòng không khớp mã vật tư. Vị trí và Lô chọn tay. */
+    private function buildPrefillLines($outRequest, $products): array
+    {
+        $lines = [];
+
+        foreach ($outRequest->details as $detail) {
+            $product = $detail->product_code
+                ? $products->firstWhere('code', $detail->product_code)
+                : null;
+
+            if (! $product) {
+                continue;
+            }
+
+            $lines[] = [
+                'product_id'   => $product->id,
+                'uom_id'       => $product->uom_id,
+                'expected_qty' => (float) $detail->quantity,
+                'receiver_id'  => $detail->receiver_id,
+                'note'         => $detail->note,
+            ];
+        }
+
+        return $lines;
     }
 
     public function store(StockIssueRequest $request)
