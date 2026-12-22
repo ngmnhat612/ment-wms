@@ -6,6 +6,7 @@ use App\Models\Master\Account;
 use App\Models\Master\Brand;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
@@ -16,6 +17,12 @@ class BrandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Route thương hiệu đang tạm ẩn; bật lại trong routes/web.php thì test tự chạy.
+        if (! Route::has('master.brand.index')) {
+            $this->markTestSkipped('Route thương hiệu đang tạm ẩn.');
+        }
+
         $this->seed(RoleSeeder::class);
     }
 

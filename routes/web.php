@@ -146,11 +146,12 @@ Route::middleware('auth')->group(function () {
         Route::resource('putaway-rule', PutawayRuleController::class)
             ->only(['index', 'store', 'update', 'destroy']);
 
-        // Thương hiệu
-        Route::get('brand/check-code', [BrandController::class, 'checkCode'])
-            ->name('brand.checkCode');
-        Route::resource('brand', BrandController::class)
-            ->only(['index', 'store', 'update', 'destroy']);
+        // Thương hiệu: tạm ẩn vì chưa sử dụng. Khi dùng lại thì bỏ comment ở đây
+        // và mục menu "Thương hiệu" trong layouts/partials/sidebar.blade.php.
+        // Route::get('brand/check-code', [BrandController::class, 'checkCode'])
+        //     ->name('brand.checkCode');
+        // Route::resource('brand', BrandController::class)
+        //     ->only(['index', 'store', 'update', 'destroy']);
 
         // Kho
         Route::get('warehouse/check-code', [WarehouseController::class, 'checkCode'])
