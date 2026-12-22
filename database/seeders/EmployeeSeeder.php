@@ -36,6 +36,24 @@ class EmployeeSeeder extends Seeder
                 'unique_name'     => 'Lê Cung Ứng NV0004',
                 'department_name' => 'Cung ứng',
             ],
+            [
+                'code'            => 'NV0005',
+                'name'            => 'Phạm Quản Lý Điện',
+                'unique_name'     => 'Phạm Quản Lý Điện NV0005',
+                'department_name' => 'Điện',
+            ],
+            [
+                'code'            => 'NV0006',
+                'name'            => 'Hoàng Nhân Viên Điện',
+                'unique_name'     => 'Hoàng Nhân Viên Điện NV0006',
+                'department_name' => 'Điện',
+            ],
+            [
+                'code'            => 'NV0007',
+                'name'            => 'Vũ Chưa Có Bộ Phận',
+                'unique_name'     => 'Vũ Chưa Có Bộ Phận NV0007',
+                'department_name' => null, // dùng để thử tài khoản chưa được phân bộ phận
+            ],
         ];
 
         foreach ($employees as $data) {
