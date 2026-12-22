@@ -3,6 +3,8 @@
 namespace App\Services\StockRequest;
 
 use App\Enums\DocumentStatus;
+use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Models\StockRequest\StockInRequest;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use Illuminate\Support\Facades\Auth;
@@ -11,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 class StockInRequestService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
         private StockInRequestRepositoryInterface $repository,
@@ -21,7 +24,7 @@ class StockInRequestService
      */
     public function create(array $headerData, array $detailRows): StockInRequest
     {
-        return DB::transaction(function () use ($headerData, $detailRows) {
+        $saved = DB::transaction(function () use ($headerData, $detailRows) {
             $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
             $headerData['status']     = DocumentStatus::Draft;
             $headerData['code']       = $headerData['code'] ?? $this->repository->generateCode();
@@ -36,6 +39,10 @@ class StockInRequestService
 
             return $this->repository->findWithDetails($stockInRequest->id);
         });
+
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Created, $saved);
+
+        return $saved;
     }
 
     /**
@@ -47,7 +54,7 @@ class StockInRequestService
             throw new \DomainException('Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
         }
 
-        return DB::transaction(function () use ($stockInRequest, $headerData, $detailRows) {
+        $saved = DB::transaction(function () use ($stockInRequest, $headerData, $detailRows) {
             $this->auditedUpdate($stockInRequest, 'details', function () use ($stockInRequest, $headerData, $detailRows) {
                 $this->repository->update($stockInRequest, $headerData);
                 $this->repository->replaceDetails($stockInRequest, $detailRows);
@@ -55,6 +62,10 @@ class StockInRequestService
 
             return $this->repository->findWithDetails($stockInRequest->id);
         });
+
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Updated, $saved);
+
+        return $saved;
     }
 
     /**
@@ -67,6 +78,8 @@ class StockInRequestService
         }
 
         $this->repository->update($stockInRequest, ['status' => DocumentStatus::Completed]);
+
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Completed, $stockInRequest);
 
         return $stockInRequest->fresh();
     }
@@ -86,6 +99,8 @@ class StockInRequestService
 
         $this->repository->update($stockInRequest, ['status' => DocumentStatus::Cancelled]);
 
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Cancelled, $stockInRequest);
+
         return $stockInRequest->fresh();
     }
 
@@ -98,6 +113,12 @@ class StockInRequestService
             throw new \DomainException('Chỉ có thể xóa phiếu ở trạng thái Nháp.');
         }
 
-        return $this->repository->delete($stockInRequest);
+        $deleted = $this->repository->delete($stockInRequest);
+
+        if ($deleted) {
+            $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Deleted, $stockInRequest);
+        }
+
+        return $deleted;
     }
 }

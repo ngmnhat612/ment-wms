@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\ActiveStatus;
 use App\Enums\StockRotation;
 use App\Enums\TrackingType;
+use App\Events\StockDocumentChanged;
 use App\Models\Inventory\Lot;
 use App\Models\Master\Account;
 use App\Models\Master\Brand;
@@ -20,6 +21,7 @@ use App\Services\StockMovement\StockReceiptService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Database\Seeder;
 
 class LotSerialSeeder extends Seeder
@@ -41,9 +43,10 @@ class LotSerialSeeder extends Seeder
 
         try {
             // Dữ liệu demo không ghi nhật ký hệ thống (repo chưa có migration activity_log, xem BA-004)
-            activity()->withoutLogs(
+            // Không báo cho Quản lý Kho về chứng từ demo
+            Event::fakeFor(fn () => activity()->withoutLogs(
                 fn () => DB::transaction(fn () => $this->seedStock($receipts, $issues, $today))
-            );
+            ), [StockDocumentChanged::class]);
         } finally {
             Carbon::setTestNow($previousTestNow);
         }
