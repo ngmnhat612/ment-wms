@@ -56,6 +56,14 @@ Route::middleware('auth')->group(function () {
     // ── DASHBOARD ─────────────────────────────────────────────────────────────
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // ── Thông báo của chính mình ──
+    Route::prefix('notifications')->name('notifications.')->controller(\App\Http\Controllers\NotificationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('read-all', 'readAll')->name('read-all');
+        // whereUuid: cột id là uniqueidentifier trên SQL Server, chuỗi lạ sẽ lỗi 500.
+        Route::post('{id}/read', 'read')->whereUuid('id')->name('read');
+    });
+
     // ── A: Nhật ký hệ thống ──
     Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
     Route::get('activity-log/{activity}', [ActivityLogController::class, 'show'])
