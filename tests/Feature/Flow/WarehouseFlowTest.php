@@ -18,6 +18,7 @@ use App\Models\StockRequest\StockOutRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
 use App\Services\Inventory\StockLedgerService;
+use App\Services\Inventory\StockService;
 use Database\Seeders\AccountSeeder;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\EmployeeSeeder;
@@ -125,8 +126,6 @@ class WarehouseFlowTest extends TestCase
     /** Phiếu xuất nháp đang giữ 8, đếm chỉ còn 5: điều chỉnh không được để tồn < đang giữ. */
     public function test_adjustment_never_leaves_reserved_above_quantity(): void
     {
-        $this->markTestSkipped('A13-L2: đã tái hiện (tồn 5, giữ chỗ 8). Chờ chốt cách xử lý; bỏ dòng này khi sửa.');
-
         $this->post(route('receipts.approve', $this->receive(10)));
         $this->issue(8);
         [$check, $detail] = $this->countedCheck(5);
@@ -134,12 +133,15 @@ class WarehouseFlowTest extends TestCase
         $adjustment = $this->adjust($check, $detail->id);
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]));
 
-        $stock = Stock::firstOrFail();
-        $this->assertLessThanOrEqual(
-            (float) $stock->quantity,
-            (float) $stock->reserved_qty,
-            "quantity={$stock->quantity}, reserved={$stock->reserved_qty}, error=" . session('error'),
-        );
+        // Bị chặn: tồn giữ nguyên, phiếu điều chỉnh vẫn là Nháp
+        $this->assertStringContainsString('giữ chỗ', (string) session('error'));
+        $this->assertStock(10, 8);
+        $this->assertSame(DocumentStatus::Draft, $adjustment->fresh()->status);
+
+        // Hủy phiếu xuất nháp rồi xác nhận lại thì được
+        $this->post(route('issues.cancel', StockIssue::firstOrFail()))->assertSessionMissing('error');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionMissing('error');
+        $this->assertStock(5, 0);
     }
 
     public function test_each_seeded_account_logs_in_and_is_limited_by_permission(): void
@@ -164,6 +166,42 @@ class WarehouseFlowTest extends TestCase
             $this->assertSame($ledger, $this->get(route('inventory.ledger'))->status(), "$username ledger");
             $this->assertSame($log, $this->get(route('activity-log.index'))->status(), "$username activity-log");
         }
+    }
+
+    /** Chuyển vị trí lô đang giữ chỗ làm phiếu xuất nháp bị kẹt, nên phải chặn. */
+    public function test_relocate_is_blocked_while_stock_is_reserved(): void
+    {
+        $this->post(route('receipts.approve', $this->receive(10)));
+        $issue = $this->issue(8);
+        $to = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+
+        try {
+            app(StockService::class)->relocate([
+                'product_id'       => $this->product->id,
+                'lot_id'           => Stock::firstOrFail()->lot_id,
+                'from_location_id' => $this->location->id,
+                'to_location_id'   => $to->id,
+            ]);
+            $this->fail('Phải chặn chuyển vị trí khi đang giữ chỗ.');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('giữ chỗ', $e->getMessage());
+        }
+
+        // Màn Tồn kho phải hiện thông báo
+        $route = collect(app('router')->getRoutes())->first(fn ($r) => str_ends_with($r->getActionName(), 'InventoryController@updateLocation'));
+        $this->from(route('inventory.index'))
+            ->followingRedirects()
+            ->call($route->methods()[0], route($route->getName()), [
+                'product_id'       => $this->product->id,
+                'lot_id'           => Stock::firstOrFail()->lot_id,
+                'from_location_id' => $this->location->id,
+                'to_location_id'   => $to->id,
+            ])
+            ->assertOk()
+            ->assertSee('đang được giữ chỗ tại vị trí này');
+
+        $this->post(route('issues.complete', $issue))->assertSessionMissing('error');
+        $this->assertStock(2, 0);
     }
 
     // ── Helper ──

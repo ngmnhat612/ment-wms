@@ -179,6 +179,15 @@ class StockService
 
             $newQuantity = (float) $stock->quantity - (float) $params['quantity'];
 
+            // Không để tồn thấp hơn lượng phiếu xuất nháp đang giữ (A13-L2).
+            $reserved = (float) $stock->reserved_qty;
+            if ($newQuantity < $reserved - 0.0001) {
+                throw new \DomainException(
+                    "Vật tư {$this->productLabel($params['product_id'])} đang được giữ chỗ {$reserved}, "
+                    . "không thể giảm tồn còn {$newQuantity}. Hãy sửa hoặc hủy phiếu xuất nháp liên quan trước."
+                );
+            }
+
             $stock->update([
                 'quantity'   => $newQuantity,
                 'status'     => $newQuantity <= 0.0001
@@ -462,6 +471,14 @@ class StockService
             $to = Location::query()->find($params['to_location_id']);
             if (! $to || ! $to->isInternal() || (int) $to->warehouse_id !== (int) $stocks->first()->warehouse_id) {
                 throw new \DomainException('Không thể chuyển tồn sang vị trí của kho khác.');
+            }
+
+            // Phiếu xuất nháp trỏ tới vị trí cũ: chuyển đi sẽ không hoàn thành/hủy được (A13-L4).
+            if ($stocks->sum(fn ($s) => (float) $s->reserved_qty) > 0.0001) {
+                throw new \DomainException(
+                    "Vật tư {$this->productLabel($params['product_id'])} đang được giữ chỗ tại vị trí này. "
+                    . 'Hãy hoàn thành hoặc hủy phiếu xuất nháp liên quan trước khi chuyển.'
+                );
             }
 
             // Ghi trước khi đổi vị trí để còn vị trí nguồn.
