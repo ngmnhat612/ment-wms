@@ -61,6 +61,9 @@
 
         @include('layouts.partials.footer')
 
+        {{-- Echo (Reverb): chỉ nạp ở trang đã đăng nhập --}}
+        @vite('resources/js/app.js')
+
     </div>
 
 </body>

@@ -20,17 +20,27 @@
     </nav>
 
     <ul class="header-nav ms-auto">
-      {{-- Thông báo --}}
-      <li class="nav-item dropdown d-none d-md-block">
-        <a class="nav-link" href="#" role="button" data-coreui-toggle="dropdown">
+      {{-- Thông báo (resources/js/notifications.js) --}}
+      <li class="nav-item dropdown" id="notificationBell"
+          data-account="{{ auth()->id() }}"
+          data-base="{{ rtrim(url('/'), '/') }}"
+          data-index="{{ route('notifications.index') }}"
+          data-read-all="{{ route('notifications.read-all') }}">
+        <a class="nav-link position-relative" href="#" role="button" aria-label="Thông báo"
+           data-coreui-toggle="dropdown" data-coreui-auto-close="outside" data-coreui-display="static">
           <svg class="icon icon-lg">
             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-bell') }}"></use>
           </svg>
+          <span class="badge rounded-pill bg-danger notification-badge d-none" data-role="badge"></span>
         </a>
-        <ul class="dropdown-menu dropdown-menu-end pt-0">
-          <li class="dropdown-header bg-body-tertiary text-body-secondary fw-semibold py-2">Thông báo</li>
-          <li><a class="dropdown-item py-2" href="#">Không có thông báo mới</a></li>
-        </ul>
+        <div class="dropdown-menu dropdown-menu-end pt-0 notification-menu">
+          <div class="dropdown-header bg-body-tertiary d-flex justify-content-between align-items-center gap-3 py-2">
+            <span class="fw-semibold">Thông báo</span>
+            <button type="button" class="btn btn-link btn-sm p-0" data-role="read-all" disabled>Đánh dấu đã đọc tất cả</button>
+          </div>
+          <div class="notification-list" data-role="list"></div>
+          <div class="dropdown-item-text text-body-secondary py-2" data-role="empty">Không có thông báo mới</div>
+        </div>
       </li>
 
       {{-- Avatar + dropdown user --}}

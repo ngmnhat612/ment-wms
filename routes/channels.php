@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Master\Account;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+// Kênh thông báo riêng của từng tài khoản: chỉ chủ tài khoản được nghe.
+Broadcast::channel('App.Models.Master.Account.{id}', function (Account $account, $id) {
+    return (int) $account->id === (int) $id;
 });

@@ -13,6 +13,8 @@ use App\Models\StockMovement\StockIssueDetail;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustmentDetail;
 use App\Enums\DocumentStatus;
+use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Enums\LotSerialStatus;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,7 @@ use App\Services\Concerns\CodeGeneratorService;
 class StockReceiptService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
         private StockReceiptRepositoryInterface $receiptRepository,
@@ -46,7 +49,7 @@ class StockReceiptService
      */
     public function create(array $header, array $lineRows): StockReceipt
     {
-        return DB::transaction(function () use ($header, $lineRows) {
+        $saved = DB::transaction(function () use ($header, $lineRows) {
             $receipt = $this->auditedCreate('lines', function () use ($header, $lineRows) {
                 $receipt = $this->receiptRepository->create([
                     'warehouse_id'        => $header['warehouse_id'],
@@ -65,6 +68,10 @@ class StockReceiptService
 
             return $receipt;
         });
+
+        $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Created, $saved);
+
+        return $saved;
     }
 
     /**
@@ -85,7 +92,7 @@ class StockReceiptService
     {
         $this->assertDraft($receipt, 'chỉnh sửa');
 
-        return DB::transaction(function () use ($receipt, $header, $lineRows) {
+        $saved = DB::transaction(function () use ($receipt, $header, $lineRows) {
             $oldLotIds    = $receipt->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
             $oldSerialIds = $receipt->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
 
@@ -105,6 +112,10 @@ class StockReceiptService
 
             return $receipt->fresh();
         });
+
+        $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Updated, $saved);
+
+        return $saved;
     }
 
     /**
@@ -215,6 +226,8 @@ class StockReceiptService
             $this->releaseUnusedSerials($serialIds);
             $this->releaseUnusedLots($lotIds);
         });
+
+        $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Cancelled, $receipt);
     }
 
     private function assertDraft(StockReceipt $receipt, string $action): void

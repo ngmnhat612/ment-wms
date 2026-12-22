@@ -30,3 +30,27 @@
   white-space: pre-wrap;
   font-family: inherit;
 }
+
+/* Chuông thông báo ở header */
+.notification-badge {
+    position: absolute;
+    top: 0;
+    right: -0.25rem;
+    font-size: 0.65rem;
+}
+
+.notification-menu { width: min(22rem, calc(100vw - 1.5rem)); }
+
+.notification-list {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* Màn hình hẹp: chuông không nằm sát mép phải nên canh menu theo header. */
+@media (max-width: 575.98px) {
+    #notificationBell { position: static; }
+    #notificationBell .notification-menu {
+        right: 0.75rem;
+        left: auto;
+    }
+}

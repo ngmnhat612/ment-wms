@@ -3,6 +3,8 @@
 namespace App\Services\StockMovement;
 
 use App\Enums\DocumentStatus;
+use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Serial;
 use App\Models\StockMovement\StockIssue;
@@ -20,6 +22,7 @@ use App\Services\Inventory\StockService;
 class StockIssueService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
         private StockIssueRepositoryInterface $issueRepository,
@@ -46,7 +49,7 @@ class StockIssueService
      */
     public function create(array $header, array $lineRows): StockIssue
     {
-        return DB::transaction(function () use ($header, $lineRows) {
+        $saved = DB::transaction(function () use ($header, $lineRows) {
             $issue = $this->auditedCreate('lines', function () use ($header, $lineRows) {
                 $issue = $this->issueRepository->create([
                     'warehouse_id'         => $header['warehouse_id'],
@@ -69,6 +72,10 @@ class StockIssueService
 
             return $issue;
         });
+
+        $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Created, $saved);
+
+        return $saved;
     }
 
     /**
@@ -81,7 +88,7 @@ class StockIssueService
     {
         $this->assertDraft($issue, 'chỉnh sửa');
 
-        return DB::transaction(function () use ($issue, $header, $lineRows) {
+        $saved = DB::transaction(function () use ($issue, $header, $lineRows) {
             $issue->load('lines.details');
             $this->releaseIssue($issue);
 
@@ -101,6 +108,10 @@ class StockIssueService
 
             return $issue->fresh();
         });
+
+        $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Updated, $saved);
+
+        return $saved;
     }
 
     /**
@@ -225,6 +236,8 @@ class StockIssueService
                 'status' => DocumentStatus::Cancelled->value,
             ]);
         });
+
+        $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Cancelled, $issue);
     }
 
     private function assertDraft(StockIssue $issue, string $action): void
