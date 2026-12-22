@@ -39,6 +39,17 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
         @endcan
         @endif
 
+        @if($receipt->status !== \App\Enums\DocumentStatus::Cancelled)
+        @can('print', $receipt)
+        <a href="{{ route('receipts.print', $receipt) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+            <svg class="icon me-1">
+                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
+            </svg>
+            In phiếu
+        </a>
+        @endcan
+        @endif
+
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
             Quay lại
         </a>

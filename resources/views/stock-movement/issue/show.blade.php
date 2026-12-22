@@ -40,6 +40,17 @@ $typeLabels = [1 => 'Sản xuất', 2 => 'Bảo trì', 3 => 'Mượn', 4 => 'Tr�
         @endcan
         @endif
 
+        @if($issue->status !== \App\Enums\DocumentStatus::Cancelled)
+        @can('print', $issue)
+        <a href="{{ route('issues.print', $issue) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+            <svg class="icon me-1">
+                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
+            </svg>
+            In phiếu
+        </a>
+        @endcan
+        @endif
+
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
             Quay lại
         </a>
