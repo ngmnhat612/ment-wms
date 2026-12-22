@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Master\Department;
 
+use App\Rules\ReservedWarehouseDepartmentName;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDepartmentRequest extends FormRequest
@@ -14,7 +15,7 @@ class StoreDepartmentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'   => 'required|string|max:200',
+            'name'   => ['required', 'string', 'max:200', new ReservedWarehouseDepartmentName()],
             'code'   => 'nullable|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:departments,code',
             'note'   => 'nullable|string|max:500',
             'status' => 'required|in:0,1',

@@ -41,6 +41,29 @@ class AccountSeeder extends Seeder
                 'role'          => 'Nhân viên',
                 'is_protected'  => false,
             ],
+            // ── A: tài khoản thử phân quyền ──
+            [
+                'employee_code' => 'NV0005',
+                'username'      => 'electricmanager@warehouse.local', // Quản lý, bộ phận Điện
+                'password'      => 'Test@1234',
+                'role'          => 'Quản lý',
+                'is_protected'  => false,
+            ],
+            [
+                'employee_code' => 'NV0006',
+                'username'      => 'electricemployee@warehouse.local', // Nhân viên, bộ phận Điện
+                'password'      => 'Test@1234',
+                'role'          => 'Nhân viên',
+                'is_protected'  => false,
+            ],
+            [
+                'employee_code' => 'NV0007',
+                'username'      => 'nodepartment@warehouse.local', // Nhân viên, chưa có bộ phận
+                'password'      => 'Test@1234',
+                'role'          => 'Nhân viên',
+                'is_protected'  => false,
+            ],
+            // ── /A ──
         ];
 
         foreach ($accounts as $data) {

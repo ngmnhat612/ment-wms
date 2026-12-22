@@ -30,6 +30,7 @@ use Tests\TestCase;
  */
 class StockAdjustmentTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
     use BuildsStocktakeFixtures;
 
@@ -331,6 +332,23 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(0, StockAdjustment::query()->count());
     }
 
+    public function test_adjustment_must_belong_to_the_stocktake_in_the_url(): void
+    {
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
+        $adjustment = $this->makeAdjustment($check);
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('success');
+        $other = $this->completedCheck(InventoryCheckType::Quantity, 7);
+
+        foreach ([
+            ['get', 'stocktakes.adjustment.show'], ['get', 'stocktakes.adjustment.edit'],
+            ['post', 'stocktakes.adjustment.complete'], ['post', 'stocktakes.adjustment.cancel'],
+        ] as [$method, $route]) {
+            $this->$method(route($route, [$other, $adjustment]))->assertNotFound();
+        }
+
+        $this->get(route('stocktakes.adjustment.show', [$check, $adjustment]))->assertOk();
+    }
+
     // ── Validation ───────────────────────────────────────────────────────
 
     public function test_store_validation_errors(): void
@@ -368,8 +386,7 @@ class StockAdjustmentTest extends TestCase
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adj   = $this->makeAdjustment($check);
 
-        $staff = Account::factory()->create();
-        $staff->assignRole('Nhân viên');
+        $staff = $this->memberOf('Kho');
         $this->actingAs($staff);
 
         $this->get(route('stocktakes.adjustment.show', [$check, $adj]))->assertOk();

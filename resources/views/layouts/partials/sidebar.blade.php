@@ -16,6 +16,7 @@
   <ul class="sidebar-nav" data-coreui="navigation">
 
     {{-- TỔNG QUAN --}}
+    @can('dashboard.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
          href="{{ route('dashboard') }}">
@@ -25,10 +26,12 @@
         Dashboard
       </a>
     </li>
+    @endcan
 
     {{-- NGHIỆP VỤ KHO --}}
     <li class="nav-title">Nghiệp vụ kho</li>
 
+    @can('stock_request.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('stock-requests.*') ? 'active' : '' }}"
          href="{{ route('stock-requests.index') }}">
@@ -38,7 +41,9 @@
         Yêu cầu Nhập/Xuất
       </a>
     </li>
+    @endcan
 
+    @canany(['receipt.view', 'issue.view'])
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('stock-movements.*') ? 'active' : '' }}"
          href="{{ route('stock-movements.index') }}">
@@ -48,7 +53,9 @@
         Nhập/Xuất
       </a>
     </li>
+    @endcanany
 
+    @can('stocktake.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('stocktakes.*') ? 'active' : '' }}"
          href="{{ route('stocktakes.index') }}">
@@ -58,10 +65,13 @@
         Kiểm kê
       </a>
     </li>
+    @endcan
 
     {{-- TỒN KHO --}}
+    @canany(['inventory.view', 'ledger.view'])
     <li class="nav-title">Tồn kho</li>
 
+    @can('inventory.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('inventory.index') ? 'active' : '' }}"
          href="{{ route('inventory.index') }}">
@@ -71,7 +81,9 @@
         Tồn kho hiện tại
       </a>
     </li>
+    @endcan
 
+    @can('ledger.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('inventory.ledger') ? 'active' : '' }}"
          href="{{ route('inventory.ledger') }}">
@@ -81,10 +93,13 @@
         Nhật ký giao dịch
       </a>
     </li>
+    @endcan
+    @endcanany
 
     {{-- DANH MỤC --}}
     <li class="nav-title">Danh mục</li>
 
+    @can('project.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('master.sn.*') ? 'active' : '' }}"
         href="{{ route('master.sn.index') }}">
@@ -94,6 +109,7 @@
         Dự án
       </a>
     </li>
+    @endcan
 
     <li class="nav-group {{ request()->routeIs('master.product.*', 'master.category.*', 'master.uom*', 'master.brand.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
@@ -103,6 +119,7 @@
         Vật tư
       </a>
       <ul class="nav-group-items compact">
+    @can('product.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.product.*') ? 'active' : '' }}"
              href="{{ route('master.product.index') }}">
@@ -110,6 +127,8 @@
             Danh sách vật tư
           </a>
         </li>
+    @endcan
+    @can('category.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.category.*') ? 'active' : '' }}"
              href="{{ route('master.category.index') }}">
@@ -117,6 +136,8 @@
             Danh mục vật tư
           </a>
         </li>
+    @endcan
+    @can('reorder_rule.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.reorder-rule.*') ? 'active' : '' }}"
              href="{{ route('master.reorder-rule.index') }}">
@@ -124,6 +145,8 @@
             Gán Min/Max
           </a>
         </li>
+    @endcan
+    @can('putaway_rule.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.putaway-rule.*') ? 'active' : '' }}"
              href="{{ route('master.putaway-rule.index') }}">
@@ -131,6 +154,7 @@
             Gán gợi ý vị trí
           </a>
         </li>
+    @endcan
       </ul>
     </li>
 
@@ -142,6 +166,7 @@
         Đối tác & Kho
       </a>
       <ul class="nav-group-items compact">
+    @can('supplier.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.supplier.*') ? 'active' : '' }}"
              href="{{ route('master.supplier.index') }}">
@@ -149,6 +174,8 @@
             Nhà cung cấp
           </a>
         </li>
+    @endcan
+    @can('location.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.location.*') ? 'active' : '' }}"
              href="{{ route('master.location.index') }}">
@@ -156,10 +183,12 @@
             Vị trí kho
           </a>
         </li>
+    @endcan
       </ul>
     </li>
 
     {{-- BÁO CÁO --}}
+    @canany(['report.view'])
     <li class="nav-title">Báo cáo</li>
 
     {{-- ── B: báo cáo ── --}}
@@ -202,8 +231,10 @@
       </ul>
     </li>
     {{-- ── /B ── --}}
+    @endcanany
 
     {{-- ADMIN --}}
+    @canany(['uom.view', 'department.view', 'employee.view', 'activity_log.view'])
     <li class="nav-divider"></li>
     <li class="nav-title">Admin</li>
 
@@ -215,6 +246,7 @@
         Quản lý
       </a>
       <ul class="nav-group-items compact">
+    @can('uom.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.uom.index') ? 'active' : '' }}"
              href="{{ route('master.uom.index') }}">
@@ -222,6 +254,7 @@
             Đơn vị tính
           </a>
         </li>
+    @endcan
         {{-- <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.brand.*') ? 'active' : '' }}"
              href="{{ route('master.brand.index') }}">
@@ -229,6 +262,7 @@
             Thương hiệu
           </a>
         </li> --}}
+    @can('department.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.department.*') ? 'active' : '' }}"
              href="{{ route('master.department.index') }}">
@@ -236,6 +270,7 @@
             Bộ phận
           </a>
         </li>
+    @endcan
         <!-- <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.warehouse.*') ? 'active' : '' }}"
              href="{{ route('master.warehouse.index') }}">
@@ -243,6 +278,7 @@
             Kho hàng
           </a>
         </li> -->
+    @can('employee.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.employee.*') ? 'active' : '' }}"
              href="{{ route('master.employee.index') }}">
@@ -250,8 +286,21 @@
             Nhân viên
           </a>
         </li>
+    @endcan
       </ul>
     </li>
+    @endcanany
+
+    @can('permission.manage')
+    <li class="nav-item">
+      <a class="nav-link {{ request()->routeIs('permissions.*') ? 'active' : '' }}" href="{{ route('permissions.defaults') }}">
+        <svg class="nav-icon">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-lock-locked') }}"></use>
+        </svg>
+        Phân quyền
+      </a>
+    </li>
+    @endcan
 
     {{-- ── A: Nhật ký hệ thống ── --}}
     @can('activity-log.view')

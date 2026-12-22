@@ -18,6 +18,7 @@ use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -35,8 +36,7 @@ class DashboardTest extends TestCase
 
     private function actingAsRole(string $role): Account
     {
-        $account = Account::factory()->create();
-        $account->assignRole($role);
+        $account = $this->memberOf('Kho', $role);
         $this->actingAs($account);
 
         return $account;

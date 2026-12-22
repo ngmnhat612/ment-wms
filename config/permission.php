@@ -105,7 +105,9 @@ return [
      * Set this to false if you want to implement custom logic for checking permissions.
      */
 
-    'register_permission_check_method' => true,
+    // Tắt để quyền chỉ đi qua PermissionResolver; nếu bật, Spatie có thể cho phép
+    // trước khi "từ chối riêng" được xét.
+    'register_permission_check_method' => false,
 
     /*
      * When set to true, Laravel\Octane\Events\OperationTerminated event listener will be registered

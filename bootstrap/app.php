@@ -13,6 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*'); # demo
+
+        // ── A: phân quyền ──
+        $middleware->web(append: [\App\Http\Middleware\EnsureAccountActive::class]);
+        // ── /A ──
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

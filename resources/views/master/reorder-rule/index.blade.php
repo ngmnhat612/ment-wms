@@ -13,10 +13,12 @@
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
+    @can('reorder_rule.create')
     <button class="btn btn-primary" onclick="openModal()">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Thêm mới
     </button>
+    @endcan
   </div>
 
   {{-- BẢNG DANH SÁCH --}}
@@ -90,6 +92,7 @@
                   <x-ui.status-badge :status="$rule->status" />
                 </td>
                 <td class="text-center">
+                  @can('reorder_rule.edit')
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="openModal(
                         {{ $rule->id }},
@@ -102,11 +105,14 @@
                     )" title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  @endcan
+                  @can('reorder_rule.delete')
                   <button class="btn btn-sm btn-outline-danger"
                           onclick="confirmDelete({{ $rule->id }}, '{{ addslashes($rule->product->name ?? '') }}')"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
+                  @endcan
                 </td>
               </tr>
             @empty

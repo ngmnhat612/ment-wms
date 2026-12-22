@@ -6,9 +6,9 @@ use App\Models\Master\Account;
 
 class AlertReportPolicy
 {
-    /** Báo cáo chỉ đọc: mọi tài khoản đã đăng nhập được xem và xuất Excel. */
+    /** Xuất Excel/PDF kiểm thêm quyền report.export ở controller. */
     public function view(Account $account): bool
     {
-        return true;
+        return $account->can('report.view');
     }
 }

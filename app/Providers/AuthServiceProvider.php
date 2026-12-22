@@ -91,6 +91,18 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
+        // ── A: phân quyền ──
+        // Chỉ xử lý ability trùng tên trong danh mục; ability của Policy giữ nguyên
+        // ràng buộc nghiệp vụ, kể cả với Admin.
+        \Illuminate\Support\Facades\Gate::before(function (\App\Models\Master\Account $account, string $ability) {
+            if (! array_key_exists($ability, config('permission_catalog'))) {
+                return null;
+            }
+
+            return app(\App\Services\Permission\PermissionResolver::class)->allows($account, $ability);
+        });
+        // ── /A ──
+
         // ── B: báo cáo cảnh báo ──
         \Illuminate\Support\Facades\Gate::define('alert-report.view', [\App\Policies\Report\AlertReportPolicy::class, 'view']);
         // ── /B ──
@@ -98,7 +110,7 @@ class AuthServiceProvider extends ServiceProvider
         // ── A: Nhật ký hệ thống ──
         \Illuminate\Support\Facades\Gate::define(
             'activity-log.view',
-            fn (\App\Models\Master\Account $account) => $account->hasRole('Admin')
+            fn (\App\Models\Master\Account $account) => $account->can('activity_log.view')
         );
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\App\Listeners\LogAuthActivity::class, 'onLogin']);
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Listeners\LogAuthActivity::class, 'onLogout']);

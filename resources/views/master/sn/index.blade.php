@@ -12,10 +12,12 @@
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
+    @can('project.create')
     <button class="btn btn-primary" onclick="clearValidationErrors('snForm'); openModal()">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Thêm mới
     </button>
+    @endcan
   </div>
 
   {{-- BẢNG DANH SÁCH --}}
@@ -75,6 +77,7 @@
                   <x-ui.status-badge :status="$sn->status" />
                 </td>
                 <td class="text-center">
+                  @can('project.edit')
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('snForm'); openModal(
                       {{ $sn->id }},
@@ -86,16 +89,19 @@
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  @endcan
                   <a href="{{ route('master.sn.show', $sn) }}"
                      class="btn btn-sm btn-outline-primary me-1"
                      title="Xem chi tiết">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
                   </a>
+                  @can('project.delete')
                   <button class="btn btn-sm btn-outline-danger"
                           onclick="confirmDelete({{ $sn->id }}, '{{ addslashes($sn->name) }}')"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
+                  @endcan
                 </td>
               </tr>
             @empty

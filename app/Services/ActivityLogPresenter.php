@@ -17,6 +17,7 @@ class ActivityLogPresenter
         'cancelled' => ['Hủy', 'danger'], 'started' => ['Bắt đầu', 'primary'],
         'counted' => ['Nhập số đếm', 'info'], 'assigned' => ['Giao người đếm', 'info'],
         'frozen' => ['Khóa kho', 'warning'], 'unfrozen' => ['Mở khóa kho', 'primary'],
+        'permission_changed' => ['Đổi quyền', 'warning'],
         'locked' => ['Khóa tài khoản', 'warning'], 'unlocked' => ['Mở khóa tài khoản', 'primary'],
         'role_changed' => ['Đổi vai trò', 'warning'], 'password_changed' => ['Đổi mật khẩu', 'warning'],
         'login' => ['Đăng nhập', 'primary'], 'logout' => ['Đăng xuất', 'secondary'],
@@ -26,6 +27,7 @@ class ActivityLogPresenter
     private const LOG_NAMES = [
         'auth' => 'Xác thực', 'account' => 'Tài khoản', 'master' => 'Danh mục',
         'document' => 'Chứng từ', 'stocktake' => 'Kiểm kê', 'default' => 'Chứng từ (cũ)',
+        'permission' => 'Phân quyền',
     ];
 
     private const SUBJECTS = [
@@ -71,6 +73,8 @@ class ActivityLogPresenter
         'employee_id' => \App\Models\Master\Employee::class,
     ];
 
+    private const OVERRIDES = ['allow' => 'Cấp thêm', 'deny' => 'Từ chối', 'default' => 'Theo mặc định', 'on' => 'Có', 'off' => 'Không'];
+
     private const SENSITIVE = '/password|token|secret/i';
 
     private array $names = [];
@@ -111,6 +115,22 @@ class ActivityLogPresenter
         $old = (array) $log->properties->get('old', []);
         $new = (array) $log->properties->get('attributes', []);
         $rows = [];
+
+        // Lịch sử phân quyền: trường là tên quyền (vd. account.view), không lọc nhạy cảm hay ép kiểu theo model.
+        if ($log->log_name === 'permission') {
+            $catalog = config('permission_catalog');
+
+            foreach ($new as $permission => $value) {
+                $rows[] = [
+                    'label'   => $catalog[$permission]['label'] ?? $permission,
+                    'old'     => self::OVERRIDES[$old[$permission] ?? 'default'] ?? '—',
+                    'new'     => self::OVERRIDES[$value] ?? '—',
+                    'changed' => true,
+                ];
+            }
+
+            return $rows;
+        }
 
         foreach (array_keys($new + $old) as $field) {
             if (preg_match(self::SENSITIVE, $field)) {

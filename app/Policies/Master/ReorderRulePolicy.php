@@ -4,34 +4,31 @@ namespace App\Policies\Master;
 
 use App\Models\Master\Account;
 use App\Models\Master\ReorderRule;
-use App\Policies\Concerns\HasRoleDepartmentAuthorization;
 
 class ReorderRulePolicy
 {
-    use HasRoleDepartmentAuthorization;
-
     public function viewAny(Account $account): bool
     {
-        return true;
+        return $account->can('reorder_rule.view');
     }
 
     public function view(Account $account, ReorderRule $rule): bool
     {
-        return true;
+        return $account->can('reorder_rule.view');
     }
 
     public function create(Account $account): bool
     {
-        return $this->allow($account);
+        return $account->can('reorder_rule.create');
     }
 
     public function update(Account $account, ReorderRule $rule): bool
     {
-        return $this->allow($account);
+        return $account->can('reorder_rule.edit');
     }
 
     public function delete(Account $account, ReorderRule $rule): bool
     {
-        return $this->allow($account);
+        return $account->can('reorder_rule.delete');
     }
 }

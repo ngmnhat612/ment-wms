@@ -192,6 +192,7 @@
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
                     </button>
                   @endif
+                  @can('inventory.relocate')
                   <button type="button" class="btn btn-sm btn-outline-primary"
                           title="Chỉnh sửa vị trí"
                           data-product-id="{{ $row->product_id }}"
@@ -205,6 +206,7 @@
                           onclick="openEditLocationModal(this)">
                     <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  @endcan
                 </div>
               </td>
             </tr>

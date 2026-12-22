@@ -13,10 +13,12 @@
 
   {{-- HEADER --}}
   <div class="d-flex justify-content-end mb-4">
+    @can('supplier.create')
     <button class="btn btn-primary" onclick="clearValidationErrors('supplierForm'); openModal()">
       <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
       Thêm mới
     </button>
+    @endcan
   </div>
 
   {{-- BẢNG DANH SÁCH --}}
@@ -108,6 +110,7 @@
                   <x-ui.status-badge :status="$supplier->status" />
                 </td>
                 <td class="text-center">
+                  @can('supplier.edit')
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('supplierForm'); openModal(
                       {{ $supplier->id }},
@@ -123,11 +126,14 @@
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
+                  @endcan
+                  @can('supplier.delete')
                   <button class="btn btn-sm btn-outline-danger"
                           onclick="confirmDelete({{ $supplier->id }}, '{{ addslashes($supplier->name) }}')"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
+                  @endcan
                 </td>
               </tr>
             @empty

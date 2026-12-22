@@ -29,6 +29,7 @@ use Tests\TestCase;
  */
 class StocktakeOpsTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
     use BuildsStocktakeFixtures;
 
@@ -166,7 +167,7 @@ class StocktakeOpsTest extends TestCase
     public function test_user_without_manage_permission_cannot_assign_but_can_view_and_print(): void
     {
         $check = $this->startedCheck();
-        $this->actingAs(Account::factory()->create()); // không có vai trò
+        $this->actingAs($this->memberOf('Kho')); // Nhân viên Kho
 
         $this->post(route('stocktakes.assign-counter', $check), ['detail_ids' => [1]])->assertForbidden();
 

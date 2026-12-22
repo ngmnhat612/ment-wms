@@ -23,6 +23,7 @@ use Tests\TestCase;
  */
 class StockRequestTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Warehouse $warehouse;
@@ -59,8 +60,7 @@ class StockRequestTest extends TestCase
 
     private function asStaff(): Account
     {
-        $account = Account::factory()->create();
-        $account->assignRole('Nhân viên');
+        $account = $this->memberOf('Kế toán');
         $this->actingAs($account);
 
         return $account;
@@ -309,20 +309,18 @@ class StockRequestTest extends TestCase
     }
 
     #[DataProvider('kinds')]
-    public function test_manager_of_other_department_is_forbidden_to_write(string $kind): void
+    public function test_manager_of_other_department_can_write_but_not_delete(string $kind): void
     {
         $this->asAdmin();
         $k   = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->asManager('Kế toán');
-        $this->get(route("{$k['prefix']}.create"))->assertForbidden();
-        $this->post(route("{$k['prefix']}.store"), $this->payload($kind))->assertForbidden();
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertForbidden();
-        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))->assertForbidden();
+        $this->get(route("{$k['prefix']}.create"))->assertOk();
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertSessionHas('success');
+        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $doc->id]))->assertForbidden();
 
-        $this->assertSame(DocumentStatus::Draft, $doc->fresh()->status);
-        $this->assertSame(1, $k['model']::query()->count());
+        $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
 
     #[DataProvider('kinds')]

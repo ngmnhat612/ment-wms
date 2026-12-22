@@ -41,6 +41,7 @@ class ReportAlertController extends Controller
 
     public function exportBelowMin(AlertFilterRequest $request): BinaryFileResponse
     {
+        Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
         return $this->download(
@@ -55,6 +56,7 @@ class ReportAlertController extends Controller
 
     public function exportSlowMoving(AlertFilterRequest $request): BinaryFileResponse
     {
+        Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
         return $this->download(
@@ -69,6 +71,7 @@ class ReportAlertController extends Controller
 
     public function exportNearExpiry(AlertFilterRequest $request): BinaryFileResponse
     {
+        Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
         return $this->download(

@@ -7,43 +7,28 @@ use App\Models\Master\Warehouse;
 
 class WarehousePolicy
 {
-    /**
-     * Mọi user đã đăng nhập đều xem được danh sách kho.
-     */
     public function viewAny(Account $account): bool
     {
-        return $account->hasRole('Admin');
+        return $account->can('warehouse.view');
     }
 
-    /**
-     * Mọi user đã đăng nhập đều xem được chi tiết kho.
-     */
     public function view(Account $account, Warehouse $warehouse): bool
     {
-        return $account->hasRole('Admin');
+        return $account->can('warehouse.view');
     }
 
-    /**
-     * Chỉ Admin hoặc Quản lý bộ phận Kho được tạo kho.
-     */
     public function create(Account $account): bool
     {
-        return $account->hasRole('Admin');
+        return $account->can('warehouse.create');
     }
 
-    /**
-     * Chỉ Admin hoặc Quản lý bộ phận Kho được chỉnh sửa kho.
-     */
     public function update(Account $account, Warehouse $warehouse): bool
     {
-        return $account->hasRole('Admin');
+        return $account->can('warehouse.edit');
     }
 
-    /**
-     * Chỉ Admin được xóa kho.
-     */
     public function delete(Account $account, Warehouse $warehouse): bool
     {
-        return $account->hasRole('Admin');
+        return $account->can('warehouse.delete');
     }
 }

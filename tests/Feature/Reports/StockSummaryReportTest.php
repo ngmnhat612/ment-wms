@@ -28,6 +28,7 @@ use Tests\TestCase;
 
 class StockSummaryReportTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Warehouse $warehouse;
@@ -212,7 +213,7 @@ class StockSummaryReportTest extends TestCase
         $p = Product::factory()->create(['code' => 'P1']);
         $this->entry($p, LedgerDirection::In, 12.5, '2026-12-05 08:00:00');
         $this->withoutVite();
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         $this->get(route('reports.index'))
             ->assertOk()
@@ -234,7 +235,7 @@ class StockSummaryReportTest extends TestCase
         $this->entry($p, LedgerDirection::In, 100, '2026-11-20 09:00:00');
         $this->entry($p, LedgerDirection::In, 50, '2026-12-05 09:00:00');
         $this->entry($p, LedgerDirection::Out, 20, '2026-12-06 09:00:00');
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
         $query = ['date_from' => '2026-12-01', 'date_to' => '2026-12-31'];
 
         Excel::fake();
@@ -258,7 +259,7 @@ class StockSummaryReportTest extends TestCase
         $this->entry($p, LedgerDirection::In, 100, '2026-11-20 09:00:00');
         $this->entry($p, LedgerDirection::In, 50, '2026-12-05 09:00:00');
         $this->entry($p, LedgerDirection::Out, 20, '2026-12-06 09:00:00');
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         $response = $this->get(route('reports.export', ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']))->assertOk();
         $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
@@ -289,7 +290,7 @@ class StockSummaryReportTest extends TestCase
     {
         $p = Product::factory()->create(['code' => 'P1', 'name' => 'Ốc vít đầu tròn']);
         $this->entry($p, LedgerDirection::In, 50, '2026-12-05 09:00:00');
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         $response = $this->get(route('reports.pdf', ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']))->assertOk();
         $pdf = $response->getContent();

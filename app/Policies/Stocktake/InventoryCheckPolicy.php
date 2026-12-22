@@ -4,51 +4,41 @@ namespace App\Policies\Stocktake;
 
 use App\Models\Master\Account;
 use App\Models\Stocktake\InventoryCheck;
-use App\Policies\Concerns\HasRoleDepartmentAuthorization;
 
 class InventoryCheckPolicy
 {
-    use HasRoleDepartmentAuthorization;
-
-    /**
-     * Mọi user đã đăng nhập đều xem được danh sách phiếu kiểm kê.
-     */
     public function viewAny(Account $account): bool
     {
-        return true;
+        return $account->can('stocktake.view');
     }
 
-    /**
-     * Mọi user đã đăng nhập đều xem được chi tiết phiếu kiểm kê.
-     */
     public function view(Account $account, InventoryCheck $inventoryCheck): bool
     {
-        return true;
+        return $account->can('stocktake.view');
     }
 
-    /**
-     * Admin hoặc Quản lý bộ phận Kho được tạo phiếu kiểm kê.
-     */
+    public function export(Account $account, InventoryCheck $inventoryCheck): bool
+    {
+        return $account->can('stocktake.export');
+    }
+
     public function create(Account $account): bool
     {
-        return $this->allow($account);
+        return $account->can('stocktake.create');
     }
 
     public function update(Account $account, InventoryCheck $inventoryCheck): bool
     {
-        return $this->allow($account);
+        return $account->can('stocktake.edit');
     }
 
-    /**
-     * Admin hoặc Quản lý bộ phận Kho được bắt đầu / hoàn thành kiểm kê.
-     */
     public function manage(Account $account, InventoryCheck $inventoryCheck): bool
     {
-        return $this->allow($account);
+        return $account->can('stocktake.manage');
     }
 
     public function cancel(Account $account, InventoryCheck $inventoryCheck): bool
     {
-        return $this->allow($account);
+        return $account->can('stocktake.cancel');
     }
 }

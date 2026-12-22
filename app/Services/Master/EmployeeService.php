@@ -81,6 +81,10 @@ class EmployeeService
      */
     public function update(Employee $employee, array $data): Employee
     {
+        if ((int) $data['status'] === ActiveStatus::Inactive->value && $this->isCurrentUser($employee)) {
+            throw new \RuntimeException('Bạn không thể tự chuyển hồ sơ của mình sang Ngưng hoạt động.');
+        }
+
         DB::transaction(function () use ($employee, $data) {
             $this->employeeRepository->update($employee, [
                 'name'          => $data['name'],
@@ -129,6 +133,10 @@ class EmployeeService
      */
     public function delete(Employee $employee): void
     {
+        if ($this->isCurrentUser($employee)) {
+            throw new \RuntimeException('Bạn không thể tự xóa hồ sơ của mình.');
+        }
+
         if ($employee->account?->is_protected) {
             throw new \RuntimeException(
                 "Không thể xoá nhân viên \"{$employee->name}\" vì tài khoản được bảo vệ."
@@ -147,6 +155,11 @@ class EmployeeService
 
             $this->employeeRepository->delete($employee);
         });
+    }
+
+    private function isCurrentUser(Employee $employee): bool
+    {
+        return $employee->exists && auth()->user()?->employee_id === $employee->id;
     }
 
     /**

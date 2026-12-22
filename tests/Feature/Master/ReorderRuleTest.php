@@ -14,6 +14,7 @@ use Tests\TestCase;
 
 class ReorderRuleTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -336,19 +337,19 @@ class ReorderRuleTest extends TestCase
     }
 
     // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
+    // ===== QUẢN LÝ - ngoài Kho được thao tác Min/Max; không có phòng ban thì bị từ chối =====
     // =========================================================
 
-    public function test_quan_ly_outside_kho_department_cannot_create_reorder_rule(): void
+    public function test_quan_ly_outside_kho_department_can_create_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.reorder-rule.store'), $this->rulePayload());
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('master.reorder-rule.index'));
     }
 
-    public function test_quan_ly_outside_kho_department_cannot_update_reorder_rule(): void
+    public function test_quan_ly_outside_kho_department_can_update_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
         $rule = ReorderRule::factory()->create();
@@ -362,17 +363,17 @@ class ReorderRuleTest extends TestCase
             'status'       => 1,
         ]);
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('master.reorder-rule.index'));
     }
 
-    public function test_quan_ly_outside_kho_department_cannot_delete_reorder_rule(): void
+    public function test_quan_ly_outside_kho_department_can_delete_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
         $rule = ReorderRule::factory()->create();
 
         $response = $this->delete(route('master.reorder-rule.destroy', $rule));
 
-        $response->assertForbidden();
+        $response->assertRedirect(route('master.reorder-rule.index'));
     }
 
     public function test_quan_ly_without_department_cannot_create_reorder_rule(): void

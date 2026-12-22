@@ -26,13 +26,17 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
     <div class="d-flex gap-2 flex-wrap">
         {{-- DRAFT --}}
         @if($receipt->status === \App\Enums\DocumentStatus::Draft)
+        @can('approve', $receipt)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
             Duyệt
         </button>
+        @endcan
 
+        @can('update', $receipt)
         <a href="{{ route('receipts.edit', $receipt) }}" class="btn btn-primary">
             Chỉnh sửa
         </a>
+        @endcan
         @endif
 
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
@@ -191,10 +195,12 @@ $fmt = fn($n) => rtrim(rtrim(number_format((float)$n, 3, '.', ','), '0'), '.');
 {{-- ── NÚT HỦY ── --}}
 @if($receipt->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
+    @can('cancel', $receipt)
     <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal"
         data-coreui-target="#cancelModal">
         Hủy
     </button>
+    @endcan
 </div>
 @endif
 

@@ -14,6 +14,7 @@ use Tests\TestCase;
 
 class StockLedgerExportTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     public function test_export_follows_filters(): void
@@ -35,7 +36,7 @@ class StockLedgerExportTest extends TestCase
             ]);
         }
 
-        $this->actingAs(Account::factory()->create())
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'))
             ->get(route('inventory.ledger.export', ['direction' => 2]))
             ->assertOk();
 

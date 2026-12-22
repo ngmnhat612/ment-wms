@@ -21,6 +21,7 @@ use Tests\TestCase;
 
 class AlertReportTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     private Warehouse $warehouse;
@@ -191,7 +192,7 @@ class AlertReportTest extends TestCase
         $product = Product::factory()->create(['code' => 'P1']);
         $this->rule($product, 10);
         $this->stock($product, 2, ['expiry' => '2026-12-20']);
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         foreach (['below_min', 'near_expiry'] as $report) {
             $this->get(route("reports.alerts.{$report}"))->assertOk()->assertSee('P1')->assertSee('Xuất Excel');
@@ -211,7 +212,7 @@ class AlertReportTest extends TestCase
     {
         $product = Product::factory()->create(['code' => 'P1', 'name' => '=1+1']);
         $this->rule($product, 10);
-        $this->actingAs(Account::factory()->create());
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         $response = $this->get(route('reports.alerts.below_min.export'))->assertOk();
         $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();

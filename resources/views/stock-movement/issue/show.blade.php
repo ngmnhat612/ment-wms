@@ -27,13 +27,17 @@ $typeLabels = [1 => 'Sản xuất', 2 => 'Bảo trì', 3 => 'Mượn', 4 => 'Tr�
     <div class="d-flex gap-2 flex-wrap">
         {{-- DRAFT --}}
         @if($issue->status === \App\Enums\DocumentStatus::Draft)
+        @can('complete', $issue)
         <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
             Duyệt
         </button>
+        @endcan
 
+        @can('update', $issue)
         <a href="{{ route('issues.edit', $issue) }}" class="btn btn-primary">
             Chỉnh sửa
         </a>
+        @endcan
         @endif
 
         <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary">
@@ -185,10 +189,12 @@ $typeLabels = [1 => 'Sản xuất', 2 => 'Bảo trì', 3 => 'Mượn', 4 => 'Tr�
 {{-- ── NÚT HỦY ── --}}
 @if($issue->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
+    @can('cancel', $issue)
     <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal"
         data-coreui-target="#cancelModal">
         Hủy
     </button>
+    @endcan
 </div>
 @endif
 

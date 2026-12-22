@@ -15,6 +15,7 @@ use Tests\TestCase;
 
 class ProductTest extends TestCase
 {
+    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -48,8 +49,7 @@ class ProductTest extends TestCase
 
     private function actingAsNhanVien(): Account
     {
-        $account = Account::factory()->create();
-        $account->assignRole('Nhân viên');
+        $account = $this->memberOf('Kế toán');
         $this->actingAs($account);
         return $account;
     }

@@ -20,6 +20,7 @@
         'Mã đối tượng'    => $log->properties->get('subject_code') ?? ($log->subject_id ? '#' . $log->subject_id : '—'),
         'Tên đối tượng'   => $log->properties->get('subject_label') ?? '—',
         'Mô tả'           => $log->description,
+        'Lý do'           => $log->properties->get('reason'),
         'Tên đăng nhập'   => $log->properties->get('username'),
         'Địa chỉ IP'      => $log->properties->get('ip'),
         'Trình duyệt'     => $log->properties->get('user_agent'),
