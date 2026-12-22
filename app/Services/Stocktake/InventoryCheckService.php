@@ -146,10 +146,45 @@ class InventoryCheckService
                     ?: $this->checkRepository->detailLocationIds($inventoryCheck);
             }
 
+            // Phiếu Theo khu vực mà không còn vị trí nào thì giữ nguyên chi tiết:
+            // sinh lại với danh sách rỗng sẽ lấy tồn của toàn kho.
+            if ($scope === InventoryCheckScope::EntireWarehouse || $locationIds !== []) {
+                $this->refreshSnapshot($inventoryCheck, $locationIds);
+            }
+
             $this->freezeService->freeze($inventoryCheck, $scope->value, $locationIds);
 
             return $inventoryCheck->fresh();
         });
+    }
+
+    /**
+     * Chụp lại tồn hệ thống ngay khi bắt đầu kiểm kê (gọi sau khi đã khóa kho),
+     * vì tồn có thể đã đổi từ lúc tạo phiếu Nháp. Dòng trùng (vật tư, lô, sê-ri,
+     * vị trí) được cập nhật tại chỗ để giữ ID, người đếm và ghi chú; dòng hết
+     * tồn bị bỏ, tồn mới phát sinh được thêm dòng.
+     *
+     * @param array<int> $locationIds
+     */
+    private function refreshSnapshot(InventoryCheck $inventoryCheck, array $locationIds): void
+    {
+        $key = fn ($d) => implode(':', [$d->product_id, $d->lot_id, $d->serial_id, $d->system_location_id]);
+        $old = $inventoryCheck->details()->get()->keyBy($key);
+
+        // Sinh bản chụp mới bên cạnh các dòng cũ rồi đối chiếu.
+        $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
+        $fresh = $inventoryCheck->details()->whereNotIn('id', $old->pluck('id'))->get();
+
+        foreach ($fresh as $detail) {
+            $previous = $old->pull($key($detail));
+
+            if ($previous) {
+                $previous->update(['system_qty' => $detail->system_qty, 'uom_id' => $detail->uom_id]);
+                $detail->delete();
+            }
+        }
+
+        $inventoryCheck->details()->whereIn('id', $old->pluck('id'))->delete();
     }
 
     /**
