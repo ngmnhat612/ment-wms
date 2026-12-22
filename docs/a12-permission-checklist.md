@@ -37,3 +37,5 @@ Ghi Đạt / Lỗi vào cột cuối.
 | 15 | AD | Chặn riêng rồi "Khôi phục mặc định" | Mất quyền, rồi trở về mặc định | |
 | 16 | AD | Sửa quyền mặc định một cặp chức vụ + bộ phận, chạy lại seeder | Thay đổi được giữ | |
 | 17 | AD | Khóa tài khoản đang đăng nhập ở trình duyệt khác; bên đó tải lại | Bị đăng xuất | |
+| 18 | AD | Mở quyền riêng của một tài khoản | Không có dòng "Xem nhật ký hệ thống" | |
+| 19 | NVK | Gõ URL `/reports?date_from=abc` rồi `/activity-log?date_from=abc` | Báo cáo hiện lỗi nhập liệu; Nhật ký hệ thống trả 403 | |

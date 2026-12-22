@@ -1,6 +1,6 @@
 # A12 · Tổng hợp phân quyền
 
-Đọc từ code `main` (`efd0022`), phần phân quyền do PR #74 đưa vào. Trạng thái: **chờ duyệt**.
+Đọc từ code `main` (`efd0022`), phần phân quyền do PR #74 đưa vào. Hai điểm ở mục 6 đã chốt ngày 22/12/2026.
 
 ## 1. Quyền được tính thế nào
 `PermissionResolver` xét lần lượt, dừng ở dòng đầu tiên khớp:
@@ -16,6 +16,7 @@ Policy vẫn giữ ràng buộc nghiệp vụ, kể cả với Admin (ví dụ: 
 
 ## 2. Chặn ở đâu
 - Server: `Gate::authorize` / Policy trong Controller; `RouteAuthorizationCoverageTest` báo lỗi nếu thêm route mà không kiểm quyền.
+- Route dùng FormRequest: middleware `AuthorizeBeforeValidation` kiểm quyền trước khi kiểm dữ liệu, nên người không có quyền nhận 403 kể cả khi gửi sai. Thêm route mới loại này thì khai báo trong middleware.
 - Giao diện: `@can` ở sidebar và nút.
 - Tài khoản bị khóa giữa phiên: middleware `EnsureAccountActive` đăng xuất ở request kế tiếp.
 - `/dashboard` khi không có `dashboard.view`: chuyển sang trang Yêu cầu, nếu cũng không có quyền thì sang Hồ sơ kèm cảnh báo.
@@ -104,7 +105,7 @@ QLK = Quản lý Kho, NVK = Nhân viên Kho, QL/NV = Quản lý/Nhân viên bộ
 | Xem báo cáo | `report.view` | ✓ | ✓ | – | – |  |
 | Xuất báo cáo | `report.export` | ✓ | – | – | – |  |
 | Xem Dashboard | `dashboard.view` | ✓ | ✓ | – | – |  |
-| Xem nhật ký hệ thống | `activity_log.view` | – | – | – | – | chỉ cấp riêng được, xem mục 6.1 |
+| Xem nhật ký hệ thống | `activity_log.view` | – | – | – | – | chỉ Admin |
 | Xem nhân viên | `employee.view` | – | – | – | – | chỉ Admin |
 | Thêm nhân viên | `employee.create` | – | – | – | – | chỉ Admin |
 | Sửa nhân viên | `employee.edit` | – | – | – | – | chỉ Admin |
@@ -129,8 +130,8 @@ Bộ phận tạo mới chưa có quyền mặc định cho đến khi Admin c�
 - Người nhận thông báo xác định theo chức vụ Quản lý + bộ phận Kho, không theo quyền (`StockNotificationRecipients`); cấp/chặn quyền riêng không đổi danh sách nhận.
 - Các quyền độc lập với nhau: cấp `receipt.create` mà chặn `receipt.view` thì tạo được nhưng không xem được phiếu.
 
-## 6. Điểm cần chốt
-| # | Hiện trạng | Đề xuất |
+## 6. Đã chốt (22/12/2026)
+| # | Vấn đề | Cách xử lý |
 |---|---|---|
-| 6.1 | `activity_log.view` không đặt làm mặc định được, nhưng Admin vẫn cấp riêng được cho người khác. Tiêu chí A4 ghi "Chỉ Admin xem được". | Thêm `'admin_only' => true` cho quyền này (file của B, 1 dòng). |
-| 6.2 | Người không có quyền gửi form **thiếu/sai** dữ liệu nhận 302 kèm lỗi nhập liệu thay vì 403 (FormRequest kiểm tra trước Controller). Không ghi dữ liệu; gửi dữ liệu hợp lệ thì nhận 403. | Giữ nguyên, ghi là giới hạn đã biết. Sửa thì phải thêm `authorize()` ở nhiều FormRequest, nên gộp vào A11. |
+| 6.1 | `activity_log.view` cấp riêng được cho người không phải Admin, trái tiêu chí A4. | Đặt `admin_only`. Dòng cấp riêng cũ (nếu có) bị bỏ qua. |
+| 6.2 | Người không có quyền gửi dữ liệu sai nhận 302 thay vì 403. | Thêm middleware `AuthorizeBeforeValidation`, không sửa FormRequest. |
