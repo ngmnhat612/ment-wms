@@ -151,6 +151,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
 
             <div class="mb-3">
                 <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>

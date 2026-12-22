@@ -16,7 +16,7 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'name'         => ['required', 'string', 'max:200'],
-            'phone_number' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+            'phone_number' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\- ]+$/'],
         ];
     }
 

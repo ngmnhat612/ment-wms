@@ -51,6 +51,8 @@ class DepartmentController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.department.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -70,6 +72,8 @@ class DepartmentController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.department.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

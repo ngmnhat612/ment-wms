@@ -28,7 +28,7 @@ class StoreSupplierRequest extends FormRequest
                 'string',
                 'max:20',
             ],
-            'phone'    => 'nullable|string|max:20',
+            'phone'    => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
             'email'    => 'nullable|email|max:100',
             'address'  => 'nullable|string|max:200',
             'note'     => 'nullable|string|max:500',
@@ -39,6 +39,7 @@ class StoreSupplierRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'phone.regex' => 'Số điện thoại chỉ gồm chữ số, dấu cách, + và -.',
             'code.unique'      => 'Mã nhà cung cấp đã tồn tại.',
             'code.max'         => 'Mã nhà cung cấp không được vượt quá 20 ký tự.',
             'code.regex'       => 'Mã nhà cung cấp chỉ được phép chứa chữ cái và số, không chứa ký tự đặc biệt.',

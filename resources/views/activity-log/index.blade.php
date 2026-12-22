@@ -8,6 +8,7 @@
 @endsection
 
 @section('content')
+  <x-ui.form-errors />
   <x-ui.page-header title="Nhật ký hệ thống" />
 
   <div class="card">

@@ -1,6 +1,6 @@
 # A11 · Checklist kiểm tra input theo view
 
-Người lập: Thành viên A · Ngày: 22/12/2026 · Phiên bản: 2 · Trạng thái: **CHỜ B DUYỆT** (chưa sửa code)
+Người lập: Thành viên A · Ngày: 22/12/2026 · Phiên bản: 2 · Trạng thái: **ĐÃ CODE** theo đề xuất của A (B chưa xác nhận, xem mục 9)
 Nhánh: `feature/a11-input-validation` (duy nhất cho task A11)
 
 ## 1. Cách dùng
@@ -428,3 +428,32 @@ Nhánh: `feature/a11-input-validation` (duy nhất cho task A11)
 - [ ] B trả lời đủ 5 câu ở mục 5
 - [ ] B xác nhận danh sách view ở mục 6 đầy đủ (view còn thiếu: ghi vào đây)
 - [ ] A12 (phân quyền) dùng chung phát hiện ở mục 7 cho form phân quyền
+
+## 9. A tự chốt và kết quả (22/12/2026)
+
+| Câu | Chốt |
+|---|---|
+| 1. Sửa view/request của B | A sửa, commit `cross(A→B):`, ghi chú AB-013 |
+| 2. Cách báo lỗi nghiệp vụ | `withInput` + `withErrors(['form' => …])`, giữ flash `error` |
+| 3. `lot_number` ở Yêu cầu | Số nguyên (cột DB là integer): đổi FE sang `number` |
+| 4. Số điện thoại | Chỉ chữ số, dấu cách, `+`, `-` |
+| 5. Mật khẩu | Giữ tối thiểu 8 ký tự |
+
+Khác với đề xuất mục 4:
+- FE không thêm `validateCrudForm` cho từng view. Một listener `invalid` dùng chung hiện thông báo dưới ô sai.
+- Ô chưa có chỗ hiện lỗi (#8): thông báo BE gom ở đầu modal (`x-ui.form-errors`).
+
+Đã xử lý: phát hiện #1, #2, #3, #5, #6, #7, #9, #10, #12; #11 chỉ phần `uom_name` (`product_name` giữ FE chặt hơn BE).
+
+Chưa làm: test riêng cho từng quy tắc BE (tiêu chí 2.6); tick bảng mục 6; thử tay FE; maxlength AJAX `checkCode` vật tư (50 so với form 20); #4 (Nhân viên, Vật tư) cần thử tay.
+
+### Thử tay
+- [ ] Thương hiệu (nếu route bật), Kho: sửa rồi gây lỗi server → vẫn ở chế độ Sửa, dữ liệu còn nguyên.
+- [ ] Master: bỏ trống ô bắt buộc rồi Lưu → thông báo tiếng Việt ngay dưới ô.
+- [ ] Đóng modal sau khi lỗi, bấm Thêm mới → không còn thông báo cũ.
+- [ ] Nhân viên, Tài khoản, Vật tư, Gợi ý vị trí: gây lỗi ở cả Thêm và Sửa.
+- [ ] Số điện thoại có chữ (Nhân viên, NCC, Kho, Hồ sơ) → bị chặn.
+- [ ] Yêu cầu nhập/xuất: số lô chỉ nhập được số.
+- [ ] Báo cáo, Nhật ký: đặt tham số ngày sai trên URL → hiện thông báo.
+- [ ] Chạy lại `php artisan test tests/Feature/Flow` và L1–L6 trong `docs/a13-flow-test.md`.
+

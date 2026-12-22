@@ -146,6 +146,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
 
             {{-- Vị trí cha --}}
           <div class="mb-3">

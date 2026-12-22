@@ -124,6 +124,7 @@
         <form id="brandForm" method="POST">
           @csrf
           <input type="hidden" name="_method" id="formMethod" value="POST">
+          <input type="hidden" name="id" id="brandFormId" value="{{ old('id') }}">
 
           <div class="modal-header">
             <h5 class="modal-title" id="brandModalLabel">Thêm thương hiệu</h5>
@@ -131,6 +132,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="mb-3">
               <label class="form-label fw-medium">
                 Mã
@@ -139,7 +141,7 @@
                     class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="bCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength=20" style="letter-spacing:1px"
+                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
                     onblur="checkBrandCodeUnique(this, 'bCodeError')">
               <div class="invalid-feedback" id="bCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -211,6 +213,7 @@
       const codeEl  = document.getElementById('bCode');
 
       clearValidationErrors('brandForm');
+      setModalFormId('brandFormId', id);
       document.getElementById('bName').value = name;
       document.getElementById('bNote').value = note;
       document.getElementById(status == 1 ? 'bStatusActive' : 'bStatusInactive').checked = true;
@@ -276,7 +279,7 @@
     // trước khi openModal() gọi setModalFormId().
     document.addEventListener('DOMContentLoaded', function () {
       openModal(
-        null,
+        {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
         '{{ addslashes(old("name")) }}',
         '{{ addslashes(old("note")) }}',
