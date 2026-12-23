@@ -433,7 +433,7 @@ Nhánh: `feature/a11-input-validation` (duy nhất cho task A11)
 
 | Câu | Chốt |
 |---|---|
-| 1. Sửa view/request của B | A sửa, commit `cross(A→B):`, ghi chú AB-013 |
+| 1. Sửa view/request của B | A sửa, commit `cross(A→B):`, ghi chú AB-014 |
 | 2. Cách báo lỗi nghiệp vụ | `withInput` + `withErrors(['form' => …])`, giữ flash `error` |
 | 3. `lot_number` ở Yêu cầu | Số nguyên (cột DB là integer): đổi FE sang `number` |
 | 4. Số điện thoại | Chỉ chữ số, dấu cách, `+`, `-` |
