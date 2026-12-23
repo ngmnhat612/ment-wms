@@ -445,7 +445,9 @@ Khác với đề xuất mục 4:
 
 Đã xử lý: phát hiện #1, #2, #3, #5, #6, #7, #9, #10, #12; #11 chỉ phần `uom_name` (`product_name` giữ FE chặt hơn BE).
 
-Chưa làm: test riêng cho từng quy tắc BE (tiêu chí 2.6); tick bảng mục 6; thử tay FE; maxlength AJAX `checkCode` vật tư (50 so với form 20); #4 (Nhân viên, Vật tư) cần thử tay.
+Tiêu chí 2.6: `tests/Feature/Validation/FormRequestRulesTest.php` (quy tắc trong FormRequest; không gồm validate viết trong controller hay `withValidator`).
+
+Chưa làm: tick bảng mục 6; thử tay FE; maxlength AJAX `checkCode` vật tư (50 so với form 20); #4 (Nhân viên, Vật tư) cần thử tay.
 
 ### Thử tay
 - [ ] Thương hiệu (nếu route bật), Kho: sửa rồi gây lỗi server → vẫn ở chế độ Sửa, dữ liệu còn nguyên.
