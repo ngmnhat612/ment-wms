@@ -86,7 +86,7 @@ return [
     'report.view' => ['label' => 'Xem báo cáo', 'default' => ['qlk', 'nvk']],
     'report.export' => ['label' => 'Xuất báo cáo', 'default' => ['qlk']],
     'dashboard.view' => ['label' => 'Xem Dashboard', 'default' => ['qlk', 'nvk']],
-    'activity_log.view' => ['label' => 'Xem nhật ký hệ thống', 'default' => []],
+    'activity_log.view' => ['label' => 'Xem nhật ký hệ thống', 'default' => [], 'admin_only' => true],
     'employee.view' => ['label' => 'Xem nhân viên', 'default' => [], 'admin_only' => true],
     'employee.create' => ['label' => 'Thêm nhân viên', 'default' => [], 'admin_only' => true],
     'employee.edit' => ['label' => 'Sửa nhân viên', 'default' => [], 'admin_only' => true],

@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*'); # demo
 
         // ── A: phân quyền ──
-        $middleware->web(append: [\App\Http\Middleware\EnsureAccountActive::class]);
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureAccountActive::class,
+            \App\Http\Middleware\AuthorizeBeforeValidation::class,
+        ]);
         // ── /A ──
     })
     ->withExceptions(function (Exceptions $exceptions): void {
