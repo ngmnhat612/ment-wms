@@ -88,12 +88,18 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
             <span class="fw-semibold">
                 Chi tiết phiếu
             </span>
+            <div class="d-flex gap-2">
+                @if(!$isEdit)
+                @include('stock-request.partials.excel-import-buttons', ['templateUrl' => route('stock-in-requests.template')])
+                @endif
             <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng">
                 <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
             </button>
+            </div>
         </div>
 
         <div class="card-body p-0">
+            <div id="excelImportReport" class="d-none" role="alert"></div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="detailTable">
                     <thead class="table-light">
@@ -558,4 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
     <?php endif; ?>
 });
 </script>
+@if(!$isEdit)
+@include('stock-request.partials.excel-import-script', ['importUrl' => route('stock-in-requests.import')])
+@endif
 @endpush

@@ -9,6 +9,9 @@ use App\Models\StockRequest\StockInRequest;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
 use App\Services\StockRequest\StockInRequestService;
+use App\Services\StockRequest\StockRequestExcelReader;
+use App\Exports\StockRequestTemplateExport;
+use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -25,6 +28,30 @@ class StockInRequestController extends Controller
         Gate::authorize('create', StockInRequest::class);
 
         return view('stock-request.in.form', $this->formData());
+    }
+
+    public function template()
+    {
+        Gate::authorize('create', StockInRequest::class);
+
+        return Excel::download(new StockRequestTemplateExport(StockRequestExcelReader::IN_COLUMNS), 'mau-yeu-cau-nhap.xlsx');
+    }
+
+    /** Đọc file Excel, trả dòng chi tiết để đổ vào form. Không ghi database. */
+    public function import(Request $request, StockRequestExcelReader $reader)
+    {
+        Gate::authorize('create', StockInRequest::class);
+
+        $request->validate(
+            ['file' => 'required|file|mimes:xlsx,xls|max:2048'],
+            ['file.*' => 'Chọn file Excel (.xlsx, .xls) không quá 2 MB.']
+        );
+
+        try {
+            return response()->json(['rows' => $reader->read($request->file('file'), StockRequestExcelReader::IN_COLUMNS)]);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function store(StockInRequestRequest $request)
