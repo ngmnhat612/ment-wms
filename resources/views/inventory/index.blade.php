@@ -9,6 +9,11 @@
 
 @section('content')
 
+{{-- Lỗi chuyển vị trí: ô chọn nằm trong modal đã đóng nên phải hiện ở trang --}}
+@error('to_location_id')
+<div class="alert alert-danger">{{ $message }}</div>
+@enderror
+
 
   {{-- BẢNG TỒN KHO --}}
   <div class="card">
