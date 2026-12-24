@@ -210,6 +210,10 @@ Route::middleware('auth')->group(function () {
         ->name('stock-requests.index');
 
     // ── YÊU CẦU NHẬP KHO ─────────────────────────────────────────────────────
+    Route::get('stock-in-requests/template', [StockInRequestController::class, 'template'])
+        ->name('stock-in-requests.template');
+    Route::post('stock-in-requests/import', [StockInRequestController::class, 'import'])
+        ->name('stock-in-requests.import');
     Route::resource('stock-in-requests', StockInRequestController::class)->except(['index']);
     Route::post('stock-in-requests/{stock_in_request}/complete', [StockInRequestController::class, 'complete'])
         ->name('stock-in-requests.complete');
@@ -217,6 +221,10 @@ Route::middleware('auth')->group(function () {
         ->name('stock-in-requests.cancel');
 
     // ── YÊU CẦU XUẤT KHO ─────────────────────────────────────────────────────
+    Route::get('stock-out-requests/template', [StockOutRequestController::class, 'template'])
+        ->name('stock-out-requests.template');
+    Route::post('stock-out-requests/import', [StockOutRequestController::class, 'import'])
+        ->name('stock-out-requests.import');
     Route::resource('stock-out-requests', StockOutRequestController::class)->except(['index']);
     Route::post('stock-out-requests/{stock_out_request}/complete', [StockOutRequestController::class, 'complete'])
         ->name('stock-out-requests.complete');
