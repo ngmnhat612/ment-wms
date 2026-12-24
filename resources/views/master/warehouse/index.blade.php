@@ -143,6 +143,7 @@
         <form id="warehouseForm" method="POST">
           @csrf
           <input type="hidden" name="_method" id="formMethod" value="POST">
+          <input type="hidden" name="id" id="whFormId" value="{{ old('id') }}">
 
           <div class="modal-header">
             <h5 class="modal-title" id="warehouseModalLabel">Thêm kho hàng</h5>
@@ -150,13 +151,14 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="mb-3">
                 <label class="form-label fw-medium">Mã</label>
                 <input type="text"
                       class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
                       id="wCode" name="code"
                       value="{{ old('code') }}"
-                      placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                      placeholder="Tự động" maxlength="50" style="letter-spacing:1px"
                     onblur="checkWarehouseCodeUnique(this, 'wCodeError')">
               <div class="invalid-feedback" id="wCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -198,7 +200,7 @@
                        class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}"
                        id="wPhone" name="phone"
                        value="{{ old('phone') }}"
-                       placeholder="Nhập số điện thoại" maxlength="20">
+                       placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -.">
                 @error('phone')
                   <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
@@ -281,6 +283,7 @@
     const codeEl = document.getElementById('wCode');
 
     clearValidationErrors('warehouseForm');
+      setModalFormId('whFormId', id);
 
     if (id) {
         title.textContent = 'Chỉnh sửa kho hàng';
@@ -352,7 +355,7 @@
       // trước khi openModal() gọi setModalFormId().
       document.addEventListener('DOMContentLoaded', function () {
         openModal(
-            null,
+            {{ old('id') ?: 'null' }},
             '{{ old("code") }}',
             '{{ addslashes(old("name")) }}',
             {{ old("manager_id") ? old("manager_id") : 'null' }},

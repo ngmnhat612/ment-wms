@@ -56,6 +56,8 @@ class WarehouseController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.warehouse.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -75,6 +77,8 @@ class WarehouseController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.warehouse.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

@@ -215,6 +215,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="row g-3">
               <div class="col-sm-4">
                 <label class="form-label fw-medium">Mã</label>
@@ -232,7 +233,7 @@
                        class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
                        name="name" id="empName"
                        value="{{ old('name') }}"
-                       placeholder="Nhập họ và tên" maxlength="100" required
+                       placeholder="Nhập họ và tên" maxlength="200" required
                        oninput="this.classList.remove('is-invalid')">
                 @error('name')
                   <div class="invalid-feedback">{{ $message }}</div>
@@ -271,7 +272,7 @@
                       class="form-control {{ $errors->has('phone_number') ? 'is-invalid' : '' }}"
                       name="phone_number" id="empPhone"
                       value="{{ old('phone_number') }}"
-                      placeholder="Nhập số điện thoại" maxlength="20"
+                      placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
 
                       inputmode="numeric"
                       onkeydown="blockInvalidNumberKeys(event)"
@@ -333,6 +334,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="alert alert-info py-2 mb-3">
               <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
               <strong id="accEmpName"></strong>

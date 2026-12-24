@@ -75,6 +75,8 @@ class SnController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.sn.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -94,6 +96,8 @@ class SnController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.sn.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

@@ -36,7 +36,7 @@ class StockInRequestRequest extends FormRequest
             'details.*.product_specification'  => 'nullable|string|max:500',
             'details.*.brand_name'             => 'nullable|string|max:200',
             'details.*.quantity'               => 'required|numeric|min:0.001',
-            'details.*.uom_name'               => 'nullable|string|max:200',
+            'details.*.uom_name'               => 'nullable|string|max:50',
             'details.*.lot_number'             => 'nullable|integer|min:1',
             'details.*.note'                   => 'nullable|string|max:500',
             'details.*.new_product_code'       => 'nullable|string|max:50',

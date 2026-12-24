@@ -50,6 +50,8 @@ class AccountController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.employee.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

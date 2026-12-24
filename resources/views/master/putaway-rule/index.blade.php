@@ -153,7 +153,7 @@
         <form id="ruleForm" method="POST">
           @csrf
           <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="rule_id" id="rRuleId" value="">
+          <input type="hidden" name="rule_id" id="rRuleId" value="{{ old('rule_id') }}">
           <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
 
           <div class="modal-header">
@@ -162,6 +162,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
 
             {{-- Loại áp dụng --}}
             <div class="mb-3">

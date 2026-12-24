@@ -169,6 +169,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="mb-3">
               <label class="form-label fw-medium">
                 Mã
@@ -213,7 +214,7 @@
                     class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}"
                     id="sPhone" name="phone"
                     value="{{ old('phone') }}"
-                    placeholder="Nhập số điện thoại" maxlength="20"
+                    placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
                     inputmode="numeric"
                     onkeydown="blockInvalidNumberKeys(event)"
                     onpaste="blockInvalidNumberPaste(event)"

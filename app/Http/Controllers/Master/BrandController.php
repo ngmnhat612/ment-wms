@@ -51,6 +51,8 @@ class BrandController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.brand.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -70,6 +72,8 @@ class BrandController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.brand.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

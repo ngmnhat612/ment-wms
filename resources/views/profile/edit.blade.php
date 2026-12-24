@@ -36,7 +36,7 @@
 
             <div class="mb-3">
               <x-ui.form-field name="phone_number" label="Số điện thoại" :value="$employee->phone_number"
-                maxlength="20" autocomplete="tel" />
+                maxlength="20" autocomplete="tel" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -." />
             </div>
 
             <div class="mb-4">

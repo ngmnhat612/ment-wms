@@ -80,3 +80,48 @@ window.sanitizeSnCodeInput = sanitizeSnCodeInput;
 window.sanitizeUsernameInput = sanitizeUsernameInput;
 window.setModalFormId = setModalFormId;
 window.clearValidationErrors = clearValidationErrors;
+
+// A11: thay bong bóng mặc định của trình duyệt bằng thông báo tiếng Việt ngay dưới ô sai.
+// Áp cho mọi ô có required / maxlength / pattern / min / max.
+function fieldMessage(el) {
+    const v = el.validity;
+    if (v.valueMissing) return 'Vui lòng nhập hoặc chọn trường này.';
+    if (v.patternMismatch) return el.title || 'Giá trị không đúng định dạng.';
+    if (v.tooLong) return `Không được vượt quá ${el.maxLength} ký tự.`;
+    if (v.rangeUnderflow) return `Giá trị nhỏ nhất là ${el.min}.`;
+    if (v.rangeOverflow) return `Giá trị lớn nhất là ${el.max}.`;
+    return 'Giá trị không hợp lệ.';
+}
+
+function clearFieldError(el) {
+    if (!el.dataset || !el.dataset.a11Invalid) return;
+    delete el.dataset.a11Invalid;
+    el.classList.remove('is-invalid');
+    el.parentElement.querySelector(':scope > [data-a11-feedback]')?.remove();
+}
+
+document.addEventListener('invalid', function (e) {
+    const el = e.target;
+    e.preventDefault();
+    clearFieldError(el);
+    el.dataset.a11Invalid = '1';
+    el.classList.add('is-invalid');
+    const box = document.createElement('div');
+    box.className = 'invalid-feedback d-block';
+    box.dataset.a11Feedback = '1';
+    box.textContent = fieldMessage(el);
+    el.parentElement.appendChild(box);
+    // Chỉ focus ô sai đầu tiên của form.
+    if (el.form && el.form.querySelector(':invalid') === el) el.focus();
+}, true);
+
+document.addEventListener('input', (e) => clearFieldError(e.target), true);
+document.addEventListener('change', (e) => clearFieldError(e.target), true);
+
+// Đóng modal thì bỏ thông báo lỗi cũ, lần mở sau không còn hiện lại.
+['hidden.coreui.modal', 'hidden.coreui.offcanvas'].forEach((name) => {
+    document.addEventListener(name, (e) => {
+        e.target.querySelectorAll('[data-form-errors]').forEach((el) => el.remove());
+        e.target.querySelectorAll('[data-a11-invalid]').forEach(clearFieldError);
+    });
+});

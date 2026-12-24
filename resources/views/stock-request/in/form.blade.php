@@ -219,9 +219,9 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                             </td>
 
                             <td>
-                                <input type="text" class="form-control form-control-sm"
+                                <input type="number" class="form-control form-control-sm"
                                     name="details[{{ $i }}][lot_number]" value="{{ $lotNumber }}"
-                                    maxlength="50" placeholder="Nhập">
+                                    min="1" step="1" placeholder="Nhập">
                             </td>
                             <td>
                                 <input type="date" class="form-control form-control-sm"
@@ -474,7 +474,7 @@ function rowTemplate(i) {
     <input type="number" class="form-control form-control-sm text-end" name="details[${i}][quantity]" min="0" step="1" required placeholder="0">
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm" name="details[${i}][lot_number]" maxlength="50" placeholder="Nhập">
+    <input type="number" class="form-control form-control-sm" name="details[${i}][lot_number]" min="1" step="1" placeholder="Nhập">
   </td>
   <td>
     <input type="date" class="form-control form-control-sm" name="details[${i}][qc_date]">

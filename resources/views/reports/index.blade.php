@@ -9,6 +9,7 @@
 @endsection
 
 @section('content')
+  <x-ui.form-errors />
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar title="Tổng hợp NXT">

@@ -53,6 +53,8 @@ class CategoryController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.category.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -72,6 +74,8 @@ class CategoryController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.category.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

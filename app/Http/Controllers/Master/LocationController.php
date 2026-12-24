@@ -61,6 +61,8 @@ class LocationController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.location.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -80,6 +82,8 @@ class LocationController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.location.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

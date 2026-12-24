@@ -30,7 +30,7 @@ class UpdateSupplierRequest extends FormRequest
                 'string',
                 'max:20',
             ],
-            'phone'    => 'nullable|string|max:20',
+            'phone'    => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
             'email'    => 'nullable|email|max:100',
             'address'  => 'nullable|string|max:200',
             'note'     => 'nullable|string|max:500',
@@ -41,6 +41,7 @@ class UpdateSupplierRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'phone.regex' => 'Số điện thoại chỉ gồm chữ số, dấu cách, + và -.',
             'name.required'    => 'Vui lòng nhập tên nhà cung cấp.',
             'name.max'         => 'Tên nhà cung cấp không được vượt quá 200 ký tự.',
             'tax_code.max'     => 'Mã số thuế không được vượt quá 20 ký tự.',

@@ -19,7 +19,7 @@ class UpdateWarehouseRequest extends FormRequest
             'code'       => "required|string|max:50|unique:warehouses,code,{$warehouseId}",
             'name'       => 'required|string|max:200',
             'manager_id' => 'required|exists:employees,id',
-            'phone'      => 'nullable|string|max:20',
+            'phone'      => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
             'address'    => 'nullable|string|max:500',
             'note'       => 'nullable|string|max:500',
             'status'     => 'required|in:0,1',
@@ -29,6 +29,7 @@ class UpdateWarehouseRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'phone.regex' => 'Số điện thoại chỉ gồm chữ số, dấu cách, + và -.',
             'code.required'     => 'Vui lòng nhập mã kho.',
             'code.unique'       => 'Mã kho đã tồn tại.',
             'name.required'     => 'Vui lòng nhập tên kho.',

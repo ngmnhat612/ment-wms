@@ -53,6 +53,8 @@ class UomController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.uom.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 
@@ -72,6 +74,8 @@ class UomController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.uom.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
                 ->with('error', $e->getMessage());
         }
 

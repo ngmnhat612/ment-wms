@@ -133,6 +133,7 @@
           </div>
 
           <div class="modal-body">
+            <x-ui.form-errors />
             <div class="mb-3">
               <label class="form-label fw-medium">
                 Mã

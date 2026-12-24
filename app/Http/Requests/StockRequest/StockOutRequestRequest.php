@@ -32,7 +32,7 @@ class StockOutRequestRequest extends FormRequest
             'details.*.product_code'     => 'nullable|string|max:50',
             'details.*.product_name'     => 'nullable|string|max:200',
             'details.*.quantity'         => 'required|numeric|min:0.001',
-            'details.*.uom_name'         => 'nullable|string|max:200',
+            'details.*.uom_name'         => 'nullable|string|max:50',
             'details.*.actual_qty'       => 'required|numeric|min:0',
             'details.*.receiver_id'      => 'nullable|exists:employees,id',
             'details.*.sn_code'          => 'nullable|string|max:50',
