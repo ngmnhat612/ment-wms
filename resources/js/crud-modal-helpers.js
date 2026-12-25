@@ -9,13 +9,7 @@ function sanitizeCodeInput(el) {
     }
 }
 
-// Dùng riêng cho ô "Mã MenT biến thể" (pVariantCode) — giống sanitizeCodeInput
-// nhưng CHO PHÉP thêm dấu chấm '.', vì mã biến thể thường đặt theo quy ước
-// <mã gốc>.<số thứ tự> (vd: CH0003.1). Không dùng chung với sanitizeCodeInput
-// vì các mã khác (category, department, sản phẩm gốc, mã gốc biến thể...)
-// không có dấu chấm trong quy ước, khớp rule 'regex:/^[A-Za-z0-9.]+$/' ở
-// StoreProductVariantRequest (chỉ áp dụng cho field 'code', không áp dụng cho
-// 'parent_code' — mã gốc vẫn không cho dấu chấm).
+// Dùng riêng cho ô "Mã MenT biến thể" (pVariantCode) — cho phép thêm dấu chấm '.'.
 function sanitizeVariantCodeInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9.]/g, '');
@@ -25,12 +19,7 @@ function sanitizeVariantCodeInput(el) {
     }
 }
 
-// Dùng riêng cho ô "Mã dự án" (sCode), mã dự án
-// (Sn) KHÔNG tự viết hoa như các mã khác và cho phép thêm dấu gạch dưới '_'.
-// Chỉ giữ a-z, A-Z, 0-9 và '_', không ép lowercase/uppercase (giữ nguyên chữ
-// hoa/thường người dùng gõ). Khớp rule 'regex:/^[A-Za-z0-9_]+$/' ở
-// StoreSnRequest. Chỉ dùng lúc Tạo mới — lúc Sửa, ô Mã bị khoá readonly nên
-// không cần sanitize.
+// Dùng riêng cho ô "Mã dự án" (sCode) — giữ hoa/thường và cho phép '_'.
 function sanitizeSnCodeInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.replace(/[^A-Za-z0-9_]/g, '');
@@ -41,8 +30,6 @@ function sanitizeSnCodeInput(el) {
 }
 
 // Dùng cho ô "Tên đăng nhập" (tài khoản đăng nhập của nhân viên).
-// Chuyển thường, chỉ giữ a-z, 0-9 và 3 ký tự @ _ . (khớp rule
-// 'regex:/^[a-z0-9@_.]+$/' trong StoreAccountRequest), giữ nguyên vị trí con trỏ.
 function sanitizeUsernameInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.toLowerCase().replace(/[^a-z0-9@_.]/g, '');
@@ -53,36 +40,113 @@ function sanitizeUsernameInput(el) {
 }
 
 // Ghi id bản ghi đang sửa vào hidden input của form CRUD (modal).
-// Dùng trong openModal() của các module category/department/sn/brand/location/
-// supplier/uom/warehouse, để khi validate lỗi lúc Sửa, script reopen (dựa vào
-// old('id')) biết đúng id và mở lại đúng chế độ "Chỉnh sửa" thay vì "Thêm mới".
 function setModalFormId(hiddenFieldId, id) {
     const el = document.getElementById(hiddenFieldId);
     if (el) el.value = id || '';
 }
 
-// Xoá toàn bộ trạng thái lỗi validate cũ (class is-invalid) còn sót lại trong form,
-// do class này được server render sẵn lúc load trang và không tự mất khi mở lại
-// modal thuần JS (không reload trang). Gọi ở đầu openModal() của mỗi module.
+// Xoá toàn bộ trạng thái lỗi validate cũ (class is-invalid) còn sót lại trong form.
 function clearValidationErrors(formId) {
     const form = document.getElementById(formId);
     if (!form) return;
     form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 }
 
-// Vite build các file này dưới dạng ES module (scope riêng), trong khi nhiều Blade view
-// vẫn gọi các hàm này qua thuộc tính inline (vd: onclick="sanitizeCodeInput(this)",
-// oninput="clearValidationErrors('categoryForm')"). Gán ra window để giữ tương thích
-// ngược, tránh phải sửa lại toàn bộ các view đang dùng inline handler.
+// Focus phần tử ngay khi modal hiển thị xong (thay setTimeout dễ trượt).
+function focusOnShown(modalEl, targetEl) {
+    if (!modalEl || !targetEl) return;
+    modalEl.addEventListener('shown.coreui.modal', () => targetEl.focus(), { once: true });
+}
+
+// Khóa nút submit + hiện spinner cho form; tự khôi phục khi modal chứa form đóng lại.
+function setButtonLoading(btn, loading, loadingText = 'Đang lưu...') {
+    if (!btn) return;
+    if (loading) {
+        if (!btn.dataset.originalHtml) {
+            btn.dataset.originalHtml = btn.innerHTML;
+        }
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${loadingText}`;
+    } else if (btn.dataset.originalHtml) {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.originalHtml;
+    }
+}
+
+function bindSubmitLoading(formOrSelector, loadingText = 'Đang lưu...') {
+    const form = typeof formOrSelector === 'string'
+        ? document.getElementById(formOrSelector) || document.querySelector(formOrSelector)
+        : formOrSelector;
+    if (!form || form.dataset.loadingBound) return;
+    form.dataset.loadingBound = '1';
+
+    form.addEventListener('submit', (e) => {
+        if (e.defaultPrevented) return;
+        const btn = form.querySelector('button[type="submit"], button:not([type])');
+        setButtonLoading(btn, true, form.dataset.submitLoading || loadingText);
+    });
+
+    const modal = form.closest('.modal');
+    if (modal) {
+        modal.addEventListener('hidden.coreui.modal', () => {
+            const btn = form.querySelector('button[type="submit"], button:not([type])');
+            setButtonLoading(btn, false);
+        });
+    }
+}
+
+// Mở modal xác nhận chuẩn <x-ui.confirm-modal> bằng JS hoặc data-confirm-trigger.
+function openConfirmModal(options = {}) {
+    const {
+        modalId = 'confirmModal',
+        title = null,
+        message = null,
+        confirmLabel = null,
+        variant = null,
+        onConfirm = null,
+    } = options;
+
+    const modalEl = document.getElementById(modalId);
+    if (!modalEl) return;
+
+    const titleEl = modalEl.querySelector('[data-confirm-title]');
+    const msgEl = modalEl.querySelector('[data-confirm-message]');
+    const submitBtn = modalEl.querySelector('[data-confirm-submit]');
+
+    if (title !== null && titleEl) titleEl.textContent = title;
+    if (message !== null && msgEl) {
+        msgEl.textContent = message;
+        msgEl.classList.toggle('d-none', !message);
+    }
+    if (confirmLabel !== null && submitBtn) submitBtn.textContent = confirmLabel;
+    if (variant !== null && submitBtn) {
+        submitBtn.className = `btn btn-${variant} btn-sm`;
+    }
+
+    if (typeof onConfirm === 'function' && submitBtn) {
+        const cloned = submitBtn.cloneNode(true);
+        submitBtn.replaceWith(cloned);
+        cloned.addEventListener('click', () => {
+            setButtonLoading(cloned, true, 'Đang xử lý...');
+            onConfirm();
+        });
+    }
+
+    coreui.Modal.getOrCreateInstance(modalEl).show();
+}
+
 window.sanitizeCodeInput = sanitizeCodeInput;
 window.sanitizeVariantCodeInput = sanitizeVariantCodeInput;
 window.sanitizeSnCodeInput = sanitizeSnCodeInput;
 window.sanitizeUsernameInput = sanitizeUsernameInput;
 window.setModalFormId = setModalFormId;
 window.clearValidationErrors = clearValidationErrors;
+window.focusOnShown = focusOnShown;
+window.setButtonLoading = setButtonLoading;
+window.bindSubmitLoading = bindSubmitLoading;
+window.openConfirmModal = openConfirmModal;
 
 // A11: thay bong bóng mặc định của trình duyệt bằng thông báo tiếng Việt ngay dưới ô sai.
-// Áp cho mọi ô có required / maxlength / pattern / min / max.
 function fieldMessage(el) {
     const v = el.validity;
     if (v.valueMissing) return 'Vui lòng nhập hoặc chọn trường này.';
@@ -111,17 +175,56 @@ document.addEventListener('invalid', function (e) {
     box.dataset.a11Feedback = '1';
     box.textContent = fieldMessage(el);
     el.parentElement.appendChild(box);
-    // Chỉ focus ô sai đầu tiên của form.
     if (el.form && el.form.querySelector(':invalid') === el) el.focus();
 }, true);
 
 document.addEventListener('input', (e) => clearFieldError(e.target), true);
 document.addEventListener('change', (e) => clearFieldError(e.target), true);
 
-// Đóng modal thì bỏ thông báo lỗi cũ, lần mở sau không còn hiện lại.
+// Event delegation chuẩn cho nút Xóa ([data-delete-trigger]) và nút Xác nhận ([data-confirm-trigger])
+document.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-delete-trigger]');
+    if (delBtn) {
+        const modalId = delBtn.dataset.deleteModal || 'deleteModal';
+        const modalEl = document.getElementById(modalId);
+        if (!modalEl) return;
+        modalEl.querySelector('[data-delete-name]').textContent = delBtn.dataset.deleteName || '';
+        modalEl.querySelector('form').action = `${modalEl.dataset.deleteBase}/${delBtn.dataset.deleteId}`;
+        coreui.Modal.getOrCreateInstance(modalEl).show();
+        return;
+    }
+
+    const confirmBtn = e.target.closest('[data-confirm-trigger]');
+    if (confirmBtn) {
+        const formSelector = confirmBtn.dataset.confirmForm;
+        const targetForm = formSelector ? document.querySelector(formSelector) : confirmBtn.closest('form');
+        if (targetForm && !targetForm.reportValidity()) return;
+
+        openConfirmModal({
+            modalId: confirmBtn.dataset.confirmModal || 'confirmModal',
+            title: confirmBtn.dataset.confirmTitle || null,
+            message: confirmBtn.dataset.confirmMessage || null,
+            confirmLabel: confirmBtn.dataset.confirmLabel || null,
+            variant: confirmBtn.dataset.confirmVariant || null,
+            onConfirm: () => {
+                if (targetForm) targetForm.submit();
+            },
+        });
+    }
+});
+
+// Tự động gắn loading spinner cho mọi form có [data-submit-loading]
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('form[data-submit-loading]').forEach((form) => {
+        bindSubmitLoading(form, form.dataset.submitLoading || 'Đang lưu...');
+    });
+});
+
+// Đóng modal / offcanvas thì bỏ thông báo lỗi cũ & reset nút loading.
 ['hidden.coreui.modal', 'hidden.coreui.offcanvas'].forEach((name) => {
     document.addEventListener(name, (e) => {
         e.target.querySelectorAll('[data-form-errors]').forEach((el) => el.remove());
         e.target.querySelectorAll('[data-a11-invalid]').forEach(clearFieldError);
+        e.target.querySelectorAll('button[data-original-html]').forEach((btn) => setButtonLoading(btn, false));
     });
 });

@@ -3,7 +3,7 @@
     <div class="sidebar-brand d-flex align-items-center gap-2">
       <img src="{{ asset('images/MENT.ico') }}"
           alt="Logo"
-          style="height: 28px; opacity: 0.85;">
+          class="wms-brand-logo">
       <span class="sidebar-brand-full fw-semibold fs-5">MenT WMS</span>
     </div>
     <button class="btn-close d-lg-none" type="button"
@@ -355,13 +355,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @endpush
 
-<style>
-  /* Chuyển trang mượt (Chrome, Edge, Safari); trình duyệt khác bỏ qua */
-  @view-transition { navigation: auto; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
-  #sidebar { view-transition-name: sidebar; }
-  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-</style>
 <script>
 // Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
 (function () {

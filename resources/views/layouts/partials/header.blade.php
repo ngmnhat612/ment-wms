@@ -1,13 +1,13 @@
-<header class="header sticky p-0 shadow-sm"
-        style="height: var(--cui-sidebar-brand-height)">
+<header class="header sticky p-0 wms-header">
   <div class="container-fluid px-4">
-    <button class="header-toggler" type="button"
-      onclick="window.location.href='{{ route('dashboard') }}'"
-      style="margin-inline-start: -14px;">
+    <a class="header-toggler text-decoration-none d-inline-flex align-items-center wms-header-home"
+       href="{{ route('dashboard') }}"
+       aria-label="Trang chủ"
+       title="Trang chủ">
       <svg class="icon icon-lg">
         <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-home') }}"></use>
       </svg>
-    </button>
+    </a>
 
     {{-- Breadcrumb ở header (desktop) --}}
     <nav class="d-none d-md-flex ms-3" aria-label="breadcrumb">

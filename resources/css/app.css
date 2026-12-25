@@ -1,0 +1,183 @@
+/* ==========================================================================
+   MenT WMS — Application Stylesheet Entry
+   Nạp qua @vite('resources/css/app.css') trong layouts/partials/head.blade.php
+   ========================================================================== */
+
+@import './tokens.css';
+@import './breadcrumb.css';
+@import './components.css';
+
+/* View transition mượt giữa các trang (chuyển từ layouts/partials/sidebar.blade.php) */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.12s;
+}
+
+#sidebar {
+  view-transition-name: sidebar;
+}
+
+#sidebar:not(.sidebar-narrow) .sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* Nền & typography cơ sở */
+body {
+  font-family: var(--wms-font-sans);
+  font-size: var(--wms-font-size-base);
+  color: var(--wms-ink);
+  background-color: var(--wms-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header & Sidebar polish */
+.wms-header {
+  height: var(--cui-sidebar-brand-height);
+  background-color: var(--wms-surface);
+  border-bottom: 1px solid var(--wms-border);
+  box-shadow: var(--wms-shadow-xs);
+}
+
+.wms-header-home {
+  margin-inline-start: -14px;
+}
+
+.wms-brand-logo {
+  height: 28px;
+  opacity: 0.9;
+}
+
+.wms-login-logo {
+  height: 76px;
+  opacity: 0.9;
+}
+
+.sidebar.sidebar-dark {
+  --cui-sidebar-bg: var(--wms-sidebar-bg);
+  --cui-sidebar-border-color: var(--wms-sidebar-border);
+}
+
+.sidebar-dark .sidebar-nav .nav-link.active {
+  background-color: rgba(88, 86, 214, 0.22);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* Card chuẩn Enterprise WMS */
+.card {
+  background-color: var(--wms-surface);
+  border: 1px solid var(--wms-border);
+  border-radius: var(--wms-radius);
+  box-shadow: var(--wms-shadow-xs);
+}
+
+.card-header {
+  min-height: var(--wms-card-header-min-h);
+  background-color: var(--wms-surface);
+  border-bottom: 1px solid var(--wms-border);
+}
+
+.card-footer {
+  background-color: var(--wms-surface);
+  border-top: 1px solid var(--wms-border);
+}
+
+/* Bảng dữ liệu WMS */
+.table {
+  font-size: var(--wms-font-size-base);
+}
+
+.table > thead.table-light th {
+  background-color: var(--wms-surface-muted);
+  color: var(--wms-ink-muted);
+  font-size: var(--wms-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--wms-border-strong);
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+
+.table > tbody > tr > td {
+  padding-top: 0.5625rem;
+  padding-bottom: 0.5625rem;
+  border-bottom-color: var(--wms-border);
+}
+
+/* Căn thẳng hàng mọi cột số liệu */
+.table td.text-end,
+.table th.text-end,
+.wms-tabular,
+.wms-stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form controls đồng nhất mật độ & trạng thái */
+.form-control,
+.form-select,
+.input-group-text {
+  font-size: var(--wms-font-size-base);
+  border-color: var(--wms-border-strong);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--wms-primary);
+  box-shadow: var(--wms-focus-ring);
+}
+
+.form-control[readonly],
+.form-control:disabled,
+.form-select:disabled {
+  background-color: var(--wms-surface-muted);
+}
+
+.form-label {
+  font-size: var(--wms-font-size-sm);
+  margin-bottom: 0.3rem;
+}
+
+/* Button tinh gọn, nhất quán */
+.btn {
+  font-size: var(--wms-font-size-base);
+  font-weight: 500;
+}
+
+.btn-sm {
+  font-size: var(--wms-font-size-sm);
+}
+
+/* Modal & Offcanvas polish */
+.modal-content {
+  border: 1px solid var(--wms-border);
+  border-radius: var(--wms-radius);
+  box-shadow: var(--wms-shadow-sm);
+}
+
+.modal-header {
+  border-bottom-color: var(--wms-border);
+}
+
+.modal-footer {
+  border-top-color: var(--wms-border);
+}
+
+/* Trạng thái cảnh báo trên dòng bảng dịu mắt hơn */
+.table-warning {
+  --cui-table-bg: #fffbeb;
+  --cui-table-hover-bg: #fef3c7;
+}
+
+/* Trang đang phát triển */
+.wms-empty-hero-icon {
+  width: 80px;
+  height: 80px;
+  color: var(--cui-primary);
+}

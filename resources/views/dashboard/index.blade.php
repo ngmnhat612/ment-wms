@@ -58,7 +58,7 @@
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead>
+                <thead class="table-light">
                     <tr>
                         <th>Thời gian</th>
                         <th>Loại</th>
@@ -71,14 +71,14 @@
                 <tbody>
                     @forelse ($summary['recent'] as $row)
                         <tr>
-                            <td class="text-nowrap">{{ \Illuminate\Support\Carbon::parse($row->transaction_date)->format('d/m/Y H:i') }}</td>
+                            <td class="text-nowrap">{{ format_date($row->transaction_date, 'd/m/Y H:i') }}</td>
                             <td>{{ \App\Enums\LedgerTransactionType::tryFrom((int) $row->transaction_type)?->label() ?? '—' }}</td>
-                            <td>{{ $row->product_code }} — {{ $row->product_name }}</td>
+                            <td><x-ui.code :value="$row->product_code" /> — {{ $row->product_name }}</td>
                             <td>{{ $row->warehouse_name }}</td>
-                            <td class="text-end {{ (int) $row->direction === $isIn ? 'text-success' : 'text-danger' }}">
+                            <td class="text-end fw-medium {{ (int) $row->direction === $isIn ? 'text-success' : 'text-danger' }}">
                                 {{ (int) $row->direction === $isIn ? '+' : '−' }}{{ format_qty($row->quantity) }}
                             </td>
-                            <td>{{ $row->reference_code ?? '—' }}</td>
+                            <td><x-ui.code :value="$row->reference_code" /></td>
                         </tr>
                     @empty
                         <x-ui.empty-state :colspan="6" text="Chưa có giao dịch nào" />

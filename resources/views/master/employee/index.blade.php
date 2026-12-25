@@ -12,76 +12,91 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    <button class="btn btn-primary" onclick="openEmployeeModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      <button type="button" class="btn btn-primary" onclick="openEmployeeModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG NHÂN VIÊN --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Nhân viên</span>
-      <form method="GET" action="{{ route('master.employee.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã, tên nhân viên hoặc số điện thoại">
-        </div>
+    <x-ui.inline-filter title="Nhân viên" :action="route('master.employee.index')" :fields="['search', 'department_id', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã, tên nhân viên hoặc số điện thoại">
+      </div>
 
-        <select class="form-select" name="department_id" style="min-width:170px;flex:1" onchange="this.form.submit()">
-          <option value="">Bộ phận</option>
-          @foreach ($departments as $dept)
-            <option value="{{ $dept->id }}" {{ (string) request('department_id') === (string) $dept->id ? 'selected' : '' }}>
-              {{ $dept->name }}
-            </option>
-          @endforeach
-        </select>
+      <select class="form-select wms-filter-select-lg" name="department_id" onchange="this.form.submit()">
+        <option value="">Bộ phận</option>
+        @foreach ($departments as $dept)
+          <option value="{{ $dept->id }}" @selected((string) request('department_id') === (string) $dept->id)>
+            {{ $dept->name }}
+          </option>
+        @endforeach
+      </select>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'department_id', 'status']" :reset-url="route('master.employee.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã NV" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã NV" class="col-md" />
               <x-ui.sort-th col="name" label="Họ tên" />
-              <th style="width:10%">Số điện thoại</th>
-              <th style="width:10%">Bộ phận</th>
-              <th style="width:8%">Vai trò</th>
-              <th style="width:18%">Tài khoản</th>
-              <th style="width:10%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:10%">Thao tác</th>
+              <th class="col-md">Số điện thoại</th>
+              <th class="col-md">Bộ phận</th>
+              <th class="col-sm">Vai trò</th>
+              <th class="col-lg">Tài khoản</th>
+              <th class="col-md">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions-lg">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($employees as $index => $emp)
+              @php
+                $empPayload = [
+                    'id' => $emp->id,
+                    'code' => $emp->code,
+                    'name' => $emp->name,
+                    'phone_number' => $emp->phone_number ?? '',
+                    'department_id' => $emp->department_id,
+                    'note' => $emp->note ?? '',
+                    'status' => $emp->status->value,
+                ];
+                $accPayload = [
+                    'id' => $emp->id,
+                    'name' => $emp->name,
+                    'code' => $emp->code ?? '',
+                    'account' => $emp->account ? [
+                        'username' => $emp->account->username,
+                        'role' => $emp->account->getRoleNames()->first(),
+                        'status' => $emp->account->status->value ?? 1,
+                    ] : null,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($employees->currentPage() - 1) * $employees->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $emp->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $emp->name ?? '-' }}</td>
+                <td><x-ui.code :value="$emp->code" /></td>
+                <td class="fw-medium">{{ $emp->name ?? '—' }}</td>
                 <td class="small">
                   @if ($emp->phone_number)
                     <span class="text-body text-decoration-none">
@@ -89,18 +104,18 @@
                       {{ $emp->phone_number }}
                     </span>
                   @else
-                    -
+                    —
                   @endif
                 </td>
-                <td class="small">{{ $emp->department->name ?? '-' }}</td>
+                <td class="small">{{ $emp->department->name ?? '—' }}</td>
 
                 {{-- Vai trò --}}
                 <td class="small">
                   @if ($emp->account)
                     @php $roleName = $emp->account->getRoleNames()->first(); @endphp
-                    {{ $roleName ?? '-' }}
+                    {{ $roleName ?? '—' }}
                   @else
-                    -
+                    —
                   @endif
                 </td>
 
@@ -112,13 +127,13 @@
                       {{ $emp->account->username }}
                     </span>
                   @else
-                    -
+                    —
                   @endif
                 </td>
 
                 {{-- Ghi chú --}}
                 <td class="small" title="{{ $emp->note }}">
-                {{ truncate_text($emp->note) }}
+                  {{ truncate_text($emp->note) }}
                 </td>
 
                 {{-- Trạng thái nhân viên --}}
@@ -128,69 +143,39 @@
 
                 {{-- Thao tác --}}
                 <td class="text-center">
-                  {{-- Sửa hồ sơ --}}
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                          onclick="openEmployeeModal(
-                            {{ $emp->id }},
-                            '{{ addslashes($emp->code) }}',
-                            '{{ addslashes($emp->name) }}',
-                            '{{ addslashes($emp->phone_number ?? '') }}',
-                            {{ $emp->department_id ?? 'null' }},
-                            '{{ addslashes($emp->note ?? '') }}',
-                            {{ $emp->status->value }}
-                          )"
-                          title="Sửa hồ sơ">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-
-                  {{-- Tài khoản --}}
-                  @if ($emp->account)
-                    <button class="btn btn-sm btn-outline-primary me-1"
-                            onclick="openAccountModal(
-                              {{ $emp->id }},
-                              '{{ addslashes($emp->name) }}',
-                              '{{ addslashes($emp->code ?? '') }}',
-                              {
-                                username: '{{ $emp->account->username }}',
-                                role: '{{ $emp->account->getRoleNames()->first() }}',
-                                status: {{ $emp->account->status->value ?? 1 }}
-                              }
-                            )"
-                            title="Chỉnh sửa tài khoản">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-settings') }}"></use></svg>
+                  <x-ui.row-actions>
+                    {{-- Sửa hồ sơ --}}
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-employee='@json($empPayload)'
+                            title="Sửa hồ sơ" aria-label="Sửa hồ sơ">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                     </button>
-                  @else
-                    <button class="btn btn-sm btn-outline-primary me-1"
-                            onclick="openAccountModal(
-                              {{ $emp->id }},
-                              '{{ addslashes($emp->name) }}',
-                              '{{ addslashes($emp->code ?? '') }}'
-                            )"
-                            title="Thêm tài khoản">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-user-plus') }}"></use></svg>
-                    </button>
-                  @endif
 
-                  {{-- Xóa --}}
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="toggleAccountWarning({{ $emp->account ? 'true' : 'false' }}); confirmDelete({{ $emp->id }}, '{{ addslashes($emp->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
+                    {{-- Tài khoản --}}
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-account='@json($accPayload)'
+                            title="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}"
+                            aria-label="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . ($emp->account ? 'cil-settings' : 'cil-user-plus')) }}"></use></svg>
+                    </button>
+
+                    {{-- Xóa --}}
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-emp-id="{{ $emp->id }}"
+                            data-delete-emp-name="{{ $emp->name }}"
+                            data-delete-emp-account="{{ $emp->account ? '1' : '0' }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="10" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-people') }}"></use>
-                  </svg>
-                  Chưa có nhân viên nào
-                  @if(request('search'))
-                    <div class="small mt-1">Không tìm thấy kết quả cho "<strong>{{ request('search') }}</strong>"</div>
-                  @endif
-                </td>
-              </tr>
+              <x-ui.empty-state
+                :colspan="10"
+                icon="cil-people"
+                text="Chưa có nhân viên nào"
+                :hint="request('search') ? 'Không tìm thấy kết quả cho &quot;' . request('search') . '&quot;' : null" />
             @endforelse
           </tbody>
         </table>
@@ -220,7 +205,7 @@
               <div class="col-sm-4">
                 <label class="form-label fw-medium">Mã</label>
                 <input type="text"
-                       class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                       class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                        name="code" id="empCode"
                        value="{{ old('code') }}"
                        placeholder="Tự động" maxlength="20"
@@ -834,9 +819,31 @@
     }
   });
 
-  // ===== XÓA NHÂN VIÊN =====
+  // ===== XÓA NHÂN VIÊN & ỦY QUYỀN SỰ KIỆN BẢNG =====
   function toggleAccountWarning(hasAccount) {
     document.getElementById('deleteAccountWarning').classList.toggle('d-none', !hasAccount);
   }
+
+  document.addEventListener('click', (e) => {
+    const editEmp = e.target.closest('[data-edit-employee]');
+    if (editEmp) {
+      const item = JSON.parse(editEmp.dataset.editEmployee);
+      openEmployeeModal(item.id, item.code, item.name, item.phone_number, item.department_id, item.note, item.status);
+      return;
+    }
+
+    const editAcc = e.target.closest('[data-edit-account]');
+    if (editAcc) {
+      const item = JSON.parse(editAcc.dataset.editAccount);
+      openAccountModal(item.id, item.name, item.code, item.account || null);
+      return;
+    }
+
+    const delEmp = e.target.closest('[data-delete-emp-id]');
+    if (delEmp) {
+      toggleAccountWarning(delEmp.dataset.deleteEmpAccount === '1');
+      confirmDelete(delEmp.dataset.deleteEmpId, delEmp.dataset.deleteEmpName);
+    }
+  });
 </script>
 @endpush

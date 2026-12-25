@@ -12,90 +12,58 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('product.create')
-    <button class="btn btn-primary" onclick="openForm()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('product.create')
+      <button type="button" class="btn btn-primary" onclick="openForm()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
-      <form method="GET" action="{{ route('master.product.index') }}" class="d-flex align-items-center gap-3 flex-wrap">
-
-        {{-- CỘT 1: Tiêu đề --}}
-        <div class="flex-shrink-0">
-          <span class="fw-semibold text-nowrap">Danh sách vật tư</span>
+      <x-ui.filter-bar title="Danh sách vật tư" :action="route('master.product.index')" :reset-url="route('master.product.index')">
+        <div class="col-md-4">
+          <x-ui.form-field name="search" label="Tìm theo mã / tên" :value="request('search')" maxlength="500" placeholder="Mã hoặc tên vật tư" />
         </div>
-
-        {{-- CỘT 2: 2 thanh tìm kiếm + 3 filter --}}
-        <div class="flex-grow-1" style="min-width:500px">
-          <div class="row g-2">
-
-            {{-- Dòng 1: 2 thanh tìm kiếm --}}
-            <div class="col-6">
-              <div class="input-group">
-                <span class="input-group-text">
-                  <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-                </span>
-                <input type="text" class="form-control" name="search" maxlength="500"
-                    value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vật tư">
-              </div>
-            </div>
-            <div class="col-6">
-              <div class="input-group">
-                <span class="input-group-text">
-                  <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-                </span>
-                <input type="text" class="form-control" name="search_spec" maxlength="500"
-                      value="{{ request('search_spec') }}" placeholder="Tìm theo thông số kỹ thuật">
-              </div>
-            </div>
-
-            {{-- Dòng 2: 3 filter --}}
-            <div class="col-4">
-              <select class="form-select" name="category_id" onchange="this.form.submit()">
-                <option value="">Danh mục</option>
-                @foreach ($categories as $cat)
-                  <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
-                    {{ $cat->name }}
-                  </option>
-                @endforeach
-              </select>
-            </div>
-            <div class="col-4">
-              <select class="form-select" name="tracking_type" onchange="this.form.submit()">
-                <option value="">Theo dõi</option>
-                @foreach (\App\Enums\TrackingType::options() as $val => $label)
-                  <option value="{{ $val }}" {{ request('tracking_type') === (string) $val ? 'selected' : '' }}>
-                    {{ $label }}
-                  </option>
-                @endforeach
-              </select>
-            </div>
-            <div class="col-4">
-              <select class="form-select" name="status" onchange="this.form.submit()">
-                <option value="">Trạng thái</option>
-                @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-                  <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-                    {{ $label }}
-                  </option>
-                @endforeach
-              </select>
-            </div>
-
-          </div>
+        <div class="col-md-4">
+          <x-ui.form-field name="search_spec" label="Thông số kỹ thuật" :value="request('search_spec')" maxlength="500" placeholder="Tìm theo thông số kỹ thuật" />
         </div>
-
-        {{-- CỘT 3: Nút Lọc --}}
-        <div class="flex-shrink-0">
-          <x-ui.filter-button :fields="['search', 'search_spec', 'category_id', 'tracking_type', 'status']" :reset-url="route('master.product.index')" />
+        <div class="col-md-4">
+          <x-ui.form-field name="category_id" label="Danh mục">
+            <select class="form-select" name="category_id" id="category_id" onchange="this.form.submit()">
+              <option value="">Tất cả danh mục</option>
+              @foreach ($categories as $cat)
+                <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
         </div>
-
-      </form>
+        <div class="col-md-4">
+          <x-ui.form-field name="tracking_type" label="Theo dõi">
+            <select class="form-select" name="tracking_type" id="tracking_type" onchange="this.form.submit()">
+              <option value="">Tất cả</option>
+              @foreach (\App\Enums\TrackingType::options() as $val => $label)
+                <option value="{{ $val }}" @selected(request('tracking_type') === (string) $val)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
+        </div>
+        <div class="col-md-4">
+          <x-ui.form-field name="status" label="Trạng thái">
+            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
+              <option value="">Tất cả</option>
+              @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+                <option value="{{ $val }}" @selected(request('status') === (string) $val)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
+        </div>
+      </x-ui.filter-bar>
     </div>
 
     <div class="card-body p-0">
@@ -103,16 +71,16 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <th style="width:6%">Ảnh</th>
-              <x-ui.sort-th col="code" label="Mã MenT" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <th class="col-xs">Ảnh</th>
+              <x-ui.sort-th col="code" label="Mã MenT" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <x-ui.sort-th col="specification" label="TSKT" style="width:14%" />
-              <th style="width:8%">Danh mục</th>
-              <th style="width:8%">ĐVT</th>
-              <th style="width:8%">Theo dõi</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <x-ui.sort-th col="specification" label="TSKT" class="col-lg" />
+              <th class="col-sm">Danh mục</th>
+              <th class="col-sm">ĐVT</th>
+              <th class="col-md">Theo dõi</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -124,56 +92,51 @@
                 <td>
                   @if ($product->image_path)
                     <img src="{{ Storage::url($product->image_path) }}"
-                        class="img-zoomable"
-                        style="width:50px; height:50px; object-fit:contain; cursor:zoom-in;"
+                        class="img-zoomable product-thumb"
                         alt=""
                         data-preview="{{ Storage::url($product->image_path) }}">
                   @else
-                    <div class="rounded bg-body-secondary d-flex align-items-center justify-content-center"
-                         style="width:50px; height:50px">
+                    <div class="product-thumb-placeholder bg-body-secondary d-flex align-items-center justify-content-center">
                       <svg class="icon icon-sm text-body-tertiary">
                         <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-image') }}"></use>
                       </svg>
                     </div>
                   @endif
                 </td>
-                <td><code class="text-primary fw-medium">{{ $product->code ?? '-' }}</code></td>
-                <td class="fw-medium">{{ $product->name ?? '-' }}</td>
+                <td><x-ui.code :value="$product->code" /></td>
+                <td class="fw-medium">{{ $product->name ?? '—' }}</td>
                 <td class="small" title="{{ $product->specification }}">
                   {{ truncate_text($product->specification) }}
                 </td>
-                <td class="small">{{ $product->category?->code ?? '-' }}</td>
-                <td class="small">{{ $product->uom?->name ?? '-' }}</td>
-                <td class="small">{{ $product->tracking_type?->label() ?? '-' }}</td>
+                <td class="small">{{ $product->category?->code ?? '—' }}</td>
+                <td class="small">{{ $product->uom?->name ?? '—' }}</td>
+                <td class="small">{{ $product->tracking_type?->label() ?? '—' }}</td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$product->status" />
                 </td>
                 <td class="text-center">
-                  @can('product.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                          onclick="openForm({{ $product->id }})"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('product.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $product->id }}, '{{ addslashes($product->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                  <x-ui.row-actions>
+                    @can('product.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            onclick="openForm({{ $product->id }})"
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('product.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $product->id }}"
+                            data-delete-name="{{ $product->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="10" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có vật tư nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="10" icon="cil-storage" text="Chưa có vật tư nào" />
             @endforelse
           </tbody>
         </table>
@@ -185,7 +148,7 @@
   </div>
 
   {{-- OFFCANVAS FORM --}}
-  <div class="offcanvas offcanvas-end" style="width:540px" tabindex="-1" id="productOffcanvas">
+  <div class="offcanvas offcanvas-end wms-offcanvas-wide" tabindex="-1" id="productOffcanvas">
     <div class="offcanvas-header border-bottom">
       <div class="d-flex align-items-center gap-3">
         <h5 class="offcanvas-title mb-0" id="productOffcanvasTitle">Thêm vật tư</h5>
@@ -317,10 +280,8 @@
           <label class="form-label">Ảnh</label>
           <div class="d-flex gap-3 align-items-start">
             <div id="imagePreviewWrap"
-                class="rounded border bg-body-secondary d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0"
-                style="width:80px;height:80px">
-              <img id="imagePreview" src="" alt="" class="d-none"
-                  style="width:80px;height:80px;object-fit:cover;">
+                class="rounded border bg-body-secondary d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0 product-avatar-box">
+              <img id="imagePreview" src="" alt="" class="d-none product-avatar-img">
               <svg id="imageIcon" class="icon icon-2xl text-body-tertiary">
                 <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-image') }}"></use>
               </svg>
@@ -341,8 +302,8 @@
                   Không tệp nào được chọn
                 </span>
 
-                <button type="button" id="clearImageBtn" class="btn-close d-none flex-shrink-0"
-                        style="font-size:0.6rem" onclick="clearImage()"></button>
+                <button type="button" id="clearImageBtn" class="btn-close btn-close-xs d-none flex-shrink-0"
+                        onclick="clearImage()"></button>
               </div>
               @error('image')
                 <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -473,17 +434,8 @@
   {{-- MODAL XÁC NHẬN XÓA --}}
   <x-ui.delete-modal noun="vật tư" :base="url('master/product')" />
 
-  <div id="imgPreviewPopup" style="
-    display:none;
-    position:fixed;
-    z-index:9999;
-    background:#fff;
-    border-radius:8px;
-    box-shadow:0 4px 20px rgba(0,0,0,0.25);
-    padding:6px;
-    pointer-events:none;
-  ">
-    <img id="imgPreviewPopupImg" src="" style="width:500px;height:500px;object-fit:contain;">
+  <div id="imgPreviewPopup" class="wms-img-preview-popup">
+    <img id="imgPreviewPopupImg" src="" alt="">
   </div>
 
 @include('master.product.partials.image-zoom-modal')

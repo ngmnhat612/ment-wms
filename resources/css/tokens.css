@@ -1,0 +1,67 @@
+/* ==========================================================================
+   MenT WMS — Design Tokens (v2.0)
+   Chạy trên nền CoreUI 5 + Bootstrap 5 (Light Mode mặc định, sẵn sàng mở rộng Dark Mode).
+   Không dùng mã màu hex trực tiếp trong Blade view; mọi màu đi qua biến --cui-* / --wms-*.
+   ========================================================================== */
+
+:root {
+  /* Brand & Semantic Palette (đảm bảo độ tương phản WCAG AA trên nền sáng) */
+  --wms-primary: #5856d6;
+  --wms-primary-hover: #4745b8;
+  --wms-primary-subtle: #eeedfb;
+  --wms-success: #15803d;
+  --wms-success-subtle: #e6f6ec;
+  --wms-warning: #b45309;
+  --wms-warning-subtle: #fef3d6;
+  --wms-danger: #dc2626;
+  --wms-danger-subtle: #fde8e8;
+  --wms-info: #0369a1;
+  --wms-info-subtle: #e0f2fe;
+  --wms-secondary: #475569;
+  --wms-secondary-subtle: #f1f5f9;
+
+  /* Neutral Surfaces & Borders */
+  --wms-bg: #f4f6f9;
+  --wms-surface: #ffffff;
+  --wms-surface-muted: #f8fafc;
+  --wms-border: #e2e8f0;
+  --wms-border-strong: #cbd5e1;
+  --wms-ink: #1e293b;
+  --wms-ink-muted: #64748b;
+  --wms-sidebar-bg: #1e2532;
+  --wms-sidebar-border: rgba(255, 255, 255, 0.08);
+
+  /* Elevation & Radius */
+  --wms-radius: 0.5rem;
+  --wms-radius-sm: 0.375rem;
+  --wms-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --wms-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --wms-focus-ring: 0 0 0 0.2rem rgba(88, 86, 214, 0.18);
+
+  /* Typography & Density (100% system-ui offline) */
+  --wms-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --wms-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --wms-font-size-base: 0.875rem; /* 14px: tối ưu mật độ cho màn hình WMS 1366px */
+  --wms-font-size-sm: 0.8125rem;
+  --wms-font-size-xs: 0.75rem;
+  --wms-card-header-min-h: 3rem;
+
+  /* Ánh xạ sang biến CoreUI 5 */
+  --cui-font-sans-serif: var(--wms-font-sans);
+  --cui-font-monospace: var(--wms-font-mono);
+  --cui-body-font-size: var(--wms-font-size-base);
+  --cui-body-bg: var(--wms-bg);
+  --cui-body-color: var(--wms-ink);
+  --cui-secondary-color: var(--wms-ink-muted);
+  --cui-border-color: var(--wms-border);
+  --cui-card-border-radius: var(--wms-radius);
+  --cui-card-border-color: var(--wms-border);
+  --cui-card-cap-bg: var(--wms-surface);
+  --cui-card-cap-padding-y: 0.75rem;
+  --cui-card-cap-padding-x: 1rem;
+  --cui-table-hover-bg: var(--wms-surface-muted);
+  --cui-table-border-color: var(--wms-border);
+  --cui-border-radius: var(--wms-radius-sm);
+  --cui-primary: var(--wms-primary);
+  --cui-warning-text-emphasis: #9a5b00;
+}

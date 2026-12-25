@@ -80,32 +80,15 @@
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-  <div>
-    <h4 class="mb-0 fw-semibold">
-      {{ $isEdit ? 'Chỉnh sửa phiếu điều chỉnh' : 'Thêm phiếu điều chỉnh' }}
-    </h4>
-  </div>
-
-  <div class="d-flex gap-2 flex-wrap">
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa phiếu điều chỉnh' : 'Thêm phiếu điều chỉnh'">
+  <x-slot:actions>
     <a href="{{ $isEdit ? route('stocktakes.adjustment.show', [$inventoryCheck, $adjustment]) : route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">
       Quay lại
     </a>
-  </div>
-</div>
+  </x-slot:actions>
+</x-ui.page-header>
 
-@if($errors->any())
-  <div class="alert alert-danger alert-dismissible mb-4">
-    <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-    <strong>Vui lòng kiểm tra lại:</strong>
-    <ul class="mb-0 mt-1 ps-3">
-      @foreach($errors->all() as $e)
-        <li>{{ $e }}</li>
-      @endforeach
-    </ul>
-    <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-  </div>
-@endif
+<x-ui.form-errors class="mb-4" />
 
 @if($diffDetails->isEmpty())
   {{-- Trường hợp này KHÔNG còn xảy ra trong luồng thông thường —
@@ -123,49 +106,35 @@
   @if($isEdit) @method('PUT') @endif
 
   {{-- THÔNG TIN CHUNG --}}
-  <div class="card mb-3">
-    <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
-      Thông tin phiếu
-    </div>
-    <div class="card-body">
-      <div class="row g-3">
-        <div class="col-sm-3">
-          <label class="form-label mb-1 d-block fw-semibold">Mã phiếu</label>
-          <input type="text" class="form-control" value="{{ $isEdit ? $adjustment->code : 'TỰ ĐỘNG' }}" disabled>
-        </div>
-        <div class="col-sm-3">
-          <label class="form-label mb-1 d-block fw-semibold">Từ phiếu kiểm kê</label>
-          <input type="text" class="form-control" value="{{ $inventoryCheck->code }}" disabled>
-        </div>
-        <div class="col-sm-3">
-          <label class="form-label fw-semibold" for="adjustment_date">
-            Ngày điều chỉnh <span class="text-danger">*</span>
-          </label>
-          <input type="date" class="form-control @error('adjustment_date') is-invalid @enderror"
-                 id="adjustment_date" name="adjustment_date"
-                 value="{{ old('adjustment_date', $isEdit ? \Carbon\Carbon::parse($adjustment->adjustment_date)->toDateString() : now()->toDateString()) }}">
-          @error('adjustment_date')
-            <div class="invalid-feedback">{{ $message }}</div>
-          @enderror
-        </div>
-        <div class="col-sm-3">
-          <label class="form-label fw-semibold" for="note">Ghi chú</label>
+  <x-ui.section-card title="Thông tin phiếu" class="mb-3">
+    <div class="row g-3">
+      <div class="col-sm-3">
+        <label class="form-label fw-medium">Mã phiếu</label>
+        <input type="text" class="form-control" value="{{ $isEdit ? $adjustment->code : 'Tự động' }}" disabled>
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label fw-medium">Từ phiếu kiểm kê</label>
+        <input type="text" class="form-control" value="{{ $inventoryCheck->code }}" disabled>
+      </div>
+      <div class="col-sm-3">
+        <x-ui.form-field name="adjustment_date" label="Ngày điều chỉnh" type="date" required
+          :value="$isEdit ? format_date($adjustment->adjustment_date, 'Y-m-d') : now()->toDateString()" />
+      </div>
+      <div class="col-sm-3">
+        <x-ui.form-field name="note" label="Ghi chú">
           <textarea class="form-control @error('note') is-invalid @enderror" id="note" name="note"
                     rows="1" maxlength="500" placeholder="Ghi chú">{{ old('note', $isEdit ? $adjustment->note : '') }}</textarea>
-          @error('note')
-            <div class="invalid-feedback">{{ $message }}</div>
-          @enderror
-        </div>
+        </x-ui.form-field>
       </div>
     </div>
-  </div>
+  </x-ui.section-card>
 
   {{-- CHỌN DÒNG CHÊNH LỆCH --}}
   <div class="card mb-3">
-    <div class="card-header fw-semibold d-flex justify-content-between align-items-center" style="min-height:44px">
+    <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
       <span>Chọn dòng cần điều chỉnh</span>
       <div class="d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-primary" id="toggleDetailsBtn" onclick="toggleAllDetails()" title="Chọn tất cả">
+        <button type="button" class="btn btn-sm btn-primary" id="toggleDetailsBtn" onclick="toggleAllDetails()" title="Chọn tất cả" aria-label="Chọn tất cả">
           <svg class="icon" id="toggleDetailsIcon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
         </button>
       </div>
@@ -178,19 +147,19 @@
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
+          <thead class="table-light text-nowrap">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <th style="min-width:160px">Vật tư</th>
-              <th style="width:8%">ĐVT</th>
-              <th style="width:8%">Lô</th>
-              <th style="min-width:200px">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
-              <th style="width:9%">Vị trí hệ thống</th>
-              <th style="width:9%">Vị trí thực tế</th>
-              <th class="text-end" style="width:8%">Tồn hệ thống</th>
-              <th class="text-end" style="width:8%">Tồn thực tế</th>
-              <th class="text-end" style="width:7%">Chênh lệch</th>
-              <th class="text-center" style="width:5%">Chọn</th>
+              <th class="text-center col-idx">#</th>
+              <th class="col-min-160">Vật tư</th>
+              <th class="col-sm">ĐVT</th>
+              <th class="col-sm">Lô</th>
+              <th class="col-min-200">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
+              <th class="col-md">Vị trí hệ thống</th>
+              <th class="col-md">Vị trí thực tế</th>
+              <th class="text-end col-sm">Tồn hệ thống</th>
+              <th class="text-end col-sm">Tồn thực tế</th>
+              <th class="text-end col-sm">Chênh lệch</th>
+              <th class="text-center col-xs">Chọn</th>
             </tr>
           </thead>
           <tbody>
@@ -247,7 +216,7 @@
               <td>
                 <label class="mb-0" for="detail_{{ $d->id }}">
                   <div class="fw-semibold small">{{ $d->product->name ?? '—' }}</div>
-                  <div class="text-body-secondary" style="font-size:11px">{{ $d->product->code ?? '' }}</div>
+                  <div class="text-body-secondary wms-cell-sub font-monospace">{{ $d->product->code ?? '' }}</div>
                 </label>
               </td>
               <td class="small text-center text-body-secondary">{{ $d->uom->name ?? '—' }}</td>
@@ -259,7 +228,7 @@
                        theo DẤU của actual_qty hiện tại (kể cả sau khi người dùng sửa
                        tay), xem recalcRowState() trong script bên dưới. Ban đầu ẩn
                        theo $diff gốc để không "nháy" UI khi trang vừa load. --}}
-                  <div class="serial-mode-existing" data-detail-id="{{ $d->id }}" style="{{ $diff < 0 ? '' : 'display:none' }}">
+                  <div class="serial-mode-existing {{ $diff < 0 ? '' : 'd-none' }}" data-detail-id="{{ $d->id }}">
                     {{-- CHÊNH LỆCH ÂM — chọn sê-ri có sẵn (giống issue/form.blade.php):
                          ChipInput bị giới hạn theo whitelist $lotSerialOptions (chỉ được
                          chọn các sê-ri đang InStock thật sự trong lô này), có datalist
@@ -295,7 +264,7 @@
                     @endif
                   </div>
 
-                  <div class="serial-mode-new" data-detail-id="{{ $d->id }}" style="{{ $diff >= 0 ? '' : 'display:none' }}">
+                  <div class="serial-mode-new {{ $diff >= 0 ? '' : 'd-none' }}" data-detail-id="{{ $d->id }}">
                     {{-- CHÊNH LỆCH DƯƠNG — tạo mã sê-ri mới (giống receipt/form.blade.php):
                          ChipInput nhập tự do, KHÔNG whitelist, KHÔNG datalist gợi ý —
                          người dùng tự đặt mã sê-ri mới hoàn toàn. --}}
@@ -339,7 +308,7 @@
                   <div class="small text-body-secondary mt-1">Phiếu kiểm kê theo số lượng — không kiểm vị trí.</div>
                 @endif
               </td>
-              <td class="text-end">{{ number_format($d->system_qty, 0) }}</td>
+              <td class="text-end">{{ format_qty($d->system_qty, 3, '0') }}</td>
               <td class="text-end">
                 <input type="number" step="0.001" min="0"
                        class="form-control form-control-sm text-end actual-qty-input"
@@ -358,7 +327,7 @@
               <td class="text-end fw-bold diff-qty-cell" data-detail-id="{{ $d->id }}">
                 <span class="diff-qty-value {{ $hasQtyDiff ? ($isPlus ? 'text-success' : 'text-danger') : 'text-warning' }}">
                   @if($hasQtyDiff)
-                    {{ $isPlus ? '+' : '' }}{{ number_format($diff, 0) }}
+                    {{ $isPlus ? '+' : '' }}{{ format_qty($diff, 3, '0') }}
                   @else
                     <span class="small">Lệch vị trí</span>
                   @endif
@@ -377,14 +346,14 @@
           <tfoot class="table-light fw-semibold">
             <tr>
               <td colspan="7" class="text-end">Tổng:</td>
-              <td class="text-end">{{ number_format($diffDetails->sum('system_qty'), 0) }}</td>
-              <td class="text-end">{{ number_format($diffDetails->sum('actual_qty'), 0) }}</td>
+              <td class="text-end">{{ format_qty($diffDetails->sum('system_qty'), 3, '0') }}</td>
+              <td class="text-end">{{ format_qty($diffDetails->sum('actual_qty'), 3, '0') }}</td>
               <td class="text-end">
                 @php $totalDiff = $diffDetails->sum('diff_qty'); @endphp
                 @if($totalDiff > 0)
-                  <span class="text-success">+{{ number_format($totalDiff, 0) }}</span>
+                  <span class="text-success">+{{ format_qty($totalDiff, 3, '0') }}</span>
                 @elseif($totalDiff < 0)
-                  <span class="text-danger">{{ number_format($totalDiff, 0) }}</span>
+                  <span class="text-danger">{{ format_qty($totalDiff, 3, '0') }}</span>
                 @else
                   <span class="text-body-secondary">0</span>
                 @endif
@@ -646,8 +615,8 @@
   function getActiveChip(detailId) {
     const existing = document.getElementById('serialChipExisting_' + detailId);
     const newEl    = document.getElementById('serialChipNew_' + detailId);
-    if (existing && existing.closest('.serial-mode-existing')?.style.display !== 'none') return existing;
-    if (newEl && newEl.closest('.serial-mode-new')?.style.display !== 'none') return newEl;
+    if (existing && !existing.closest('.serial-mode-existing')?.classList.contains('d-none')) return existing;
+    if (newEl && !newEl.closest('.serial-mode-new')?.classList.contains('d-none')) return newEl;
     return null;
   }
 
@@ -777,8 +746,8 @@
     const newBlock = document.querySelector('.serial-mode-new[data-detail-id="' + detailId + '"]');
     if (existingBlock && newBlock) {
       const showExisting = diff < 0;
-      existingBlock.style.display = showExisting ? '' : 'none';
-      newBlock.style.display = showExisting ? 'none' : '';
+      existingBlock.classList.toggle('d-none', !showExisting);
+      newBlock.classList.toggle('d-none', showExisting);
 
       const requiredCount = String(Math.round(Math.abs(diff)));
       const existingChip = document.getElementById('serialChipExisting_' + detailId);

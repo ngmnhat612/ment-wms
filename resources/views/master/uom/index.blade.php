@@ -12,103 +12,97 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('uom.create')
-    <button class="btn btn-primary" onclick="clearValidationErrors('uomForm'); openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('uom.create')
+      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('uomForm'); openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Đơn vị tính</span>
-      <form method="GET" action="{{ route('master.uom.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên đơn vị tính">
-        </div>
+    <x-ui.inline-filter title="Đơn vị tính" :action="route('master.uom.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên đơn vị tính">
+      </div>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.uom.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th style="width:32%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="col-xl">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($uoms as $index => $uom)
+              @php
+                $uomPayload = [
+                    'id' => $uom->id,
+                    'code' => $uom->code,
+                    'name' => $uom->name,
+                    'note' => $uom->note ?? '',
+                    'status' => $uom->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($uoms->currentPage() - 1) * $uoms->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $uom->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $uom->name ?? '-' }}</td>
+                <td><x-ui.code :value="$uom->code" /></td>
+                <td class="fw-medium">{{ $uom->name ?? '—' }}</td>
                 <td class="small" title="{{ $uom->note }}">
-                {{ truncate_text($uom->note) }}
+                  {{ truncate_text($uom->note) }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$uom->status" />
                 </td>
                 <td class="text-center">
-                  @can('uom.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                          onclick="clearValidationErrors('uomForm'); openModal(
-                              {{ $uom->id }},
-                              '{{ addslashes($uom->code) }}',
-                              '{{ addslashes($uom->name) }}',
-                              '{{ addslashes($uom->note ?? '') }}',
-                              {{ $uom->status->value }}
-                          )"
-                          title="Chỉnh sửa">
+                  <x-ui.row-actions>
+                    @can('uom.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-uom='@json($uomPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('uom.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $uom->id }}, '{{ addslashes($uom->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                    </button>
+                    @endcan
+                    @can('uom.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $uom->id }}"
+                            data-delete-name="{{ $uom->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="5" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có đơn vị tính nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="6" icon="cil-storage" text="Chưa có đơn vị tính nào" />
             @endforelse
           </tbody>
         </table>
@@ -137,10 +131,10 @@
             <div class="mb-3">
               <label class="form-label fw-medium">Mã</label>
               <input type="text"
-                     class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                     class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                      id="uomCode" name="code"
                      value="{{ old('code') }}"
-                     placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                     placeholder="Tự động" maxlength="20"
                     onblur="checkUomCodeUnique(this, 'uomCodeError')">
               <div class="invalid-feedback" id="uomCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -239,9 +233,18 @@
       document.getElementById('uomStatusActive').checked = true;
     }
 
+    const modalEl = document.getElementById('uomModal');
+    focusOnShown(modalEl, id ? document.getElementById('uomName') : codeEl);
     modal.show();
-    setTimeout(() => (id ? document.getElementById('uomName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-uom]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editUom);
+    clearValidationErrors('uomForm');
+    openModal(item.id, item.code, item.name, item.note, item.status);
+  });
 
 
   document.getElementById('uomCode').addEventListener('input', function () {

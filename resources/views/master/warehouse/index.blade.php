@@ -11,72 +11,78 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    <button class="btn btn-primary" onclick="openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      <button type="button" class="btn btn-primary" onclick="openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Kho hàng</span>
-      <form method="GET" action="{{ route('master.warehouse.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên kho hàng">
-        </div>
+    <x-ui.inline-filter title="Kho hàng" :action="route('master.warehouse.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên kho hàng">
+      </div>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.warehouse.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th style="width:12%">Quản lý</th>
-              <th style="width:12%">Số điện thoại</th>
-              <th style="width:14%">Địa chỉ</th>
-              <th style="width:14%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="col-lg">Quản lý</th>
+              <th class="col-md">Số điện thoại</th>
+              <th class="col-xl">Địa chỉ</th>
+              <th class="col-lg">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($warehouses as $index => $wh)
+              @php
+                $whPayload = [
+                    'id' => $wh->id,
+                    'code' => $wh->code,
+                    'name' => $wh->name,
+                    'manager_id' => $wh->manager_id,
+                    'phone' => $wh->phone ?? '',
+                    'address' => $wh->address ?? '',
+                    'note' => $wh->note ?? '',
+                    'status' => $wh->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($warehouses->currentPage() - 1) * $warehouses->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $wh->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $wh->name ?? '-' }}</td>
+                <td><x-ui.code :value="$wh->code" /></td>
+                <td class="fw-medium">{{ $wh->name ?? '—' }}</td>
                 <td>
                   @if ($wh->manager)
                     <div class="fw-medium">{{ $wh->manager->name }}</div>
                     <div class="small text-body-secondary font-monospace">{{ $wh->manager->code }}</div>
                   @else
-                    <span class="text-body-secondary small">-</span>
+                    <span class="text-body-secondary small">—</span>
                   @endif
                 </td>
                 <td class="small">
@@ -86,47 +92,35 @@
                       {{ $wh->phone }}
                     </a>
                   @else
-                    -
+                    —
                   @endif
                 </td>
-                <td class="small text-truncate" style="max-width:200px">
-                  {{ $wh->address ?: '-' }}
+                <td class="small text-truncate cell-truncate" title="{{ $wh->address }}">
+                  {{ $wh->address ?: '—' }}
                 </td>
-                <td class="small">{{ $wh->note ?: '-' }}</td>
+                <td class="small" title="{{ $wh->note }}">{{ truncate_text($wh->note) }}</td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$wh->status" />
                 </td>
                 <td class="text-center">
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                    onclick="openModal(
-                        {{ $wh->id }},
-                        '{{ addslashes($wh->code) }}',
-                        '{{ addslashes($wh->name) }}',
-                        {{ $wh->manager_id ?? 'null' }},
-                        '{{ addslashes($wh->phone ?? '') }}',
-                        '{{ addslashes($wh->address ?? '') }}',
-                        '{{ addslashes($wh->note ?? '') }}',
-                        {{ $wh->status->value }}
-                    )"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $wh->id }}, '{{ addslashes($wh->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
+                  <x-ui.row-actions>
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-warehouse='@json($whPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $wh->id }}"
+                            data-delete-name="{{ $wh->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="8" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có kho nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có kho nào" />
             @endforelse
           </tbody>
         </table>
@@ -155,10 +149,10 @@
             <div class="mb-3">
                 <label class="form-label fw-medium">Mã</label>
                 <input type="text"
-                      class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                      class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                       id="wCode" name="code"
                       value="{{ old('code') }}"
-                      placeholder="Tự động" maxlength="50" style="letter-spacing:1px"
+                      placeholder="Tự động" maxlength="50"
                     onblur="checkWarehouseCodeUnique(this, 'wCodeError')">
               <div class="invalid-feedback" id="wCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -310,9 +304,17 @@
     document.getElementById('wNote').value    = note;
     document.getElementById(status == 1 ? 'wStatusActive' : 'wStatusInactive').checked = true;
 
+    const modalEl = document.getElementById('warehouseModal');
+    focusOnShown(modalEl, id ? document.getElementById('wName') : codeEl);
     modal.show();
-    setTimeout(() => (id ? document.getElementById('wName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-warehouse]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editWarehouse);
+    openModal(item.id, item.code, item.name, item.manager_id, item.phone, item.address, item.note, item.status);
+  });
 
 
   document.getElementById('wCode').addEventListener('input', function () {

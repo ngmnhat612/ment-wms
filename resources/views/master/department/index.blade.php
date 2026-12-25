@@ -12,103 +12,97 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('department.create')
-    <button class="btn btn-primary" onclick="clearValidationErrors('departmentForm'); openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('department.create')
+      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('departmentForm'); openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Bộ phận</span>
-      <form method="GET" action="{{ route('master.department.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên bộ phận">
-        </div>
+    <x-ui.inline-filter title="Bộ phận" :action="route('master.department.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên bộ phận">
+      </div>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.department.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th style="width:32%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="col-xl">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($departments as $index => $department)
+              @php
+                $depPayload = [
+                    'id' => $department->id,
+                    'code' => $department->code,
+                    'name' => $department->name,
+                    'note' => $department->note ?? '',
+                    'status' => $department->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($departments->currentPage() - 1) * $departments->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $department->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $department->name ?? '-' }}</td>
+                <td><x-ui.code :value="$department->code" /></td>
+                <td class="fw-medium">{{ $department->name ?? '—' }}</td>
                 <td class="small" title="{{ $department->note }}">
-                {{ truncate_text($department->note) }}
+                  {{ truncate_text($department->note) }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$department->status" />
                 </td>
                 <td class="text-center">
-                  @can('department.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                    onclick="clearValidationErrors('departmentForm'); openModal(
-                      {{ $department->id }},
-                      '{{ addslashes($department->code) }}',
-                      '{{ addslashes($department->name) }}',
-                      '{{ addslashes($department->note ?? '') }}',
-                      {{ $department->status->value }}
-                    )"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('department.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $department->id }}, '{{ addslashes($department->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                  <x-ui.row-actions>
+                    @can('department.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-department='@json($depPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('department.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $department->id }}"
+                            data-delete-name="{{ $department->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="6" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có bộ phận nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="6" icon="cil-storage" text="Chưa có bộ phận nào" />
             @endforelse
           </tbody>
         </table>
@@ -139,10 +133,10 @@
                 Mã
               </label>
               <input type="text"
-                    class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="dCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    placeholder="Tự động" maxlength="20"
                     onblur="checkDepartmentCodeUnique(this, 'dCodeError')">
               <div class="invalid-feedback" id="dCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -236,9 +230,18 @@
           document.getElementById('dStatusActive').checked = true;
       }
 
+      const modalEl = document.getElementById('departmentModal');
+      focusOnShown(modalEl, id ? document.getElementById('dName') : codeEl);
       modal.show();
-      setTimeout(() => (id ? document.getElementById('dName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-department]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editDepartment);
+    clearValidationErrors('departmentForm');
+    openModal(item.id, item.code, item.name, item.note, item.status);
+  });
 
 
   document.getElementById('dCode').addEventListener('input', function () {

@@ -3,10 +3,10 @@
 <td>{{ format_date($row->expiry_date) }}</td>
 <td>
   @if ($row->days_left < 0)
-    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Hết hạn</span>
+    <x-ui.status-badge label="Hết hạn" color="danger" />
   @elseif ($row->days_left === 0)
-    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Hết hạn hôm nay</span>
+    <x-ui.status-badge label="Hết hạn hôm nay" color="danger" />
   @else
-    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Còn {{ $row->days_left }} ngày</span>
+    <x-ui.status-badge :label="'Còn ' . $row->days_left . ' ngày'" color="warning" />
   @endif
 </td>

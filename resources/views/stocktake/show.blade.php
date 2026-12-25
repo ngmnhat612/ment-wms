@@ -19,14 +19,6 @@
   $visibleDetails = $visibleDetails ?? $details;
   $uncountedCount = $uncountedCount ?? 0;
 
-  // Nút "Điều chỉnh" hiển thị khi có BẤT KỲ dòng nào lệch SỐ LƯỢNG
-  // (diff_qty != 0) HOẶC lệch VỊ TRÍ (actual_location_id đã kiểm khác
-  // system_location_id). Trước đây chỉ xét diff_qty, nên kiểm kê "Theo
-  // vị trí" (check_type=Location, actual_qty luôn = system_qty, diff_qty
-  // luôn = 0) không bao giờ hiện nút dù thực tế có chênh lệch vị trí cần
-  // xử lý. form.blade.php (adjustment) tự lọc đúng loại dòng phù hợp với
-  // check_type của phiếu, nút này chỉ cần biết "có gì đó để điều chỉnh
-  // hay không".
   $hasQtyDiff = $details->contains(fn($d) => (float) $d->diff_qty !== 0.0);
 
   $hasLocationDiff = $details->contains(fn($d) => $d->actual_location_id !== null
@@ -47,11 +39,9 @@
   </x-slot:badge>
 
   <x-slot:actions>
-    {{-- DRAFT --}}
     @if($canEdit)
       @can('manage', $inventoryCheck)
-      <button type="button" class="btn btn-success"
-              data-coreui-toggle="modal" data-coreui-target="#startModal">
+      <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#startModal">
         Bắt đầu
       </button>
       @endcan
@@ -65,7 +55,7 @@
 
     @if($details->isNotEmpty())
       <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-         target="_blank" class="btn btn-outline-secondary">
+         target="_blank" rel="noopener" class="btn btn-outline-secondary">
         <svg class="icon me-1">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
         </svg>
@@ -76,7 +66,7 @@
     @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Completed], true))
       @can('export', $inventoryCheck)
       <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-         class="btn btn-outline-success">
+         class="btn btn-outline-secondary">
         <svg class="icon me-1">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use>
         </svg>
@@ -85,16 +75,13 @@
       @endcan
     @endif
 
-    {{-- IN_PROGRESS --}}
     @if($status === \App\Enums\InventoryCheckStatus::InProgress)
       @can('manage', $inventoryCheck)
-      <form method="POST" action="{{ route('stocktakes.complete', $inventoryCheck) }}"
-            onsubmit="return confirm('Hoàn thành kiểm kê? Số liệu tồn thực tế sẽ được chốt lại.')">
-        @csrf
-        <button class="btn btn-success" @disabled($uncountedCount > 0)>
-          Hoàn thành
-        </button>
-      </form>
+      <button type="button" class="btn btn-success"
+              data-coreui-toggle="modal" data-coreui-target="#completeModal"
+              @disabled($uncountedCount > 0)>
+        Hoàn thành
+      </button>
       @endcan
     @endif
 
@@ -118,220 +105,200 @@
   </div>
 @endif
 
-{{-- ── THÔNG TIN PHIẾU ── --}}
-<div class="card mb-3">
-  <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
-    Thông tin phiếu
-  </div>
-  <div class="card-body">
-    <div class="row g-3">
-      <div class="col-md-4">
-        <label class="form-label mb-1 fw-semibold">Phạm vi</label>
-        <div>{{ $scope?->label() ?? '-' }}</div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label mb-1 fw-semibold">Loại kiểm kê</label>
-        <div>{{ $type?->label() ?? '-' }}</div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label mb-1 fw-semibold">Ngày kiểm kê</label>
-        <div>{{ $inventoryCheck->check_date ? \Carbon\Carbon::parse($inventoryCheck->check_date)->format('d/m/Y') : '-' }}</div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label mb-1 fw-semibold">Mục đích</label>
-        <div>{{ $inventoryCheck->purpose ?? '-' }}</div>
-      </div>
-      <div class="col-md-8">
-        <label class="form-label mb-1 fw-semibold">Ghi chú</label>
-        <div>{{ $inventoryCheck->note ?? '-' }}</div>
-      </div>
+{{-- THÔNG TIN PHIẾU --}}
+<x-ui.section-card title="Thông tin phiếu" class="mb-3">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <span class="wms-meta-label">Phạm vi</span>
+      <div class="wms-meta-value">{{ $scope?->label() ?? '—' }}</div>
+    </div>
+    <div class="col-md-4">
+      <span class="wms-meta-label">Loại kiểm kê</span>
+      <div class="wms-meta-value">{{ $type?->label() ?? '—' }}</div>
+    </div>
+    <div class="col-md-4">
+      <span class="wms-meta-label">Ngày kiểm kê</span>
+      <div class="wms-meta-value">{{ format_date($inventoryCheck->check_date) }}</div>
+    </div>
+    <div class="col-md-4">
+      <span class="wms-meta-label">Mục đích</span>
+      <div class="wms-meta-value">{{ $inventoryCheck->purpose ?? '—' }}</div>
+    </div>
+    <div class="col-md-8">
+      <span class="wms-meta-label">Ghi chú</span>
+      <div class="wms-meta-value">{{ $inventoryCheck->note ?? '—' }}</div>
     </div>
   </div>
-</div>
+</x-ui.section-card>
 
-{{-- ── ĐÓNG BĂNG ── --}}
+{{-- ĐÓNG BĂNG --}}
 @if($inventoryCheck->freezes->isNotEmpty())
-<div class="card mb-3">
-  <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
-    Lịch sử đóng băng
+<x-ui.section-card title="Lịch sử đóng băng" flush class="mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="text-center col-md">Phạm vi</th>
+          <th>Người đóng băng</th>
+          <th class="col-lg">Thời điểm đóng băng</th>
+          <th class="col-lg">Kết thúc</th>
+          <th class="text-center col-status">Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach($inventoryCheck->freezes as $freeze)
+        <tr>
+          <td class="small text-center">{{ $freeze->check_type?->label() ?? '—' }}</td>
+          <td class="small">{{ $freeze->frozenBy->employee->name ?? '—' }}</td>
+          <td class="small">{{ $freeze->frozen_at ? format_date($freeze->frozen_at, 'H:i d/m/Y') : '—' }}</td>
+          <td class="small">{{ $freeze->unfrozen_at ? format_date($freeze->unfrozen_at, 'H:i d/m/Y') : '—' }}</td>
+          <td class="text-center">
+            <x-ui.status-badge
+              :label="$freeze->isActive() ? 'Đang đóng băng' : 'Kết thúc'"
+              :color="$freeze->isActive() ? 'danger' : 'secondary'" />
+          </td>
+        </tr>
+        @endforeach
+      </tbody>
+    </table>
   </div>
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th class="text-center" style="width:10%">Phạm vi</th>
-            <th>Người đóng băng</th>
-            <th style="width:14%">Thời điểm đóng băng</th>
-            <th style="width:14%">Kết thúc</th>
-            <th class="text-center" style="width:10%">Trạng thái</th>
-          </tr>
-        </thead>
-        <tbody>
-          @foreach($inventoryCheck->freezes as $freeze)
-          <tr>
-            <td class="small text-center">{{ $freeze->check_type?->label() ?? '-' }}</td>
-            <td class="small">{{ $freeze->frozenBy->employee->name ?? '-' }}</td>
-            <td class="small">{{ $freeze->frozen_at?->format('H:i d/m/Y') ?? '-' }}</td>
-            <td class="small">{{ $freeze->unfrozen_at?->format('H:i d/m/Y') ?? '-' }}</td>
-            <td class="text-center">
-              @if($freeze->isActive())
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Đang đóng băng</span>
-              @else
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Kết thúc</span>
-              @endif
-            </td>
-          </tr>
-          @endforeach
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
+</x-ui.section-card>
 @endif
 
-{{-- ── ĐIỀU CHỈNH LIÊN QUAN ── --}}
+{{-- ĐIỀU CHỈNH LIÊN QUAN --}}
 @if($inventoryCheck->adjustments->isNotEmpty())
-<div class="card mb-3">
-  <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
-    Phiếu điều chỉnh liên kết
-  </div>
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th class="text-center" style="width:4%">#</th>
-            <th style="width:10%">Mã phiếu</th>
-            <th>Người tạo</th>
-            <th>Người duyệt</th>
-            <th style="width:14%">Ngày điều chỉnh</th>
-            <th class="text-center" style="width:10%">Trạng thái</th>
-            <th class="text-center" style="width:10%">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          @foreach($inventoryCheck->adjustments as $index => $adj)
-          <tr>
-            <td class="text-center text-body-secondary">{{ $index + 1 }}</td>
-            <td class="small"><code>{{ $adj->code }}</code></td>
-            <td class="small">{{ $adj->createdBy->employee->name ?? '-' }}</td>
-            <td class="small">{{ $adj->approvedBy->employee->name ?? '-' }}</td>
-            <td class="small">{{ $adj->adjustment_date ? \Carbon\Carbon::parse($adj->adjustment_date)->format('d/m/Y') : '-' }}</td>
-            <td class="text-center">
-              <x-ui.status-badge :status="$adj->status" />
-            </td>
-            <td class="text-center">
-              <a href="{{ route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) }}" class="btn btn-sm btn-outline-primary">
+<x-ui.section-card title="Phiếu điều chỉnh liên kết" flush class="mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <th class="col-md">Mã phiếu</th>
+          <th>Người tạo</th>
+          <th>Người duyệt</th>
+          <th class="col-lg">Ngày điều chỉnh</th>
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach($inventoryCheck->adjustments as $index => $adj)
+        <tr>
+          <td class="text-center text-body-secondary">{{ $index + 1 }}</td>
+          <td class="small">
+            <x-ui.code :value="$adj->code" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
+          </td>
+          <td class="small">{{ $adj->createdBy->employee->name ?? '—' }}</td>
+          <td class="small">{{ $adj->approvedBy->employee->name ?? '—' }}</td>
+          <td class="small">{{ format_date($adj->adjustment_date) }}</td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$adj->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              <a href="{{ route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) }}"
+                 class="btn btn-sm btn-outline-primary" title="Xem chi tiết" aria-label="Xem chi tiết">
                 <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
               </a>
-            </td>
-          </tr>
-          @endforeach
-        </tbody>
-      </table>
-    </div>
+            </x-ui.row-actions>
+          </td>
+        </tr>
+        @endforeach
+      </tbody>
+    </table>
   </div>
-</div>
+</x-ui.section-card>
 @endif
 
-{{-- ── CHI TIẾT KIỂM KÊ ── --}}
-<div class="card">
-  <div class="card-header d-flex justify-content-between align-items-center" style="min-height:44px">
-    <span class="fw-semibold">Chi tiết kiểm kê</span>
-  </div>
-
+{{-- CHI TIẾT KIỂM KÊ --}}
+<x-ui.section-card title="Chi tiết kiểm kê" flush>
   <div class="p-3 border-bottom">
     <x-ui.filter-bar>
-        <div class="col-md-4">
+      <div class="col-md-4">
         <select class="form-select" name="assignee" aria-label="Lọc theo người đếm" onchange="this.form.submit()">
-            <option value="">Tất cả người đếm</option>
-            <option value="none" @selected(request('assignee') === 'none')>Chưa giao</option>
-            @foreach($counterOptions as $emp)
+          <option value="">Tất cả người đếm</option>
+          <option value="none" @selected(request('assignee') === 'none')>Chưa giao</option>
+          @foreach($counterOptions as $emp)
             <option value="{{ $emp->id }}" @selected((string) request('assignee') === (string) $emp->id)>{{ $emp->name }}</option>
-            @endforeach
+          @endforeach
         </select>
-        </div>
-        <div class="col-md-4">
-        <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="only_diff" id="onlyDiff" value="1"
-                @checked(request()->boolean('only_diff')) onchange="this.form.submit()">
-            <label class="form-check-label" for="onlyDiff">Chỉ dòng chênh lệch</label>
-        </div>
-        </div>
-    </x-ui.filter-bar>
-    </div>
-
-  <div class="card-body p-0">
-    @php
-      $canAssign = in_array($status, [
-        \App\Enums\InventoryCheckStatus::Draft,
-        \App\Enums\InventoryCheckStatus::InProgress
-      ], true) && auth()->user()->can('manage', $inventoryCheck);
-    @endphp
-
-    {{-- Form giao người đếm --}}
-    @if($canAssign)
-    <form method="POST" action="{{ route('stocktakes.assign-counter', $inventoryCheck) }}"
-          id="assignForm" class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
-      @csrf
-
-      <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người đếm</label>
-
-      <select name="employee_id" id="assignEmployee" class="form-select w-auto">
-        <option value="">— Bỏ gán —</option>
-        @foreach($counterOptions as $emp)
-          <option value="{{ $emp->id }}">{{ $emp->name }}</option>
-        @endforeach
-      </select>
-
-      <button type="submit" class="btn btn-outline-primary">Gán cho dòng đã chọn</button>
-
-      @error('detail_ids')
-        <div class="text-danger small w-100">{{ $message }}</div>
-      @enderror
-    </form>
-    @endif
-
-    @if($status === \App\Enums\InventoryCheckStatus::InProgress
-        && in_array($type, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true))
-    <div class="px-3 pt-3">
-        @can('manage', $inventoryCheck)
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllInPlace">
-        Đánh dấu tất cả đúng vị trí
-        </button>
-        @endcan
-        <small class="text-body-secondary ms-2">Chỉ điền cho dòng chưa chọn vị trí thực tế. Sau đó bấm Lưu.</small>
-    </div>
-    @endif
-
-    {{-- Form cập nhật số liệu kiểm kê --}}
-    <form method="POST" action="{{ route('stocktakes.details.update', $inventoryCheck) }}" id="detailsForm">
-      @csrf
-      @method('PUT')
-
-      @include('stocktake.partials.lines-table', [
-        'details'         => $visibleDetails,
-        'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck),
-        'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
-        'checkType'       => $type,
-        'locationOptions' => $locationOptions ?? [],
-        'canAssign'       => $canAssign,
-      ])
-
-      @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck))
-      <div class="card-footer d-flex justify-content-end">
-        <button type="submit" class="btn btn-primary">
-          <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
-          Lưu số liệu
-        </button>
       </div>
-      @endif
-    </form>
+      <div class="col-md-4">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="only_diff" id="onlyDiff" value="1"
+                 @checked(request()->boolean('only_diff')) onchange="this.form.submit()">
+          <label class="form-check-label" for="onlyDiff">Chỉ dòng chênh lệch</label>
+        </div>
+      </div>
+    </x-ui.filter-bar>
   </div>
-</div>
 
-{{-- ── NÚT HỦY ── --}}
+  @php
+    $canAssign = in_array($status, [
+      \App\Enums\InventoryCheckStatus::Draft,
+      \App\Enums\InventoryCheckStatus::InProgress
+    ], true) && auth()->user()->can('manage', $inventoryCheck);
+  @endphp
+
+  @if($canAssign)
+  <form method="POST" action="{{ route('stocktakes.assign-counter', $inventoryCheck) }}"
+        id="assignForm" class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
+    @csrf
+
+    <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người đếm</label>
+
+    <select name="employee_id" id="assignEmployee" class="form-select w-auto">
+      <option value="">— Bỏ gán —</option>
+      @foreach($counterOptions as $emp)
+        <option value="{{ $emp->id }}">{{ $emp->name }}</option>
+      @endforeach
+    </select>
+
+    <button type="submit" class="btn btn-outline-primary">Gán cho dòng đã chọn</button>
+
+    @error('detail_ids')
+      <div class="text-danger small w-100">{{ $message }}</div>
+    @enderror
+  </form>
+  @endif
+
+  @if($status === \App\Enums\InventoryCheckStatus::InProgress
+      && in_array($type, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true))
+  <div class="px-3 pt-3">
+    @can('manage', $inventoryCheck)
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="markAllInPlace">
+      Đánh dấu tất cả đúng vị trí
+    </button>
+    @endcan
+    <small class="text-body-secondary ms-2">Chỉ điền cho dòng chưa chọn vị trí thực tế. Sau đó bấm Lưu.</small>
+  </div>
+  @endif
+
+  <form method="POST" action="{{ route('stocktakes.details.update', $inventoryCheck) }}" id="detailsForm" data-submit-loading="Đang lưu...">
+    @csrf
+    @method('PUT')
+
+    @include('stocktake.partials.lines-table', [
+      'details'         => $visibleDetails,
+      'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck),
+      'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::Completed, \App\Enums\InventoryCheckStatus::InProgress]),
+      'checkType'       => $type,
+      'locationOptions' => $locationOptions ?? [],
+      'canAssign'       => $canAssign,
+    ])
+
+    @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck))
+    <div class="card-footer d-flex justify-content-end">
+      <button type="submit" class="btn btn-primary">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
+        Lưu số liệu
+      </button>
+    </div>
+    @endif
+  </form>
+</x-ui.section-card>
+
+{{-- NÚT HỦY --}}
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
   @can('cancel', $inventoryCheck)
@@ -342,66 +309,59 @@
 </div>
 @endif
 
-{{-- MODAL XÁC NHẬN BẮT ĐẦU --}}
+{{-- MODALS XÁC NHẬN CHUẨN --}}
 @if($canStart)
-<div class="modal fade" id="startModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered modal-sm">
-    <div class="modal-content">
-      <div class="modal-header border-0 pb-0">
-        <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-      </div>
-      <div class="modal-body text-center px-4 pb-2">
-        <svg class="icon icon-3xl text-success mb-3">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use>
-        </svg>
-        <h6 class="fw-semibold mb-1">Xác nhận bắt đầu</h6>
-        <p class="text-body-secondary small mb-0">
-          Bắt đầu kiểm kê phiếu<br>
-          <strong class="text-body">{{ $inventoryCheck->code }}</strong>?
-        </p>
-        <p class="text-warning small mt-1">Hệ thống sẽ đóng băng khu vực kiểm kê liên quan.</p>
-      </div>
-      <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-        <form method="POST" action="{{ route('stocktakes.start', $inventoryCheck) }}" class="d-inline">
-          @csrf
-          <button type="submit" class="btn btn-success btn-sm">Bắt đầu</button>
-        </form>
-      </div>
-    </div>
+<x-ui.confirm-modal
+  id="startModal"
+  title="Xác nhận bắt đầu"
+  confirm-label="Bắt đầu"
+  cancel-label="Đóng"
+  variant="success"
+  :action="route('stocktakes.start', $inventoryCheck)">
+  <div class="text-center">
+    <p class="text-body-secondary mb-1">
+      Bắt đầu kiểm kê phiếu<br>
+      <strong class="text-body">{{ $inventoryCheck->code }}</strong>?
+    </p>
+    <p class="text-warning mb-0">Hệ thống sẽ đóng băng khu vực kiểm kê liên quan.</p>
   </div>
-</div>
+</x-ui.confirm-modal>
 @endif
 
-{{-- MODAL XÁC NHẬN HỦY PHIẾU --}}
-@if($canCancel)
-<div class="modal fade" id="cancelModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered modal-sm">
-    <div class="modal-content">
-      <div class="modal-header border-0 pb-0">
-        <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-      </div>
-      <div class="modal-body text-center px-4 pb-2">
-        <svg class="icon icon-3xl text-danger mb-3">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-        </svg>
-        <h6 class="fw-semibold mb-1">Xác nhận hủy</h6>
-        <p class="text-body-secondary small mb-0">
-          Bạn có chắc muốn hủy phiếu<br>
-          <strong class="text-body">{{ $inventoryCheck->code }}</strong>?
-        </p>
-        <p class="text-danger small mt-1">Thao tác này không thể hoàn tác.</p>
-      </div>
-      <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-        <form method="POST" action="{{ route('stocktakes.cancel', $inventoryCheck) }}" class="d-inline">
-          @csrf
-          <button type="submit" class="btn btn-danger btn-sm">Hủy</button>
-        </form>
-      </div>
-    </div>
+@if($status === \App\Enums\InventoryCheckStatus::InProgress)
+<x-ui.confirm-modal
+  id="completeModal"
+  title="Xác nhận hoàn thành"
+  confirm-label="Hoàn thành"
+  cancel-label="Đóng"
+  variant="success"
+  :action="route('stocktakes.complete', $inventoryCheck)">
+  <div class="text-center">
+    <p class="text-body-secondary mb-1">
+      Hoàn thành kiểm kê phiếu<br>
+      <strong class="text-body">{{ $inventoryCheck->code }}</strong>?
+    </p>
+    <p class="text-success mb-0">Số liệu tồn thực tế sẽ được chốt lại.</p>
   </div>
-</div>
+</x-ui.confirm-modal>
+@endif
+
+@if($canCancel)
+<x-ui.confirm-modal
+  id="cancelModal"
+  title="Xác nhận hủy"
+  confirm-label="Hủy"
+  cancel-label="Đóng"
+  variant="danger"
+  :action="route('stocktakes.cancel', $inventoryCheck)">
+  <div class="text-center">
+    <p class="text-body-secondary mb-1">
+      Bạn có chắc muốn hủy phiếu<br>
+      <strong class="text-body">{{ $inventoryCheck->code }}</strong>?
+    </p>
+    <p class="text-danger mb-0">Thao tác này không thể hoàn tác.</p>
+  </div>
+</x-ui.confirm-modal>
 @endif
 
 @endsection
@@ -416,10 +376,10 @@
 
   document.getElementById('markAllInPlace')?.addEventListener('click', () => {
     document.querySelectorAll('.actual-location-select').forEach((s) => {
-        if (s.value === '' && s.dataset.systemLocation) {
+      if (s.value === '' && s.dataset.systemLocation) {
         s.value = s.dataset.systemLocation;
         s.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+      }
     });
   });
 </script>

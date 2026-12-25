@@ -1,56 +1,272 @@
-/* CSS dùng chung cho component x-ui.* (nạp trong layouts/partials/head.blade.php) */
-.ui-pagination .pagination { margin-bottom: 0; }
+/* ==========================================================================
+   MenT WMS — Reusable Component & Utility Classes
+   Thay thế toàn bộ inline style="..." trong Blade views.
+   ========================================================================== */
 
-.col-min-100 {
-    min-width: 100px;
+/* Pagination */
+.ui-pagination .pagination {
+  margin-bottom: 0;
 }
 
-.col-min-120 {
-    min-width: 120px;
+/* Badge trạng thái chuẩn duy nhất (subtle, không lẫn cỡ chữ) */
+.wms-badge,
+.badge[class*="-subtle"] {
+  font-size: var(--wms-font-size-xs);
+  font-weight: 600;
+  padding: 0.32em 0.62em;
+  border-radius: var(--wms-radius-sm);
+  line-height: 1.25;
 }
 
-.col-min-140 {
-    min-width: 140px;
+/* Nâng độ tương phản chữ warning-subtle trên nền sáng */
+.badge.text-warning.bg-warning-subtle {
+  color: var(--wms-warning) !important;
 }
 
-.col-min-150 {
-    min-width: 150px;
+/* Thanh lọc Mẫu 1: gọn 1 dòng trong card-header (Master Data) */
+.wms-inline-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 
-.col-min-160 {
-    min-width: 160px;
+.wms-filter-search {
+  min-width: 240px;
+  flex: 2 1 240px;
 }
 
-.col-min-180 {
-    min-width: 180px;
+.wms-filter-select {
+  min-width: 150px;
+  flex: 1 1 150px;
 }
 
-/* A4: giữ xuống dòng khi so sánh dữ liệu nhật ký */
+.wms-filter-select-sm {
+  min-width: 130px;
+  flex: 1 1 130px;
+}
+
+.wms-filter-select-lg {
+  min-width: 170px;
+  flex: 1 1 170px;
+}
+
+/* Độ rộng cột bảng chuẩn (thay style="width:..." và style="min-width:...") */
+.col-idx { width: 44px; min-width: 44px; }
+.col-xs { width: 64px; }
+.col-sm { width: 96px; }
+.col-md { width: 128px; }
+.col-lg { width: 168px; }
+.col-xl { width: 210px; }
+.col-status { width: 128px; }
+.col-actions { width: 104px; }
+.col-actions-lg { width: 136px; }
+.col-half { width: 50%; }
+
+.col-min-40  { min-width: 40px; }
+.col-min-80  { min-width: 80px; }
+.col-min-100 { min-width: 100px; }
+.col-min-120 { min-width: 120px; }
+.col-min-140 { min-width: 140px; }
+.col-min-150 { min-width: 150px; }
+.col-min-160 { min-width: 160px; }
+.col-min-180 { min-width: 180px; }
+.col-min-200 { min-width: 200px; }
+.col-min-220 { min-width: 220px; }
+.col-min-260 { min-width: 260px; }
+
+/* Cắt chữ gọn trong ô ghi chú / mục đích */
+.cell-truncate {
+  max-width: 180px;
+}
+
+.cell-truncate-lg {
+  max-width: 240px;
+}
+
+.cell-truncate-xl {
+  max-width: 280px;
+}
+
+/* Ô nhập mã chứng từ / mã danh mục */
+.input-code {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: var(--wms-font-mono);
+}
+
+.input-qty-sm {
+  width: 90px;
+  margin-left: auto;
+}
+
+.wms-scroll-locations {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* Ghi chú nhỏ trong ô bảng */
+.wms-cell-sub {
+  font-size: var(--wms-font-size-xs);
+  line-height: 1.35;
+}
+
+/* Ảnh đại diện vật tư & phóng to */
+.product-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  cursor: zoom-in;
+  border-radius: var(--wms-radius-sm);
+  border: 1px solid var(--wms-border);
+  background-color: var(--wms-surface);
+}
+
+.product-thumb-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--wms-radius-sm);
+  border: 1px dashed var(--wms-border-strong);
+}
+
+.product-form-preview {
+  max-height: 160px;
+  max-width: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.wms-zoom-stage {
+  height: 75vh;
+  overflow: hidden;
+  cursor: grab;
+  background-color: var(--wms-surface-muted);
+}
+
+.wms-zoom-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.wms-zoom-img-pan {
+  max-width: none;
+  max-height: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.wms-offcanvas-wide {
+  width: 540px;
+  max-width: 100vw;
+}
+
+.product-avatar-box {
+  width: 80px;
+  height: 80px;
+}
+
+.product-avatar-img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+}
+
+.btn-close-xs {
+  font-size: 0.6rem;
+}
+
+.wms-img-preview-popup {
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  background-color: var(--wms-surface);
+  border: 1px solid var(--wms-border);
+  border-radius: var(--wms-radius);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.22);
+  padding: 6px;
+  pointer-events: none;
+}
+
+.wms-img-preview-popup img {
+  width: 500px;
+  height: 500px;
+  object-fit: contain;
+}
+
+/* Nút thao tác hàng trong bảng */
+.wms-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+/* Nhãn đọc tĩnh trên trang chi tiết chứng từ */
+.wms-meta-label {
+  display: block;
+  font-size: var(--wms-font-size-xs);
+  font-weight: 600;
+  color: var(--wms-ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.wms-meta-value {
+  font-size: var(--wms-font-size-base);
+  color: var(--wms-ink);
+}
+
+/* Bảng nhật ký giữ xuống dòng */
 .text-wrap-pre {
   white-space: pre-wrap;
   font-family: inherit;
 }
 
+/* Thẻ số liệu (Stat Card) */
+.wms-stat-card {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wms-stat-card:hover {
+  box-shadow: var(--wms-shadow-sm);
+}
+
 /* Chuông thông báo ở header */
 .notification-badge {
-    position: absolute;
-    top: 0;
-    right: -0.25rem;
-    font-size: 0.65rem;
+  position: absolute;
+  top: 0;
+  right: -0.25rem;
+  font-size: 0.65rem;
 }
 
-.notification-menu { width: min(22rem, calc(100vw - 1.5rem)); }
+.notification-menu {
+  width: min(22rem, calc(100vw - 1.5rem));
+}
 
 .notification-list {
-    max-height: 70vh;
-    overflow-y: auto;
+  max-height: 70vh;
+  overflow-y: auto;
 }
 
-/* Màn hình hẹp: chuông không nằm sát mép phải nên canh menu theo header. */
+/* Màn hình hẹp: chuông không nằm sát mép phải nên canh menu theo header */
 @media (max-width: 575.98px) {
-    #notificationBell { position: static; }
-    #notificationBell .notification-menu {
-        right: 0.75rem;
-        left: auto;
-    }
+  #notificationBell {
+    position: static;
+  }
+
+  #notificationBell .notification-menu {
+    right: 0.75rem;
+    left: auto;
+  }
+}
+
+/* Màn hình hẹp / tablet: phân trang tự wrap gọn */
+@media (max-width: 767.98px) {
+  .ui-pagination {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
 }

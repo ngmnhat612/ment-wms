@@ -12,77 +12,84 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('supplier.create')
-    <button class="btn btn-primary" onclick="clearValidationErrors('supplierForm'); openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('supplier.create')
+      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('supplierForm'); openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Nhà cung cấp</span>
-      <form method="GET" action="{{ route('master.supplier.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã, tên, MST, SĐT hoặc email">
-        </div>
+    <x-ui.inline-filter title="Nhà cung cấp" :action="route('master.supplier.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã, tên, MST, SĐT hoặc email">
+      </div>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.supplier.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th style="width:12%">Mã số thuế</th>
-              <th style="width:12%">Số điện thoại</th>
-              <th style="width:16%">Email</th>
-              <th style="width:16%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="col-md">Mã số thuế</th>
+              <th class="col-md">Số điện thoại</th>
+              <th class="col-lg">Email</th>
+              <th class="col-lg">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($suppliers as $index => $supplier)
+              @php
+                $supPayload = [
+                    'id' => $supplier->id,
+                    'code' => $supplier->code,
+                    'name' => $supplier->name,
+                    'tax_code' => $supplier->tax_code ?? '',
+                    'phone' => $supplier->phone ?? '',
+                    'email' => $supplier->email ?? '',
+                    'address' => $supplier->address ?? '',
+                    'note' => $supplier->note ?? '',
+                    'status' => $supplier->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($suppliers->currentPage() - 1) * $suppliers->perPage() + $index + 1 }}
                 </td>
+                <td><x-ui.code :value="$supplier->code" /></td>
                 <td>
-                  <code class="text-primary fw-medium">{{ $supplier->code ?? '-' }}</code>
-                </td>
-                <td>
-                  <div class="fw-medium">{{ $supplier->name ?? '-' }}</div>
+                  <div class="fw-medium">{{ $supplier->name ?? '—' }}</div>
                   @if ($supplier->address)
-                    <div class="small text-body-secondary text-truncate" style="max-width:280px">
+                    <div class="small text-body-secondary text-truncate cell-truncate-xl" title="{{ $supplier->address }}">
                       <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-location-pin') }}"></use></svg>
                       {{ $supplier->address }}
                     </div>
                   @endif
                 </td>
-                <td class="small">{{ $supplier->tax_code ?? '-' }}</td>
+                <td class="small">{{ $supplier->tax_code ?? '—' }}</td>
                 <td class="small">
                   @if ($supplier->phone)
                     <span class="text-body text-decoration-none">
@@ -90,7 +97,7 @@
                       {{ $supplier->phone }}
                     </span>
                   @else
-                    -
+                    —
                   @endif
                 </td>
                 <td class="small">
@@ -100,7 +107,7 @@
                       {{ $supplier->email }}
                     </span>
                   @else
-                    -
+                    —
                   @endif
                 </td>
                 <td class="small" title="{{ $supplier->note }}">
@@ -110,41 +117,28 @@
                   <x-ui.status-badge :status="$supplier->status" />
                 </td>
                 <td class="text-center">
-                  @can('supplier.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                    onclick="clearValidationErrors('supplierForm'); openModal(
-                      {{ $supplier->id }},
-                      '{{ addslashes($supplier->code) }}',
-                      '{{ addslashes($supplier->name) }}',
-                      '{{ addslashes($supplier->tax_code ?? '') }}',
-                      '{{ addslashes($supplier->phone ?? '') }}',
-                      '{{ addslashes($supplier->email ?? '') }}',
-                      '{{ addslashes($supplier->address ?? '') }}',
-                      '{{ addslashes($supplier->note ?? '') }}',
-                      {{ $supplier->status->value }}
-                    )"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('supplier.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $supplier->id }}, '{{ addslashes($supplier->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                  <x-ui.row-actions>
+                    @can('supplier.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-supplier='@json($supPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('supplier.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $supplier->id }}"
+                            data-delete-name="{{ $supplier->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="9" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có nhà cung cấp nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có nhà cung cấp nào" />
             @endforelse
           </tbody>
         </table>
@@ -175,10 +169,10 @@
                 Mã
               </label>
               <input type="text"
-                    class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="sCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    placeholder="Tự động" maxlength="20"
                     onblur="checkSupplierCodeUnique(this, 'sCodeError')">
               <div class="invalid-feedback" id="sCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -254,7 +248,7 @@
                 <div class="form-check">
                   <input class="form-check-input" type="radio" name="status"
                          id="sStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="sStatusActive">Đang hoạt động</label>
+                  <label class="form-check-label text-success" for="sStatusActive">Hoạt động</label>
                 </div>
                 <div class="form-check">
                   <input class="form-check-input" type="radio" name="status"
@@ -322,9 +316,18 @@
           document.getElementById('sStatusActive').checked = true;
       }
 
+      const modalEl = document.getElementById('supplierModal');
+      focusOnShown(modalEl, id ? document.getElementById('sName') : codeEl);
       modal.show();
-      setTimeout(() => (id ? document.getElementById('sName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-supplier]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editSupplier);
+    clearValidationErrors('supplierForm');
+    openModal(item.id, item.code, item.name, item.tax_code, item.phone, item.email, item.address, item.note, item.status);
+  });
 
 
   document.getElementById('sCode').addEventListener('input', function () {

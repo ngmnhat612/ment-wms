@@ -51,10 +51,14 @@
         </div>
         <x-slot:actions>
           @can('report.export')
-          <a href="{{ route('reports.export', $query) }}" class="btn btn-outline-secondary">Xuất Excel</a>
-          @endcan
-          @can('report.export')
-          <a href="{{ route('reports.pdf', $query) }}" class="btn btn-outline-secondary">Xuất PDF</a>
+          <a href="{{ route('reports.export', $query) }}" class="btn btn-outline-secondary">
+            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+            Xuất Excel
+          </a>
+          <a href="{{ route('reports.pdf', $query) }}" class="btn btn-outline-secondary">
+            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-file') }}"></use></svg>
+            Xuất PDF
+          </a>
           @endcan
         </x-slot:actions>
       </x-ui.filter-bar>

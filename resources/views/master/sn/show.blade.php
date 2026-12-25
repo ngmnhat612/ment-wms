@@ -11,71 +11,45 @@
 @section('content')
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h4 class="mb-0 fw-semibold">{{ $sn->name }}</h4>
-      <small class="text-body-secondary">Vật tư đã Nhập/Xuất cho dự án này</small>
-    </div>
-    <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-left') }}"></use></svg>
-      Quay lại
-    </a>
-  </div>
+  <x-ui.page-header :title="$sn->name" subtitle="Vật tư đã Nhập/Xuất cho dự án này">
+    <x-slot:badge>
+      <x-ui.code :value="$sn->code" />
+    </x-slot:badge>
+    <x-slot:actions>
+      <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-left') }}"></use></svg>
+        Quay lại
+      </a>
+    </x-slot:actions>
+  </x-ui.page-header>
 
-  {{-- BỘ LỌC --}}
-  <div class="card mb-3">
-    <div class="card-body py-2">
-      <form method="GET" action="{{ route('master.sn.show', $sn) }}">
-        <div class="row g-2 align-items-end">
-
-          <div class="col-sm-6 col-lg-2">
-            <label class="form-label mb-1 small fw-medium">Từ ngày</label>
-            <input type="date" class="form-control" name="date_from" value="{{ $dateFrom }}">
-          </div>
-
-          <div class="col-sm-6 col-lg-2">
-            <label class="form-label mb-1 small fw-medium">Đến ngày</label>
-            <input type="date" class="form-control" name="date_to" value="{{ $dateTo }}">
-          </div>
-
-          <div class="col-sm-6 col-lg-2">
-            <label class="form-label mb-1 small fw-medium">Loại</label>
-            <select class="form-select" name="direction">
-              <option value="">Tất cả</option>
-              <option value="in" {{ $direction === 'in' ? 'selected' : '' }}>Nhập</option>
-              <option value="out" {{ $direction === 'out' ? 'selected' : '' }}>Xuất</option>
-            </select>
-          </div>
-
-          <div class="col-sm-6 col-lg-4">
-            <label class="form-label mb-1 small fw-medium">Tìm kiếm</label>
-            <div class="input-group">
-              <span class="input-group-text">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-              </span>
-              <input type="text" class="form-control" name="search"
-                     value="{{ $search }}"
-                     placeholder="Mã phiếu / Mã MenT / tên vật tư / Sê-ri...">
-            </div>
-          </div>
-
-          <div class="col-sm-6 col-lg-2 d-flex gap-1">
-            <x-ui.filter-button :active="$direction || $search || $dateFrom || $dateTo" :reset-url="route('master.sn.show', $sn)" />
-          </div>
-
-        </div>
-      </form>
-    </div>
-  </div>
-
-  {{-- BẢNG --}}
+  {{-- BẢNG + BỘ LỌC MẪU 2 --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">{{ $sn->name }}</span>
-      <code class="text-primary">{{ $sn->code }}</code>
-      @if(method_exists($ledgers, 'total'))
-        <small class="text-body-secondary ms-auto">{{ number_format($ledgers->total()) }} dòng</small>
-      @endif
+    <div class="card-header">
+      <x-ui.filter-bar
+        title="Lịch sử vật tư"
+        :action="route('master.sn.show', $sn)"
+        :reset-url="route('master.sn.show', $sn)"
+        :active="(bool) ($direction || $search || $dateFrom || $dateTo)">
+        <div class="col-sm-6 col-lg-2">
+          <x-ui.form-field name="date_from" label="Từ ngày" type="date" :value="$dateFrom" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <x-ui.form-field name="date_to" label="Đến ngày" type="date" :value="$dateTo" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <x-ui.form-field name="direction" label="Loại">
+            <select class="form-select" name="direction" id="direction">
+              <option value="">Tất cả</option>
+              <option value="in" @selected($direction === 'in')>Nhập</option>
+              <option value="out" @selected($direction === 'out')>Xuất</option>
+            </select>
+          </x-ui.form-field>
+        </div>
+        <div class="col-sm-6 col-lg-6">
+          <x-ui.form-field name="search" label="Tìm kiếm" :value="$search" placeholder="Mã phiếu / Mã MenT / tên vật tư / Sê-ri..." />
+        </div>
+      </x-ui.filter-bar>
     </div>
 
     <div class="card-body p-0">
@@ -83,13 +57,13 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <th class="text-nowrap">Ngày</th>
-              <th style="width:90px">Loại</th>
-              <th style="width:110px">Mã MenT</th>
-              <th style="min-width:180px">Tên vật tư</th>
+              <th class="text-center col-idx">#</th>
+              <th class="text-nowrap col-md">Ngày</th>
+              <th class="col-sm">Loại</th>
+              <th class="col-md">Mã MenT</th>
+              <th class="col-min-180">Tên vật tư</th>
               <th>Thông số kỹ thuật</th>
-              <th style="width:55px">ĐVT</th>
+              <th class="col-xs">ĐVT</th>
               <th>Người nhận</th>
               <th>Lô</th>
               <th>Mục đích sử dụng</th>
@@ -98,26 +72,18 @@
           </thead>
           <tbody>
             @forelse ($ledgers as $index => $row)
-              @php
-                $isIn = $row->direction === 'in';
-              @endphp
+              @php $isIn = $row->direction === 'in'; @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($ledgers->currentPage() - 1) * $ledgers->perPage() + $index + 1 }}
                 </td>
                 <td class="small text-body-secondary text-nowrap">
-                  {{ \Carbon\Carbon::parse($row->transaction_date)->format('d/m/Y') }}
+                  {{ format_date($row->transaction_date) }}
                 </td>
                 <td>
-                  @if($isIn)
-                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill" style="font-size:11px">Nhập</span>
-                  @else
-                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size:11px">Xuất</span>
-                  @endif
+                  <x-ui.status-badge :label="$isIn ? 'Nhập' : 'Xuất'" :color="$isIn ? 'success' : 'warning'" />
                 </td>
-                <td>
-                  <code class="small text-primary">{{ $row->product_code }}</code>
-                </td>
+                <td><x-ui.code :value="$row->product_code" /></td>
                 <td class="fw-medium small">{{ $row->product_name }}</td>
                 <td class="small text-body-secondary">{{ $row->specification ?? '—' }}</td>
                 <td class="small text-body-secondary">{{ $row->uom_name }}</td>
@@ -139,14 +105,7 @@
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="11" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
-                  </svg>
-                  Chưa có vật tư Nhập/Xuất nào cho dự án này.
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="11" icon="cil-list" text="Chưa có vật tư Nhập/Xuất nào cho dự án này." />
             @endforelse
           </tbody>
         </table>

@@ -16,91 +16,64 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h4 class="mb-0 fw-semibold">{{ $isEdit ? 'Chỉnh sửa phiếu xuất' : 'Thêm phiếu xuất' }}</h4>
-    </div>
-    <a href="{{ $isEdit ? route('issues.show', $issue->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
-        Quay lại
-    </a>
-</div>
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa phiếu xuất' : 'Thêm phiếu xuất'">
+    <x-slot:actions>
+        <a href="{{ $isEdit ? route('issues.show', $issue->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
+            Quay lại
+        </a>
+    </x-slot:actions>
+</x-ui.page-header>
 
 <form method="POST" action="{{ $action }}" id="issueForm">
-    @if ($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-        <strong>Vui lòng kiểm tra lại thông tin:</strong>
-        <ul class="mb-0 mt-1">
-            @foreach ($errors->all() as $error)
-            <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-    </div>
-    @endif
+    <x-ui.form-errors class="mb-3" />
     @csrf
     @if($isEdit) @method('PUT') @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
-    <div class="card mb-3">
-        <div class="card-header fw-semibold d-flex align-items-center" style="min-height:44px">
-            Thông tin phiếu
-        </div>
-        <div class="card-body">
-            <div class="row g-3">
+    <x-ui.section-card title="Thông tin phiếu" class="mb-3">
+        <div class="row g-3">
+            {{-- Kho xuất giữ mặc định là kho đầu tiên, không hiển thị input --}}
+            <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $issue->warehouse_id ?? $prefillRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
 
-                {{-- Kho xuất giữ mặc định là kho đầu tiên, không hiển thị input --}}
-                <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $issue->warehouse_id ?? $prefillRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
+            <div class="col-md-3">
+                <x-ui.form-field name="code" label="Mã phiếu" class="input-code" :value="$issue->code ?? ''"
+                    placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
+            </div>
 
-                <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Mã phiếu</label>
-                    <input type="text"
-                        class="form-control text-uppercase @error('code') is-invalid @enderror"
-                        name="code" value="{{ old('code', $issue->code ?? '') }}" placeholder="Tự động"
-                        maxlength="50" {{ $isEdit ? 'readonly' : '' }}>
-                    @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
+            <div class="col-md-3">
+                <label class="form-label fw-medium">Phiếu liên kết</label>
+                <input type="text"
+                    class="form-control @error('stock_out_request_id') is-invalid @enderror"
+                    id="stock_out_request_code"
+                    list="stockOutRequestList"
+                    placeholder="Nhập hoặc chọn"
+                    autocomplete="off"
+                    value="{{ old('stock_out_request_code', ($issue->stockOutRequest->code ?? $prefillRequest->code ?? '')) }}"
+                    {{ ($isEdit && isset($issue->stock_out_request_id)) || isset($prefillRequest) ? 'readonly' : '' }}>
 
-                <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Phiếu liên kết</label>
-                    <input type="text"
-                        class="form-control @error('stock_out_request_id') is-invalid @enderror"
-                        id="stock_out_request_code"
-                        list="stockOutRequestList"
-                        placeholder="Nhập hoặc chọn"
-                        autocomplete="off"
-                        value="{{ old('stock_out_request_code', ($issue->stockOutRequest->code ?? $prefillRequest->code ?? '')) }}"
-                        {{ ($isEdit && isset($issue->stock_out_request_id)) || isset($prefillRequest) ? 'readonly' : '' }}>
+                <datalist id="stockOutRequestList">
+                    @foreach($stockOutRequests ?? [] as $request)
+                        <option data-id="{{ $request->id }}" value="{{ $request->code }}"></option>
+                    @endforeach
+                </datalist>
 
-                    <datalist id="stockOutRequestList">
-                        @foreach($stockOutRequests ?? [] as $request)
-                            <option data-id="{{ $request->id }}" value="{{ $request->code }}"></option>
-                        @endforeach
-                    </datalist>
+                <input type="hidden" name="stock_out_request_id" id="stock_out_request_id"
+                    value="{{ old('stock_out_request_id', $issue->stock_out_request_id ?? $prefillRequest->id ?? '') }}">
 
-                    <input type="hidden" name="stock_out_request_id" id="stock_out_request_id"
-                        value="{{ old('stock_out_request_id', $issue->stock_out_request_id ?? $prefillRequest->id ?? '') }}">
+                @error('stock_out_request_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
 
-                    @error('stock_out_request_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
+            <div class="col-md-3">
+                <x-ui.form-field name="issue_date" label="Ngày xuất" type="date" required
+                    :value="isset($issue->issue_date) ? format_date($issue->issue_date, 'Y-m-d') : date('Y-m-d')" />
+            </div>
 
-                <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Ngày xuất <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control @error('issue_date') is-invalid @enderror"
-                        name="issue_date"
-                        value="{{ old('issue_date', isset($issue->issue_date) ? \Carbon\Carbon::parse($issue->issue_date)->format('Y-m-d') : date('Y-m-d')) }}"
-                        required>
-                    @error('issue_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label mb-1 fw-semibold">Ghi chú</label>
-                    <input type="text" class="form-control" name="note"
-                        value="{{ old('note', $issue->note ?? '') }}" maxlength="500" placeholder="Ghi chú">
-                </div>
-
+            <div class="col-md-3">
+                <x-ui.form-field name="note" label="Ghi chú" :value="$issue->note ?? ''"
+                    maxlength="500" placeholder="Ghi chú" />
             </div>
         </div>
-    </div>
+    </x-ui.section-card>
 
     {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="productDatalist">
@@ -128,7 +101,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 
     {{-- ── CHI TIẾT PHIẾU ── --}}
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center" style="min-height:44px">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <span class="fw-semibold">
                 Chi tiết phiếu
             </span>
@@ -144,20 +117,20 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                 <table class="table table-hover align-middle mb-0" id="detailTable">
                     <thead class="table-light">
                         <tr>
-                            <th class="text-center" style="width:2%">#</th>
-                            <th style="min-width:180px">Vật tư <span class="text-danger">*</span></th>
-                            <th style="width:8%">TSKT</th>
-                            <th style="width:4%">ĐVT</th>
-                            <th style="width:6%">Xuất <span class="text-danger">*</span></th>
-                            <th style="width:6%">Thực xuất</th>
-                            <th style="width:10%">Vị trí <span class="text-danger">*</span></th>
-                            <th style="width:10%">Người nhận <span class="text-danger">*</span></th>
-                            <th style="width:6%">SN</th>
-                            <th style="width:6%">Lô <span class="text-danger">*</span></th>
-                            <th style="min-width:200px">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
-                            <th style="width:6%">Kho phụ</th>
-                            <th style="min-width:120px">Ghi chú</th>
-                            <th style="width:2%"></th>
+                            <th class="text-center col-idx">#</th>
+                            <th class="col-min-180">Vật tư <span class="text-danger">*</span></th>
+                            <th class="col-sm">TSKT</th>
+                            <th class="col-xs">ĐVT</th>
+                            <th class="col-sm">Xuất <span class="text-danger">*</span></th>
+                            <th class="col-sm">Thực xuất</th>
+                            <th class="col-md">Vị trí <span class="text-danger">*</span></th>
+                            <th class="col-md">Người nhận <span class="text-danger">*</span></th>
+                            <th class="col-sm">SN</th>
+                            <th class="col-sm">Lô <span class="text-danger">*</span></th>
+                            <th class="col-min-200">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
+                            <th class="col-sm">Kho phụ</th>
+                            <th class="col-min-120">Ghi chú</th>
+                            <th class="col-idx"></th>
                         </tr>
                     </thead>
                     <tbody id="detailBody">
@@ -329,7 +302,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                                     name="lines[{{ $i }}][note]" value="{{ $note }}"
                                     placeholder="Ghi chú" maxlength="500">
                             </td>
-                            <td class="text-end pe-3" style="align-items:center; justify-content:flex-end;">
+                            <td class="text-end pe-3">
                                 <button type="button" class="btn btn-sm btn-outline-danger"
                                     onclick="removeRow(this)" title="Xóa dòng">
                                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
@@ -343,7 +316,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
             </div>
 
             {{-- Empty state --}}
-            <div id="emptyDetail" class="text-center text-body-secondary py-5" style="display:none">
+            <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
                 </svg>
@@ -1054,7 +1027,7 @@ function rowTemplate(i) {
   <td>
     <input type="text" class="form-control form-control-sm" name="lines[${i}][note]" placeholder="Ghi chú" maxlength="500">
   </td>
-  <td class="text-end pe-3" style="align-items:center; justify-content:flex-end;">
+  <td class="text-end pe-3">
     <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)" title="Xóa dòng">
       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
     </button>
@@ -1095,7 +1068,7 @@ function syncRowNumbers() {
 
 function toggleEmptyState() {
     const rows = document.querySelectorAll('#detailBody tr').length;
-    document.getElementById('emptyDetail').style.display = rows ? 'none' : '';
+    document.getElementById('emptyDetail').classList.toggle('d-none', rows > 0);
     document.getElementById('rowCount').textContent = rows;
 }
 

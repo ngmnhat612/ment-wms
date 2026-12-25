@@ -67,14 +67,14 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light text-nowrap">
             <tr>
-              <th class="text-center">#</th>
-              <th>Loại</th>
-              <x-ui.sort-th col="code" label="Mã phiếu" />
+              <th class="text-center col-idx">#</th>
+              <th class="col-md">Loại</th>
+              <x-ui.sort-th col="code" label="Mã phiếu" class="col-md" />
               <x-ui.sort-th col="created_by" label="Người tạo" />
-              <x-ui.sort-th col="doc_date" label="Ngày yêu cầu" />
+              <x-ui.sort-th col="doc_date" label="Ngày yêu cầu" class="col-md" />
               <x-ui.sort-th col="note" label="Ghi chú" />
-              <th class="text-center">Trạng thái</th>
-              <th class="text-center">Thao tác</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -96,42 +96,44 @@
                   @endif
                 </td>
                 <td>
-                  <a href="{{ route($showRoute, $stockRequest->id) }}"
-                     class="fw-medium text-primary text-decoration-none">
-                    <code>{{ $stockRequest->code }}</code>
-                  </a>
+                  <x-ui.code :value="$stockRequest->code" :href="route($showRoute, $stockRequest->id)" />
                 </td>
                 <td>
-                    @if($stockRequest->created_by)
+                  @if($stockRequest->created_by)
                     <div class="fw-medium">{{ $stockRequest->created_by }}</div>
                     <div class="small text-body-secondary font-monospace">{{ $stockRequest->created_by_code }}</div>
-                    @else
-                    -
-                    @endif
+                  @else
+                    —
+                  @endif
                 </td>
                 <td class="small">
                   {{ format_date($stockRequest->doc_date) }}
                 </td>
-                <td class="small text-body-secondary " title="{{ $stockRequest->note }}">
-                  {{ $stockRequest->note ?? '-' }}
+                <td class="small text-body-secondary text-truncate cell-truncate" title="{{ $stockRequest->note }}">
+                  {{ $stockRequest->note ?? '—' }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$status" />
                 </td>
                 <td class="text-center">
-                  <a href="{{ route($showRoute, $stockRequest->id) }}"
-                     class="btn btn-sm btn-outline-primary me-1" title="Xem chi tiết">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
-                  </a>
-                  @if ($status === \App\Enums\DocumentStatus::Draft)
-                    @can('stock_request.delete')
-                    <button class="btn btn-sm btn-outline-danger"
-                            onclick="confirmDelete({{ $stockRequest->id }}, '{{ addslashes($stockRequest->code) }}', '{{ $isIn ? 'deleteModalIn' : 'deleteModalOut' }}')"
-                            title="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  @endif
+                  <x-ui.row-actions>
+                    <a href="{{ route($showRoute, $stockRequest->id) }}"
+                       class="btn btn-sm btn-outline-primary" title="Xem chi tiết" aria-label="Xem chi tiết">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                    </a>
+                    @if ($status === \App\Enums\DocumentStatus::Draft)
+                      @can('stock_request.delete')
+                      <button type="button" class="btn btn-sm btn-outline-danger"
+                              data-delete-trigger
+                              data-delete-modal="{{ $isIn ? 'deleteModalIn' : 'deleteModalOut' }}"
+                              data-delete-id="{{ $stockRequest->id }}"
+                              data-delete-name="{{ $stockRequest->code }}"
+                              title="Xóa" aria-label="Xóa">
+                        <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                      </button>
+                      @endcan
+                    @endif
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty

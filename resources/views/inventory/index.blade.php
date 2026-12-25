@@ -9,52 +9,52 @@
 
 @section('content')
 
-{{-- Lỗi chuyển vị trí: ô chọn nằm trong modal đã đóng nên phải hiện ở trang --}}
-@error('to_location_id')
-<div class="alert alert-danger">{{ $message }}</div>
-@enderror
-
+  {{-- Lỗi chuyển vị trí: ô chọn nằm trong modal đã đóng nên phải hiện ở trang --}}
+  @error('to_location_id')
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      {{ $message }}
+      <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+  @enderror
 
   {{-- BẢNG TỒN KHO --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Tồn kho hiện tại</span>
-      <form method="GET" action="{{ route('inventory.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã, tên vật tư, Lô hoặc Sê-ri">
+    <div class="card-header">
+      <x-ui.filter-bar title="Tồn kho hiện tại" :action="route('inventory.index')" :reset-url="route('inventory.index')">
+        <div class="col-md-4">
+          <x-ui.form-field name="search" label="Tìm kiếm" :value="request('search')" placeholder="Mã, tên vật tư, Lô hoặc Sê-ri" />
         </div>
-        <select class="form-select" name="category_id" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Danh mục</option>
-          @foreach ($categories ?? [] as $cat)
-            <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
-              {{ $cat->name }}
-            </option>
-          @endforeach
-        </select>
-        <select class="form-select" name="location_id" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Vị trí</option>
-          @foreach ($locations ?? [] as $loc)
-            <option value="{{ $loc->id }}" {{ request('location_id') == $loc->id ? 'selected' : '' }}>
-              {{ $loc->code }} - {{ $loc->name }}
-            </option>
-          @endforeach
-        </select>
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\LotSerialStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') == (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'category_id', 'location_id', 'status']" :reset-url="route('inventory.index')" />
-      </form>
+        <div class="col-md-3">
+          <x-ui.form-field name="category_id" label="Danh mục">
+            <select class="form-select" name="category_id" id="category_id" onchange="this.form.submit()">
+              <option value="">Tất cả danh mục</option>
+              @foreach ($categories ?? [] as $cat)
+                <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
+        </div>
+        <div class="col-md-3">
+          <x-ui.form-field name="location_id" label="Vị trí">
+            <select class="form-select" name="location_id" id="location_id" onchange="this.form.submit()">
+              <option value="">Tất cả vị trí</option>
+              @foreach ($locations ?? [] as $loc)
+                <option value="{{ $loc->id }}" @selected(request('location_id') == $loc->id)>{{ $loc->code }} - {{ $loc->name }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
+        </div>
+        <div class="col-md-2">
+          <x-ui.form-field name="status" label="Trạng thái">
+            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
+              <option value="">Tất cả</option>
+              @foreach (\App\Enums\LotSerialStatus::options() as $val => $label)
+                <option value="{{ $val }}" @selected(request('status') == (string) $val)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </x-ui.form-field>
+        </div>
+      </x-ui.filter-bar>
     </div>
 
     <div class="card-body p-0">
@@ -62,25 +62,25 @@
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center align-middle" style="width:4%">#</th>
-              <x-ui.sort-th col="product_code" label="Mã" class="align-middle" style="width:8%" />
-              <x-ui.sort-th col="product_name" label="Tên" class="align-middle" style="min-width:200px" />
-              <th class="align-middle" style="width:8%">Danh mục</th>
-              <th class="align-middle" style="width:8%">ĐVT</th>
-              <th class="text-center" style="width:16%">
+              <th class="text-center align-middle col-idx">#</th>
+              <x-ui.sort-th col="product_code" label="Mã" class="align-middle col-md" />
+              <x-ui.sort-th col="product_name" label="Tên" class="align-middle col-min-200" />
+              <th class="align-middle col-sm">Danh mục</th>
+              <th class="align-middle col-sm">ĐVT</th>
+              <th class="text-center col-xl">
                 Vị trí
                 <div class="d-flex mt-1">
                   <span class="flex-fill">Trước</span>
                   <span class="flex-fill">Hiện tại</span>
                 </div>
               </th>
-              <th class="text-center align-middle" style="width:4%">Lô</th>
-              <x-ui.sort-th col="expiry_date" label="HSD" class="text-end align-middle" style="width:8%" />
-              <x-ui.sort-th col="quantity" label="Tồn kho" class="text-end align-middle" style="width:8%" />
-              <th class="text-end align-middle" style="width:8%">Đang giữ</th>
-              <x-ui.sort-th col="available_qty" label="Khả dụng" class="text-end align-middle" style="width:8%" />
-              <th class="text-center align-middle" style="width:8%">Trạng thái</th>
-              <th class="text-center align-middle" style="width:8%">Thao tác</th>
+              <th class="text-center align-middle col-sm">Lô</th>
+              <x-ui.sort-th col="expiry_date" label="HSD" class="text-end align-middle col-md" />
+              <x-ui.sort-th col="quantity" label="Tồn kho" class="text-end align-middle col-sm" />
+              <th class="text-end align-middle col-sm">Đang giữ</th>
+              <x-ui.sort-th col="available_qty" label="Khả dụng" class="text-end align-middle col-sm" />
+              <th class="text-center align-middle col-status">Trạng thái</th>
+              <th class="text-center align-middle col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -90,58 +90,57 @@
                   ? $row->status
                   : \App\Enums\LotSerialStatus::tryFrom((int) $row->status);
 
-              $available = (float)$row->available_qty;
-              $qty       = (float)$row->quantity;
-              $minStock  = (float)($row->min_stock ?? 0);
-              $hasSerials = (int)($row->serial_count ?? 0) > 0;
+              $available = (float) $row->available_qty;
+              $qty       = (float) $row->quantity;
+              $minStock  = (float) ($row->min_stock ?? 0);
+              $hasSerials = (int) ($row->serial_count ?? 0) > 0;
 
-              // Cảnh báo tồn kho
               $stockAlert = '';
-              if ($qty == 0)         $stockAlert = 'zero';
-              elseif ($minStock > 0 && $qty <= $minStock) $stockAlert = 'low';
+              if ($qty == 0) {
+                  $stockAlert = 'zero';
+              } elseif ($minStock > 0 && $qty <= $minStock) {
+                  $stockAlert = 'low';
+              }
 
-              // HSD
               $expiryDays  = null;
               $expiryClass = '';
               if ($row->expiry_date) {
-                  $expiryDays  = now()->diffInDays(\Carbon\Carbon::parse($row->expiry_date), false);
-                  $expiryClass = $expiryDays < 0 ? 'danger' : ($expiryDays <= 7 ? 'danger' : ($expiryDays <= 30 ? 'warning' : 'success'));
+                  $expiryDays  = now()->diffInDays($row->expiry_date, false);
+                  $expiryClass = $expiryDays <= 7 ? 'danger' : ($expiryDays <= 30 ? 'warning' : 'success');
               }
             @endphp
             <tr class="{{ $stockAlert === 'zero' ? 'table-secondary opacity-75' : ($stockAlert === 'low' ? 'table-warning' : '') }}">
               <td class="text-center text-body-secondary">
                 {{ method_exists($stocks, 'currentPage') ? ($stocks->currentPage() - 1) * $stocks->perPage() + $loop->iteration : $loop->iteration }}
               </td>
-              <td>
-                <code class="text-primary fw-medium">{{ $row->product_code }}</code>
-              </td>
+              <td><x-ui.code :value="$row->product_code" /></td>
               <td>
                 <div class="fw-medium">{{ $row->product_name }}</div>
                 @if($stockAlert === 'low')
-                  <div style="font-size:11px" class="text-danger">
+                  <div class="wms-cell-sub text-danger">
                     <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-                    Dưới ngưỡng tối thiểu (min: {{ number_format($minStock, 0) }})
+                    Dưới ngưỡng tối thiểu (min: {{ format_qty($minStock) }})
                   </div>
                 @endif
               </td>
-              <td class="small">{{ $row->category_code ?? '-' }}</td>
+              <td class="small">{{ $row->category_code ?? '—' }}</td>
               <td class="small">{{ $row->uom_name }}</td>
               <td>
                 <div class="d-flex align-items-center">
-                  <div class="text-center" style="width:50%">
+                  <div class="text-center col-half">
                     @if($row->prev_location_code || $row->prev_location_name)
                       <div class="fw-medium">{{ $row->prev_location_name }}</div>
                       <div class="small text-body-secondary font-monospace">{{ $row->prev_location_code }}</div>
                     @else
-                      <span class="text-body-secondary small">-</span>
+                      <span class="text-body-secondary small">—</span>
                     @endif
                   </div>
-                  <div class="text-center" style="width:50%">
+                  <div class="text-center col-half">
                     @if($row->location_code || $row->location_name)
                       <div class="fw-medium">{{ $row->location_name }}</div>
                       <div class="small text-body-secondary font-monospace">{{ $row->location_code }}</div>
                     @else
-                      <span class="text-body-secondary small">-</span>
+                      <span class="text-body-secondary small">—</span>
                     @endif
                   </div>
                 </div>
@@ -150,43 +149,41 @@
                 @if($row->lot_id)
                   <span class="fw-medium">{{ $row->lot_number }}</span>
                 @else
-                  <span class="text-body-secondary">-</span>
+                  <span class="text-body-secondary">—</span>
                 @endif
               </td>
               <td class="text-end">
                 @if($row->expiry_date)
-                  <span class="badge bg-{{ $expiryClass }}-subtle text-{{ $expiryClass }} border border-{{ $expiryClass }}-subtle" style="font-size:11px">
-                    {{ \Carbon\Carbon::parse($row->expiry_date)->format('d/m/Y') }}
-                  </span>
+                  <x-ui.status-badge :label="format_date($row->expiry_date)" :color="$expiryClass" />
                 @else
-                  <span class="text-body-secondary small">-</span>
+                  <span class="text-body-secondary small">—</span>
                 @endif
               </td>
               <td class="text-end fw-semibold {{ $qty == 0 ? 'text-body-secondary' : '' }}">
-                {{ number_format($qty, 0) }}
+                {{ format_qty($qty) }}
               </td>
               <td class="text-end">
-                @if((float)$row->reserved_qty > 0)
-                  <span class="text-warning fw-medium">{{ number_format($row->reserved_qty, 0) }}</span>
+                @if((float) $row->reserved_qty > 0)
+                  <span class="text-warning fw-medium">{{ format_qty($row->reserved_qty) }}</span>
                 @else
-                  <span class="text-body-secondary">-</span>
+                  <span class="text-body-secondary">—</span>
                 @endif
               </td>
               <td class="text-end fw-bold {{ $available <= 0 ? 'text-danger' : 'text-primary' }}">
-                {{ number_format($available, 0) }}
+                {{ format_qty($available) }}
               </td>
               <td class="text-center">
                 @if($statusEnum)
                   <x-ui.status-badge :status="$statusEnum" />
                 @else
-                  <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">?</span>
+                  <x-ui.status-badge label="?" color="secondary" />
                 @endif
               </td>
               <td class="text-center">
-                <div class="d-flex gap-1 justify-content-center">
+                <x-ui.row-actions>
                   @if($hasSerials)
                     <button type="button" class="btn btn-sm btn-outline-primary"
-                            title="Xem chi tiết Sê-ri"
+                            title="Xem chi tiết Sê-ri" aria-label="Xem chi tiết Sê-ri"
                             data-product-id="{{ $row->product_id }}"
                             data-location-id="{{ $row->current_location_id }}"
                             data-lot-id="{{ $row->lot_id }}"
@@ -199,7 +196,7 @@
                   @endif
                   @can('inventory.relocate')
                   <button type="button" class="btn btn-sm btn-outline-primary"
-                          title="Chỉnh sửa vị trí"
+                          title="Chỉnh sửa vị trí" aria-label="Chỉnh sửa vị trí"
                           data-product-id="{{ $row->product_id }}"
                           data-location-id="{{ $row->current_location_id }}"
                           data-lot-id="{{ $row->lot_id }}"
@@ -209,31 +206,24 @@
                           data-location-name="{{ $row->location_name }}"
                           data-location-code="{{ $row->location_code }}"
                           onclick="openEditLocationModal(this)">
-                    <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
                   @endcan
-                </div>
+                </x-ui.row-actions>
               </td>
             </tr>
             @empty
-            <tr>
-              <td colspan="13" class="text-center text-body-secondary py-5">
-                <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                  <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                </svg>
-                Không tìm thấy dữ liệu tồn kho.
-              </td>
-            </tr>
+              <x-ui.empty-state :colspan="13" icon="cil-storage" text="Không tìm thấy dữ liệu tồn kho." />
             @endforelse
           </tbody>
           @if(isset($stocks) && $stocks->count() > 0)
           <tfoot class="table-light fw-semibold">
             <tr>
               <td colspan="8" class="text-end">Tổng số lượng:</td>
-              <td class="text-end">{{ number_format($filteredTotalQuantity ?? 0, 0) }}</td>
-              <td class="text-end text-warning">{{ number_format($filteredTotalReservedQty ?? 0, 0) }}</td>
-              <td class="text-end text-primary">{{ number_format($filteredTotalAvailableQty ?? 0, 0) }}</td>
-              <td colspan="3"></td>
+              <td class="text-end">{{ format_qty($filteredTotalQuantity ?? 0, 3, '0') }}</td>
+              <td class="text-end text-warning">{{ format_qty($filteredTotalReservedQty ?? 0, 3, '0') }}</td>
+              <td class="text-end text-primary">{{ format_qty($filteredTotalAvailableQty ?? 0, 3, '0') }}</td>
+              <td colspan="2"></td>
             </tr>
           </tfoot>
           @endif
@@ -250,7 +240,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h6 class="modal-title fw-semibold">Chi tiết Sê-ri</h6>
-          <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
+          <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
         </div>
         <div class="modal-body">
           <div class="alert alert-info py-2 mb-3">
@@ -266,10 +256,10 @@
               <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th class="text-center" style="width:10%">#</th>
+                    <th class="text-center col-idx">#</th>
                     <th>Sê-ri</th>
-                    <th class="text-end" style="width:20%">SL</th>
-                    <th class="text-center" style="width:20%">Trạng thái</th>
+                    <th class="text-end col-sm">SL</th>
+                    <th class="text-center col-status">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody id="serialDetailTbody"></tbody>
@@ -288,7 +278,7 @@
   <div class="modal fade" id="editLocationModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation') }}">
+        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation') }}" data-submit-loading="Đang lưu...">
           @csrf
           @foreach(request()->query() as $qKey => $qVal)
             <input type="hidden" name="{{ $qKey }}" value="{{ $qVal }}">
@@ -299,13 +289,12 @@
 
           <div class="modal-header">
             <h5 class="modal-title" id="editLocationModalLabel">Chỉnh sửa vị trí</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
+            <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
           </div>
 
           <div class="modal-body">
-
             <div class="mb-3">
-              <label class="form-label fw-medium">Sản phẩm</label>
+              <label class="form-label fw-medium">Vật tư</label>
               <input type="text" class="form-control" id="editProductLabel" value="" disabled>
             </div>
 
@@ -339,9 +328,8 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="editLocationSubmitBtn" class="btn btn-primary">
-              <span id="editLocationSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="editLocationSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
-              <span id="editLocationSubmitLabel">Lưu</span>
+              <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
+              Lưu
             </button>
           </div>
         </form>
@@ -376,8 +364,7 @@
     tbody.innerHTML = '';
 
     const modalEl = document.getElementById('serialDetailModal');
-    const modal = coreui.Modal.getOrCreateInstance(modalEl);
-    modal.show();
+    coreui.Modal.getOrCreateInstance(modalEl).show();
 
     const params = new URLSearchParams({
       product_id: productId,
@@ -424,12 +411,12 @@
     document.getElementById('editFromLocationId').value = btn.dataset.locationId;
 
     document.getElementById('editProductLabel').value =
-      (btn.dataset.productCode ? btn.dataset.productCode + ' - ' : '') + (btn.dataset.productName || '-');
+      (btn.dataset.productCode ? btn.dataset.productCode + ' - ' : '') + (btn.dataset.productName || '—');
 
-    document.getElementById('editLotLabel').value = btn.dataset.lotNumber || '-';
+    document.getElementById('editLotLabel').value = btn.dataset.lotNumber || '—';
 
     document.getElementById('editCurrentLocationLabel').value =
-      (btn.dataset.locationCode ? btn.dataset.locationCode + ' - ' : '') + (btn.dataset.locationName || '-');
+      (btn.dataset.locationCode ? btn.dataset.locationCode + ' - ' : '') + (btn.dataset.locationName || '—');
 
     const select = document.getElementById('editToLocationId');
     select.value = '';
@@ -438,16 +425,8 @@
     });
 
     const modalEl = document.getElementById('editLocationModal');
-    const modal = coreui.Modal.getOrCreateInstance(modalEl);
-    modal.show();
+    focusOnShown(modalEl, select);
+    coreui.Modal.getOrCreateInstance(modalEl).show();
   }
-
-  document.getElementById('editLocationForm').addEventListener('submit', function () {
-    const btn = document.getElementById('editLocationSubmitBtn');
-    document.getElementById('editLocationSubmitSpinner').classList.remove('d-none');
-    document.getElementById('editLocationSubmitIcon').classList.add('d-none');
-    document.getElementById('editLocationSubmitLabel').textContent = 'Đang lưu...';
-    btn.disabled = true;
-  });
 </script>
 @endpush

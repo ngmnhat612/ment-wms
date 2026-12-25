@@ -11,103 +11,97 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('brand.create')
-    <button class="btn btn-primary" onclick="openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('brand.create')
+      <button type="button" class="btn btn-primary" onclick="openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Thương hiệu</span>
-      <form method="GET" action="{{ route('master.brand.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên thương hiệu">
-        </div>
+    <x-ui.inline-filter title="Thương hiệu" :action="route('master.brand.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên thương hiệu">
+      </div>
 
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.brand.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th style="width:32%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <th class="col-xl">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($brands as $index => $brand)
+              @php
+                $brandPayload = [
+                    'id' => $brand->id,
+                    'code' => $brand->code,
+                    'name' => $brand->name,
+                    'note' => $brand->note ?? '',
+                    'status' => $brand->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($brands->currentPage() - 1) * $brands->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $brand->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $brand->name ?? '-' }}</td>
+                <td><x-ui.code :value="$brand->code" /></td>
+                <td class="fw-medium">{{ $brand->name ?? '—' }}</td>
                 <td class="small" title="{{ $brand->note }}">
-                {{ truncate_text($brand->note) }}
+                  {{ truncate_text($brand->note) }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$brand->status" />
                 </td>
                 <td class="text-center">
-                  @can('brand.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                    onclick="openModal(
-                      {{ $brand->id }},
-                      '{{ addslashes($brand->code) }}',
-                      '{{ addslashes($brand->name) }}',
-                      '{{ addslashes($brand->note ?? '') }}',
-                      {{ $brand->status->value }}
-                    )"
-                          title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('brand.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $brand->id }}, '{{ addslashes($brand->name) }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                  <x-ui.row-actions>
+                    @can('brand.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-brand='@json($brandPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('brand.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $brand->id }}"
+                            data-delete-name="{{ $brand->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="6" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có thương hiệu nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="6" icon="cil-storage" text="Chưa có thương hiệu nào" />
             @endforelse
           </tbody>
         </table>
@@ -138,10 +132,10 @@
                 Mã
               </label>
               <input type="text"
-                    class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="bCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    placeholder="Tự động" maxlength="20"
                     onblur="checkBrandCodeUnique(this, 'bCodeError')">
               <div class="invalid-feedback" id="bCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -236,9 +230,17 @@
           document.getElementById('bStatusActive').checked = true;
       }
 
+      const modalEl = document.getElementById('brandModal');
+      focusOnShown(modalEl, id ? document.getElementById('bName') : codeEl);
       modal.show();
-      setTimeout(() => (id ? document.getElementById('bName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-brand]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editBrand);
+    openModal(item.id, item.code, item.name, item.note, item.status);
+  });
 
 
   document.getElementById('bCode').addEventListener('input', function () {

@@ -12,77 +12,81 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('reorder_rule.create')
-    <button class="btn btn-primary" onclick="openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm mới
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('reorder_rule.create')
+      <button type="button" class="btn btn-primary" onclick="openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <div class="card-header d-flex align-items-center gap-2">
-      <span class="fw-semibold flex-shrink-0">Gán Min - Max</span>
-      <form method="GET" action="{{ route('master.reorder-rule.index') }}"
-            class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
+    <x-ui.inline-filter title="Gán Min - Max" :action="route('master.reorder-rule.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vật tư">
+      </div>
 
-        <div class="input-group" style="min-width:260px;flex:2">
-          <span class="input-group-text">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-          </span>
-          <input type="text" class="form-control" name="search" maxlength="200"
-                 value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vật tư">
-        </div>
-
-        <select class="form-select" name="status" style="min-width:150px;flex:1" onchange="this.form.submit()">
-          <option value="">Trạng thái</option>
-          @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-            <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-              {{ $label }}
-            </option>
-          @endforeach
-        </select>
-
-        <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.reorder-rule.index')" />
-      </form>
-    </div>
+      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
 
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-light">
             <tr>
-              <th class="text-center" style="width:4%">#</th>
-              <x-ui.sort-th col="code" label="Mã MenT" style="width:8%" />
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã MenT" class="col-md" />
               <x-ui.sort-th col="product_name" label="Tên vật tư" />
-              <x-ui.sort-th col="min_qty" label="Min" style="width:8%" />
-              <x-ui.sort-th col="max_qty" label="Max" style="width:8%" />
-              <th style="width:14%">Người phụ trách</th>
-              <th style="width:14%">Ghi chú</th>
-              <th class="text-center" style="width:8%">Trạng thái</th>
-              <th class="text-center" style="width:8%">Thao tác</th>
+              <x-ui.sort-th col="min_qty" label="Min" class="text-end col-sm" />
+              <x-ui.sort-th col="max_qty" label="Max" class="text-end col-sm" />
+              <th class="col-lg">Người phụ trách</th>
+              <th class="col-lg">Ghi chú</th>
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($rules as $index => $rule)
+              @php
+                $rulePayload = [
+                    'id' => $rule->id,
+                    'product_id' => $rule->product_id,
+                    'employee_id' => $rule->employee_id,
+                    'min_qty' => $rule->min_qty,
+                    'max_qty' => $rule->max_qty,
+                    'note' => $rule->note ?? '',
+                    'status' => $rule->status->value,
+                ];
+              @endphp
               <tr>
                 <td class="text-center text-body-secondary">
                   {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
                 </td>
-                <td>
-                  <code class="text-primary fw-medium">{{ $rule->product->code ?? '-' }}</code>
-                </td>
-                <td class="fw-medium">{{ $rule->product->name ?? '-' }}</td>
-                <td>{{ number_format($rule->min_qty, 0) }}</td>
-                <td>{{ number_format($rule->max_qty, 0) }}</td>
+                <td><x-ui.code :value="$rule->product->code ?? null" /></td>
+                <td class="fw-medium">{{ $rule->product->name ?? '—' }}</td>
+                <td class="text-end">{{ format_qty($rule->min_qty) }}</td>
+                <td class="text-end">{{ format_qty($rule->max_qty) }}</td>
                 <td>
                   @if ($rule->employee)
                     <div class="fw-medium">{{ $rule->employee->name }}</div>
                     <div class="small text-body-secondary font-monospace">{{ $rule->employee->code }}</div>
                   @else
-                    <span class="text-body-secondary small">-</span>
+                    <span class="text-body-secondary small">—</span>
                   @endif
                 </td>
                 <td class="small" title="{{ $rule->note }}">
@@ -92,38 +96,28 @@
                   <x-ui.status-badge :status="$rule->status" />
                 </td>
                 <td class="text-center">
-                  @can('reorder_rule.edit')
-                  <button class="btn btn-sm btn-outline-primary me-1"
-                    onclick="openModal(
-                        {{ $rule->id }},
-                        {{ $rule->product_id }},
-                        {{ $rule->employee_id ?? 'null' }},
-                        {{ $rule->min_qty }},
-                        {{ $rule->max_qty }},
-                        '{{ addslashes($rule->note ?? '') }}',
-                        {{ $rule->status->value }}
-                    )" title="Chỉnh sửa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                  </button>
-                  @endcan
-                  @can('reorder_rule.delete')
-                  <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $rule->id }}, '{{ addslashes($rule->product->name ?? '') }}')"
-                          title="Xóa">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                  </button>
-                  @endcan
+                  <x-ui.row-actions>
+                    @can('reorder_rule.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-reorder='@json($rulePayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('reorder_rule.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $rule->id }}"
+                            data-delete-name="{{ $rule->product->name ?? '' }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
                 </td>
               </tr>
             @empty
-              <tr>
-                <td colspan="9" class="text-center text-body-secondary py-5">
-                  <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                  </svg>
-                  Chưa có quy tắc nào
-                </td>
-              </tr>
+              <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có quy tắc nào" />
             @endforelse
           </tbody>
         </table>
@@ -507,6 +501,13 @@
     modal.show();
   }
 
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-reorder]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editReorder);
+    openModal(item.id, item.product_id, item.employee_id, item.min_qty, item.max_qty, item.note, item.status);
+  });
+
 
   @if ($errors->any())
     openModal(
@@ -630,7 +631,8 @@
         throw new Error('Request failed');
       })
       .catch(() => {
-        alert('Có lỗi xảy ra, vui lòng thử lại.');
+        document.getElementById('rProductText').classList.add('is-invalid');
+        document.getElementById('rProductError').textContent = 'Không thể kết nối máy chủ, vui lòng thử lại.';
       })
       .finally(() => {
         btn.disabled = false;

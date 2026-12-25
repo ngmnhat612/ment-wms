@@ -16,58 +16,40 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h4 class="mb-0 fw-semibold">{{ $isEdit ? 'Chỉnh sửa phiếu yêu cầu nhập' : 'Thêm phiếu yêu cầu nhập' }}</h4>
-    </div>
-    <a href="{{ $isEdit ? route('stock-in-requests.show', $stockInRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
-        Quay lại
-    </a>
-</div>
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa phiếu yêu cầu nhập' : 'Thêm phiếu yêu cầu nhập'">
+    <x-slot:actions>
+        <a href="{{ $isEdit ? route('stock-in-requests.show', $stockInRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
+            Quay lại
+        </a>
+    </x-slot:actions>
+</x-ui.page-header>
 
 <form method="POST" action="{{ $action }}" id="stockInRequestForm">
-    @if ($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-        <strong>Vui lòng kiểm tra lại thông tin:</strong>
-        <ul class="mb-0 mt-1">
-            @foreach ($errors->all() as $error)
-            <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-    </div>
-    @endif
+    <x-ui.form-errors class="mb-3" />
     @csrf
     @if($isEdit) @method('PUT') @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
-    <div class="card mb-3">
-        <div class="card-header fw-semibold d-flex align-items-center">
-            Thông tin phiếu
+    <x-ui.section-card title="Thông tin phiếu" class="mb-3">
+        <div class="row g-3">
+            {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
+            <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockInRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
+            <div class="col-md-3">
+                <x-ui.form-field name="code" label="Mã phiếu" class="input-code" :value="$stockInRequest->code ?? ''"
+                    placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
+            </div>
+
+            <div class="col-md-3">
+                <x-ui.form-field name="request_date" label="Ngày yêu cầu" type="date" required
+                    :value="isset($stockInRequest) && $stockInRequest->request_date ? format_date($stockInRequest->request_date, 'Y-m-d') : now()->format('Y-m-d')" />
+            </div>
+
+            <div class="col-md-6">
+                <x-ui.form-field name="note" label="Ghi chú" :value="$stockInRequest->note ?? ''"
+                    maxlength="500" placeholder="Ghi chú" />
+            </div>
         </div>
-        <div class="card-body">
-            <div class="row g-3">
-
-                 {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
-                <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockInRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
-                <div class="col-md-3">
-                    <x-ui.form-field name="code" label="Mã phiếu" class="text-uppercase" :value="$stockInRequest->code ?? ''"
-                        placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
-                </div>
-
-                <div class="col-md-3">
-                    <x-ui.form-field name="request_date" label="Ngày yêu cầu" type="date" required
-                        :value="isset($stockInRequest) && $stockInRequest->request_date ? format_date($stockInRequest->request_date, 'Y-m-d') : now()->format('Y-m-d')" />
-                </div>
-
-                <div class="col-md-6">
-                    <x-ui.form-field name="note" label="Ghi chú" :value="$stockInRequest->note ?? ''"
-                        maxlength="500" placeholder="Ghi chú" />
-                </div>
-
-             </div>
-        </div>
-    </div>
+    </x-ui.section-card>
 
     {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="employeeDatalist">
@@ -104,24 +86,24 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                 <table class="table table-hover align-middle mb-0" id="detailTable">
                     <thead class="table-light">
                         <tr>
-                            <th class="text-center" style="min-width:40px">#</th>
-                            <th style="min-width:120px">Số PO/CU</th>
+                            <th class="text-center col-min-40">#</th>
+                            <th class="col-min-120">Số PO/CU</th>
                             <th>Ngày về <span class="text-danger">*</span></th>
-                            <th style="min-width:160px">Mã MenT</th>
-                            <th style="min-width:120px">Mã mới</th>
-                            <th style="min-width:160px">Tên vật tư <span class="text-danger">*</span></th>
-                            <th style="min-width:160px">TSKT</th>
-                            <th style="min-width:100px">ĐVT <span class="text-danger">*</span></th>
-                            <th style="min-width:100px">Hãng</th>
-                            <th style="min-width:100px">SL <span class="text-danger">*</span></th>
-                            <th style="min-width:100px">Lô</th>
+                            <th class="col-min-160">Mã MenT</th>
+                            <th class="col-min-120">Mã mới</th>
+                            <th class="col-min-160">Tên vật tư <span class="text-danger">*</span></th>
+                            <th class="col-min-160">TSKT</th>
+                            <th class="col-min-100">ĐVT <span class="text-danger">*</span></th>
+                            <th class="col-min-100">Hãng</th>
+                            <th class="col-min-100">SL <span class="text-danger">*</span></th>
+                            <th class="col-min-100">Lô</th>
                             <th>Ngày QC</th>
-                            <th style="min-width:160px">Người QC</th>
-                            <th style="min-width:140px">Kết quả QC</th>
-                            <th style="min-width:180px">Hướng khắc phục</th>
-                            <th style="min-width:120px">Ghi chú</th>
-                            <th style="min-width:160px">Người yêu cầu</th>
-                            <th style="width:2%"></th>
+                            <th class="col-min-160">Người QC</th>
+                            <th class="col-min-140">Kết quả QC</th>
+                            <th class="col-min-180">Hướng khắc phục</th>
+                            <th class="col-min-120">Ghi chú</th>
+                            <th class="col-min-160">Người yêu cầu</th>
+                            <th class="col-idx"></th>
                         </tr>
                     </thead>
                     <tbody id="detailBody">

@@ -291,6 +291,12 @@ Route::middleware('auth')->group(function () {
     Route::get('under-construction', fn() => view('under-construction'))
         ->name('under-construction');
 
+    // Trang Design System sống — chỉ bật trong môi trường local
+    if (app()->isLocal()) {
+        Route::get('dev/design-system', fn () => view('dev.design-system'))
+            ->name('dev.design-system');
+    }
+
     // ── PENDING — trỏ tạm về under-construction ───────────────────────────────
     $pending = [
         // Nghiệp vụ kho

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MenT WMS — Design System v2.0</title>
+<style>
+:root{
+  --wms-primary:#5856d6;--wms-primary-hover:#4745b8;--wms-primary-subtle:#eeedfb;
+  --wms-success:#15803d;--wms-success-subtle:#e6f6ec;
+  --wms-warning:#b45309;--wms-warning-subtle:#fef3d6;
+  --wms-danger:#dc2626;--wms-danger-subtle:#fde8e8;
+  --wms-info:#0369a1;--wms-info-subtle:#e0f2fe;
+  --wms-secondary:#475569;--wms-secondary-subtle:#f1f5f9;
+  --wms-bg:#f4f6f9;--wms-surface:#ffffff;--wms-surface-muted:#f8fafc;
+  --wms-border:#e2e8f0;--wms-border-strong:#cbd5e1;
+  --wms-ink:#1e293b;--wms-ink-muted:#64748b;
+  --wms-radius:8px;--wms-radius-sm:6px;
+  --wms-shadow-xs:0 1px 2px rgba(15,23,42,.04);
+  --wms-font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --wms-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wms-bg);color:var(--wms-ink);font:14px/1.55 var(--wms-font);-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:26px;line-height:1.3;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:19px;margin:48px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--wms-border);scroll-margin-top:16px}
+h3{font-size:14.5px;margin:20px 0 8px;color:var(--wms-ink)}
+p{margin:0 0 10px;max-width:80ch}
+ul,ol{margin:0 0 10px;padding-left:20px}li{margin:4px 0}
+.mute{color:var(--wms-ink-muted)}
+code{font:12.5px var(--wms-mono);background:#e8edf3;color:var(--wms-ink);padding:1px 5px;border-radius:4px}
+code.pri{background:none;color:var(--wms-primary);font-weight:600;padding:0}
+pre{margin:8px 0 14px;background:#1e2532;color:#e6ebf2;border-radius:var(--wms-radius-sm);padding:12px 14px;overflow-x:auto;font:12.5px/1.55 var(--wms-mono)}
+pre code{background:none;padding:0;color:inherit}
+.top-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--wms-primary-subtle);color:var(--wms-primary)}
+nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:16px;padding:10px 14px;background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius);font-size:13.5px;box-shadow:var(--wms-shadow-xs)}
+nav a{color:var(--wms-primary);text-decoration:none;font-weight:500}nav a:hover{text-decoration:underline}
+.card{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius);padding:16px;box-shadow:var(--wms-shadow-xs)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+@media(max-width:900px){.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.tw{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius);overflow-x:auto;margin-top:10px;box-shadow:var(--wms-shadow-xs)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--wms-border);text-align:left;vertical-align:middle}
+th{background:var(--wms-surface-muted);color:var(--wms-ink-muted);font-size:12px;font-weight:600;letter-spacing:.02em;border-bottom:1px solid var(--wms-border-strong)}
+tr:last-child td{border-bottom:none}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.ctr{text-align:center}
+.sw{display:flex;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.sw i{width:34px;height:34px;border-radius:6px;border:1px solid rgba(15,23,42,.1);flex:none}
+.pv{background:var(--wms-surface);border:1px solid var(--wms-border);border-radius:var(--wms-radius);padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;box-shadow:var(--wms-shadow-xs)}
+.pv-col{flex-direction:column;align-items:stretch}
+.tag{font-size:11.5px;font-weight:600;color:var(--wms-primary);background:var(--wms-primary-subtle);border-radius:4px;padding:2px 7px;margin-left:6px;font-family:var(--wms-mono)}
+/* Preview controls */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;border:1px solid transparent;font:500 13.5px/1.3 var(--wms-font);background:#fff;cursor:default}
+.btn-sm{padding:3px 8px;font-size:12.5px}
+.icon{width:15px;height:15px;fill:currentColor;flex:none}
+.icon-sm{width:12px;height:12px}.icon-3xl{width:40px;height:40px;display:block;margin:0 auto 6px;opacity:.28}
+.b-pri{background:var(--wms-primary);border-color:var(--wms-primary);color:#fff}
+.b-ok{background:var(--wms-success);border-color:var(--wms-success);color:#fff}
+.b-bad{background:var(--wms-danger);border-color:var(--wms-danger);color:#fff}
+.b-op{color:var(--wms-primary);border-color:var(--wms-primary)}
+.b-od{color:var(--wms-danger);border-color:var(--wms-danger)}
+.b-os{color:var(--wms-secondary);border-color:var(--wms-border-strong)}
+.badge{display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid;line-height:1.2}
+.bd-sec{background:var(--wms-secondary-subtle);color:var(--wms-secondary);border-color:#d8dee6}
+.bd-ok{background:var(--wms-success-subtle);color:var(--wms-success);border-color:#b7e4c7}
+.bd-warn{background:var(--wms-warning-subtle);color:var(--wms-warning);border-color:#f6dc9a}
+.bd-bad{background:var(--wms-danger-subtle);color:var(--wms-danger);border-color:#f5c2c2}
+.bd-info{background:var(--wms-info-subtle);color:var(--wms-info);border-color:#bae6fd}
+.fld{width:100%;max-width:260px}
+.fld label{display:block;font-weight:500;font-size:13px;margin-bottom:4px}
+.fld input,.fld select{width:100%;padding:6px 10px;border:1px solid var(--wms-border-strong);border-radius:6px;font:inherit;background:#fff}
+.fld input.ro{background:var(--wms-surface-muted);color:var(--wms-ink-muted)}
+.fld input.bad{border-color:var(--wms-danger)}
+.fld small.err{color:var(--wms-danger);font-size:12px;display:block;margin-top:3px}
+.alert{width:100%;padding:10px 14px;border-radius:6px;font-size:13.5px;border:1px solid}
+.a-ok{background:var(--wms-success-subtle);border-color:#b7e4c7;color:#14532d}
+.a-bad{background:var(--wms-danger-subtle);border-color:#f5c2c2;color:#991b1b}
+.a-warn{background:var(--wms-warning-subtle);border-color:#f6dc9a;color:#92400e}
+.stat{background:#fff;border:1px solid var(--wms-border);border-left:4px solid var(--wms-primary);border-radius:var(--wms-radius);padding:12px 14px}
+.stat.ok{border-left-color:var(--wms-success)}.stat.warn{border-left-color:var(--wms-warning)}.stat.bad{border-left-color:var(--wms-danger)}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{font-size:12.5px;color:var(--wms-ink-muted)}
+.wf{background:#fff;border:1px solid var(--wms-border);border-radius:var(--wms-radius);padding:12px;font-size:12px}
+.wf .blk{border:1px dashed var(--wms-border-strong);border-radius:5px;padding:6px 8px;margin-bottom:6px;color:var(--wms-ink-muted)}
+.wf .hl{background:var(--wms-primary-subtle);border-color:var(--wms-primary);color:#3c3a9e;font-weight:500}
+.wf .r{display:flex;gap:6px;margin-bottom:6px}.wf .r .blk{flex:1;margin:0}
+.wf h4{margin:0 0 8px;font-size:13px;color:var(--wms-ink)}
+.empty{width:100%;text-align:center;color:var(--wms-ink-muted);padding:20px 0}
+.callout{background:var(--wms-primary-subtle);border:1px solid #d5d4f7;border-radius:var(--wms-radius);padding:12px 14px;margin-top:12px;font-size:13.5px}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="cil-plus" viewBox="0 0 512 512"><polygon fill="currentColor" points="440 240 272 240 272 72 240 72 240 240 72 240 72 272 240 272 240 440 272 440 272 272 440 272 440 240"/></symbol>
+  <symbol id="cil-filter" viewBox="0 0 512 512"><path fill="currentColor" d="M238.627,496H192V253.828l-168-200V16H480V53.612l-160,200V414.627ZM224,464h1.373L288,401.373V242.388L443.51,48H60.9L224,242.172Z"/></symbol>
+  <symbol id="cil-filter-x" viewBox="0 0 512 512"><polygon fill="currentColor" points="40 16 40 53.828 109.024 136 150.815 136 76.896 48 459.51 48 304 242.388 304 401.373 241.373 464 240 464 240 368 208 368 208 496 254.627 496 336 414.627 336 253.612 496 53.612 496 16 40 16"/><polygon fill="currentColor" points="166.403 248.225 226.864 187.763 204.237 165.135 143.775 225.597 83.313 165.135 60.687 187.763 121.148 248.225 60.687 308.687 83.313 331.314 143.775 270.852 204.237 331.314 226.864 308.687 166.403 248.225"/></symbol>
+  <symbol id="cil-pencil" viewBox="0 0 512 512"><path fill="currentColor" d="M29.663,482.25l.087.087a24.847,24.847,0,0,0,17.612,7.342,25.178,25.178,0,0,0,8.1-1.345l142.006-48.172,272.5-272.5A88.832,88.832,0,0,0,344.334,42.039l-272.5,272.5L23.666,456.541A24.844,24.844,0,0,0,29.663,482.25Zm337.3-417.584a56.832,56.832,0,0,1,80.371,80.373L411.5,180.873,331.127,100.5ZM99.744,331.884,308.5,123.127,388.873,203.5,180.116,412.256,58.482,453.518Z"/></symbol>
+  <symbol id="cil-trash" viewBox="0 0 512 512"><path fill="currentColor" d="M96,472a23.82,23.82,0,0,0,23.579,24H392.421A23.82,23.82,0,0,0,416,472V152H96Zm32-288H384V464H128Z"/><rect width="32" height="200" x="168" y="216" fill="currentColor"/><rect width="32" height="200" x="240" y="216" fill="currentColor"/><rect width="32" height="200" x="312" y="216" fill="currentColor"/><path fill="currentColor" d="M328,88V40c0-13.458-9.488-24-21.6-24H205.6C193.488,16,184,26.542,184,40V88H64v32H448V88ZM216,48h80V88H216Z"/></symbol>
+  <symbol id="cil-list-rich" viewBox="0 0 512 512"><rect width="304" height="32" x="176" y="104" fill="currentColor"/><rect width="304" height="32" x="176" y="240" fill="currentColor"/><rect width="304" height="32" x="176" y="376" fill="currentColor"/><rect width="64" height="64" x="48" y="88" fill="currentColor"/><rect width="64" height="64" x="48" y="224" fill="currentColor"/><rect width="64" height="64" x="48" y="360" fill="currentColor"/></symbol>
+  <symbol id="cil-swap-vertical" viewBox="0 0 512 512"><polygon fill="currentColor" points="384 433.373 384 160 352 160 352 434.51 282.177 364.687 259.55 387.313 367.432 495.196 475.313 387.313 452.687 364.687 384 433.373"/><polygon fill="currentColor" points="159.432 17.372 51.55 125.255 74.177 147.882 144 78.059 144 352 176 352 176 79.195 244.687 147.882 267.313 125.255 159.432 17.372"/></symbol>
+  <symbol id="cil-storage" viewBox="0 0 512 512"><path fill="currentColor" d="M16,48V464H496V48ZM464,432H48V336H464Zm0-128H48V208H464ZM48,176V80H464v96Z"/><rect width="32" height="32" x="80" y="112" fill="currentColor"/><rect width="32" height="32" x="80" y="240" fill="currentColor"/><rect width="32" height="32" x="80" y="368" fill="currentColor"/></symbol>
+  <symbol id="cil-cloud-download" viewBox="0 0 512 512"><path fill="currentColor" d="M400,192a144,144,0,0,0-284.78-30.29A112,112,0,0,0,128,384h80V352H128a80,80,0,0,1-11.24-159.2l19.44-2.83,3.88-19.25A112,112,0,0,1,368,192v32h32a64,64,0,0,1,0,128H304v32h96a96,96,0,0,0,0-192Z"/><polygon fill="currentColor" points="272 256 240 256 240 425.37 187.31 372.69 164.69 395.31 256 486.63 347.31 395.31 324.69 372.69 272 425.37 272 256"/></symbol>
+</svg>
+
+<main>
+<header>
+  <div class="top-meta">
+    <span class="pill">MenT WMS Design System v2.0</span>
+    <span class="mute">CoreUI 5 · Bootstrap 5 · Blade <code>x-ui.*</code> · Vite</span>
+  </div>
+  <h1>Hệ thống chuẩn giao diện MenT WMS</h1>
+  <p class="mute">Nguồn chuẩn duy nhất (Single Source of Truth) cho toàn bộ giao diện web của MenT WMS. Tài liệu đồng bộ 1:1 với <code>resources/css/tokens.css</code>, <code>app.css</code>, <code>components.css</code> và 16 component <code>resources/views/components/ui/*</code>. Khi chạy local, xem bản render component thật tại <code>/dev/design-system</code>.</p>
+  <nav>
+    <a href="#s1">1. Nguyên tắc</a>
+    <a href="#s2">2. Tokens</a>
+    <a href="#s3">3. Bố cục trang</a>
+    <a href="#s4">4. Bộ lọc (2 mẫu)</a>
+    <a href="#s5">5. Component x-ui.*</a>
+    <a href="#s6">6. Bảng dữ liệu</a>
+    <a href="#s7">7. Form &amp; Chứng từ</a>
+    <a href="#s8">8. Modal &amp; Xác nhận</a>
+    <a href="#s9">9. Code &amp; Thuật ngữ</a>
+    <a href="#s10">10. Checklist &amp; Test</a>
+  </nav>
+</header>
+
+<h2 id="s1">1. Nguyên tắc kiến trúc</h2>
+<ul>
+  <li><b>CoreUI 5 + lớp Token WMS:</b> Mọi màu sắc, mật độ chữ, khoảng cách đi qua <code>resources/css/tokens.css</code>, <code>app.css</code>, <code>components.css</code> (nạp duy nhất qua <code>@vite('resources/css/app.css')</code>). <b>Cấm tuyệt đối</b> <code>style=""</code>, <code>&lt;style&gt;</code> và mã hex trong Blade view (trừ mẫu in ấn <code>print.blade.php</code> / <code>pdf.blade.php</code>).</li>
+  <li><b>Một việc, một component:</b> Không viết lặp header, thanh lọc, nút sắp xếp, phân trang, trạng thái rỗng, badge hay modal xác nhận. Mọi thứ đi qua <code>&lt;x-ui.*&gt;</code>.</li>
+  <li><b>Trạng thái đi qua Enum:</b> Chữ và màu badge lấy từ <code>label()</code> và <code>badgeClass()</code> (kiểu <b>subtle</b> duy nhất). Trường hợp không phải Enum vẫn đi qua <code>&lt;x-ui.status-badge label="..." color="..." /&gt;</code>.</li>
+  <li><b>Không dùng hộp thoại trình duyệt:</b> Cấm <code>window.confirm()</code> / <code>window.alert()</code>. Dùng <code>&lt;x-ui.delete-modal&gt;</code> cho xóa và <code>&lt;x-ui.confirm-modal&gt;</code> cho mọi xác nhận hành động.</li>
+  <li><b>100% Offline &amp; Bảo toàn nghiệp vụ:</b> Font <code>system-ui</code> thuần (không tải font ngoài), số liệu thẳng cột bằng <code>tabular-nums</code>; chuẩn hóa UI không tự ý đổi tên route/permission backend.</li>
+</ul>
+
+<h2 id="s2">2. Design Tokens</h2>
+<p class="mute">Đồng bộ 1:1 với <code>resources/css/tokens.css</code>. Giao diện mặc định Light Mode; viết màu bằng biến <code>--wms-*</code> / <code>--cui-*</code> để sẵn sàng mở rộng Dark Mode sau này.</p>
+<div class="g2">
+  <div class="card">
+    <h3 style="margin-top:0">Bảng màu ngữ nghĩa</h3>
+    <div class="sw"><i style="background:#5856d6"></i><span><b>Primary</b> <code>#5856d6</code> · nút chính, liên kết, mã chứng từ</span></div>
+    <div class="sw"><i style="background:#15803d"></i><span><b>Success</b> <code>#15803d</code> · hoạt động, hoàn thành, duyệt, nhập</span></div>
+    <div class="sw"><i style="background:#b45309"></i><span><b>Warning</b> <code>#b45309</code> · đang kiểm kê, xuất, sắp hết hạn</span></div>
+    <div class="sw"><i style="background:#dc2626"></i><span><b>Danger</b> <code>#dc2626</code> · hủy, xóa, lỗi, dưới định mức</span></div>
+    <div class="sw"><i style="background:#0369a1"></i><span><b>Info</b> <code>#0369a1</code> · chuyển vị trí, thông tin bổ sung</span></div>
+    <div class="sw"><i style="background:#475569"></i><span><b>Secondary</b> <code>#475569</code> · nháp, ngưng hoạt động, nút phụ</span></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Bề mặt, chữ &amp; mật độ WMS</h3>
+    <div class="sw"><i style="background:#f4f6f9"></i><span><b>Canvas</b> <code>--wms-bg: #f4f6f9</code> · nền trang</span></div>
+    <div class="sw"><i style="background:#ffffff"></i><span><b>Surface</b> <code>--wms-surface: #ffffff</code> · card, modal</span></div>
+    <div class="sw"><i style="background:#f8fafc"></i><span><b>Surface Muted</b> <code>--wms-surface-muted: #f8fafc</code> · thead, readonly</span></div>
+    <div class="sw"><i style="background:#e2e8f0"></i><span><b>Border</b> <code>--wms-border: #e2e8f0</code> · viền card, bảng</span></div>
+    <ul>
+      <li>Font: <code>system-ui</code> thuần, cỡ cơ sở <code>14px</code> (<code>0.875rem</code>) tối ưu cho màn hình 1366px.</li>
+      <li>Số liệu thẳng cột: <code>tabular-nums</code> tự động trên <code>.table td.text-end</code> và <code>.wms-stat-value</code>.</li>
+      <li>Card: bo góc <code>8px</code>, bóng <code>--wms-shadow-xs</code>, <code>card-header</code> tối thiểu <code>48px</code>.</li>
+      <li>Biểu tượng: CoreUI SVG sprite <code>free.svg#cil-*</code>; cỡ chuẩn trong nút, <code>icon-sm</code> trong <code>sort-th</code>, <code>icon-3xl opacity-25</code> trong trạng thái rỗng.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="s3">3. Bố cục trang (4 mẫu chuẩn)</h2>
+<p class="mute">Mọi trang đều <code>@extends('layouts.app')</code>, khai báo <code>@section('title', 'Tên trang')</code> (tự nối <code>— MenT WMS</code> ở <code>head.blade.php</code>) và đủ cấp <code>@section('breadcrumb')</code>.</p>
+<div class="g4">
+  <div class="wf">
+    <h4>A. Master Data Index</h4>
+    <div class="blk">Breadcrumb</div>
+    <div class="blk hl"><code>x-ui.page-header</code> (nút Thêm mới căn phải)</div>
+    <div class="blk hl">Card · <code>x-ui.inline-filter</code> (1 dòng + icon)</div>
+    <div class="blk">Table (<code>p-0</code>) + <code>x-ui.empty-state</code></div>
+    <div class="blk hl"><code>x-ui.pagination</code> (20 dòng/trang)</div>
+  </div>
+  <div class="wf">
+    <h4>B. Nghiệp vụ / Báo cáo Index</h4>
+    <div class="blk">Breadcrumb</div>
+    <div class="blk hl"><code>x-ui.page-header</code> (tiêu đề/nút tạo)</div>
+    <div class="blk hl">Card · <code>x-ui.filter-bar</code> (lưới có nhãn + Lọc/Xóa lọc)</div>
+    <div class="blk">Table (<code>p-0</code>) + <code>x-ui.empty-state</code></div>
+    <div class="blk hl"><code>x-ui.pagination</code> (20 dòng/trang)</div>
+  </div>
+  <div class="wf">
+    <h4>C. Chi tiết / Form chứng từ</h4>
+    <div class="blk">Breadcrumb</div>
+    <div class="blk hl"><code>x-ui.page-header</code>: mã + badge | nút hành động</div>
+    <div class="blk hl"><code>x-ui.section-card</code> "Thông tin phiếu"</div>
+    <div class="blk hl"><code>x-ui.section-card flush</code> "Chi tiết phiếu"</div>
+    <div class="blk">Nút "Quay lại" luôn cuối nhóm nút</div>
+  </div>
+  <div class="wf">
+    <h4>D. Dashboard / Cài đặt</h4>
+    <div class="blk">Breadcrumb</div>
+    <div class="blk hl"><code>x-ui.page-header title="..."</code></div>
+    <div class="r"><div class="blk hl"><code>stat-card</code></div><div class="blk hl"><code>stat-card</code></div></div>
+    <div class="blk">Card biểu đồ / lưới 2 cột (<code>row g-3</code>)</div>
+    <div class="blk">Bảng tóm tắt + <code>x-ui.empty-state</code></div>
+  </div>
+</div>
+
+<h2 id="s4">4. Quy chuẩn 2 chế độ Bộ lọc</h2>
+<div class="g2">
+  <div class="card">
+    <h3 style="margin-top:0">Mẫu 1: Thanh gọn 1 dòng <span class="tag">x-ui.inline-filter</span></h3>
+    <p class="mute">Dùng cho trang danh mục đơn giản (1–3 tiêu chí: Danh mục, ĐVT, Bộ phận, Nhà cung cấp, Vị trí, Kho, Dự án, Nhân viên, Quy tắc, Tài khoản phân quyền).</p>
+    <div class="pv" style="margin:8px 0">
+      <b>Danh mục</b>
+      <input style="flex:2;min-width:140px;padding:5px 9px;border:1px solid var(--wms-border-strong);border-radius:6px" placeholder="Tìm mã hoặc tên...">
+      <select style="flex:1;min-width:110px;padding:5px 8px;border:1px solid var(--wms-border-strong);border-radius:6px"><option>Trạng thái</option></select>
+      <span class="btn b-pri" title="Lọc"><svg class="icon"><use href="#cil-filter"/></svg></span>
+      <span class="btn b-os" title="Xóa lọc"><svg class="icon"><use href="#cil-filter-x"/></svg></span>
+    </div>
+    <pre><code>&lt;x-ui.inline-filter title="Danh mục vật tư" :fields="['search', 'status']"&gt;
+  &lt;div class="input-group wms-filter-search"&gt;...&lt;/div&gt;
+  &lt;select class="form-select wms-filter-select" name="status" onchange="this.form.submit()"&gt;...&lt;/select&gt;
+&lt;/x-ui.inline-filter&gt;</code></pre>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Mẫu 2: Lưới có nhãn <span class="tag">x-ui.filter-bar</span></h3>
+    <p class="mute">Dùng cho trang có từ 4 bộ lọc trở lên hoặc có khoảng ngày: Vật tư, Tồn kho, Nhật ký giao dịch, Yêu cầu Nhập/Xuất, Nhập/Xuất, Kiểm kê, Báo cáo, Nhật ký hệ thống, Chi tiết dự án.</p>
+    <div class="pv" style="margin:8px 0">
+      <div class="fld" style="max-width:150px"><label>Tìm kiếm</label><input placeholder="Mã phiếu..."></div>
+      <div class="fld" style="max-width:120px"><label>Trạng thái</label><select><option>Tất cả</option></select></div>
+      <span class="btn b-pri"><svg class="icon"><use href="#cil-filter"/></svg> Lọc</span>
+      <span class="btn b-os">Xóa lọc</span>
+    </div>
+    <pre><code>&lt;x-ui.filter-bar title="Nhập/Xuất" :reset-url="route('stock-movements.index')"&gt;
+  &lt;div class="col-md-3"&gt;&lt;x-ui.form-field name="search" label="Tìm kiếm" :value="request('search')" /&gt;&lt;/div&gt;
+  &lt;x-slot:actions&gt;&lt;a class="btn btn-outline-secondary" href="..."&gt;Xuất Excel&lt;/a&gt;&lt;/x-slot:actions&gt;
+&lt;/x-ui.filter-bar&gt;</code></pre>
+  </div>
+</div>
+
+<h2 id="s5">5. Thư viện Component <code>x-ui.*</code> (16 component)</h2>
+<div class="tw">
+  <table>
+    <thead><tr><th>Component</th><th>Vai trò</th><th>Ghi chú dùng chuẩn</th></tr></thead>
+    <tbody>
+      <tr><td><code>x-ui.page-header</code></td><td>Hàng đầu trang</td><td>Index không truyền <code>title</code>; Chi tiết/Form truyền <code>title</code>, <code>subtitle</code>, slot <code>badge</code>, <code>actions</code>.</td></tr>
+      <tr><td><code>x-ui.inline-filter</code></td><td>Bộ lọc Mẫu 1 (Master)</td><td>Đặt trực tiếp thay cho <code>card-header</code>; tự gắn <code>x-ui.filter-button</code>.</td></tr>
+      <tr><td><code>x-ui.filter-button</code></td><td>Nút icon Lọc / Xóa lọc</td><td>Tự đổi giữa Lọc và Xóa lọc dựa vào <code>fields</code> hoặc <code>active</code>.</td></tr>
+      <tr><td><code>x-ui.filter-bar</code></td><td>Bộ lọc Mẫu 2 (lưới)</td><td>Hỗ trợ slot <code>actions</code> (Xuất Excel/PDF) và slot <code>extra</code> (Hôm nay/Tuần này/Tháng này).</td></tr>
+      <tr><td><code>x-ui.section-card</code></td><td>Card chuẩn chứng từ</td><td>Props: <code>title</code>, <code>icon</code>, <code>flush</code> (cho bảng), slots <code>actions</code>, <code>footer</code>.</td></tr>
+      <tr><td><code>x-ui.stat-card</code></td><td>Thẻ KPI</td><td>Viền trái 4px theo màu ngữ nghĩa, hỗ trợ <code>href</code> (<code>stretched-link</code>), số <code>tabular-nums</code>.</td></tr>
+      <tr><td><code>x-ui.status-badge</code></td><td>Badge trạng thái duy nhất</td><td>Nhận <code>:status="$enum"</code> hoặc <code>label</code> + <code>color</code>. Luôn kiểu subtle.</td></tr>
+      <tr><td><code>x-ui.code</code></td><td>Mã chứng từ / vật tư</td><td>Màu primary monospace; tự hiển thị <code>—</code> khi rỗng; có <code>href</code> thì bọc link.</td></tr>
+      <tr><td><code>x-ui.sort-th</code></td><td>Tiêu đề cột sắp xếp</td><td>Tự luân chuyển <code>asc → desc → mặc định</code> và giữ query lọc hiện tại.</td></tr>
+      <tr><td><code>x-ui.row-actions</code></td><td>Nhóm nút thao tác bảng</td><td>Căn giữa, khoảng cách đều 4px, icon cỡ chuẩn đồng bộ.</td></tr>
+      <tr><td><code>x-ui.empty-state</code></td><td>Dòng rỗng của bảng</td><td>Dùng trong <code>@empty</code>; nhớ truyền đúng <code>:colspan</code> bằng tổng số cột <code>&lt;th&gt;</code>.</td></tr>
+      <tr><td><code>x-ui.pagination</code></td><td>Chân card phân trang</td><td>Chuẩn 20 dòng/trang; tự giữ query (<code>appends(request()->query())</code>).</td></tr>
+      <tr><td><code>x-ui.form-field</code></td><td>Nhãn + ô nhập + lỗi</td><td>Hỗ trợ <code>error-bag</code> (vd. <code>updatePassword</code>), tự đổi nền khi <code>readonly</code>.</td></tr>
+      <tr><td><code>x-ui.form-errors</code></td><td>Banner tổng hợp lỗi</td><td>Dismissible, có <code>data-form-errors</code> để tự dọn khi đóng modal.</td></tr>
+      <tr><td><code>x-ui.delete-modal</code></td><td>Modal xác nhận xóa</td><td>Kích hoạt bằng <code>data-delete-trigger</code> (hoặc <code>confirmDelete()</code>), tự hiện spinner.</td></tr>
+      <tr><td><code>x-ui.confirm-modal</code></td><td>Modal xác nhận hành động</td><td>Thay hoàn toàn <code>window.confirm()</code>; hỗ trợ <code>action</code> tĩnh hoặc <code>data-confirm-trigger</code> / <code>openConfirmModal()</code>.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>Xem nhanh Badge &amp; Nút chuẩn</h3>
+<div class="pv" style="margin-bottom:10px">
+  <span class="badge bd-sec">Nháp</span>
+  <span class="badge bd-warn">Đang kiểm kê</span>
+  <span class="badge bd-ok">Hoàn thành</span>
+  <span class="badge bd-bad">Đã hủy</span>
+  <span class="badge bd-ok">Hoạt động</span>
+  <span class="badge bd-sec">Ngưng hoạt động</span>
+  <span class="badge bd-info">Chuyển vị trí</span>
+</div>
+<div class="pv">
+  <span class="btn b-pri"><svg class="icon"><use href="#cil-plus"/></svg> Thêm mới</span>
+  <span class="btn b-ok">Duyệt / Hoàn thành</span>
+  <span class="btn b-pri">Chỉnh sửa</span>
+  <span class="btn b-os"><svg class="icon"><use href="#cil-cloud-download"/></svg> Xuất Excel</span>
+  <span class="btn b-od">Hủy phiếu</span>
+  <span class="btn b-os">Quay lại</span>
+  <span class="btn btn-sm b-op" title="Xem chi tiết"><svg class="icon"><use href="#cil-list-rich"/></svg></span>
+  <span class="btn btn-sm b-op" title="Chỉnh sửa"><svg class="icon"><use href="#cil-pencil"/></svg></span>
+  <span class="btn btn-sm b-od" title="Xóa"><svg class="icon"><use href="#cil-trash"/></svg></span>
+</div>
+
+<h2 id="s6">6. Chuẩn Bảng dữ liệu WMS</h2>
+<ul>
+  <li>Bọc bảng trong <code>&lt;div class="card-body p-0"&gt;&lt;div class="table-responsive"&gt;</code>, dùng <code>&lt;table class="table table-hover align-middle mb-0"&gt;</code> và <code>&lt;thead class="table-light"&gt;</code>.</li>
+  <li><b>Độ rộng cột bằng class chuẩn (không dùng <code>style="width:..."</code>):</b> <code>.col-idx</code> (#), <code>.col-xs</code> (64px), <code>.col-sm</code> (96px), <code>.col-md</code> (128px), <code>.col-lg</code> (168px), <code>.col-xl</code> (210px), <code>.col-status</code> (128px), <code>.col-actions</code> (104px), và <code>.col-min-100</code>..<code>.col-min-260</code> cho bảng nhập liệu động nhiều cột.</li>
+  <li><b>Căn lề:</b> Cột <code>#</code>, Trạng thái, Thao tác → <code>text-center</code>; Số lượng / Tồn / SL → <code>text-end</code>; Chữ, mã, ngày → căn trái mặc định.</li>
+  <li><b>Ô rỗng:</b> Thống nhất dùng dấu gạch dài <code>—</code> (không dùng lẫn <code>-</code> và <code>—</code>).</li>
+</ul>
+<div class="tw">
+  <table>
+    <thead><tr><th class="ctr" style="width:44px">#</th><th>Mã <svg class="icon icon-sm"><use href="#cil-swap-vertical"/></svg></th><th>Vật tư <svg class="icon icon-sm"><use href="#cil-swap-vertical"/></svg></th><th class="num">Tồn khả dụng</th><th class="ctr">Trạng thái</th><th class="ctr">Thao tác</th></tr></thead>
+    <tbody>
+      <tr><td class="ctr mute">1</td><td><code class="pri">VT-0001</code></td><td><b>Cáp tín hiệu 2m</b></td><td class="num"><b>1,250.5</b></td><td class="ctr"><span class="badge bd-ok">Hoạt động</span></td><td class="ctr"><span class="btn btn-sm b-op"><svg class="icon"><use href="#cil-pencil"/></svg></span> <span class="btn btn-sm b-od"><svg class="icon"><use href="#cil-trash"/></svg></span></td></tr>
+      <tr><td class="ctr mute">2</td><td><code class="pri">VT-0042</code></td><td><b>Cảm biến quang E3Z</b></td><td class="num"><b>12</b></td><td class="ctr"><span class="badge bd-warn">Dưới định mức</span></td><td class="ctr"><span class="btn btn-sm b-op"><svg class="icon"><use href="#cil-pencil"/></svg></span> <span class="btn btn-sm b-od"><svg class="icon"><use href="#cil-trash"/></svg></span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="s7">7. Form, Chứng từ nhiều dòng &amp; Feedback</h2>
+<div class="pv" style="margin-bottom:10px">
+  <div class="fld"><label>Mã phiếu</label><input class="ro" value="PN-2026-001" readonly></div>
+  <div class="fld"><label>Tên vật tư <span style="color:var(--wms-danger)">*</span></label><input class="bad" value=""><small class="err">Vui lòng nhập tên vật tư.</small></div>
+  <div style="flex:1;min-width:240px">
+    <div class="alert a-ok" style="margin-bottom:8px">Đã lưu phiếu nhập kho PN-2026-001.</div>
+    <div class="alert a-bad">Phiếu đã hoàn thành, không thể chỉnh sửa.</div>
+  </div>
+</div>
+<ul>
+  <li><b>Flash alert chung:</b> <code>session('success')</code>, <code>session('error')</code>, <code>session('warning')</code> đã được <code>layouts/app.blade.php</code> vẽ tự động — <b>không vẽ lặp trong view con</b>.</li>
+  <li><b>Trang chi tiết chứng từ (show):</b> Phần "Thông tin phiếu" hiển thị dạng nhãn tĩnh <code>.wms-meta-label</code> + giá trị <code>.wms-meta-value</code> trong <code>&lt;x-ui.section-card&gt;</code>, <b>không dùng ô <code>&lt;input disabled&gt;</code></b> để giả đọc tĩnh.</li>
+  <li><b>Chống gửi trùng:</b> Gắn <code>data-submit-loading="Đang lưu..."</code> trên <code>&lt;form&gt;</code> (hoặc gọi <code>bindSubmitLoading(form)</code> trong <code>crud-modal-helpers.js</code>) để tự khóa nút + hiện spinner và tự khôi phục khi modal đóng.</li>
+</ul>
+
+<h2 id="s8">8. Modal CRUD, Offcanvas &amp; Xác nhận</h2>
+<ul>
+  <li><b>Modal CRUD (Master Data ít trường):</b> Dùng <code>modal-dialog-centered</code>; truyền dữ liệu bản ghi từ nút Sửa bằng <code>data-*</code> (vd. <code>data-item='@json(...)'</code>), không ghép chuỗi PHP vào <code>onclick="openModal(..., '{{ addslashes(...) }}')"</code>; focus bằng <code>focusOnShown(modalEl, inputEl)</code> thay cho <code>setTimeout</code>.</li>
+  <li><b>Offcanvas (Form nhiều trường như Vật tư):</b> Giữ dùng cho form nhiều nhóm dữ liệu + ảnh tải lên để có không gian rộng hơn modal.</li>
+  <li><b>Xác nhận xóa &amp; hành động quan trọng:</b> Dùng <code>&lt;x-ui.delete-modal&gt;</code> (kích hoạt bằng <code>data-delete-trigger</code>) và <code>&lt;x-ui.confirm-modal&gt;</code> (kích hoạt bằng <code>data-coreui-target</code>, <code>data-confirm-trigger</code> hoặc <code>openConfirmModal()</code>).</li>
+</ul>
+
+<h2 id="s9">9. Quy ước Code &amp; Bảng Thuật ngữ</h2>
+<div class="tw">
+  <table>
+    <thead><tr><th>Chuẩn dùng</th><th>Tránh dùng</th><th>Ghi chú</th></tr></thead>
+    <tbody>
+      <tr><td>Vật tư</td><td>Sản phẩm, hàng hóa</td><td>Trừ tên báo cáo đã chốt: "Hàng cận date", "Hàng đọng kho"</td></tr>
+      <tr><td>Đơn vị tính (ĐVT)</td><td>Đơn vị, UOM</td><td>Viết tắt ĐVT chỉ dùng trong tiêu đề cột</td></tr>
+      <tr><td>Duyệt (Phiếu nhập, Phiếu xuất, Phiếu điều chỉnh)</td><td>Trộn lẫn nhãn giữa các phiếu kho</td><td>Giữ nguyên route <code>receipts.approve</code>, <code>issues.complete</code>, <code>adjustment.complete</code></td></tr>
+      <tr><td>Hoàn thành (Yêu cầu Nhập/Xuất, Kiểm kê)</td><td>Xác nhận, Xong</td><td>Khớp trạng thái sau khi chốt phiếu</td></tr>
+      <tr><td>Xuất Excel / Xuất PDF (<code>btn-outline-secondary</code>)</td><td>Lẫn <code>btn-outline-success</code> và <code>btn-outline-secondary</code></td><td>Thống nhất <code>btn-outline-secondary</code> + icon <code>cil-cloud-download</code> / <code>cil-file</code></td></tr>
+      <tr><td>Hoạt động / Ngưng hoạt động</td><td>Ngừng, Active, Đang hoạt động</td><td>Lấy trực tiếp từ <code>ActiveStatus::label()</code></td></tr>
+      <tr><td><code>format_qty()</code> · <code>format_date()</code></td><td><code>number_format(..., 0)</code> · <code>$fmt</code> · <code>Carbon::parse()</code></td><td>Ký tự rỗng mặc định <code>—</code></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="s10">10. Checklist PR &amp; Kiểm thử tự động (UI Guardrails)</h2>
+<div class="callout">
+  <b>Xem trực tiếp component thật:</b> Khi chạy server local, mở <code>/dev/design-system</code> (chỉ đăng ký khi <code>APP_ENV=local</code>) để xem mọi component <code>x-ui.*</code> render trực tiếp trên layout ứng dụng.
+</div>
+<ul style="margin-top:12px">
+  <li>Trang có <code>@section('title')</code> (không lặp hậu tố <code>— Warehouse System</code>) và đủ cấp <code>breadcrumb</code>.</li>
+  <li>Dùng đúng <code>x-ui.page-header</code>, <code>x-ui.inline-filter</code> (Mẫu 1) hoặc <code>x-ui.filter-bar</code> (Mẫu 2), <code>x-ui.pagination</code> (20 dòng/trang), <code>x-ui.empty-state</code> (đúng <code>colspan</code>).</li>
+  <li>Toàn bộ badge đi qua <code>x-ui.status-badge</code> (kiểu subtle); ngày &amp; số dùng <code>format_date()</code> / <code>format_qty()</code>.</li>
+  <li><b>Vượt qua bộ kiểm thử tự động trong <code>tests/Feature/Ui/SharedComponentsTest.php</code>:</b> không <code>&lt;style&gt;</code>, không <code>style=""</code> inline, không <code>window.confirm()</code>, không <code>Route::has()</code> thừa, không <code>Carbon::parse()</code> / <code>$fmt</code> trong view, mọi Enum badge đều subtle.</li>
+  <li>Kiểm tra hiển thị ở cả <b>1366px</b> (desktop chuẩn) và <b>768px</b> (tablet hẹp), bảng nhiều cột cuộn mượt trong <code>table-responsive</code>.</li>
+</ul>
+</main>
+</body>
+</html>

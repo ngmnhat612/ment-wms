@@ -16,28 +16,26 @@
         <x-ui.status-badge :status="$stockOutRequest->status" />
     </x-slot:badge>
     <x-slot:actions>
-        {{-- DRAFT --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
-        @can('complete', $stockOutRequest)
-        <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
-            Hoàn thành
-        </button>
-        @endcan
+            @can('complete', $stockOutRequest)
+            <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#confirmModal">
+                Hoàn thành
+            </button>
+            @endcan
 
-        @can('update', $stockOutRequest)
-        <a href="{{ route('stock-out-requests.edit', $stockOutRequest) }}" class="btn btn-primary">
-            Chỉnh sửa
-        </a>
-        @endcan
+            @can('update', $stockOutRequest)
+            <a href="{{ route('stock-out-requests.edit', $stockOutRequest) }}" class="btn btn-primary">
+                Chỉnh sửa
+            </a>
+            @endcan
         @endif
 
-        {{-- COMPLETED --}}
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Completed)
-        @can('issue.create')
-        <a href="{{ route('issues.create', ['stock_out_request_id' => $stockOutRequest->id]) }}" class="btn btn-primary">
-            Xuất
-        </a>
-        @endcan
+            @can('issue.create')
+            <a href="{{ route('issues.create', ['stock_out_request_id' => $stockOutRequest->id]) }}" class="btn btn-primary">
+                Xuất
+            </a>
+            @endcan
         @endif
 
         <a href="{{ route('stock-requests.index') }}" class="btn btn-outline-secondary">
@@ -46,181 +44,136 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-{{-- ── THÔNG TIN PHIẾU ── --}}
-<div class="card mb-3">
-    <div class="card-header fw-semibold d-flex align-items-center">
-        Thông tin phiếu
-    </div>
-    <div class="card-body">
-        <div class="row g-3">
-            <div class="col-md-3">
-                <label class="form-label mb-1 fw-semibold">Mã phiếu</label>
-                <div class="fw-medium">
-                    <code class="text-primary">{{ $stockOutRequest->code }}</code>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label mb-1 fw-semibold">Ngày yêu cầu</label>
-                <div>{{ format_date($stockOutRequest->request_date) }}</div>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label mb-1 fw-semibold">Ghi chú</label>
-                <div>{{ $stockOutRequest->note ?? '-' }}</div>
-            </div>
+{{-- THÔNG TIN PHIẾU --}}
+<x-ui.section-card title="Thông tin phiếu" class="mb-3">
+    <div class="row g-3">
+        <div class="col-md-3">
+            <span class="wms-meta-label">Mã phiếu</span>
+            <div class="wms-meta-value"><x-ui.code :value="$stockOutRequest->code" /></div>
+        </div>
+        <div class="col-md-3">
+            <span class="wms-meta-label">Ngày yêu cầu</span>
+            <div class="wms-meta-value">{{ format_date($stockOutRequest->request_date) }}</div>
+        </div>
+        <div class="col-md-6">
+            <span class="wms-meta-label">Ghi chú</span>
+            <div class="wms-meta-value">{{ $stockOutRequest->note ?? '—' }}</div>
         </div>
     </div>
-</div>
+</x-ui.section-card>
 
-{{-- ── CHI TIẾT PHIẾU ── --}}
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span class="fw-semibold">
-            Chi tiết phiếu
-        </span>
+{{-- CHI TIẾT PHIẾU --}}
+<x-ui.section-card title="Chi tiết phiếu" flush>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light text-nowrap">
+                <tr>
+                    <th class="text-center col-idx">#</th>
+                    <th>Ngày xuất</th>
+                    <th>Mã vật tư</th>
+                    <th>Vật tư</th>
+                    <th>ĐVT</th>
+                    <th class="text-end">SL</th>
+                    <th class="text-end">Thực xuất</th>
+                    <th>Người nhận</th>
+                    <th>Mã dự án</th>
+                    <th>Lô</th>
+                    <th>Sê-ri</th>
+                    <th>Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+            @forelse($stockOutRequest->details as $di => $detail)
+                <tr>
+                    <td class="text-center text-body-secondary">{{ $di + 1 }}</td>
+                    <td class="small">{{ format_date($detail->issue_date) }}</td>
+                    <td><x-ui.code :value="$detail->product_code" /></td>
+                    <td class="small">{{ $detail->product_name ?? '—' }}</td>
+                    <td class="small">{{ $detail->uom_name ?? '—' }}</td>
+                    <td class="text-end">{{ format_qty($detail->quantity) }}</td>
+                    <td class="text-end">
+                        @if($detail->actual_qty !== null)
+                            <span class="{{ (float) $detail->actual_qty < (float) $detail->quantity ? 'text-warning' : 'text-success' }}">
+                                {{ format_qty($detail->actual_qty) }}
+                            </span>
+                        @else
+                            <span class="text-body-secondary">—</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if ($detail->receiver)
+                            <div class="fw-medium">{{ $detail->receiver->name }}</div>
+                            <div class="small text-body-secondary font-monospace">{{ $detail->receiver->code }}</div>
+                        @else
+                            <span class="text-body-secondary small">—</span>
+                        @endif
+                    </td>
+                    <td class="small">{{ $detail->sn_code ?? '—' }}</td>
+                    <td>{{ $detail->lot_number ?? '—' }}</td>
+                    <td class="small">
+                        @if($detail->serial_number)
+                            <span class="font-monospace">{{ $detail->serial_number }}</span>
+                        @else
+                            —
+                        @endif
+                    </td>
+                    <td class="small">{{ $detail->note ?? '—' }}</td>
+                </tr>
+            @empty
+                <x-ui.empty-state :colspan="12" icon="cil-description" text="Không có dòng chi tiết." />
+            @endforelse
+            </tbody>
+        </table>
     </div>
 
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-nowrap">
-                    <tr>
-                        <th class="text-center">#</th>
-                        <th>Ngày xuất</th>
-                        <th>Mã vật tư</th>
-                        <th>Vật tư</th>
-                        <th>ĐVT</th>
-                        <th class="text-end">SL</th>
-                        <th class="text-end">Thực xuất</th>
-                        <th>Người nhận</th>
-                        <th>Mã dự án</th>
-                        <th>Lô</th>
-                        <th>Sê-ri</th>
-                        <th>Ghi chú</th>
-                    </tr>
-                </thead>
-                <tbody>
-                @forelse($stockOutRequest->details as $di => $detail)
-                    <tr>
-                        <td class="text-center text-body-secondary">{{ $di + 1 }}</td>
-                        <td class="small">{{ format_date($detail->issue_date) }}</td>
-                        <td><code class="text-primary fw-medium">{{ $detail->product_code ?? '-' }}</code></td>
-                        <td class="small">{{ $detail->product_name ?? '-' }}</td>
-                        <td class="small">{{ $detail->uom_name ?? '-' }}</td>
-                        <td class="text-end">{{ format_qty($detail->quantity) }}</td>
-                        <td class="text-end">
-                            @if($detail->actual_qty !== null)
-                                <span class="{{ (float)$detail->actual_qty < (float)$detail->quantity ? 'text-warning' : 'text-success' }}">
-                                    {{ format_qty($detail->actual_qty) }}
-                                </span>
-                            @else
-                                <span class="text-body-secondary">-</span>
-                            @endif
-                        </td>
-                        <td>
-                            @if ($detail->receiver)
-                                <div class="fw-medium">{{ $detail->receiver->name }}</div>
-                                <div class="small text-body-secondary font-monospace">{{ $detail->receiver->code }}</div>
-                            @else
-                                <span class="text-body-secondary small">-</span>
-                            @endif
-                        </td>
-                        <td class="small">{{ $detail->sn_code ?? '-' }}</td>
-                        <td>{{ $detail->lot_number ?? '-' }}</td>
-                        <td class="small">
-                            @if($detail->serial_number)
-                                <span class="font-monospace">{{ $detail->serial_number }}</span>
-                            @else -
-                            @endif
-                        </td>
-                        <td class="small">{{ $detail->note ?? '-' }}</td>
-                    </tr>
-                @empty
-                <tr><td colspan="12" class="text-center text-body-secondary py-5">Không có dòng chi tiết.</td></tr>
-                @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+    <x-slot:footer>
         <small class="text-body-secondary">
             Tổng dòng: <strong>{{ $stockOutRequest->details->count() }}</strong>
         </small>
-    </div>
-</div>
+    </x-slot:footer>
+</x-ui.section-card>
 
-{{-- ── NÚT HỦY ── --}}
+{{-- NÚT HỦY --}}
 @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
     @can('cancel', $stockOutRequest)
-    <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal"
-        data-coreui-target="#cancelModal">
+    <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#cancelModal">
         Hủy
     </button>
     @endcan
 </div>
-@endif
 
-{{-- MODAL XÁC NHẬN HOÀN THÀNH --}}
-@if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
-<div class="modal fade" id="confirmModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-            </div>
-            <div class="modal-body text-center px-4 pb-2">
-                <svg class="icon icon-3xl text-success mb-3">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use>
-                </svg>
-                <h6 class="fw-semibold mb-1">Xác nhận hoàn thành</h6>
-                <p class="text-body-secondary small mb-0">
-                    Xác nhận hoàn thành phiếu yêu cầu xuất kho<br>
-                    <strong class="text-body">{{ $stockOutRequest->code }}</strong>?
-                </p>
-                <p class="text-success small mt-1">Thao tác này không thể hoàn tác.</p>
-            </div>
-            <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-                <form method="POST" action="{{ route('stock-out-requests.complete', $stockOutRequest) }}" class="d-inline">
-                    @csrf
-                    <button type="submit" class="btn btn-success btn-sm">Hoàn thành</button>
-                </form>
-            </div>
-        </div>
+<x-ui.confirm-modal
+    id="confirmModal"
+    title="Xác nhận hoàn thành"
+    confirm-label="Hoàn thành"
+    cancel-label="Đóng"
+    variant="success"
+    :action="route('stock-out-requests.complete', $stockOutRequest)">
+    <div class="text-center">
+        <p class="text-body-secondary mb-1">
+            Xác nhận hoàn thành phiếu yêu cầu xuất kho<br>
+            <strong class="text-body">{{ $stockOutRequest->code }}</strong>?
+        </p>
+        <p class="text-success mb-0">Thao tác này không thể hoàn tác.</p>
     </div>
-</div>
-@endif
+</x-ui.confirm-modal>
 
-{{-- MODAL XÁC NHẬN HỦY PHIẾU --}}
-@if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
-<div class="modal fade" id="cancelModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-            </div>
-            <div class="modal-body text-center px-4 pb-2">
-                <svg class="icon icon-3xl text-danger mb-3">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-                </svg>
-                <h6 class="fw-semibold mb-1">Xác nhận hủy</h6>
-                <p class="text-body-secondary small mb-0">
-                    Bạn có chắc muốn hủy phiếu<br>
-                    <strong class="text-body">{{ $stockOutRequest->code }}</strong>?
-                </p>
-                <p class="text-danger small mt-1">Thao tác này không thể hoàn tác.</p>
-            </div>
-            <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-                <form method="POST" action="{{ route('stock-out-requests.cancel', $stockOutRequest) }}" class="d-inline">
-                    @csrf
-                    <button type="submit" class="btn btn-danger btn-sm">Hủy</button>
-                </form>
-            </div>
-        </div>
+<x-ui.confirm-modal
+    id="cancelModal"
+    title="Xác nhận hủy"
+    confirm-label="Hủy"
+    cancel-label="Đóng"
+    variant="danger"
+    :action="route('stock-out-requests.cancel', $stockOutRequest)">
+    <div class="text-center">
+        <p class="text-body-secondary mb-1">
+            Bạn có chắc muốn hủy phiếu<br>
+            <strong class="text-body">{{ $stockOutRequest->code }}</strong>?
+        </p>
+        <p class="text-danger mb-0">Thao tác này không thể hoàn tác.</p>
     </div>
-</div>
+</x-ui.confirm-modal>
 @endif
 
 @endsection

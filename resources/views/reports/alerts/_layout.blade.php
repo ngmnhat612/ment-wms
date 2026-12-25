@@ -36,7 +36,10 @@
         @yield('days-filter')
         <x-slot:actions>
           @can('report.export')
-          <a href="{{ route($exportRoute, request()->except('page')) }}" class="btn btn-outline-secondary">Xuất Excel</a>
+          <a href="{{ route($exportRoute, request()->except('page')) }}" class="btn btn-outline-secondary">
+            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+            Xuất Excel
+          </a>
           @endcan
         </x-slot:actions>
       </x-ui.filter-bar>
