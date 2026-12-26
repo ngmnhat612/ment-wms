@@ -114,14 +114,14 @@
                         {{ $rule->category_id ?? 'null' }},
                         {{ $rule->location_id ?? 'null' }},
                         {{ $rule->status->value }},
-                        '{{ addslashes($rule->note ?? '') }}'
+                        @js((string) ($rule->note ?? ''))
                     )" title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
                   @endcan
                   @can('putaway_rule.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $rule->id }}, '{{ addslashes($rule->product->name ?? $rule->category->name ?? '') }}')"
+                          onclick="confirmDelete({{ $rule->id }}, @js((string) ($rule->product->name ?? $rule->category->name ?? '')))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>

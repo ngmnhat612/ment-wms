@@ -81,9 +81,9 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="openModal(
                       {{ $brand->id }},
-                      '{{ addslashes($brand->code) }}',
-                      '{{ addslashes($brand->name) }}',
-                      '{{ addslashes($brand->note ?? '') }}',
+                      @js((string) ($brand->code)),
+                      @js((string) ($brand->name)),
+                      @js((string) ($brand->note ?? '')),
                       {{ $brand->status->value }}
                     )"
                           title="Chỉnh sửa">
@@ -92,7 +92,7 @@
                   @endcan
                   @can('brand.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $brand->id }}, '{{ addslashes($brand->name) }}')"
+                          onclick="confirmDelete({{ $brand->id }}, @js((string) ($brand->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -281,8 +281,8 @@
       openModal(
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("note"))),
         {{ old("status", 1) }}
       );
     });
