@@ -240,11 +240,11 @@
                 @enderror
               </div>
               <div class="col-12">
-                <label class="form-label fw-medium">Bộ phận <span class="text-danger">*</span></label>
+                <label class="form-label fw-medium">Bộ phận</label>
                 <select class="form-select {{ $errors->has('department_id') ? 'is-invalid' : '' }}"
-                        name="department_id" id="empDepartment" required
+                        name="department_id" id="empDepartment"
                         onchange="this.classList.remove('is-invalid')">
-                  <option value="">- Chọn bộ phận -</option>
+                  <option value="">- Không thuộc bộ phận -</option>
                   @foreach ($departments as $dept)
                     <option value="{{ $dept->id }}" {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
                       {{ $dept->name }}
