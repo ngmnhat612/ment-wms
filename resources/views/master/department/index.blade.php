@@ -82,9 +82,9 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('departmentForm'); openModal(
                       {{ $department->id }},
-                      '{{ addslashes($department->code) }}',
-                      '{{ addslashes($department->name) }}',
-                      '{{ addslashes($department->note ?? '') }}',
+                      @js((string) ($department->code)),
+                      @js((string) ($department->name)),
+                      @js((string) ($department->note ?? '')),
                       {{ $department->status->value }}
                     )"
                           title="Chỉnh sửa">
@@ -93,7 +93,7 @@
                   @endcan
                   @can('department.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $department->id }}, '{{ addslashes($department->name) }}')"
+                          onclick="confirmDelete({{ $department->id }}, @js((string) ($department->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -278,8 +278,8 @@
       openModal(
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("note"))),
         {{ old("status", 1) }}
       );
     });

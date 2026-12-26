@@ -100,7 +100,7 @@
                         {{ $rule->employee_id ?? 'null' }},
                         {{ $rule->min_qty }},
                         {{ $rule->max_qty }},
-                        '{{ addslashes($rule->note ?? '') }}',
+                        @js((string) ($rule->note ?? '')),
                         {{ $rule->status->value }}
                     )" title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
@@ -108,7 +108,7 @@
                   @endcan
                   @can('reorder_rule.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $rule->id }}, '{{ addslashes($rule->product->name ?? '') }}')"
+                          onclick="confirmDelete({{ $rule->id }}, @js((string) ($rule->product->name ?? '')))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -515,7 +515,7 @@
       {{ old('employee_id') ?? 'null' }},
       {{ old('min_qty', 0) }},
       {{ old('max_qty', 0) }},
-      '{{ addslashes(old('note')) }}',
+      @js((string) (old('note'))),
       {{ old('status', 1) }}
     );
 

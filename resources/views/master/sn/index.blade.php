@@ -81,9 +81,9 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('snForm'); openModal(
                       {{ $sn->id }},
-                      '{{ addslashes($sn->code) }}',
-                      '{{ addslashes($sn->name) }}',
-                      '{{ addslashes($sn->note ?? '') }}',
+                      @js((string) ($sn->code)),
+                      @js((string) ($sn->name)),
+                      @js((string) ($sn->note ?? '')),
                       {{ $sn->status->value }}
                     )"
                           title="Chỉnh sửa">
@@ -97,7 +97,7 @@
                   </a>
                   @can('project.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $sn->id }}, '{{ addslashes($sn->name) }}')"
+                          onclick="confirmDelete({{ $sn->id }}, @js((string) ($sn->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -282,8 +282,8 @@
       openModal(
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("note"))),
         {{ old("status", 1) }}
       );
     });

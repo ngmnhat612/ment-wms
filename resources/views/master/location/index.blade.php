@@ -92,11 +92,11 @@
                                 {{ $loc->id }},
                                 {{ $loc->parent_id ?? 'null' }},
                                 {{ $loc->warehouse_id ?? 'null' }},
-                                '{{ addslashes($loc->code) }}',
-                                '{{ addslashes($loc->name) }}',
+                                @js((string) ($loc->code)),
+                                @js((string) ($loc->name)),
                                 {{ $loc->type->value }},
                                 {{ $loc->status->value }},
-                                '{{ addslashes($loc->note ?? '') }}'
+                                @js((string) ($loc->note ?? ''))
                               )"
                               title="Chỉnh sửa">
                         <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
@@ -104,7 +104,7 @@
                       @endcan
                       @can('location.delete')
                       <button class="btn btn-sm btn-outline-danger"
-                              onclick="confirmDelete({{ $loc->id }}, '{{ addslashes($loc->name) }}')"
+                              onclick="confirmDelete({{ $loc->id }}, @js((string) ($loc->name)))"
                               title="Xóa">
                         <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                       </button>
@@ -361,10 +361,10 @@
         {{ old('parent_id') ?: 'null' }},
         {{ old('warehouse_id') ?: 'null' }},
         '{{ old('code') }}',
-        '{{ addslashes(old('name')) }}',
+        @js((string) (old('name'))),
         {{ old('type', 1) }},
         {{ old('status', 1) }},
-        '{{ addslashes(old('note')) }}'
+        @js((string) (old('note')))
       );
     });
   @endif
