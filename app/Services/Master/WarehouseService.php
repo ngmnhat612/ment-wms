@@ -4,6 +4,7 @@ namespace App\Services\Master;
 
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
+use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -19,6 +20,7 @@ class WarehouseService
         private readonly WarehouseRepositoryInterface $warehouseRepository,
         private readonly EmployeeRepositoryInterface   $employeeRepository,
         private readonly CodeGeneratorService          $codeGeneratorService,
+        private readonly LocationRepositoryInterface   $locationRepository,
     ) {}
 
     // ===== READ =====
@@ -58,12 +60,20 @@ class WarehouseService
 
     /**
      * Tạo mới kho và tự động sinh vị trí ảo root.
+     *
+     * @throws \RuntimeException khi mã vị trí gốc của mã kho nhập tay đã được dùng.
      */
     public function create(array $data): Warehouse
     {
         $code = !empty($data['code'])
             ? strtoupper(trim($data['code']))
-            : $this->codeGeneratorService->generateCode('warehouses', 'code', 'K', 4);
+            : $this->generateWarehouseCode();
+
+        if ($this->locationRepository->codeExists('VIR-' . $code)) {
+            throw new \RuntimeException(
+                "Không dùng được mã kho \"{$code}\" vì mã vị trí gốc \"VIR-{$code}\" đã tồn tại."
+            );
+        }
 
         return DB::transaction(function () use ($data, $code) {
             $warehouse = $this->warehouseRepository->create([
@@ -88,6 +98,21 @@ class WarehouseService
 
             return $warehouse->fresh();
         });
+    }
+
+    /**
+     * Mã kho tự sinh, bỏ qua các số mà mã vị trí gốc đã bị dùng
+     * (vd dữ liệu seed: kho WH0001 giữ vị trí VIR-K0001).
+     */
+    private function generateWarehouseCode(): string
+    {
+        $code = $this->codeGeneratorService->generateCode('warehouses', 'code', 'K', 4);
+
+        while ($this->locationRepository->codeExists('VIR-' . $code)) {
+            $code = 'K' . str_pad((int) substr($code, 1) + 1, 4, '0', STR_PAD_LEFT);
+        }
+
+        return $code;
     }
 
     /**
