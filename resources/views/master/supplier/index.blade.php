@@ -114,13 +114,13 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('supplierForm'); openModal(
                       {{ $supplier->id }},
-                      '{{ addslashes($supplier->code) }}',
-                      '{{ addslashes($supplier->name) }}',
-                      '{{ addslashes($supplier->tax_code ?? '') }}',
-                      '{{ addslashes($supplier->phone ?? '') }}',
-                      '{{ addslashes($supplier->email ?? '') }}',
-                      '{{ addslashes($supplier->address ?? '') }}',
-                      '{{ addslashes($supplier->note ?? '') }}',
+                      @js((string) ($supplier->code)),
+                      @js((string) ($supplier->name)),
+                      @js((string) ($supplier->tax_code ?? '')),
+                      @js((string) ($supplier->phone ?? '')),
+                      @js((string) ($supplier->email ?? '')),
+                      @js((string) ($supplier->address ?? '')),
+                      @js((string) ($supplier->note ?? '')),
                       {{ $supplier->status->value }}
                     )"
                           title="Chỉnh sửa">
@@ -129,7 +129,7 @@
                   @endcan
                   @can('supplier.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $supplier->id }}, '{{ addslashes($supplier->name) }}')"
+                          onclick="confirmDelete({{ $supplier->id }}, @js((string) ($supplier->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -215,10 +215,8 @@
                     id="sPhone" name="phone"
                     value="{{ old('phone') }}"
                     placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
-                    inputmode="numeric"
-                    onkeydown="blockInvalidNumberKeys(event)"
-                    onpaste="blockInvalidNumberPaste(event)"
-                    oninput="sanitizeDigitsOnly(this); this.classList.remove('is-invalid')">
+                    inputmode="tel"
+                    oninput="sanitizePhone(this); this.classList.remove('is-invalid')">
               @error('phone')
                 <div class="invalid-feedback">{{ $message }}</div>
               @enderror
@@ -365,12 +363,12 @@
       //   null,
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("tax_code")) }}',
-        '{{ addslashes(old("phone")) }}',
-        '{{ addslashes(old("email")) }}',
-        '{{ addslashes(old("address")) }}',
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("tax_code"))),
+        @js((string) (old("phone"))),
+        @js((string) (old("email"))),
+        @js((string) (old("address"))),
+        @js((string) (old("note"))),
         {{ old("status", 1) }}
       );
     });

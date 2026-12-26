@@ -41,6 +41,12 @@ function sanitizeDigitsOnly(el) {
     if (cleaned !== el.value) el.value = cleaned;
 }
 
+// Ô số điện thoại: chỉ giữ chữ số, dấu cách, + và - (khớp rule phía server).
+function sanitizePhone(el) {
+    const cleaned = el.value.replace(/[^0-9+\- ]/g, '');
+    if (cleaned !== el.value) el.value = cleaned;
+}
+
 // Vite build file này dưới dạng ES module (scope riêng), trong khi nhiều Blade view
 // vẫn gọi các hàm qua thuộc tính inline (vd: onkeydown="blockInvalidNumberKeys(event)",
 // onpaste="blockInvalidNumberPaste(event)", oninput="sanitizeNumberInput(this)").
@@ -49,3 +55,4 @@ window.blockInvalidNumberKeys = blockInvalidNumberKeys;
 window.blockInvalidNumberPaste = blockInvalidNumberPaste;
 window.sanitizeNumberInput = sanitizeNumberInput;
 window.sanitizeDigitsOnly = sanitizeDigitsOnly;
+window.sanitizePhone = sanitizePhone;

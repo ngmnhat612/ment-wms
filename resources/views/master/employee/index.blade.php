@@ -132,11 +132,11 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                           onclick="openEmployeeModal(
                             {{ $emp->id }},
-                            '{{ addslashes($emp->code) }}',
-                            '{{ addslashes($emp->name) }}',
-                            '{{ addslashes($emp->phone_number ?? '') }}',
+                            @js((string) ($emp->code)),
+                            @js((string) ($emp->name)),
+                            @js((string) ($emp->phone_number ?? '')),
                             {{ $emp->department_id ?? 'null' }},
-                            '{{ addslashes($emp->note ?? '') }}',
+                            @js((string) ($emp->note ?? '')),
                             {{ $emp->status->value }}
                           )"
                           title="Sửa hồ sơ">
@@ -148,8 +148,8 @@
                     <button class="btn btn-sm btn-outline-primary me-1"
                             onclick="openAccountModal(
                               {{ $emp->id }},
-                              '{{ addslashes($emp->name) }}',
-                              '{{ addslashes($emp->code ?? '') }}',
+                              @js((string) ($emp->name)),
+                              @js((string) ($emp->code ?? '')),
                               {
                                 username: '{{ $emp->account->username }}',
                                 role: '{{ $emp->account->getRoleNames()->first() }}',
@@ -163,8 +163,8 @@
                     <button class="btn btn-sm btn-outline-primary me-1"
                             onclick="openAccountModal(
                               {{ $emp->id }},
-                              '{{ addslashes($emp->name) }}',
-                              '{{ addslashes($emp->code ?? '') }}'
+                              @js((string) ($emp->name)),
+                              @js((string) ($emp->code ?? ''))
                             )"
                             title="Thêm tài khoản">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-user-plus') }}"></use></svg>
@@ -173,7 +173,7 @@
 
                   {{-- Xóa --}}
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="toggleAccountWarning({{ $emp->account ? 'true' : 'false' }}); confirmDelete({{ $emp->id }}, '{{ addslashes($emp->name) }}')"
+                          onclick="toggleAccountWarning({{ $emp->account ? 'true' : 'false' }}); confirmDelete({{ $emp->id }}, @js((string) ($emp->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -274,10 +274,8 @@
                       value="{{ old('phone_number') }}"
                       placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
 
-                      inputmode="numeric"
-                      onkeydown="blockInvalidNumberKeys(event)"
-                      onpaste="blockInvalidNumberPaste(event)"
-                      oninput="sanitizeDigitsOnly(this)">
+                      inputmode="tel"
+                      oninput="sanitizePhone(this)">
 
                 @error('phone_number')
                   <div class="invalid-feedback">{{ $message }}</div>
@@ -591,10 +589,10 @@
       //   null,
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("phone_number")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("phone_number"))),
         {{ old("department_id") ? old("department_id") : 'null' }},
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("note"))),
         {{ old("status", 1) }},
         true   {{-- keepErrors --}}
       );
@@ -612,11 +610,11 @@
     document.addEventListener('DOMContentLoaded', function () {
       openAccountModal(
         {{ $errEmployeeId ?? 'null' }},
-        '{{ addslashes($errEmployee->name ?? '') }}',
-        '{{ addslashes($errEmployee->code ?? '') }}',
+        @js((string) ($errEmployee->name ?? '')),
+        @js((string) ($errEmployee->code ?? '')),
         @if ($errAccount)
           {
-            username: '{{ addslashes($errAccount->username) }}',
+            username: @js((string) ($errAccount->username)),
             role: '{{ $errAccount->getRoleNames()->first() }}',
             status: {{ $errAccount->status->value ?? 1 }}
           }

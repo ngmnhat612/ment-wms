@@ -100,19 +100,19 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="openModal(
                         {{ $wh->id }},
-                        '{{ addslashes($wh->code) }}',
-                        '{{ addslashes($wh->name) }}',
+                        @js((string) ($wh->code)),
+                        @js((string) ($wh->name)),
                         {{ $wh->manager_id ?? 'null' }},
-                        '{{ addslashes($wh->phone ?? '') }}',
-                        '{{ addslashes($wh->address ?? '') }}',
-                        '{{ addslashes($wh->note ?? '') }}',
+                        @js((string) ($wh->phone ?? '')),
+                        @js((string) ($wh->address ?? '')),
+                        @js((string) ($wh->note ?? '')),
                         {{ $wh->status->value }}
                     )"
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                   </button>
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $wh->id }}, '{{ addslashes($wh->name) }}')"
+                          onclick="confirmDelete({{ $wh->id }}, @js((string) ($wh->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -357,11 +357,11 @@
         openModal(
             {{ old('id') ?: 'null' }},
             '{{ old("code") }}',
-            '{{ addslashes(old("name")) }}',
+            @js((string) (old("name"))),
             {{ old("manager_id") ? old("manager_id") : 'null' }},
-            '{{ addslashes(old("phone")) }}',
-            '{{ addslashes(old("address")) }}',
-            '{{ addslashes(old("note")) }}',
+            @js((string) (old("phone"))),
+            @js((string) (old("address"))),
+            @js((string) (old("note"))),
             {{ old("status", 1) }}
         );
       });

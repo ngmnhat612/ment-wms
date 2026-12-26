@@ -82,9 +82,9 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                           onclick="clearValidationErrors('uomForm'); openModal(
                               {{ $uom->id }},
-                              '{{ addslashes($uom->code) }}',
-                              '{{ addslashes($uom->name) }}',
-                              '{{ addslashes($uom->note ?? '') }}',
+                              @js((string) ($uom->code)),
+                              @js((string) ($uom->name)),
+                              @js((string) ($uom->note ?? '')),
                               {{ $uom->status->value }}
                           )"
                           title="Chỉnh sửa">
@@ -93,7 +93,7 @@
                   @endcan
                   @can('uom.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $uom->id }}, '{{ addslashes($uom->name) }}')"
+                          onclick="confirmDelete({{ $uom->id }}, @js((string) ($uom->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -284,8 +284,8 @@
         openModal(
             {{ old('id') ?: 'null' }},
             '{{ old("code") }}',
-            '{{ addslashes(old("name")) }}',
-            '{{ addslashes(old("note")) }}',
+            @js((string) (old("name"))),
+            @js((string) (old("note"))),
             {{ old("status", 1) }}
         );
       });

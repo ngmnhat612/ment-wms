@@ -97,12 +97,12 @@
                   <button class="btn btn-sm btn-outline-primary me-1"
                     onclick="clearValidationErrors('categoryForm'); openModal(
                       {{ $cat->id }},
-                      '{{ addslashes($cat->code) }}',
-                      '{{ addslashes($cat->name) }}',
-                      '{{ addslashes($cat->note ?? '') }}',
+                      @js((string) ($cat->code)),
+                      @js((string) ($cat->name)),
+                      @js((string) ($cat->note ?? '')),
                       {{ $cat->status->value }},
                       {{ $cat->putawayRule->location_id ?? 'null' }},
-                      '{{ $cat->putawayRule && $cat->putawayRule->destinationLocation ? "[" . addslashes($cat->putawayRule->destinationLocation->code) . "] " . addslashes($cat->putawayRule->destinationLocation->name) : "" }}'
+                      @js($cat->putawayRule && $cat->putawayRule->destinationLocation ? "[" . $cat->putawayRule->destinationLocation->code . "] " . $cat->putawayRule->destinationLocation->name : "")
                     )"
                           title="Chỉnh sửa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
@@ -110,7 +110,7 @@
                   @endcan
                   @can('category.delete')
                   <button class="btn btn-sm btn-outline-danger"
-                          onclick="confirmDelete({{ $cat->id }}, '{{ addslashes($cat->name) }}')"
+                          onclick="confirmDelete({{ $cat->id }}, @js((string) ($cat->name)))"
                           title="Xóa">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                   </button>
@@ -350,8 +350,8 @@
       openModal(
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
+        @js((string) (old("name"))),
+        @js((string) (old("note"))),
         {{ old("status", 1) }},
         oldLocationId,
         oldLocationMatch ? `[${oldLocationMatch.code}] ${oldLocationMatch.name}` : ''
