@@ -223,6 +223,11 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                                     name="details[{{ $i }}][brand_name]" value="{{ $brandName }}"
                                     maxlength="200" placeholder="Nhập">
                             </td>
+                            <td>
+                                <input type="number" class="form-control form-control-sm text-end"
+                                    name="details[{{ $i }}][quantity]" value="{{ $quantity }}" min="0"
+                                    step="1" required>
+                            </td>
 
                             <td>
                                 <input type="number" class="form-control form-control-sm"
