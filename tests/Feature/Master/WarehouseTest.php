@@ -351,6 +351,39 @@ class WarehouseTest extends TestCase
         return $account;
     }
 
+    // ───────────── BUG-001: mã vị trí gốc đã bị dùng ─────────────
+
+    public function test_auto_code_skips_numbers_whose_root_location_is_taken(): void
+    {
+        $this->seedRootLocation('VIR-K0001');
+        $this->seedRootLocation('VIR-K0002');
+        $this->actingAsAdmin();
+
+        $this->post(route('master.warehouse.store'), $this->payload(['code' => '']))
+            ->assertSessionHas('success');
+
+        $warehouse = Warehouse::query()->latest('id')->firstOrFail();
+        $this->assertSame('K0003', $warehouse->code);
+        $this->assertSame('VIR-K0003', $warehouse->rootLocation->code);
+    }
+
+    public function test_manual_code_with_taken_root_location_shows_a_readable_error(): void
+    {
+        $this->seedRootLocation('VIR-K0001');
+        $this->actingAsAdmin();
+        $total = Warehouse::count();
+
+        $this->post(route('master.warehouse.store'), $this->payload(['code' => 'k0001']))
+            ->assertSessionHas('error', 'Không dùng được mã kho "K0001" vì mã vị trí gốc "VIR-K0001" đã tồn tại.');
+
+        $this->assertSame($total, Warehouse::count());
+    }
+
+    private function seedRootLocation(string $code): void
+    {
+        Location::factory()->create(['code' => $code, 'warehouse_id' => Warehouse::factory()->create()->id]);
+    }
+
     private function actingAsQuanLy(string $departmentName): Account
     {
         $department = Department::create(['code' => 'KHO', 'name' => $departmentName, 'status' => 1]);
