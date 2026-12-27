@@ -327,9 +327,44 @@ class StockAdjustmentTest extends TestCase
         app(InventoryCheckService::class)->updateDetails($check, [['id' => $check->details()->first()->id, 'actual_qty' => 7]]);
 
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check))
-            ->assertSessionHas('error', 'Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã Hoàn thành.');
+            ->assertSessionHas('error', 'Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
 
         $this->assertSame(0, StockAdjustment::query()->count());
+    }
+
+    public function test_check_moves_from_adjusting_to_completed_only_when_all_discrepancies_adjusted(): void
+    {
+        $product2 = \App\Models\Master\Product::factory()->create();
+        $lot2     = \App\Models\Inventory\Lot::create(['product_id' => $product2->id, 'lot_code' => 'L2', 'lot_number' => 2]);
+        Stock::create([
+            'warehouse_id'        => $this->warehouse->id,
+            'product_id'          => $product2->id,
+            'lot_id'              => $lot2->id,
+            'current_location_id' => $this->locB->id,
+            'quantity'            => 5,
+            'reserved_qty'        => 0,
+        ]);
+
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $lines = $check->details()->orderBy('id')->get();
+        $this->assertCount(2, $lines);
+
+        app(InventoryCheckService::class)->updateDetails($check, [
+            ['id' => $lines[0]->id, 'actual_qty' => 8],
+            ['id' => $lines[1]->id, 'actual_qty' => 3],
+        ]);
+        $check = app(InventoryCheckService::class)->complete($check);
+        $this->assertSame(\App\Enums\InventoryCheckStatus::Adjusting, $check->status);
+
+        // Điều chỉnh dòng 1 và duyệt -> còn dòng 2 chưa điều chỉnh nên phiếu kiểm kê vẫn là Adjusting
+        $adj1 = app(\App\Services\Stocktake\StockAdjustmentService::class)->create($check, ['adjustment_date' => now()->toDateString()], [$lines[0]->id]);
+        app(\App\Services\Stocktake\StockAdjustmentService::class)->complete($adj1);
+        $this->assertSame(\App\Enums\InventoryCheckStatus::Adjusting, $check->fresh()->status);
+
+        // Điều chỉnh dòng 2 và duyệt -> hết dòng lệch, phiếu kiểm kê tự chuyển sang Completed
+        $adj2 = app(\App\Services\Stocktake\StockAdjustmentService::class)->create($check->fresh(), ['adjustment_date' => now()->toDateString()], [$lines[1]->id]);
+        app(\App\Services\Stocktake\StockAdjustmentService::class)->complete($adj2);
+        $this->assertSame(\App\Enums\InventoryCheckStatus::Completed, $check->fresh()->status);
     }
 
     public function test_adjustment_must_belong_to_the_stocktake_in_the_url(): void

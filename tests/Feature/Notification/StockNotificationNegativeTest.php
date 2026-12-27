@@ -68,7 +68,7 @@ class StockNotificationNegativeTest extends TestCase
         (new PermissionCatalogSeeder())->run();
         app(PermissionOverrideService::class)->apply($this->admin(), $this->staff, array_fill_keys([
             'stock_request.create', 'stock_request.edit', 'stock_request.cancel',
-            'stock_request.complete', 'stock_request.delete',
+            'stock_request.complete',
         ], 'allow'), 'Task 6.6');
 
         $this->warehouse = Warehouse::factory()->create();
@@ -175,7 +175,7 @@ class StockNotificationNegativeTest extends TestCase
     {
         $actions = [
             'created' => ['tạo', 3], 'updated' => ['sửa', 7], 'cancelled' => ['hủy', 11],
-            'completed' => ['hoàn thành', 15], 'deleted' => ['xóa', 17],
+            'completed' => ['hoàn thành', 15],
         ];
         $cases = [];
 
@@ -422,7 +422,6 @@ class StockNotificationNegativeTest extends TestCase
         }
         foreach (['stock-in-requests', 'stock-out-requests'] as $prefix) {
             $cases["$prefix completed"] = [$prefix, 'completed'];
-            $cases["$prefix deleted"] = [$prefix, 'deleted'];
         }
 
         return $cases;

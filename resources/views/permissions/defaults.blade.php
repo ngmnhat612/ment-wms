@@ -1,14 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Phân quyền')
+@section('title', 'Quyền mặc định')
 
 @section('breadcrumb')
   <li class="breadcrumb-item">Admin</li>
-  <li class="breadcrumb-item active">Phân quyền</li>
+  <li class="breadcrumb-item">Phân quyền</li>
+  <li class="breadcrumb-item active">Quyền mặc định</li>
 @endsection
 
 @section('content')
-  @include('permissions._tabs')
 
   @php
     $modules = [
@@ -25,82 +25,119 @@
     $checked = old('permissions', $current);
   @endphp
 
-  <form method="GET" action="{{ route('permissions.defaults') }}" class="row g-2 mb-3">
-    <div class="col-md-3">
-      <select class="form-select" name="role_id" aria-label="Chức vụ" onchange="this.form.submit()">
-        @foreach ($roles as $r)
-          <option value="{{ $r->id }}" @selected($role?->id === $r->id)>{{ $r->name }}</option>
-        @endforeach
-      </select>
-    </div>
-    <div class="col-md-3">
-      <select class="form-select" name="department_id" aria-label="Bộ phận" onchange="this.form.submit()">
-        @foreach ($departments as $d)
-          <option value="{{ $d->id }}" @selected($department?->id === $d->id)>{{ $d->name }}</option>
-        @endforeach
-      </select>
-    </div>
-    <div class="col-md-6 align-self-center text-body-secondary">{{ $affected }} tài khoản chịu ảnh hưởng</div>
-  </form>
-
   @if ($role && $department)
-    <form method="POST" action="{{ route('permissions.defaults.save') }}" id="defaultsForm" class="card">
-      @csrf
-      @method('PUT')
-      <input type="hidden" name="role_id" value="{{ $role->id }}">
-      <input type="hidden" name="department_id" value="{{ $department->id }}">
-
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Chức năng</th>
-              @foreach ($actions as $label)
-                <th class="text-center">{{ $label }}</th>
-              @endforeach
-            </tr>
-          </thead>
-          <tbody>
-            @foreach ($modules as $module => $moduleLabel)
-              <tr>
-                <td class="fw-medium text-nowrap">{{ $moduleLabel }}</td>
-                @foreach ($actions as $action => $label)
-                  @php $name = "{$module}.{$action}"; @endphp
-                  <td class="text-center">
-                    @isset($editable[$name])
-                      <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $name }}"
-                             title="{{ $editable[$name]['label'] }}" aria-label="{{ $editable[$name]['label'] }}"
-                             data-saved="{{ in_array($name, $current, true) ? 1 : 0 }}" @checked(in_array($name, $checked, true))>
-                    @endisset
-                  </td>
-                @endforeach
-              </tr>
+    <div class="card">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <form method="GET" action="{{ route('permissions.defaults') }}" class="d-flex flex-wrap align-items-center gap-2">
+          <select class="form-select wms-filter-select" name="role_id" aria-label="Chức vụ" onchange="this.form.submit()">
+            @foreach ($roles as $r)
+              <option value="{{ $r->id }}" @selected($role?->id === $r->id)>{{ $r->name }}</option>
             @endforeach
-          </tbody>
-        </table>
-      </div>
+          </select>
+          <select class="form-select wms-filter-select-lg" name="department_id" aria-label="Bộ phận" onchange="this.form.submit()">
+            @foreach ($departments as $d)
+              <option value="{{ $d->id }}" @selected($department?->id === $d->id)>{{ $d->name }}</option>
+            @endforeach
+          </select>
+        </form>
 
-      <div class="card-footer d-flex flex-wrap gap-2 align-items-start">
-        <div class="flex-grow-1">
-          <input type="text" class="form-control @error('reason') is-invalid @enderror" name="reason" maxlength="500" required
-                 value="{{ old('reason') }}" placeholder="Lý do thay đổi (bắt buộc)">
-          @error('reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        <div class="d-flex flex-wrap align-items-start gap-2 flex-grow-1 justify-content-end">
+          <div class="flex-grow-1 wms-filter-search">
+            <input type="text" class="form-control @error('reason') is-invalid @enderror" name="reason" form="defaultsForm"
+                   maxlength="500" value="{{ old('reason') }}" placeholder="Lý do thay đổi"
+                   aria-label="Lý do thay đổi">
+            @error('reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
+          </div>
+          <button type="submit" form="defaultsForm" class="btn btn-primary text-nowrap">
+            Lưu
+          </button>
         </div>
-        <button type="submit" class="btn btn-primary">Lưu quyền mặc định</button>
       </div>
-    </form>
-  @else
-    <div class="alert alert-info">Chưa có chức vụ hoặc bộ phận.</div>
-  @endif
 
-  <script>
-  document.getElementById('defaultsForm')?.addEventListener('submit', function (e) {
-    const boxes = [...this.querySelectorAll('input[type=checkbox]')];
-    const names = (on) => boxes.filter(b => b.checked === on && b.dataset.saved === (on ? '0' : '1')).map(b => '- ' + b.title);
-    const added = names(true), removed = names(false);
-    const text = `Thêm ${added.length} quyền:\n${added.join('\n')}\n\nBỏ ${removed.length} quyền:\n${removed.join('\n')}`
-      + `\n\nẢnh hưởng {{ $affected }} tài khoản. Lưu thay đổi?`;
-    if (!confirm(text)) e.preventDefault();
-  });
-  </script>
+      <form method="POST" action="{{ route('permissions.defaults.save') }}" id="defaultsForm">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="role_id" value="{{ $role->id }}">
+        <input type="hidden" name="department_id" value="{{ $department->id }}">
+
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="text-center col-idx">#</th>
+                  <th>Chức năng</th>
+                  @foreach ($actions as $label)
+                    <th class="text-center">{{ $label }}</th>
+                  @endforeach
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($modules as $module => $moduleLabel)
+                  <tr>
+                    <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                    <td class="fw-medium text-nowrap">{{ $moduleLabel }}</td>
+                    @foreach ($actions as $action => $label)
+                      @php $name = "{$module}.{$action}"; @endphp
+                      <td class="text-center">
+                        @isset($editable[$name])
+                          <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $name }}"
+                                 title="{{ $editable[$name]['label'] }}" aria-label="{{ $editable[$name]['label'] }}"
+                                 data-saved="{{ in_array($name, $current, true) ? 1 : 0 }}" @checked(in_array($name, $checked, true))>
+                        @endisset
+                      </td>
+                    @endforeach
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <x-ui.confirm-modal
+      id="defaultsConfirmModal"
+      title="Xác nhận lưu quyền mặc định"
+      confirm-label="Lưu"
+      variant="primary"
+      size="" />
+  @else
+    <div class="alert alert-info py-2 mb-3 d-flex align-items-center gap-2">
+      <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
+      <span>Chưa có chức vụ hoặc bộ phận.</span>
+    </div>
+  @endif
 @endsection
+
+@push('scripts')
+<script>
+  const defaultsForm = document.getElementById('defaultsForm');
+  let defaultsConfirmed = false;
+
+  defaultsForm?.addEventListener('submit', function (e) {
+    if (defaultsConfirmed) return;
+    e.preventDefault();
+
+    const boxes = [...this.querySelectorAll('input[type=checkbox]')];
+    const names = (on) => boxes
+      .filter((b) => b.checked === on && b.dataset.saved === (on ? '0' : '1'))
+      .map((b) => '- ' + b.title);
+
+    const added = names(true);
+    const removed = names(false);
+    const text = `Thêm ${added.length} quyền:\n${added.length ? added.join('\n') : '(Không có)'}`
+      + `\n\nBỏ ${removed.length} quyền:\n${removed.length ? removed.join('\n') : '(Không có)'}`
+      + `\n\nẢnh hưởng {{ $affected }} tài khoản. Lưu thay đổi?`;
+
+    openConfirmModal({
+      modalId: 'defaultsConfirmModal',
+      message: text,
+      onConfirm: () => {
+        defaultsConfirmed = true;
+        defaultsForm.submit();
+      },
+    });
+  });
+</script>
+@endpush

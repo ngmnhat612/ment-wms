@@ -114,7 +114,6 @@ class PermissionFullMatrixTest extends TestCase
         $add(self::KHO_QL, ['uom.view', ...$crud('uom'), 'brand.view', ...$crud('brand'), 'department.view', ...$crud('department')]);
         $add(self::ALL, ['stock_request.view']);
         $add(self::QL, ['stock_request.create', 'stock_request.edit', 'stock_request.cancel', 'stock_request.complete']);
-        $add(self::ADMIN, ['stock_request.delete']);
         $add(self::ALL, ['receipt.view', 'issue.view']);
         $add(self::KHO, ['receipt.create', 'receipt.edit', 'receipt.cancel', 'issue.create', 'issue.edit', 'issue.cancel']);
         $add(self::KHO_QL, ['receipt.approve', 'issue.complete']);
@@ -155,9 +154,9 @@ class PermissionFullMatrixTest extends TestCase
     {
         $permissions = array_column(self::matrix(), 0);
 
-        $this->assertCount(88, $permissions);
+        $this->assertCount(87, $permissions);
         $this->assertEqualsCanonicalizing(array_keys(config('permission_catalog')), $permissions);
-        $this->assertCount(528, self::cases());
+        $this->assertCount(522, self::cases());
     }
 
     #[DataProvider('cases')]
@@ -627,7 +626,6 @@ class PermissionFullMatrixTest extends TestCase
                 ],
                 'cancel' => ["{$dir}-cancel" => $change('POST', 'cancel', fn ($d) => $d->fresh()->status === DocumentStatus::Cancelled)],
                 'complete' => ["{$dir}-complete" => $change('POST', 'complete', fn ($d) => $d->fresh()->status === DocumentStatus::Completed)],
-                'delete' => ["{$dir}-destroy" => $change('DELETE', 'destroy', fn ($d) => ! $model::whereKey($d->id)->exists())],
             };
         }
 
@@ -646,9 +644,19 @@ class PermissionFullMatrixTest extends TestCase
         ], []);
     }
 
+    private function assignDefaultCounter(InventoryCheck $check): InventoryCheck
+    {
+        $kho = Department::firstWhere('name', 'Kho');
+        $counter = Employee::factory()->create(['department_id' => $kho->id]);
+        WarehouseEmployee::firstOrCreate(['warehouse_id' => $check->warehouse_id, 'employee_id' => $counter->id]);
+        app(InventoryCheckService::class)->assignCounter($check, $check->details()->pluck('id')->all(), $counter->id);
+
+        return $check->fresh();
+    }
+
     private function startedCheck(array $f): InventoryCheck
     {
-        return app(InventoryCheckService::class)->start($this->draftCheck($f));
+        return app(InventoryCheckService::class)->start($this->assignDefaultCounter($this->draftCheck($f)));
     }
 
     /** Kiểm kê đã đếm thiếu 2 so với tồn hệ thống. */
@@ -701,14 +709,14 @@ class PermissionFullMatrixTest extends TestCase
             ],
             'manage' => [
                 'start' => function () use ($status) {
-                    $check = $this->draftCheck($this->fixture());
+                    $check = $this->assignDefaultCounter($this->draftCheck($this->fixture()));
 
                     return ['method' => 'POST', 'url' => route('stocktakes.start', $check), 'done' => $status($check, InventoryCheckStatus::InProgress)];
                 },
                 'complete' => function () use ($status) {
                     $check = $this->countedCheck($this->fixture());
 
-                    return ['method' => 'POST', 'url' => route('stocktakes.complete', $check), 'done' => $status($check, InventoryCheckStatus::Completed)];
+                    return ['method' => 'POST', 'url' => route('stocktakes.complete', $check), 'done' => $status($check, InventoryCheckStatus::Adjusting)];
                 },
                 'details' => function () {
                     $check = $this->startedCheck($this->fixture());
@@ -720,9 +728,10 @@ class PermissionFullMatrixTest extends TestCase
                 },
                 'assign-counter' => function () {
                     $f = $this->fixture();
-                    $check = $this->startedCheck($f);
+                    $check = $this->draftCheck($f);
                     $detail = $check->details()->first();
-                    $counter = Employee::factory()->create();
+                    $kho = Department::firstWhere('name', 'Kho');
+                    $counter = Employee::factory()->create(['department_id' => $kho->id]);
                     WarehouseEmployee::create(['warehouse_id' => $f['warehouse']->id, 'employee_id' => $counter->id]);
 
                     return ['method' => 'POST', 'url' => route('stocktakes.assign-counter', $check),
@@ -823,14 +832,14 @@ class PermissionFullMatrixTest extends TestCase
         return match ($verb) {
             'view' => [
                 'index' => $this->get_(fn () => route('inventory.ledger')),
-                'show' => $this->get_(function () {
+                'serials' => $this->get_(function () {
                     $data = $this->documentData($this->fixture(), 'receipt_date', $this->next());
                     $data['lines'][0]['actual_qty'] = 2; // 0 thì duyệt không phát sinh ledger
                     $this->post(route('receipts.store'), $data)->assertSessionHasNoErrors();
                     $receipt = StockReceipt::where('note', $data['note'])->firstOrFail();
                     $this->post(route('receipts.approve', $receipt))->assertSessionMissing('error');
 
-                    return route('inventory.ledger.show', StockLedger::query()->latest('id')->value('id'));
+                    return route('inventory.ledger.serials', StockLedger::query()->latest('id')->value('id'));
                 }),
             ],
             'export' => ['export' => $this->get_(fn () => route('inventory.ledger.export'))],

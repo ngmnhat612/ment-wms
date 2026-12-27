@@ -149,6 +149,7 @@ class InventoryCheckTest extends TestCase
         $this->assertSame(1, $check->details()->count());
         $this->assertSame('Đã sửa', $check->fresh()->purpose);
 
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
         $this->get(route('stocktakes.edit', $check))
             ->assertRedirect(route('stocktakes.show', $check))
@@ -160,6 +161,7 @@ class InventoryCheckTest extends TestCase
     public function test_start_freezes_whole_warehouse_and_blocks_stock_changes(): void
     {
         $check = $this->createCheck();
+        $this->assignDefaultCounter($check);
 
         $this->post(route('stocktakes.start', $check))
             ->assertRedirect(route('stocktakes.show', $check))
@@ -174,6 +176,7 @@ class InventoryCheckTest extends TestCase
     public function test_start_twice_is_rejected_and_keeps_single_freeze(): void
     {
         $check = $this->createCheck();
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
 
         $this->post(route('stocktakes.start', $check))->assertSessionHas('error');
@@ -192,6 +195,7 @@ class InventoryCheckTest extends TestCase
             ->assertSessionHas('error');
         $this->assertNull($detail->fresh()->actual_qty);
 
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
         $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6]]])
             ->assertSessionHas('success', 'Đã lưu số liệu đếm.');
@@ -201,6 +205,7 @@ class InventoryCheckTest extends TestCase
     public function test_complete_is_blocked_with_uncounted_lines_then_unfreezes_once_counted(): void
     {
         $check = $this->createCheck();
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
 
         $this->post(route('stocktakes.complete', $check))->assertSessionHas('error');
@@ -220,6 +225,7 @@ class InventoryCheckTest extends TestCase
     public function test_cancel_in_progress_unfreezes_and_cancel_twice_is_rejected(): void
     {
         $check = $this->createCheck();
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
 
         $this->post(route('stocktakes.cancel', $check))->assertSessionHas('success');
@@ -234,6 +240,7 @@ class InventoryCheckTest extends TestCase
     public function test_by_area_freeze_leaves_other_locations_free_and_is_lifted_on_cancel(): void
     {
         $check = $this->createCheck(['check_scope' => InventoryCheckScope::ByArea->value, 'location_ids' => [$this->locA->id]]);
+        $this->assignDefaultCounter($check);
         $this->post(route('stocktakes.start', $check));
 
         $this->assertWarehouseLocked($this->locA->id);
@@ -278,6 +285,7 @@ class InventoryCheckTest extends TestCase
     public function test_only_warehouse_department_manager_can_start(): void
     {
         $check = $this->createCheck();
+        $this->assignDefaultCounter($check);
 
         $this->actingAsManager('Kế toán');
         $this->post(route('stocktakes.start', $check))->assertForbidden();

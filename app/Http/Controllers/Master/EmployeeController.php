@@ -28,7 +28,7 @@ class EmployeeController extends Controller
     {
         Gate::authorize('viewAny', Employee::class);
 
-        $filters = $request->only(['search', 'department_id', 'status']);
+        $filters = $request->only(['search', 'department_id', 'status', 'sort', 'dir']);
 
         // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
         // bỏ qua giới hạn maxlength phía frontend)

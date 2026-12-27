@@ -14,6 +14,7 @@ use App\Repositories\Contracts\Master\ProductRepositoryInterface;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 class StockLedgerService
 {
@@ -34,6 +35,28 @@ class StockLedgerService
         $ledgers = $this->ledgerRepository->search($filters);
         $totals  = $this->ledgerRepository->totalsForFilters($filters);
 
+        $rows = $ledgers->getCollection();
+
+        $adjustmentIds = $rows
+            ->filter(fn ($row) => $row->reference_type === 'stock_adjustment' && $row->reference_id)
+            ->pluck('reference_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $adjustmentCheckIds = $this->ledgerRepository->adjustmentCheckIds($adjustmentIds);
+
+        $canView = [
+            'stock_receipt'    => Gate::allows('receipt.view'),
+            'stock_issue'      => Gate::allows('issue.view'),
+            'stock_adjustment' => Gate::allows('adjustment.view'),
+        ];
+
+        $rows->each(function (StockLedger $row) use ($adjustmentCheckIds, $canView) {
+            $row->document_url = $this->documentUrl($row, $adjustmentCheckIds, $canView);
+        });
+
         return [
             'ledgers'  => $ledgers,
             'totalIn'  => $totals['in'],
@@ -47,31 +70,48 @@ class StockLedgerService
         return new StockLedgerExport($this->ledgerRepository->listQuery($filters));
     }
 
-    /** Dữ liệu trang chi tiết: bút toán, vị trí nguồn/đích, link chứng từ. */
-    public function getDetail(int $id): array
+    /** Dữ liệu JSON cho modal xem danh sách sê-ri của 1 dòng nhật ký gộp. */
+    public function getGroupSerials(int $ledgerId): array
     {
-        $ledger = $this->ledgerRepository->findWithRelations($id);
-        $legs   = $ledger->transfer_group ? $this->ledgerRepository->transferLegs($ledger) : collect();
+        ['ledger' => $ledger, 'serials' => $serials] = $this->ledgerRepository->groupSerials($ledgerId);
+
+        $locationLabel = $ledger->location
+            ? ($ledger->location->name ? "{$ledger->location->name} ({$ledger->location->code})" : $ledger->location->code)
+            : '-';
 
         return [
-            'ledger'        => $ledger,
-            'balanceBefore' => StockLedger::balanceBefore((float) $ledger->balance_after, (float) $ledger->quantity, $ledger->direction),
-            'fromLeg'       => $legs->first(fn ($l) => $l->direction === LedgerDirection::Out),
-            'toLeg'         => $legs->first(fn ($l) => $l->direction === LedgerDirection::In),
-            'documentUrl'   => $this->documentUrl($ledger),
+            'reference_code' => $ledger->reference_code ?? '-',
+            'product_code'   => $ledger->product?->code ?? '',
+            'product_name'   => $ledger->product?->name ?? '-',
+            'lot_number'     => $ledger->lot?->lot_number,
+            'location_label' => $locationLabel,
+            'total'          => $serials->count(),
+            'serials'        => $serials->map(fn ($s) => [
+                'serial_number' => $s->serial_number,
+                'quantity'      => (float) $s->quantity,
+            ])->values()->all(),
         ];
     }
 
-    private function documentUrl(StockLedger $ledger): ?string
+    /**
+     * @param  array<int, int>  $adjustmentCheckIds
+     * @param  array<string, bool>  $canView
+     */
+    private function documentUrl(StockLedger $ledger, array $adjustmentCheckIds = [], array $canView = []): ?string
     {
         if (! $ledger->reference_id) {
             return null;
         }
 
         return match ($ledger->reference_type) {
-            'stock_receipt'    => route('receipts.show', $ledger->reference_id),
-            'stock_issue'      => route('issues.show', $ledger->reference_id),
-            'stock_adjustment' => ($checkId = $this->ledgerRepository->adjustmentCheckId((int) $ledger->reference_id))
+            'stock_receipt'    => ($canView['stock_receipt'] ?? false)
+                ? route('receipts.show', $ledger->reference_id)
+                : null,
+            'stock_issue'      => ($canView['stock_issue'] ?? false)
+                ? route('issues.show', $ledger->reference_id)
+                : null,
+            'stock_adjustment' => ($canView['stock_adjustment'] ?? false)
+                && ($checkId = $adjustmentCheckIds[(int) $ledger->reference_id] ?? null)
                 ? route('stocktakes.adjustment.show', [$checkId, $ledger->reference_id])
                 : null,
             default            => null,

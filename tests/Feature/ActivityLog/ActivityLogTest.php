@@ -51,9 +51,13 @@ class ActivityLogTest extends TestCase
             ->assertOk()
             ->assertSee('Tạo danh mục "Danh mục thử"');
 
-        $this->get(route('activity-log.index', ['causer_id' => $admin->id, 'event' => 'created']))
+        $this->get(route('activity-log.index', ['causer_id' => $admin->id, 'module' => 'master', 'event' => 'create']))
             ->assertOk()
             ->assertSee('Danh mục thử');
+
+        $this->get(route('activity-log.index', ['module' => 'auth']))
+            ->assertOk()
+            ->assertDontSee('Danh mục thử');
 
         $this->get(route('activity-log.index', ['search' => 'khong-ton-tai-xyz']))
             ->assertOk()

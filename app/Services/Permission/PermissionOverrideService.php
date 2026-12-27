@@ -22,15 +22,17 @@ class PermissionOverrideService
      * @param array<string, ?string> $changes quyền => 'allow' | 'deny' | null (theo mặc định).
      *                                        Quyền không có trong mảng được giữ nguyên.
      */
-    public function apply(Account $actor, Account $target, array $changes, string $reason): void
+    public function apply(Account $actor, Account $target, array $changes, ?string $reason = null): void
     {
         Gate::forUser($actor)->authorize('permission.manage');
 
-        $reason = trim($reason);
+        $reason = trim((string) $reason);
 
-        if ($reason === '' || mb_strlen($reason) > 500) {
-            throw new DomainException('Vui lòng nhập lý do (tối đa 500 ký tự).');
+        if (mb_strlen($reason) > 500) {
+            throw new DomainException('Lý do tối đa 500 ký tự.');
         }
+
+        $reasonValue = $reason !== '' ? $reason : null;
 
         if ($target->hasRole('Admin')) {
             throw new DomainException('Admin luôn có toàn quyền, không chỉnh quyền riêng.');
@@ -38,7 +40,7 @@ class PermissionOverrideService
 
         $this->validate($changes);
 
-        DB::transaction(function () use ($actor, $target, $changes, $reason) {
+        DB::transaction(function () use ($actor, $target, $changes, $reasonValue) {
             $current = $this->overrides($target);
             $old = $new = [];
 
@@ -57,7 +59,7 @@ class PermissionOverrideService
                     $row->delete();
                 } else {
                     $values = [
-                        'effect' => $effect, 'reason' => $reason,
+                        'effect' => $effect, 'reason' => $reasonValue,
                         'created_by' => $actor->getKey(), 'updated_at' => now(),
                     ];
                     isset($current[$name])
@@ -77,7 +79,7 @@ class PermissionOverrideService
                 ->causedBy($actor)
                 ->performedOn($target)
                 ->event('permission_changed')
-                ->withProperties(['old' => $old, 'attributes' => $new, 'reason' => $reason])
+                ->withProperties(['old' => $old, 'attributes' => $new, 'reason' => $reasonValue])
                 ->log('Đổi quyền riêng của tài khoản ' . $target->username);
         });
 
@@ -85,7 +87,7 @@ class PermissionOverrideService
     }
 
     /** Xóa toàn bộ quyền riêng của tài khoản. */
-    public function restoreDefaults(Account $actor, Account $target, string $reason): void
+    public function restoreDefaults(Account $actor, Account $target, ?string $reason = null): void
     {
         $current = array_intersect_key($this->overrides($target), config('permission_catalog'));
 

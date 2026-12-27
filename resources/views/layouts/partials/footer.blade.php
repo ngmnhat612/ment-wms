@@ -1,13 +1,9 @@
-<footer class="footer">
-    <div class="container-fluid px-4">
-        <span>MenT WMS &copy; 2026 - MenT Automation</span>
-    </div>
+<footer class="footer px-4">
+    <div>MenT WMS &copy; 2026 - MenT Automation</div>
 </footer>
 
 {{-- CoreUI Bundle (Bootstrap + CoreUI JS) --}}
 <script src="{{ asset('vendor/coreui/js/coreui.bundle.min.js') }}"></script>
-<script src="{{ asset('vendor/coreui/js/coreui-chip-only.min.js') }}"></script>
-<script src="{{ asset('vendor/coreui/js/chip-input-bridge.js') }}"></script>
 
 {{-- resources/js/number-input-guard.js (đã chuyển từ public/js, build qua Vite) --}}
 @vite('resources/js/number-input-guard.js')
@@ -28,7 +24,7 @@
 {{-- Tắt validate mặc định của trình duyệt cho các form CRUD dùng modal (category, department,
      sn, brand, location, supplier, uom, warehouse, employee...), để lỗi luôn đi qua server và
      hiển thị đồng bộ qua banner "Vui lòng kiểm tra lại". Giữ nguyên required trong HTML (không xoá).
-     CHÚ Ý: không chọn '.offcanvas form' — productForm dùng offcanvas và đã được xử lý riêng. --}}
+     CHÚ Ý: không chọn '.offcanvas form' - productForm dùng offcanvas và đã được xử lý riêng. --}}
 <script>
 (function () {
     function disableNativeValidationOnModals() {

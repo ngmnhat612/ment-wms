@@ -79,8 +79,8 @@ class PermissionScreenExtraTest extends TestCase
     public static function reasons(): array
     {
         return [
-            'rỗng' => ['', false],
-            'chỉ có dấu cách' => ['   ', false],
+            'rỗng' => ['', true],
+            'chỉ có dấu cách' => ['   ', true],
             '500 ký tự' => [str_repeat('ạ', 500), true],
             '501 ký tự' => [str_repeat('ạ', 501), false],
         ];
@@ -139,18 +139,18 @@ class PermissionScreenExtraTest extends TestCase
             route('permissions.account.save', $account), ['overrides' => $overrides, 'reason' => $reason],
         );
 
-        $save(['report.export' => 'allow'], '')->assertSessionHasErrors('reason');
-        $this->assertSame([], $this->overrides($account));
+        $save(['report.export' => 'allow'], '')->assertSessionHasNoErrors();
+        $this->assertEquals(['report.export' => 'allow'], $this->overrides($account));
 
         $save(['report.export' => 'allow', 'receipt.create' => 'deny'])->assertSessionHasNoErrors();
         $this->assertEquals(['report.export' => 'allow', 'receipt.create' => 'deny'], $this->overrides($account));
 
-        // "Theo mặc định" gửi giá trị rỗng và xóa đúng dòng đó.
+        // "Mặc định" gửi giá trị rỗng và xóa đúng dòng đó.
         $save(['report.export' => '', 'receipt.create' => 'deny'])->assertSessionHasNoErrors();
         $this->assertSame(['receipt.create' => 'deny'], $this->overrides($account));
 
-        $this->delete(route('permissions.account.restore', $account), ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->assertSame(['receipt.create' => 'deny'], $this->overrides($account));
+        $this->delete(route('permissions.account.restore', $account), ['reason' => ''])->assertSessionHasNoErrors();
+        $this->assertSame([], $this->overrides($account));
     }
 
     public function test_tc_perm_037_default_and_effective_columns(): void
@@ -162,12 +162,12 @@ class PermissionScreenExtraTest extends TestCase
 
         $html = $this->get(route('permissions.account', $account))->assertOk()->getContent();
 
-        // quyền => [mặc định, quyền riêng, hiệu lực]
+        // quyền => [mặc định, quyền riêng, trạng thái]
         foreach ([
-            'report.export' => ['Không', 'allow', 'Được'],
-            'receipt.create' => ['Có', 'deny', 'Không'],
-            'receipt.view' => ['Có', '', 'Được'],
-            'project.create' => ['Không', '', 'Không'],
+            'report.export' => ['Không', 'allow', 'Hoạt động'],
+            'receipt.create' => ['Có', 'deny', 'Ngưng'],
+            'receipt.view' => ['Có', '', 'Hoạt động'],
+            'project.create' => ['Không', '', 'Ngưng'],
         ] as $permission => $expected) {
             $this->assertSame($expected, $this->row($html, $permission), $permission);
         }
@@ -181,7 +181,7 @@ class PermissionScreenExtraTest extends TestCase
         ])->assertSessionHasNoErrors();
         activity('account')->log('Dòng không thuộc phân quyền');
 
-        $response = $this->get(route('activity-log.index', ['log_name' => 'permission']))->assertOk();
+        $response = $this->get(route('activity-log.index', ['module' => 'account', 'event' => 'update']))->assertOk();
         $logs = $response->viewData('logs');
         $this->assertSame(['permission'], $logs->pluck('log_name')->unique()->values()->all());
         $response->assertDontSee('Dòng không thuộc phân quyền');
@@ -255,9 +255,9 @@ class PermissionScreenExtraTest extends TestCase
         $row = collect($rows[0])->first(fn ($r) => str_contains($r, "name=\"overrides[{$permission}]\""));
         $this->assertNotNull($row, $permission);
 
-        preg_match('/<td class="text-center">\s*(Có|Không)\s*<\/td>/u', $row, $default);
+        preg_match('/<td class="text-center[^"]*">\s*(Có|Không)\s*<\/td>/u', $row, $default);
         preg_match('/<option value="(allow|deny)"\s+selected/', $row, $override);
-        preg_match('/<span class="badge[^"]*">\s*(Được|Không)\s*<\/span>/u', $row, $effective);
+        preg_match('/<span class="badge[^"]*">\s*(Hoạt động|Ngưng)\s*<\/span>/u', $row, $effective);
 
         return [$default[1] ?? null, $override[1] ?? '', $effective[1] ?? null];
     }

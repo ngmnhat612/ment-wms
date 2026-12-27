@@ -130,6 +130,11 @@ class InventoryCheckService
     {
         $this->assertStatus($inventoryCheck, InventoryCheckStatus::Draft, 'bắt đầu kiểm kê');
 
+        $unassigned = $inventoryCheck->details()->whereNull('assignment_id')->count();
+        if ($unassigned > 0) {
+            throw new \DomainException("Còn {$unassigned} dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.");
+        }
+
         return DB::transaction(function () use ($inventoryCheck) {
             $this->freezeRepository->lockWarehouse((int) $inventoryCheck->warehouse_id);
 
@@ -296,8 +301,10 @@ class InventoryCheckService
                 $this->freezeRepository->unfreeze($activeFreeze);
             }
 
+            $hasDiscrepancy = $this->checkRepository->discrepancyDetails($locked)->isNotEmpty();
+
             $locked->update([
-                'status' => InventoryCheckStatus::Completed->value,
+                'status' => ($hasDiscrepancy ? InventoryCheckStatus::Adjusting : InventoryCheckStatus::Completed)->value,
             ]);
 
             return $locked->fresh();
@@ -315,20 +322,20 @@ class InventoryCheckService
      */
     public function assignCounter(InventoryCheck $inventoryCheck, array $detailIds, ?int $employeeId): int
     {
-        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::Draft, InventoryCheckStatus::InProgress], true)) {
-            throw new \DomainException('Chỉ có thể gán người đếm khi phiếu ở trạng thái Nháp hoặc Đang kiểm kê.');
+        if ($inventoryCheck->status !== InventoryCheckStatus::Draft) {
+            throw new \DomainException('Chỉ có thể gán người kiểm khi phiếu ở trạng thái Nháp.');
         }
 
         if ($employeeId !== null
             && ! $this->checkRepository->isActiveEmployeeInWarehouse($employeeId, (int) $inventoryCheck->warehouse_id)) {
-            throw new \DomainException('Người đếm phải là nhân viên đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
+            throw new \DomainException('Người kiểm phải là nhân viên bộ phận Kho đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
         }
 
         return DB::transaction(function () use ($inventoryCheck, $detailIds, $employeeId) {
             $count = $this->checkRepository->assignCounter($inventoryCheck, $detailIds, $employeeId);
 
             if ($count > 0) {
-                $this->logCheck($inventoryCheck, 'assigned', 'Giao người đếm', [
+                $this->logCheck($inventoryCheck, 'assigned', 'Giao người kiểm', [
                     'attributes' => ['employee_id' => $employeeId, 'detail_ids' => array_values($detailIds)],
                 ]);
             }

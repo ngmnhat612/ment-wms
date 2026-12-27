@@ -379,6 +379,11 @@ class PermissionSecurityTest extends TestCase
             'check_date' => now()->toDateString(),
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $check = InventoryCheck::latest('id')->firstOrFail();
+        $counter = $this->user('employee')->employee;
+        \App\Models\Master\WarehouseEmployee::firstOrCreate(['warehouse_id' => $receipt->warehouse_id, 'employee_id' => $counter->id]);
+        $this->post(route('stocktakes.assign-counter', $check), [
+            'detail_ids' => $check->details()->pluck('id')->all(), 'employee_id' => $counter->id,
+        ])->assertSessionMissing('error');
         $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
         // Đếm lệch so với tồn để có dòng chênh lệch cho việc xuất file.
         $this->put(route('stocktakes.details.update', $check), [

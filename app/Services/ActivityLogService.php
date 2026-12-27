@@ -35,10 +35,9 @@ class ActivityLogService
         }
 
         return [
-            'accounts'     => $accounts,
-            'logNames'     => $this->repository->distinctValues('log_name'),
-            'events'       => $this->repository->distinctValues('event'),
-            'subjectTypes' => $this->repository->distinctValues('subject_type'),
+            'accounts'    => $accounts,
+            'modules'     => ActivityLogPresenter::moduleOptions(),
+            'eventGroups' => ActivityLogPresenter::eventGroupOptions(),
         ];
     }
 }

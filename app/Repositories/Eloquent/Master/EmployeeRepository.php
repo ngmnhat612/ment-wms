@@ -2,7 +2,9 @@
 
 namespace App\Repositories\Eloquent\Master;
 
+use App\Models\Master\Account;
 use App\Models\Master\Employee;
+use App\Rules\ReservedWarehouseDepartmentName;
 use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,7 +32,34 @@ class EmployeeRepository implements EmployeeRepositoryInterface
             $query->where('status', $filters['status']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+
+        if ($sortReq === 'username') {
+            $query->orderBy(
+                Account::select('username')
+                    ->whereColumn('accounts.employee_id', 'employees.id')
+                    ->limit(1),
+                $sortDir
+            );
+        } elseif ($sortReq === 'role') {
+            $query->orderBy(
+                Account::select('roles.name')
+                    ->join('model_has_roles', fn ($join) => $join
+                        ->on('model_has_roles.model_id', '=', 'accounts.id')
+                        ->where('model_has_roles.model_type', Account::class))
+                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                    ->whereColumn('accounts.employee_id', 'employees.id')
+                    ->limit(1),
+                $sortDir
+            );
+        } else {
+            $sortable = ['code', 'name', 'note'];
+            $sortBy   = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $query->orderBy($sortBy, $sortDir);
+        }
+
+        return $query->orderBy('employees.id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function allActive(): Collection
@@ -79,7 +108,9 @@ class EmployeeRepository implements EmployeeRepositoryInterface
     {
         return Employee::query()
             ->active()
+            ->whereHas('department', fn ($q) => $q->where('name', ReservedWarehouseDepartmentName::NAME))
             ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouseId))
+            ->orderBy('code')
             ->orderBy('name')
             ->get();
     }

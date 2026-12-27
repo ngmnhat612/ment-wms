@@ -123,12 +123,12 @@ class Product extends Model
 
     public function getTrackingLabelAttribute(): string
     {
-        return $this->tracking_type?->label() ?? '—';
+        return $this->tracking_type?->label() ?? '-';
     }
 
     public function getRotationLabelAttribute(): string
     {
-        return $this->stock_rotation?->label() ?? '—';
+        return $this->stock_rotation?->label() ?? '-';
     }
 
 }

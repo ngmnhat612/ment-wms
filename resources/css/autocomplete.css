@@ -1,0 +1,210 @@
+/* ==========================================================================
+   WMS Autocomplete + Combobox (CoreUI 5 Free Compatible)
+   Phong cách 1:1 theo CoreUI 5 Autocomplete, dùng hoàn toàn biến --cui-*
+   ========================================================================== */
+
+.wms-ac-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.wms-ac {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 10rem;
+  background-color: var(--cui-body-bg);
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.wms-ac.is-focused {
+  border-color: rgba(var(--cui-primary-rgb), 0.55);
+  box-shadow: 0 0 0 0.25rem rgba(var(--cui-primary-rgb), 0.25);
+}
+
+.wms-ac.is-invalid {
+  border-color: var(--cui-form-invalid-border-color, var(--cui-danger));
+}
+
+.wms-ac.is-invalid.is-focused {
+  box-shadow: 0 0 0 0.25rem rgba(var(--cui-danger-rgb), 0.25);
+}
+
+.wms-ac.is-invalid ~ .invalid-feedback {
+  display: block;
+}
+
+.wms-ac.is-disabled {
+  background-color: var(--cui-secondary-bg);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.wms-ac-input,
+.wms-ac > input.form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+  font-size: var(--cui-body-font-size);
+  line-height: 1.5;
+  color: var(--cui-body-color);
+  background: transparent !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.wms-ac-input::placeholder,
+.wms-ac > input.form-control::placeholder {
+  color: var(--cui-secondary-color);
+  opacity: 0.8;
+}
+
+.wms-ac-input:disabled,
+.wms-ac > input.form-control:disabled,
+.wms-ac > input.form-control[readonly] {
+  color: var(--cui-secondary-color);
+  cursor: not-allowed;
+}
+
+.wms-ac-sm {
+  border-radius: var(--cui-border-radius-sm);
+}
+
+.wms-ac-sm .wms-ac-input,
+.wms-ac-sm > input.form-control {
+  padding: 0.25rem 0.375rem 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.wms-ac-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-right: 0.375rem;
+  gap: 0.125rem;
+}
+
+.wms-ac-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  color: var(--cui-secondary-color);
+  background: transparent;
+  border: 0;
+  border-radius: var(--cui-border-radius-sm);
+  cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease, transform 0.15s ease;
+}
+
+.wms-ac-btn:hover {
+  color: var(--cui-body-color);
+  background-color: var(--cui-tertiary-bg);
+}
+
+.wms-ac-btn svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+
+.wms-ac.is-open .wms-ac-indicator svg {
+  transform: rotate(180deg);
+}
+
+.wms-ac.is-disabled .wms-ac-btn {
+  display: none;
+}
+
+/* Popup menu portal (render trong body để không bị clip bởi .table-responsive) */
+.wms-ac-menu {
+  position: fixed;
+  z-index: 1080;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+  margin: 0;
+  list-style: none;
+  background-color: var(--cui-body-bg);
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+  box-shadow: 0 0.5rem 1rem rgba(8, 10, 12, 0.12);
+}
+
+.wms-ac-option {
+  padding: 0.375rem 0.75rem;
+  font-size: var(--cui-body-font-size);
+  line-height: 1.4;
+  color: var(--cui-body-color);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wms-ac-menu.is-sm .wms-ac-option,
+.wms-ac-menu.is-sm .wms-ac-empty {
+  padding: 0.3125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.wms-ac-option:hover,
+.wms-ac-option.is-active {
+  background-color: var(--cui-tertiary-bg);
+  color: var(--cui-body-color);
+}
+
+.wms-ac-option.is-selected {
+  font-weight: 600;
+  color: var(--cui-primary);
+  background-color: rgba(var(--cui-primary-rgb), 0.08);
+}
+
+.wms-ac-option.is-selected.is-active {
+  background-color: rgba(var(--cui-primary-rgb), 0.14);
+}
+
+.wms-ac-option mark {
+  padding: 0;
+  background-color: rgba(var(--cui-warning-rgb), 0.32);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.wms-ac-option-title {
+  font-weight: 500;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wms-ac-option-sub {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--cui-secondary-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wms-ac-empty {
+  padding: 0.5rem 0.75rem;
+  font-size: var(--cui-body-font-size);
+  color: var(--cui-secondary-color);
+  text-align: center;
+}

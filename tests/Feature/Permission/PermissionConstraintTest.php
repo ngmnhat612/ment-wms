@@ -222,42 +222,6 @@ class PermissionConstraintTest extends TestCase
         $this->actingAs($this->user('employee'))->get($url)->assertForbidden();
     }
 
-    // ── Xóa yêu cầu cấp riêng (REQ-PERM-112) ──
-
-    #[DataProvider('requestTypes')]
-    public function test_tc_perm_024_delete_stock_request_can_be_granted(string $type, string $model, string $dateColumn): void
-    {
-        $this->actingAs($this->user('manager'));
-        foreach ([1, 2] as $i) {
-            $this->post(route("{$type}.store"), $this->requestPayload($dateColumn))->assertSessionHasNoErrors();
-        }
-        [$draft, $completed] = $model::orderBy('id')->get()->all();
-        $this->post(route("{$type}.complete", $completed))->assertSessionMissing('error');
-
-        $staff = $this->user('employee');
-        $this->actingAs($staff)->delete(route("{$type}.destroy", $draft))->assertForbidden();
-        $this->assertNotNull($draft->fresh());
-
-        // Cấp qua đúng màn Quyền theo người dùng.
-        $this->actingAs($this->user('admin'))->put(route('permissions.account.save', $staff), [
-            'overrides' => ['stock_request.delete' => 'allow'], 'reason' => 'TC-PERM-024',
-        ])->assertSessionHasNoErrors();
-
-        $this->actingAs($staff->fresh())->delete(route("{$type}.destroy", $draft))->assertSessionMissing('error');
-        $this->assertNull($draft->fresh());
-
-        $this->delete(route("{$type}.destroy", $completed))->assertSessionHas('error');
-        $this->assertNotNull($completed->fresh());
-    }
-
-    public static function requestTypes(): array
-    {
-        return [
-            'yêu cầu nhập' => ['stock-in-requests', StockInRequest::class, 'received_date'],
-            'yêu cầu xuất' => ['stock-out-requests', StockOutRequest::class, 'issue_date'],
-        ];
-    }
-
     // ── Route (REQ-PERM-114, 115) ──
 
     public function test_tc_perm_026_brand_routes_are_hidden(): void
@@ -303,8 +267,13 @@ class PermissionConstraintTest extends TestCase
             'check_date' => now()->toDateString(),
         ])->assertSessionMissing('error');
         $check = InventoryCheck::firstOrFail();
-        $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
         $detail = $check->details()->firstOrFail();
+        $counter = $this->user('employee')->employee;
+        $this->warehouse->employees()->syncWithoutDetaching([$counter->id]);
+        $this->post(route('stocktakes.assign-counter', $check), [
+            'detail_ids' => [$detail->id], 'employee_id' => $counter->id,
+        ])->assertSessionMissing('error');
+        $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
         $this->put(route('stocktakes.details.update', $check), [
             'details' => [['id' => $detail->id, 'actual_qty' => $counted]],
         ])->assertSessionMissing('error');

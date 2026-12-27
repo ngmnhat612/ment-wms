@@ -5,7 +5,12 @@
 @section('breadcrumb')
 <li class="breadcrumb-item">Nghiệp vụ kho</li>
 <li class="breadcrumb-item"><a href="{{ route('stock-requests.index') }}">Yêu cầu Nhập/Xuất</a></li>
-<li class="breadcrumb-item active">{{ isset($stockOutRequest) ? $stockOutRequest->code : 'Thêm phiếu yêu cầu xuất' }}</li>
+@if(isset($stockOutRequest))
+<li class="breadcrumb-item"><a href="{{ route('stock-out-requests.show', $stockOutRequest->id) }}">{{ $stockOutRequest->code }}</a></li>
+<li class="breadcrumb-item active">Chỉnh sửa</li>
+@else
+<li class="breadcrumb-item active">Thêm phiếu yêu cầu xuất</li>
+@endif
 @endsection
 
 @section('content')
@@ -16,58 +21,40 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
 @endphp
 
 {{-- HEADER --}}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h4 class="mb-0 fw-semibold">{{ $isEdit ? 'Chỉnh sửa phiếu yêu cầu xuất' : 'Thêm phiếu yêu cầu xuất' }}</h4>
-    </div>
-    <a href="{{ $isEdit ? route('stock-out-requests.show', $stockOutRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
-        Quay lại
-    </a>
-</div>
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu yêu cầu xuất'">
+    <x-slot:actions>
+        <a href="{{ $isEdit ? route('stock-out-requests.show', $stockOutRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
+            Quay lại
+        </a>
+    </x-slot:actions>
+</x-ui.page-header>
 
 <form method="POST" action="{{ $action }}" id="stockOutRequestForm">
-    @if ($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-        <strong>Vui lòng kiểm tra lại thông tin:</strong>
-        <ul class="mb-0 mt-1">
-            @foreach ($errors->all() as $error)
-            <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-    </div>
-    @endif
+    <x-ui.form-errors class="mb-3" />
     @csrf
     @if($isEdit) @method('PUT') @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
-    <div class="card mb-3">
-        <div class="card-header fw-semibold d-flex align-items-center">
-            Thông tin phiếu
-        </div>
-        <div class="card-body">
-            <div class="row g-3">
+    <x-ui.section-card title="Thông tin phiếu" class="mb-3">
+        <div class="row g-3">
+            {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
+            <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockOutRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
+            <div class="col-md-3">
+                <x-ui.form-field name="code" label="Mã phiếu" class="input-code" :value="$stockOutRequest->code ?? ''"
+                    placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
+            </div>
 
-                {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
-                <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockOutRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
-                <div class="col-md-3">
-                    <x-ui.form-field name="code" label="Mã phiếu" class="text-uppercase" :value="$stockOutRequest->code ?? ''"
-                        placeholder="Tự động" maxlength="50" :readonly="$isEdit" />
-                </div>
+            <div class="col-md-3">
+                <x-ui.form-field name="request_date" label="Ngày yêu cầu" type="date" required
+                    :value="isset($stockOutRequest) && $stockOutRequest->request_date ? format_date($stockOutRequest->request_date, 'Y-m-d') : now()->format('Y-m-d')" />
+            </div>
 
-                <div class="col-md-3">
-                    <x-ui.form-field name="request_date" label="Ngày yêu cầu" type="date" required
-                        :value="isset($stockOutRequest) && $stockOutRequest->request_date ? format_date($stockOutRequest->request_date, 'Y-m-d') : now()->format('Y-m-d')" />
-                </div>
-
-                <div class="col-md-6">
-                    <x-ui.form-field name="note" label="Ghi chú" :value="$stockOutRequest->note ?? ''"
-                        maxlength="500" placeholder="Ghi chú" />
-                </div>
-
+            <div class="col-md-6">
+                <x-ui.form-field name="note" label="Ghi chú" :value="$stockOutRequest->note ?? ''"
+                    maxlength="500" placeholder="Ghi chú" />
             </div>
         </div>
-    </div>
+    </x-ui.section-card>
 
     {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="employeeDatalist">
@@ -83,42 +70,38 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
     </datalist>
 
     {{-- ── CHI TIẾT PHIẾU ── --}}
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">
-                Chi tiết phiếu
-            </span>
+    <x-ui.section-card title="Chi tiết phiếu" flush>
+        <x-slot:actions>
             <div class="d-flex gap-2">
                 @if(!$isEdit)
                 @include('stock-request.partials.excel-import-buttons', ['templateUrl' => route('stock-out-requests.template')])
                 @endif
-            <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-            </button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
+                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+                </button>
             </div>
-        </div>
+        </x-slot:actions>
 
-        <div class="card-body p-0">
-            <div id="excelImportReport" class="d-none" role="alert"></div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="detailTable">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="text-center" style="width:2%">#</th>
-                            <th style="width:8%">Ngày xuất</th>
-                            <th style="min-width:100px">Mã vật tư</th>
-                            <th style="min-width:160px">Tên vật tư <span class="text-danger">*</span></th>
-                            <th style="width:6%">ĐVT <span class="text-danger">*</span></th>
-                            <th style="width:6%">SL <span class="text-danger">*</span></th>
-                            <th style="width:6%">Thực xuất</th>
-                            <th style="min-width:120px">Người nhận</th>
-                            <th style="width:8%">Mã dự án</th>
-                            <th style="width:6%">Số Lô</th>
-                            <th style="min-width:150px">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
-                            <th style="min-width:120px">Ghi chú</th>
-                            <th style="width:2%"></th>
-                        </tr>
-                    </thead>
+        <div id="excelImportReport" class="d-none" role="alert"></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="detailTable">
+                <thead class="table-light text-nowrap">
+                    <tr>
+                        <th class="text-center col-idx">#</th>
+                        <th class="col-md">Ngày xuất</th>
+                        <th class="col-min-100">Mã MenT</th>
+                        <th class="col-min-160">Tên vật tư <span class="text-danger">*</span></th>
+                        <th class="col-sm">ĐVT <span class="text-danger">*</span></th>
+                        <th class="col-sm">SL <span class="text-danger">*</span></th>
+                        <th class="col-sm">Thực xuất</th>
+                        <th class="col-min-120">Người nhận</th>
+                        <th class="col-md">Mã dự án</th>
+                        <th class="col-sm">Lô</th>
+                        <th class="col-min-150">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
+                        <th class="col-min-120">Ghi chú</th>
+                        <th class="col-idx"></th>
+                    </tr>
+                </thead>
                     <tbody id="detailBody">
 
                         @php
@@ -164,7 +147,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                         $trackingForRow = (int) ($productForRow->tracking_type?->value ?? 1);
                         @endphp
                         <tr>
-                            <td class="text-center text-body-secondary small">{{ $i + 1 }}</td>
+                            <th scope="row" class="text-center">{{ $i + 1 }}</th>
                             <td>
                                 <input type="date" class="form-control form-control-sm"
                                     name="details[{{ $i }}][issue_date]" value="{{ $issueDate }}">
@@ -247,27 +230,24 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                 </svg>
                 Chưa có vật tư nào.
             </div>
-        </div>
 
-        <div class="card-footer d-flex justify-content-between align-items-center py-2">
+        <x-slot:footer>
             <small class="text-body-secondary">
                 Tổng dòng: <strong id="rowCount">{{ $rows->count() }}</strong>
             </small>
-        </div>
-    </div>
+        </x-slot:footer>
+    </x-ui.section-card>
 
     {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="stockOutRequestSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
             <span class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-            <svg class="icon me-1 submit-icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
             <span class="submit-label">Lưu &amp; Thêm mới</span>
         </button>
         @endif
         <button type="submit" id="stockOutRequestSubmitBtnSave" class="btn btn-primary" name="action" value="save">
             <span class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-            <svg class="icon me-1 submit-icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
             <span class="submit-label">Lưu</span>
         </button>
     </div>
@@ -395,7 +375,7 @@ function initProductRow(input) {
 function rowTemplate(i) {
     return `
 <tr>
-  <td class="text-center text-body-secondary small">${i + 1}</td>
+  <th scope="row" class="text-center">${i + 1}</th>
   <td>
     <input type="date" class="form-control form-control-sm" name="details[${i}][issue_date]">
   </td>
@@ -453,7 +433,7 @@ function removeRow(btn) {
 
 function syncRowNumbers() {
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
-        tr.querySelector('td:first-child').textContent = i + 1;
+        tr.cells[0].textContent = i + 1;
     });
 }
 

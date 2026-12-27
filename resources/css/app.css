@@ -1,0 +1,81 @@
+/* ==========================================================================
+   MenT WMS — Application Stylesheet Entry (CoreUI 5.5.0 Native)
+   Nạp qua @vite('resources/css/app.css') trong layouts/partials/head.blade.php
+   ========================================================================== */
+
+@import './tokens.css';
+@import './breadcrumb.css';
+@import './components.css';
+@import './autocomplete.css';
+@import './multi-select.css';
+@import './datagrid.css';
+
+/* View transition mượt giữa các trang */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.12s;
+}
+
+#sidebar {
+  view-transition-name: sidebar;
+}
+
+#sidebar .sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#sidebar .sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* Logo thương hiệu ở sidebar và trang đăng nhập */
+.wms-brand-logo {
+  height: 28px;
+}
+
+.wms-login-logo {
+  height: 76px;
+}
+
+/* Canh giữa logo gọn đẹp khi thu hẹp sidebar */
+.sidebar-narrow .sidebar-header {
+  justify-content: center;
+}
+
+/* Mật độ form control & nút khớp với --cui-body-font-size (14px) */
+.form-control,
+.form-select,
+.input-group-text,
+.btn {
+  font-size: var(--cui-body-font-size);
+}
+
+.btn-sm,
+.form-control-sm,
+.form-select-sm {
+  font-size: 0.8125rem;
+}
+
+/* Căn thẳng hàng mọi cột số liệu WMS */
+.table td.text-end,
+.table th.text-end,
+.table tbody th[scope="row"],
+.wms-tabular,
+.wms-stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trang đang phát triển */
+.wms-empty-hero-icon {
+  width: 80px;
+  height: 80px;
+  color: var(--cui-primary);
+}

@@ -16,7 +16,7 @@ class StockLedgerController extends Controller
 
     /**
      * Danh sách nhật ký giao dịch kho (Nhập/Xuất/Điều chỉnh), có bộ lọc
-     * theo kỳ, hàng hóa, vị trí, loại giao dịch, chiều, người thực hiện,
+     * theo kỳ, hàng hóa, vị trí, loại giao dịch, người thực hiện,
      * và tìm kiếm tự do (mã phiếu / tên hàng / Lô / Serial).
      *
      * Dùng chung quyền xem với màn Tồn kho (Gate 'viewAny' trên Stock) —
@@ -47,11 +47,11 @@ class StockLedgerController extends Controller
         );
     }
 
-    public function show(int $ledger)
+    public function serials(int $ledger)
     {
         Gate::authorize('ledger.view');
 
-        return view('inventory.ledger-show', $this->ledgerService->getDetail($ledger));
+        return response()->json($this->ledgerService->getGroupSerials($ledger));
     }
 
     private function filters(Request $request): array
@@ -59,7 +59,7 @@ class StockLedgerController extends Controller
         return array_merge(
             $request->only([
                 'product_id', 'warehouse_id', 'location_id', 'transaction_type',
-                'direction', 'causer_id', 'search',
+                'causer_id', 'search', 'sort', 'dir',
             ]),
             [
                 'date_from' => $request->input('date_from') ?: now()->startOfMonth()->toDateString(),

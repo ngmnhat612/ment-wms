@@ -1,12 +1,16 @@
-<td><code>{{ $row->lot_code }}</code></td>
+<td class="text-center">
+  @if($row->lot_number)
+    <span class="fw-medium">{{ $row->lot_number }}</span>
+  @else
+    <span class="text-body-secondary">-</span>
+  @endif
+</td>
 <td class="text-end">{{ format_qty($row->qty) }}</td>
 <td>{{ format_date($row->expiry_date) }}</td>
-<td>
-  @if ($row->days_left < 0)
-    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Hết hạn</span>
-  @elseif ($row->days_left === 0)
-    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Hết hạn hôm nay</span>
+<td class="text-center">
+  @if ($row->days_left <= 0)
+    <x-ui.status-badge label="Hết hạn" color="danger" />
   @else
-    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Còn {{ $row->days_left }} ngày</span>
+    <x-ui.status-badge :label="'Còn ' . $row->days_left . ' ngày'" color="warning" />
   @endif
 </td>

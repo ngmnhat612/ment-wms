@@ -219,7 +219,7 @@ class PermissionResolverDecisionTest extends TestCase
         sort($code);
         sort($db);
 
-        $this->assertCount(88, $code);
+        $this->assertCount(87, $code);
         $this->assertSame($code, $db);
     }
 

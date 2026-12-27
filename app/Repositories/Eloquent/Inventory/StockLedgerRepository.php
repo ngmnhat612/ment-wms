@@ -31,7 +31,6 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         $productId       = $filters['product_id'] ?? null;
         $locationId      = $filters['location_id'] ?? null;
         $transactionType = $filters['transaction_type'] ?? null;
-        $direction       = $filters['direction'] ?? null;
         $causerId        = $filters['causer_id'] ?? null;
         $search          = $filters['search'] ?? null;
         $warehouseId     = $filters['warehouse_id'] ?? null;
@@ -51,7 +50,6 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->when($warehouseId, fn ($q) => $q->where('stock_ledger.warehouse_id', $warehouseId))
             ->when($locationId, fn ($q) => $q->where('stock_ledger.location_id', $locationId))
             ->when($transactionType, fn ($q) => $q->where('stock_ledger.transaction_type', $transactionType))
-            ->when($direction, fn ($q) => $q->where('stock_ledger.direction', $direction))
             ->when($causerId, fn ($q) => $q->where('stock_ledger.created_by', $causerId))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($qq) use ($search) {
@@ -66,13 +64,28 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
 
     public function listQuery(array $filters): Builder
     {
-        return $this->baseQuery($filters)
+        $sortMap = [
+            'transaction_date' => 'stock_ledger.transaction_date',
+            'uom_name'         => 'uoms.name',
+            'quantity'         => 'stock_ledger.quantity',
+            'balance_after'    => 'stock_ledger.balance_after',
+        ];
+        $sortCol = $sortMap[$filters['sort'] ?? ''] ?? null;
+        $sortDir = ($filters['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
+
+        $query = $this->baseQuery($filters)
             ->select([
                 'stock_ledger.id',
+                'stock_ledger.stock_id',
+                'stock_ledger.serial_id',
+                'stock_ledger.location_id',
                 'stock_ledger.transaction_date',
                 'stock_ledger.transaction_type',
                 'stock_ledger.direction',
+                'stock_ledger.reference_id',
+                'stock_ledger.reference_type',
                 'stock_ledger.reference_code',
+                'stock_ledger.transfer_group',
                 'stock_ledger.quantity',
                 'stock_ledger.balance_after',
                 'stock_ledger.note',
@@ -84,37 +97,147 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 'uoms.name as uom_name',
                 'lots.lot_number',
                 'serials.serial_number',
+                'employees.code as created_by_code',
+                'employees.name as created_by_full_name',
                 'employees.unique_name as created_by_name',
-            ])
+            ]);
+
+        if ($sortCol) {
+            return $query->orderBy($sortCol, $sortDir)->orderByDesc('stock_ledger.id');
+        }
+
+        return $query
             ->orderByDesc('stock_ledger.transaction_date')
             ->orderByDesc('stock_ledger.id');
     }
 
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        return $this->listQuery($filters)->paginate($perPage)->withQueryString();
+        return $this->groupedListQuery($filters)->paginate($perPage)->withQueryString();
     }
 
-    public function findWithRelations(int $id): StockLedger
+    /**
+     * Truy vấn hiển thị màn Nhật ký: gộp các bút toán có sê-ri thuộc cùng
+     * chứng từ / nhóm chuyển + ngữ cảnh giao dịch thành 1 dòng; dòng không có
+     * sê-ri giữ nguyên từng dòng riêng lẻ.
+     */
+    private function groupedListQuery(array $filters): Builder
     {
-        return StockLedger::with(['warehouse', 'product.uom', 'location', 'lot', 'serial', 'createdBy.employee'])
-            ->findOrFail($id);
+        $sortMap = [
+            'transaction_date' => 'transaction_date',
+            'uom_name'         => 'uom_name',
+            'quantity'         => 'quantity',
+            'balance_after'    => 'balance_after',
+        ];
+        $sortCol = $sortMap[$filters['sort'] ?? ''] ?? null;
+        $sortDir = ($filters['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
+
+        $query = $this->baseQuery($filters)
+            ->selectRaw(
+                'MAX(stock_ledger.id) as id,
+                 MAX(stock_ledger.stock_id) as stock_id,
+                 MAX(stock_ledger.serial_id) as serial_id,
+                 stock_ledger.location_id,
+                 MAX(stock_ledger.transaction_date) as transaction_date,
+                 stock_ledger.transaction_type,
+                 stock_ledger.direction,
+                 stock_ledger.reference_id,
+                 stock_ledger.reference_type,
+                 stock_ledger.reference_code,
+                 stock_ledger.transfer_group,
+                 SUM(stock_ledger.quantity) as quantity,
+                 SUM(stock_ledger.balance_after) as balance_after,
+                 stock_ledger.note,
+                 COUNT(stock_ledger.serial_id) as serial_count,
+                 MAX(warehouses.name) as warehouse_name,
+                 MAX(products.code) as product_code,
+                 MAX(products.name) as product_name,
+                 MAX(locations.code) as location_code,
+                 MAX(locations.name) as location_name,
+                 MAX(uoms.name) as uom_name,
+                 MAX(lots.lot_number) as lot_number,
+                 MAX(serials.serial_number) as serial_number,
+                 MAX(employees.code) as created_by_code,
+                 MAX(employees.name) as created_by_full_name,
+                 MAX(employees.unique_name) as created_by_name'
+            )
+            ->groupByRaw('CASE WHEN stock_ledger.serial_id IS NULL THEN stock_ledger.id ELSE 0 END')
+            ->groupBy([
+                'stock_ledger.transaction_type',
+                'stock_ledger.direction',
+                'stock_ledger.reference_id',
+                'stock_ledger.reference_type',
+                'stock_ledger.reference_code',
+                'stock_ledger.transfer_group',
+                'stock_ledger.warehouse_id',
+                'stock_ledger.product_id',
+                'stock_ledger.location_id',
+                'stock_ledger.lot_id',
+                'stock_ledger.created_by',
+                'stock_ledger.note',
+            ]);
+
+        if ($sortCol) {
+            return $query->orderBy($sortCol, $sortDir)->orderByDesc('id');
+        }
+
+        return $query
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id');
     }
 
-    public function transferLegs(StockLedger $ledger): Collection
+    public function groupSerials(int $ledgerId): array
     {
-        return StockLedger::with('location')
-            ->where('transfer_group', $ledger->transfer_group)
-            ->where('stock_id', $ledger->stock_id)
-            ->where('serial_id', $ledger->serial_id)
-            ->orderByDesc('direction')
-            ->get()
-            ->toBase();
+        $ledger = StockLedger::with(['product', 'location', 'lot'])->findOrFail($ledgerId);
+
+        $query = DB::table('stock_ledger')
+            ->join('serials', 'serials.id', '=', 'stock_ledger.serial_id')
+            ->whereNotNull('stock_ledger.serial_id')
+            ->where('stock_ledger.transaction_type', $ledger->transaction_type->value)
+            ->where('stock_ledger.direction', $ledger->direction->value)
+            ->where('stock_ledger.warehouse_id', $ledger->warehouse_id)
+            ->where('stock_ledger.product_id', $ledger->product_id)
+            ->where('stock_ledger.location_id', $ledger->location_id);
+
+        foreach ([
+            'reference_id'   => $ledger->reference_id,
+            'reference_type' => $ledger->reference_type,
+            'reference_code' => $ledger->reference_code,
+            'transfer_group' => $ledger->transfer_group,
+            'lot_id'         => $ledger->lot_id,
+            'created_by'     => $ledger->created_by,
+            'note'           => $ledger->note,
+        ] as $col => $val) {
+            if ($val === null) {
+                $query->whereNull("stock_ledger.{$col}");
+            } else {
+                $query->where("stock_ledger.{$col}", $val);
+            }
+        }
+
+        $serials = $query
+            ->select(['serials.serial_number', 'stock_ledger.quantity'])
+            ->orderBy('serials.serial_number')
+            ->get();
+
+        return [
+            'ledger'  => $ledger,
+            'serials' => $serials,
+        ];
     }
 
-    public function adjustmentCheckId(int $adjustmentId): ?int
+    public function adjustmentCheckIds(array $adjustmentIds): array
     {
-        return DB::table('stock_adjustment')->where('id', $adjustmentId)->value('check_id');
+        if ($adjustmentIds === []) {
+            return [];
+        }
+
+        return DB::table('stock_adjustment')
+            ->whereIn('id', $adjustmentIds)
+            ->whereNotNull('check_id')
+            ->pluck('check_id', 'id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
     }
 
     public function totalsForFilters(array $filters): array

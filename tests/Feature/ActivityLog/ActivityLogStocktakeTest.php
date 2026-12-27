@@ -66,8 +66,17 @@ class ActivityLogStocktakeTest extends TestCase
     public function test_assigning_counter_is_logged(): void
     {
         $this->buildFixtures();
-        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
-        $employee = Employee::factory()->create();
+        $check = app(InventoryCheckService::class)->create([
+            'warehouse_id' => $this->warehouse->id,
+            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
+            'check_type'   => InventoryCheckType::Quantity->value,
+            'check_date'   => now()->toDateString(),
+        ]);
+        $khoDept = \App\Models\Master\Department::firstOrCreate(
+            ['name' => \App\Rules\ReservedWarehouseDepartmentName::NAME],
+            ['code' => 'KHO', 'status' => 1],
+        );
+        $employee = Employee::factory()->create(['department_id' => $khoDept->id]);
         $this->warehouse->employees()->attach($employee->id);
         Activity::query()->delete();
 

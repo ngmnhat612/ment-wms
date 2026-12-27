@@ -2,8 +2,9 @@
 
 namespace App\Repositories\Eloquent\Master;
 
-use App\Models\Master\Product;
 use App\Enums\ActiveStatus;
+use App\Models\Master\Product;
+use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,11 +50,19 @@ class ProductRepository implements ProductRepositoryInterface
 
         $sortable = ['code', 'name', 'specification'];
         $sortReq  = $filters['sort'] ?? '';
-        $sortBy   = in_array($sortReq, $sortable) ? $sortReq : 'created_at';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+
+        if ($sortReq === 'uom') {
+            $query->orderBy(
+                Uom::select('name')->whereColumn('uoms.id', 'products.uom_id'),
+                $sortDir
+            );
+        } else {
+            $sortBy = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $query->orderBy($sortBy, $sortDir);
+        }
 
         return $query
-            ->orderBy($sortBy, $sortDir)
             ->orderBy('id', $sortDir)
             ->paginate($perPage)
             ->withQueryString();

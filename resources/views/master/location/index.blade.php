@@ -12,122 +12,117 @@
 
 
   {{-- HEADER --}}
-  <div class="d-flex justify-content-end mb-4">
-    @can('location.create')
-    <button class="btn btn-primary" onclick="clearValidationErrors('locationForm'); openModal()">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-      Thêm vị trí
-    </button>
-    @endcan
-  </div>
+  <x-ui.page-header>
+    <x-slot:actions>
+      @can('location.create')
+      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('locationForm'); openModal()">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+        Thêm mới
+      </button>
+      @endcan
+    </x-slot:actions>
+  </x-ui.page-header>
 
-      <div class="card">
-        <div class="card-header d-flex align-items-center gap-2">
-          <span class="fw-semibold flex-shrink-0">Vị trí kho</span>
-          <form method="GET" action="{{ route('master.location.index') }}"
-                class="d-flex gap-2 flex-wrap align-items-center flex-grow-1 justify-content-end">
-
-            <div class="input-group" style="min-width:220px;flex:2">
-              <span class="input-group-text">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-              </span>
-              <input type="text" class="form-control" name="search" maxlength="200"
-                     value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vị trí kho">
-            </div>
-            <select class="form-select" name="status" style="min-width:130px;flex:1" onchange="this.form.submit()">
-              <option value="">Trạng thái</option>
-              @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-                <option value="{{ $val }}" {{ request('status') === (string) $val ? 'selected' : '' }}>
-                  {{ $label }}
-                </option>
-              @endforeach
-            </select>
-
-            <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.location.index')" />
-          </form>
-        </div>
-
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="text-center" style="width:4%">#</th>
-                  <x-ui.sort-th col="code" label="Mã" style="width:8%" />
-                  <x-ui.sort-th col="name" label="Tên" />
-                  <th style="width:15%">Vị trí cha</th>
-                  <th style="width:20%">Ghi chú</th>
-                  <th class="text-center" style="width:8%">Trạng thái</th>
-                  <th class="text-center" style="width:8%">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                @forelse ($locations as $index => $loc)
-                  <tr>
-                    <td class="text-center text-body-secondary">
-                      {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
-                    </td>
-                    <td>
-                      <code class="text-primary fw-medium">{{ $loc->code }}</code>
-                    </td>
-                    <td class="fw-medium">{{ $loc->name }}</td>
-                    <td>
-                      @if ($loc->parent)
-                        <div class="fw-medium">{{ $loc->parent->name }}</div>
-                        <div class="small text-body-secondary font-monospace">{{ $loc->parent->code }}</div>
-                      @else
-                        <span class="text-body-secondary small">Gốc</span>
-                      @endif
-                    </td>
-                    <td class="small" title="{{ $loc->note }}">
-                    {{ truncate_text($loc->note) }}
-                    </td>
-                    <td class="text-center">
-                      <x-ui.status-badge :status="$loc->status" />
-                    </td>
-                    <td class="text-center">
-                      @can('location.edit')
-                      <button class="btn btn-sm btn-outline-primary me-1"
-                              onclick="clearValidationErrors('locationForm'); openModal(
-                                {{ $loc->id }},
-                                {{ $loc->parent_id ?? 'null' }},
-                                {{ $loc->warehouse_id ?? 'null' }},
-                                @js((string) ($loc->code)),
-                                @js((string) ($loc->name)),
-                                {{ $loc->type->value }},
-                                {{ $loc->status->value }},
-                                @js((string) ($loc->note ?? ''))
-                              )"
-                              title="Chỉnh sửa">
-                        <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                      </button>
-                      @endcan
-                      @can('location.delete')
-                      <button class="btn btn-sm btn-outline-danger"
-                              onclick="confirmDelete({{ $loc->id }}, @js((string) ($loc->name)))"
-                              title="Xóa">
-                        <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                      </button>
-                      @endcan
-                    </td>
-                  </tr>
-                @empty
-                  <tr>
-                    <td colspan="7" class="text-center text-body-secondary py-5">
-                      <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                        <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-storage') }}"></use>
-                      </svg>
-                      Chưa có vị trí nào
-                    </td>
-                  </tr>
-                @endforelse
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <x-ui.pagination :paginator="$locations" label="vị trí" />
+  <div class="card">
+    <x-ui.inline-filter :action="route('master.location.index')" :fields="['search', 'status']">
+      <div class="input-group wms-filter-search">
+        <span class="input-group-text">
+          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+        </span>
+        <input type="text" class="form-control" name="search" maxlength="200"
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên vị trí kho"
+               aria-label="Tìm kiếm theo mã hoặc tên vị trí kho">
       </div>
+      <select class="form-select wms-filter-select-sm" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
+        <option value="">Trạng thái</option>
+        @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+          <option value="{{ $val }}" @selected(request('status') === (string) $val)>
+            {{ $label }}
+          </option>
+        @endforeach
+      </select>
+    </x-ui.inline-filter>
+
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="text-center col-idx">#</th>
+              <x-ui.sort-th col="code" label="Mã" class="col-md" />
+              <x-ui.sort-th col="name" label="Tên" />
+              <x-ui.sort-th col="parent" label="Vị trí cha" class="col-lg" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
+              <th class="text-center col-status">Trạng thái</th>
+              <th class="text-center col-actions">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @forelse ($locations as $index => $loc)
+              @php
+                $locPayload = [
+                    'id' => $loc->id,
+                    'parent_id' => $loc->parent_id,
+                    'warehouse_id' => $loc->warehouse_id,
+                    'code' => $loc->code,
+                    'name' => $loc->name,
+                    'type' => $loc->type->value,
+                    'status' => $loc->status->value,
+                    'note' => $loc->note ?? '',
+                ];
+              @endphp
+              <tr>
+                <th scope="row" class="text-center">
+                  {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
+                </th>
+                <td><x-ui.code :value="$loc->code" /></td>
+                <td class="fw-medium">{{ $loc->name }}</td>
+                <td>
+                  @if ($loc->parent)
+                    <div class="fw-medium">{{ $loc->parent->name }}</div>
+                    <div><x-ui.code :value="$loc->parent->code" empty="" /></div>
+                  @else
+                    <span class="text-body-secondary small">Gốc</span>
+                  @endif
+                </td>
+                <td class="small" title="{{ $loc->note }}">
+                  {{ truncate_text($loc->note) }}
+                </td>
+                <td class="text-center">
+                  <x-ui.status-badge :status="$loc->status" />
+                </td>
+                <td class="text-center">
+                  <x-ui.row-actions>
+                    @can('location.edit')
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-edit-location='@json($locPayload)'
+                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
+                    </button>
+                    @endcan
+                    @can('location.delete')
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            data-delete-trigger
+                            data-delete-id="{{ $loc->id }}"
+                            data-delete-name="{{ $loc->name }}"
+                            title="Xóa" aria-label="Xóa">
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
+                    </button>
+                    @endcan
+                  </x-ui.row-actions>
+                </td>
+              </tr>
+            @empty
+              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có vị trí nào" />
+            @endforelse
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <x-ui.pagination :paginator="$locations" label="vị trí" />
+  </div>
 
   {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="locationModal" tabindex="-1">
@@ -164,10 +159,10 @@
             <div class="mb-3">
               <label class="form-label fw-medium">Mã</label>
               <input type="text"
-                    class="form-control text-uppercase {{ $errors->has('code') ? 'is-invalid' : '' }}"
+                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
                     id="lCode" name="code"
                     value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20" style="letter-spacing:1px"
+                    placeholder="Tự động" maxlength="20"
                     onblur="checkLocationCodeUnique(this, 'lCodeError')">
               <div class="invalid-feedback" id="lCodeError">@error('code'){{ $message }}@enderror</div>
             </div>
@@ -213,7 +208,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="locSubmitBtn" class="btn btn-primary">
               <span id="locSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="locSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="locSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -233,8 +227,8 @@
   const routeBase  = '{{ url('master/location') }}';
 
   const typeHints = {
-    1: 'Vị trí thực - có thể chứa hàng hóa thực tế.',
-    2: 'Vị trí ảo - dùng làm điểm neo cho kho, không chứa hàng trực tiếp.',
+    1: 'Vị trí thực - có thể chứa vật tư thực tế.',
+    2: 'Vị trí ảo - dùng làm điểm neo cho kho, không chứa vật tư trực tiếp.',
   };
 
   function openModal(id = null, parentId = null, warehouseId = null, code = '', name = '', type = 1, status = 1, note = '') {
@@ -270,9 +264,18 @@
       document.getElementById('lStatusActive').checked = true;
     }
 
+    const modalEl = document.getElementById('locationModal');
+    focusOnShown(modalEl, id ? document.getElementById('lName') : codeEl);
     modal.show();
-    setTimeout(() => (id ? document.getElementById('lName') : codeEl).focus(), 300);
   }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-location]');
+    if (!btn) return;
+    const item = JSON.parse(btn.dataset.editLocation);
+    clearValidationErrors('locationForm');
+    openModal(item.id, item.parent_id, item.warehouse_id, item.code, item.name, item.type, item.status, item.note);
+  });
 
 
   // Auto viết hoa mã
@@ -329,24 +332,20 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
-    const icon    = document.getElementById('locSubmitIcon');
     const label   = document.getElementById('locSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('locationModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
-    const icon    = document.getElementById('locSubmitIcon');
     const label   = document.getElementById('locSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 
@@ -361,10 +360,10 @@
         {{ old('parent_id') ?: 'null' }},
         {{ old('warehouse_id') ?: 'null' }},
         '{{ old('code') }}',
-        @js((string) (old('name'))),
+        '{{ addslashes(old('name')) }}',
         {{ old('type', 1) }},
         {{ old('status', 1) }},
-        @js((string) (old('note')))
+        '{{ addslashes(old('note')) }}'
       );
     });
   @endif

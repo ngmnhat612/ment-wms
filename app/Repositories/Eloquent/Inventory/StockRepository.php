@@ -251,6 +251,7 @@ class StockRepository implements StockRepositoryInterface
                 'products.code as product_code',
                 'products.name as product_name',
                 'categories.code as category_code',
+                'categories.name as category_name',
                 'locations.code as location_code',
                 'locations.name as location_name',
                 'uoms.name as uom_name',
@@ -275,7 +276,7 @@ class StockRepository implements StockRepositoryInterface
             ->groupBy([
                 'products.id', 'stocks.current_location_id', 'stocks.lot_id',
                 'products.code', 'products.name',
-                'categories.code',
+                'categories.code', 'categories.name',
                 'locations.code', 'locations.name',
                 'uoms.name', 'lots.lot_number', 'lots.expiry_date',
                 'reorder_rules.min_qty',
@@ -304,8 +305,11 @@ class StockRepository implements StockRepositoryInterface
         $sortColumns = [
             'product_code'  => 'products.code',
             'product_name'  => 'products.name',
+            'uom'           => 'uoms.name',
+            'lot_number'    => 'lots.lot_number',
             'expiry_date'   => 'lots.expiry_date',
             'quantity'      => DB::raw('SUM(stocks.quantity)'),
+            'reserved_qty'  => DB::raw('SUM(stocks.reserved_qty)'),
             'available_qty' => DB::raw('SUM(stocks.available_qty)'),
         ];
 

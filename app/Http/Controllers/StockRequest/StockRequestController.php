@@ -63,7 +63,7 @@ class StockRequestController extends Controller
         $sort = $sort ?? '';
         $dir  = $dir ?? '';
 
-        $allowedSorts = ['code', 'created_by', 'doc_date', 'note'];
+        $allowedSorts = ['code', 'created_by', 'doc_date', 'created_at', 'note'];
 
         if ($sort === '' || ! in_array($sort, $allowedSorts, true) || $dir === '') {
             return $all->sortByDesc('created_at')->values();
@@ -85,7 +85,7 @@ class StockRequestController extends Controller
             'request_type'    => 'in',
             'code'            => $stockInRequest->code,
             'warehouse_name'  => $stockInRequest->warehouse?->name,
-            'created_by'      => $stockInRequest->createdBy?->display_name,
+            'created_by'      => $stockInRequest->createdBy?->employee?->name ?? $stockInRequest->createdBy?->username,
             'created_by_code' => $stockInRequest->createdBy?->employee?->code,
             'doc_date'        => $stockInRequest->request_date,
             'note'            => $stockInRequest->note,
@@ -101,7 +101,7 @@ class StockRequestController extends Controller
             'request_type'    => 'out',
             'code'            => $stockOutRequest->code,
             'warehouse_name'  => $stockOutRequest->warehouse?->name,
-            'created_by'      => $stockOutRequest->createdBy?->display_name,
+            'created_by'      => $stockOutRequest->createdBy?->employee?->name ?? $stockOutRequest->createdBy?->username,
             'created_by_code' => $stockOutRequest->createdBy?->employee?->code,
             'doc_date'        => $stockOutRequest->request_date,
             'note'            => $stockOutRequest->note,

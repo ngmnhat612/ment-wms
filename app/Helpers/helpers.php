@@ -20,7 +20,7 @@ if (! function_exists('format_qty')) {
      * Định dạng số lượng: phân cách nghìn ",", thập phân ".", bỏ số 0 thừa.
      * Trả về $empty khi giá trị null hoặc không phải số.
      */
-    function format_qty(mixed $value, int $maxDecimals = 3, string $empty = '—'): string
+    function format_qty(mixed $value, int $maxDecimals = 3, string $empty = '-'): string
     {
         if (! is_numeric($value) || ! is_finite((float) $value)) {
             return $empty;
@@ -38,7 +38,7 @@ if (! function_exists('format_date')) {
      * Chuỗi có múi giờ được đổi sang múi giờ của ứng dụng.
      * Trả về $empty khi giá trị null hoặc không hợp lệ.
      */
-    function format_date(mixed $value, string $format = 'd/m/Y', string $empty = '—'): string
+    function format_date(mixed $value, string $format = 'd/m/Y', string $empty = '-'): string
     {
         if ($value instanceof \DateTimeInterface) {
             return $value->format($format);

@@ -38,7 +38,7 @@ class InventoryCheckController extends Controller
 
         $checks = $this->checkRepository->paginateForList($filters)
             ->through(function (InventoryCheck $check) {
-                $check->created_by      = $check->createdBy?->employee?->name;
+                $check->created_by_name = $check->createdBy?->employee?->name ?? $check->createdBy?->username;
                 $check->created_by_code = $check->createdBy?->employee?->code;
                 $check->lines_count     = $check->details_count;
                 $check->active_freeze   = $check->activeFreeze;
@@ -88,9 +88,12 @@ class InventoryCheckController extends Controller
             'visibleDetails'  => $this->filterDetails($request, $inventoryCheck),
             'locationOptions' => $this->locationRepository->internalByWarehouse((int) $inventoryCheck->warehouse_id),
             'counterOptions'  => $this->employeeRepository->activeByWarehouse((int) $inventoryCheck->warehouse_id),
+            'unassignedCount' => $inventoryCheck->status === \App\Enums\InventoryCheckStatus::Draft
+                ? $inventoryCheck->details->whereNull('assignment_id')->count()
+                : 0,
             'uncountedCount'  => $inventoryCheck->status === \App\Enums\InventoryCheckStatus::InProgress
-            ? $this->checkRepository->countUncountedDetails($inventoryCheck)
-            : 0,
+                ? $this->checkRepository->countUncountedDetails($inventoryCheck)
+                : 0,
         ]);
     }
 
@@ -215,9 +218,13 @@ class InventoryCheckController extends Controller
 
         $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
 
-        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::InProgress, InventoryCheckStatus::Completed], true)) {
+        if (! in_array($inventoryCheck->status, [
+            InventoryCheckStatus::InProgress,
+            InventoryCheckStatus::Adjusting,
+            InventoryCheckStatus::Completed,
+        ], true)) {
             return redirect()->route('stocktakes.show', $stocktake)
-                ->with('error', 'Chỉ xuất chênh lệch khi phiếu đang kiểm kê hoặc đã hoàn thành.');
+                ->with('error', 'Chỉ xuất chênh lệch khi phiếu đang kiểm kê, điều chỉnh hoặc đã hoàn thành.');
         }
 
         $details = $this->filterDetails($request, $inventoryCheck, true);

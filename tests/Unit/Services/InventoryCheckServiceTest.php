@@ -148,6 +148,7 @@ class InventoryCheckServiceTest extends TestCase
     public function test_start_moves_to_in_progress_and_freezes_the_whole_warehouse(): void
     {
         $check = $this->service()->create($this->header(), []);
+        $this->assignDefaultCounter($check);
 
         $started = $this->service()->start($check);
 
@@ -166,6 +167,7 @@ class InventoryCheckServiceTest extends TestCase
     public function test_start_by_area_freezes_only_selected_locations_including_empty_ones(): void
     {
         $check = $this->service()->create($this->header(InventoryCheckScope::ByArea), [$this->locA->id, $this->locC->id]);
+        $this->assignDefaultCounter($check);
 
         $started = $this->service()->start($check);
 
@@ -187,7 +189,9 @@ class InventoryCheckServiceTest extends TestCase
 
     public function test_start_twice_is_rejected_and_does_not_create_a_second_freeze(): void
     {
-        $check = $this->service()->start($this->service()->create($this->header(), []));
+        $draft = $this->service()->create($this->header(), []);
+        $this->assignDefaultCounter($draft);
+        $check = $this->service()->start($draft);
 
         try {
             $this->service()->start($check);

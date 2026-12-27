@@ -50,7 +50,7 @@ class SnController extends Controller
     {
         Gate::authorize('view', $sn);
 
-        $filters = $request->only(['direction', 'search', 'date_from', 'date_to']);
+        $filters = $request->only(['direction', 'search', 'date_from', 'date_to', 'sort', 'dir']);
 
         $ledgers = $this->snService->getLedgerForSn($sn->id, $filters);
 

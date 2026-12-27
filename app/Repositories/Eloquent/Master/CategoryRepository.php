@@ -2,8 +2,9 @@
 
 namespace App\Repositories\Eloquent\Master;
 
-use App\Models\Master\Category;
 use App\Enums\ActiveStatus;
+use App\Models\Master\Category;
+use App\Models\Master\PutawayRule;
 use App\Repositories\Contracts\Master\CategoryRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,11 +27,24 @@ class CategoryRepository implements CategoryRepositoryInterface
             $query->where('status', $filters['status']);
         }
 
-        $sortable = ['code', 'name'];
-        $sortBy   = in_array($filters['sort'] ?? '', $sortable) ? $filters['sort'] : 'created_at';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortable = ['code', 'name', 'note'];
+        $sortReq  = $filters['sort'] ?? '';
+        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
-        return $query->orderBy($sortBy, $sortDir)->paginate($perPage)->withQueryString();
+        if ($sortReq === 'location') {
+            $query->orderBy(
+                PutawayRule::select('locations.code')
+                    ->join('locations', 'locations.id', '=', 'putaway_rules.location_id')
+                    ->whereColumn('putaway_rules.category_id', 'categories.id')
+                    ->limit(1),
+                $sortDir
+            );
+        } else {
+            $sortBy = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $query->orderBy($sortBy, $sortDir);
+        }
+
+        return $query->orderBy('id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function totalCount(): int

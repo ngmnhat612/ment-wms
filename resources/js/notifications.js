@@ -68,27 +68,35 @@ if (bell) {
     const toast = (item) => {
         let container = document.getElementById('notificationToasts');
         if (!container) {
-            container = element('div', 'toast-container position-fixed bottom-0 end-0 p-3');
+            container = element('div', 'toast-container position-fixed bottom-0 end-0 p-3 wms-toast-container');
             container.id = 'notificationToasts';
             document.body.append(container);
         }
 
-        const node = element('div', 'toast bg-body');
-        node.setAttribute('role', 'status');
-        const flex = element('div', 'd-flex');
-        const body = element('button', 'toast-body btn text-start border-0', item.message);
-        body.type = 'button';
-        body.addEventListener('click', () => open(item));
-        const close = element('button', 'btn-close me-2 m-auto');
+        const node = element('div', 'toast');
+        node.setAttribute('role', 'alert');
+        node.setAttribute('aria-live', 'assertive');
+        node.setAttribute('aria-atomic', 'true');
+
+        const header = element('div', 'toast-header');
+        const dot = element('span', 'd-inline-block rounded bg-primary me-2 wms-toast-dot');
+        const title = element('strong', 'me-auto', 'Thông báo');
+        const time = element('small', 'text-body-secondary', item.time || 'vừa xong');
+        const close = element('button', 'btn-close');
         close.type = 'button';
         close.dataset.coreuiDismiss = 'toast';
         close.setAttribute('aria-label', 'Đóng');
-        flex.append(body, close);
-        node.append(flex);
+        header.append(dot, title, time, close);
+
+        const body = element('button', 'toast-body btn btn-link text-body text-decoration-none text-start w-100', item.message);
+        body.type = 'button';
+        body.addEventListener('click', () => open(item));
+
+        node.append(header, body);
         container.append(node);
 
         node.addEventListener('hidden.coreui.toast', () => node.remove());
-        new window.coreui.Toast(node, { delay: 6000 }).show();
+        window.coreui.Toast.getOrCreateInstance(node, { delay: 6000 }).show();
     };
 
     readAllButton.addEventListener('click', async () => {

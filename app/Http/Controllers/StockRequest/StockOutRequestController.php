@@ -118,20 +118,6 @@ class StockOutRequestController extends Controller
             ->with('success', "Đã cập nhật phiếu {$stockOutRequest->code} thành công.");
     }
 
-    public function destroy(StockOutRequest $stockOutRequest)
-    {
-        Gate::authorize('delete', $stockOutRequest);
-
-        try {
-            $code = $stockOutRequest->code;
-            $this->outRequestService->delete($stockOutRequest);
-        } catch (\DomainException $e) {
-            return redirect()->route('stock-requests.index')->with('error', $e->getMessage());
-        }
-
-        return redirect()->route('stock-requests.index')->with('success', "Đã xóa phiếu {$code} thành công.");
-    }
-
     public function complete(StockOutRequest $stockOutRequest)
     {
         Gate::authorize('complete', $stockOutRequest);

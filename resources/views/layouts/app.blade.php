@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-coreui-theme="light">
 
 <head>
     @include('layouts.partials.head')
@@ -9,16 +9,16 @@
 
     @include('layouts.partials.sidebar')
 
-    <div class="wrapper d-flex flex-column min-vh-100">
+    <div class="wrapper d-flex flex-column min-vh-100 bg-body-tertiary">
 
         @include('layouts.partials.header')
 
         <div class="body flex-grow-1">
             <div id="main-content"
                  data-pfa="{{ session('product_form_action', '') }}"
-                 data-title="@yield('title', 'Warehouse System')">
+                 data-title="@yield('title', 'MenT WMS')">
 
-                <div class="container-fluid px-4 py-4">
+                <div class="container-fluid px-4 pb-4">
 
                     {{-- Alert thông báo chung --}}
                     @if (session('success'))
@@ -27,7 +27,7 @@
                             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use>
                         </svg>
                         {{ session('success') }}
-                        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
                     </div>
                     @endif
 
@@ -37,7 +37,7 @@
                             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
                         </svg>
                         {{ session('error') }}
-                        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
                     </div>
                     @endif
 
@@ -47,7 +47,7 @@
                             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-bell') }}"></use>
                         </svg>
                         {{ session('warning') }}
-                        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
                     </div>
                     @endif
 

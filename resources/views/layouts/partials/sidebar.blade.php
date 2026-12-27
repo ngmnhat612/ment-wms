@@ -1,10 +1,8 @@
 <div class="sidebar sidebar-dark sidebar-fixed border-end" id="sidebar">
   <div class="sidebar-header border-bottom">
     <div class="sidebar-brand d-flex align-items-center gap-2">
-      <img src="{{ asset('images/MENT.ico') }}"
-          alt="Logo"
-          style="height: 28px; opacity: 0.85;">
-      <span class="sidebar-brand-full fw-semibold fs-5">MenT WMS</span>
+      <img src="{{ asset('images/MENT.ico') }}" alt="MenT WMS" class="wms-brand-logo flex-shrink-0">
+      <span class="sidebar-brand-full fw-semibold fs-5 text-nowrap">MenT WMS</span>
     </div>
     <button class="btn-close d-lg-none" type="button"
       data-coreui-theme="dark"
@@ -88,7 +86,7 @@
       <a class="nav-link {{ request()->routeIs('inventory.ledger') ? 'active' : '' }}"
          href="{{ route('inventory.ledger') }}">
         <svg class="nav-icon">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
         </svg>
         Nhật ký giao dịch
       </a>
@@ -142,7 +140,7 @@
           <a class="nav-link {{ request()->routeIs('master.reorder-rule.*') ? 'active' : '' }}"
              href="{{ route('master.reorder-rule.index') }}">
             <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Gán Min/Max
+            Gán Min - Max
           </a>
         </li>
     @endcan
@@ -215,17 +213,17 @@
           </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('reports.alerts.slow_moving') ? 'active' : '' }}"
-             href="{{ route('reports.alerts.slow_moving') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Hàng đọng kho
-          </a>
-        </li>
-        <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('reports.alerts.near_expiry') ? 'active' : '' }}"
              href="{{ route('reports.alerts.near_expiry') }}">
             <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Hàng cận date
+            Sắp hết hạn
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ request()->routeIs('reports.alerts.slow_moving') ? 'active' : '' }}"
+             href="{{ route('reports.alerts.slow_moving') }}">
+            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
+            Tồn đọng
           </a>
         </li>
       </ul>
@@ -292,13 +290,29 @@
     @endcanany
 
     @can('permission.manage')
-    <li class="nav-item">
-      <a class="nav-link {{ request()->routeIs('permissions.*') ? 'active' : '' }}" href="{{ route('permissions.defaults') }}">
+    <li class="nav-group {{ request()->routeIs('permissions.*') ? 'show' : '' }}">
+      <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-lock-locked') }}"></use>
         </svg>
         Phân quyền
       </a>
+      <ul class="nav-group-items compact">
+        <li class="nav-item">
+          <a class="nav-link {{ request()->routeIs('permissions.defaults') ? 'active' : '' }}"
+             href="{{ route('permissions.defaults') }}">
+            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
+            Quyền mặc định
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ request()->routeIs('permissions.account*') ? 'active' : '' }}"
+             href="{{ route('permissions.accounts') }}">
+            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
+            Quyền theo người dùng
+          </a>
+        </li>
+      </ul>
     </li>
     @endcan
 
@@ -308,7 +322,7 @@
         <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
         href="{{ route('activity-log.index') }}">
         <svg class="nav-icon">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use>
+            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
         </svg>
         Nhật ký hệ thống
         </a>
@@ -355,13 +369,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @endpush
 
-<style>
-  /* Chuyển trang mượt (Chrome, Edge, Safari); trình duyệt khác bỏ qua */
-  @view-transition { navigation: auto; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
-  #sidebar { view-transition-name: sidebar; }
-  #sidebar:not(.sidebar-narrow) .sidebar-nav { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-</style>
 <script>
 // Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
 (function () {

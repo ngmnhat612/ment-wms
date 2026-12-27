@@ -2,11 +2,12 @@
     'heading' => 'Dưới định mức',
     'exportRoute' => 'reports.alerts.below_min.export',
     'cells' => 'reports.alerts.cells.below_min',
+    'emptyColspan' => 9,
 ])
 
 @section('columns')
-  <th class="text-end">Tồn khả dụng</th>
-  <th class="text-end">Min</th>
-  <th class="text-end">Max</th>
-  <th class="text-end">Thiếu</th>
+  <x-ui.sort-th col="qty" label="Tồn khả dụng" align="end" class="col-sm" />
+  <x-ui.sort-th col="min_qty" label="Min" align="end" class="col-sm" />
+  <x-ui.sort-th col="max_qty" label="Max" align="end" class="col-sm" />
+  <x-ui.sort-th col="shortage" label="Thiếu" align="end" class="col-sm" />
 @endsection

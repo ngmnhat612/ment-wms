@@ -111,7 +111,7 @@ class Location extends Model
 
     public function getTypeLabelAttribute(): string
     {
-        return $this->type?->label() ?? '—';
+        return $this->type?->label() ?? '-';
     }
 
     public function isVirtual(): bool

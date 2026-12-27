@@ -3,6 +3,8 @@
 namespace App\Repositories\Eloquent\Master;
 
 use App\Enums\ActiveStatus;
+use App\Models\Master\Employee;
+use App\Models\Master\Product;
 use App\Models\Master\ReorderRule;
 use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -30,20 +32,31 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
             $query->where('reorder_rules.status', $filters['status']);
         }
 
-        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
-        if (($filters['sort'] ?? '') === 'product_name') {
-            $query->join('products', 'reorder_rules.product_id', '=', 'products.id')
-                ->orderBy('products.name', $sortDir)
-                ->orderBy('reorder_rules.id', $sortDir)
-                ->select('reorder_rules.*');
+        if ($sortReq === 'code') {
+            $query->orderBy(
+                Product::select('code')->whereColumn('products.id', 'reorder_rules.product_id'),
+                $sortDir
+            );
+        } elseif ($sortReq === 'product_name') {
+            $query->orderBy(
+                Product::select('name')->whereColumn('products.id', 'reorder_rules.product_id'),
+                $sortDir
+            );
+        } elseif ($sortReq === 'employee') {
+            $query->orderBy(
+                Employee::select('name')->whereColumn('employees.id', 'reorder_rules.employee_id'),
+                $sortDir
+            );
         } else {
-            $sortable = ['min_qty', 'max_qty'];
-            $sortBy   = in_array($filters['sort'] ?? '', $sortable) ? $filters['sort'] : 'created_at';
-            $query->orderBy($sortBy, $sortDir)->orderBy('reorder_rules.id', $sortDir);
+            $sortable = ['min_qty', 'max_qty', 'note'];
+            $sortBy   = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $query->orderBy($sortBy, $sortDir);
         }
 
-        return $query->paginate($perPage)->withQueryString();
+        return $query->orderBy('reorder_rules.id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function totalCount(): int

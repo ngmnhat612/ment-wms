@@ -1,0 +1,346 @@
+/* ==========================================================================
+   WMS Data Grid (CoreUI 5 Free Compatible)
+   Sticky Header, Column Resizing, Column Pinning, Column Visibility &
+   Column Header Action Menu (⋮) — thuần biến --cui-*
+   ========================================================================== */
+
+.wms-dg-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--cui-body-bg);
+}
+
+/* Fallback bar chỉ hiện khi card không có .card-header .wms-filter-layout */
+.wms-dg-fallback-bar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--cui-card-cap-bg);
+  border-bottom: 1px solid var(--cui-border-color);
+}
+
+.wms-dg-col-toggle-btn {
+  flex: 0 0 auto;
+}
+
+.wms-dg-col-toggle-btn.is-open {
+  background-color: var(--cui-tertiary-bg);
+  border-color: rgba(var(--cui-primary-rgb), 0.45);
+  color: var(--cui-primary);
+}
+
+.wms-dg-col-toggle-btn svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  display: block;
+}
+
+/* ── Scroll Viewport & Sticky Header ── */
+.wms-dg-viewport {
+  position: relative;
+  overflow: auto;
+  width: 100%;
+}
+
+.wms-dg-viewport.has-max-height {
+  max-height: var(--wms-dg-max-height, 65vh);
+}
+
+.wms-dg-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.wms-dg-table > :not(caption) > * > * {
+  border-bottom: 1px solid var(--cui-border-color);
+}
+
+.wms-dg-table tbody tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+.wms-dg-sticky-head thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background-color: var(--cui-secondary-bg);
+  box-shadow: inset 0 -1px 0 var(--cui-border-color);
+}
+
+/* ── Column Header Menu (⋮) & Resizing ── */
+.wms-dg-table thead th {
+  position: relative;
+}
+
+.wms-dg-table thead th.has-col-menu {
+  padding-right: 1.625rem;
+}
+
+.wms-dg-table thead th.text-center.has-col-menu {
+  padding-left: 1.625rem;
+  padding-right: 1.625rem;
+}
+
+.wms-dg-col-menu-btn {
+  position: absolute;
+  top: 50%;
+  right: 0.375rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.375rem;
+  padding: 0;
+  color: var(--cui-secondary-color);
+  background: transparent;
+  border: 0;
+  border-radius: var(--cui-border-radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+  z-index: 4;
+}
+
+.wms-dg-table thead th:hover .wms-dg-col-menu-btn,
+.wms-dg-col-menu-btn:focus-visible,
+.wms-dg-col-menu-btn.is-open {
+  opacity: 1;
+}
+
+.wms-dg-col-menu-btn:hover,
+.wms-dg-col-menu-btn.is-open {
+  color: var(--cui-body-color);
+  background-color: rgba(37, 43, 54, 0.08);
+}
+
+.wms-dg-col-menu-btn svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  display: block;
+}
+
+.wms-dg-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  z-index: 5;
+}
+
+.wms-dg-resizer::after {
+  content: '';
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  right: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: transparent;
+  transition: background-color 0.12s ease;
+}
+
+.wms-dg-table thead th:hover .wms-dg-resizer::after,
+.wms-dg-resizer.is-resizing::after {
+  background-color: var(--cui-primary);
+}
+
+body.wms-dg-is-resizing {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* ── Column Pinning ── */
+.wms-dg-pinned-start,
+.wms-dg-pinned-end {
+  position: sticky !important;
+  z-index: 2;
+  background-color: var(--cui-body-bg);
+}
+
+.wms-dg-table thead th.wms-dg-pinned-start,
+.wms-dg-table thead th.wms-dg-pinned-end {
+  z-index: 4;
+  background-color: var(--cui-secondary-bg);
+}
+
+.wms-dg-table tbody tr:hover > .wms-dg-pinned-start,
+.wms-dg-table tbody tr:hover > .wms-dg-pinned-end {
+  background-color: var(--cui-tertiary-bg);
+}
+
+.wms-dg-viewport.is-scrolled-start .wms-dg-pinned-start-edge {
+  box-shadow: 4px 0 6px -4px rgba(8, 10, 12, 0.18);
+}
+
+.wms-dg-viewport.is-scrolled-end .wms-dg-pinned-end-edge {
+  box-shadow: -4px 0 6px -4px rgba(8, 10, 12, 0.18);
+}
+
+.wms-dg-col-hidden {
+  display: none !important;
+}
+
+/* ── Popover Menus (portal trong body) ── */
+.wms-dg-popover {
+  position: fixed;
+  z-index: 1085;
+  min-width: 13.5rem;
+  max-width: 19rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.3125rem 0;
+  background-color: var(--cui-body-bg);
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+  box-shadow: 0 0.5rem 1rem rgba(8, 10, 12, 0.14);
+}
+
+.wms-dg-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--cui-border-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cui-secondary-color);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.wms-dg-pop-reset {
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--cui-primary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.wms-dg-pop-reset:hover {
+  text-decoration: underline;
+}
+
+.wms-dg-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--cui-body-color);
+  cursor: pointer;
+  user-select: none;
+}
+
+.wms-dg-pop-item:hover {
+  background-color: var(--cui-tertiary-bg);
+}
+
+.wms-dg-pop-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+.wms-dg-pop-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wms-dg-pin-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  flex: none;
+}
+
+.wms-dg-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--cui-secondary-color);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cui-border-radius-sm);
+  cursor: pointer;
+}
+
+.wms-dg-pin-btn:hover {
+  color: var(--cui-body-color);
+  background-color: var(--cui-secondary-bg);
+}
+
+.wms-dg-pin-btn.is-pinned {
+  color: var(--cui-primary);
+  background-color: rgba(var(--cui-primary-rgb), 0.12);
+  border-color: rgba(var(--cui-primary-rgb), 0.35);
+}
+
+/* ── Column Header Action Menu Items (CoreUI Data Grid style) ── */
+.wms-dg-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.4375rem 0.875rem;
+  font-size: 0.875rem;
+  color: var(--cui-body-color);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.wms-dg-menu-btn:hover:not(.is-disabled) {
+  background-color: var(--cui-tertiary-bg);
+  color: var(--cui-body-color);
+}
+
+.wms-dg-menu-btn.is-active {
+  font-weight: 600;
+  color: var(--cui-primary);
+}
+
+.wms-dg-menu-btn.is-disabled {
+  color: var(--cui-secondary-color);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.wms-dg-menu-btn svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
+  color: var(--cui-secondary-color);
+}
+
+.wms-dg-menu-btn.is-active svg {
+  color: var(--cui-primary);
+}
+
+.wms-dg-menu-divider {
+  height: 0;
+  margin: 0.25rem 0;
+  border-top: 1px solid var(--cui-border-color);
+}

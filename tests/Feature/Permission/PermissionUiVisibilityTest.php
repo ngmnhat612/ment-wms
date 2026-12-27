@@ -121,7 +121,6 @@ class PermissionUiVisibilityTest extends TestCase
         $add(self::KHO_QL, ['uom.view', ...$crud('uom'), 'brand.view', ...$crud('brand'), 'department.view', ...$crud('department')]);
         $add(self::ALL, ['stock_request.view']);
         $add(self::QL, ['stock_request.create', 'stock_request.edit', 'stock_request.cancel', 'stock_request.complete']);
-        $add(self::ADMIN, ['stock_request.delete']);
         $add(self::ALL, ['receipt.view', 'issue.view']);
         $add(self::KHO, ['receipt.create', 'receipt.edit', 'receipt.cancel', 'issue.create', 'issue.edit', 'issue.cancel']);
         $add(self::KHO_QL, ['receipt.approve', 'issue.complete']);
@@ -165,7 +164,7 @@ class PermissionUiVisibilityTest extends TestCase
     {
         $covered = array_unique(array_column(self::cases(), 0));
 
-        $this->assertCount(81, $covered);
+        $this->assertCount(80, $covered);
         $this->assertEqualsCanonicalizing(array_keys(config('permission_catalog')), [...$covered, ...self::NO_UI]);
     }
 
@@ -189,7 +188,7 @@ class PermissionUiVisibilityTest extends TestCase
             }
         };
 
-        $assertRows(['receipt.create' => ['Có', '', 'Được'], 'reorder_rule.create' => ['Không', '', 'Không']]);
+        $assertRows(['receipt.create' => ['Có', '', 'Hoạt động'], 'reorder_rule.create' => ['Không', '', 'Ngưng']]);
 
         $this->put(route('master.employee.update', $account->employee), [
             'name' => $account->employee->name, 'status' => 1,
@@ -197,9 +196,9 @@ class PermissionUiVisibilityTest extends TestCase
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
 
         $assertRows([
-            'receipt.create' => ['Không', '', 'Không'],
-            'report.export' => ['Không', 'allow', 'Được'],
-            'stock_request.create' => ['Không', 'deny', 'Không'],
+            'receipt.create' => ['Không', '', 'Ngưng'],
+            'report.export' => ['Không', 'allow', 'Hoạt động'],
+            'stock_request.create' => ['Không', 'deny', 'Ngưng'],
         ]);
 
         $this->put(route('master.employee.account.update', $account->employee), [
@@ -207,9 +206,9 @@ class PermissionUiVisibilityTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $assertRows([
-            'reorder_rule.create' => ['Có', '', 'Được'],
-            'report.export' => ['Không', 'allow', 'Được'],
-            'stock_request.create' => ['Có', 'deny', 'Không'],
+            'reorder_rule.create' => ['Có', '', 'Hoạt động'],
+            'report.export' => ['Không', 'allow', 'Hoạt động'],
+            'stock_request.create' => ['Có', 'deny', 'Ngưng'],
         ]);
     }
 
@@ -304,8 +303,8 @@ class PermissionUiVisibilityTest extends TestCase
     {
         $xpath = match ($verb) {
             'create' => "//button[contains(@onclick, '{$open}()')]",
-            'edit' => "//button[contains(@onclick, '{$open}(') and not(contains(@onclick, '{$open}()'))]",
-            'delete' => "//button[contains(@onclick, 'confirmDelete(')]",
+            'edit' => "//button[(contains(@onclick, '{$open}(') and not(contains(@onclick, '{$open}()'))) or @title='Chỉnh sửa' or @title='Sửa hồ sơ']",
+            'delete' => "//button[@data-delete-trigger or @data-delete-emp-id or contains(@onclick, 'confirmDelete(')]",
         };
 
         return [fn () => route($route), $xpath];
@@ -436,11 +435,6 @@ class PermissionUiVisibilityTest extends TestCase
                 'edit' => [$show, '//a[contains(@href, "/' . $route . '/") and contains(@href, "/edit")]'],
                 'complete' => [$show, self::modalTrigger('confirmModal')],
                 'cancel' => [$show, self::modalTrigger('cancelModal')],
-                'delete' => [function () use ($route, $model) {
-                    $this->request_($route, $model);
-
-                    return route('stock-requests.index');
-                }, '//button[contains(@onclick, "confirmDelete(") and contains(@onclick, "deleteModal' . ucfirst($dir) . '")]'],
             };
         }
 
@@ -486,7 +480,7 @@ class PermissionUiVisibilityTest extends TestCase
                 'start' => [$draft, self::modalTrigger('startModal')],
                 'complete' => [$started, '//form[contains(@action, "/complete")]//button'],
                 'save-details' => [$started, '//form[@id="detailsForm"]//button[@type="submit"] | //button[@type="submit" and @form="detailsForm"]'],
-                'assign' => [$started, '//form[contains(@action, "/assign-counter")]'],
+                'assign' => [$draft, '//form[contains(@action, "/assign-counter")]'],
             ],
             'export' => ['button' => [$started, '//a[contains(@href, "/export-discrepancy")]']],
         };
@@ -573,7 +567,13 @@ class PermissionUiVisibilityTest extends TestCase
 
     private function startedCheck(array $f): InventoryCheck
     {
-        return app(InventoryCheckService::class)->start($this->draftCheck($f));
+        $check = $this->draftCheck($f);
+        $kho = Department::firstWhere('name', 'Kho');
+        $counter = Employee::factory()->create(['department_id' => $kho->id]);
+        WarehouseEmployee::firstOrCreate(['warehouse_id' => $check->warehouse_id, 'employee_id' => $counter->id]);
+        app(InventoryCheckService::class)->assignCounter($check, $check->details()->pluck('id')->all(), $counter->id);
+
+        return app(InventoryCheckService::class)->start($check->fresh());
     }
 
     /** Kiểm kê đã đếm thiếu 2 so với tồn hệ thống. */

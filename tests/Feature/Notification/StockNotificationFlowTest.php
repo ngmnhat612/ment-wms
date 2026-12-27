@@ -125,7 +125,7 @@ class StockNotificationFlowTest extends TestCase
         foreach ($labels as $prefix => $label) {
             $actions = ['created' => 'tạo', 'updated' => 'sửa', 'cancelled' => 'hủy'];
             if (str_ends_with($prefix, 'requests')) {
-                $actions += ['deleted' => 'xóa', 'completed' => 'hoàn thành'];
+                $actions += ['completed' => 'hoàn thành'];
             }
             foreach ($actions as $action => $verb) {
                 $cases["$prefix $action"] = [$prefix, $action, $verb, $label];

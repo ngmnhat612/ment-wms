@@ -202,8 +202,8 @@ Route::middleware('auth')->group(function () {
     Route::post('inventory/update-location', [InventoryController::class, 'updateLocation'])->name('inventory.updateLocation');
     Route::get('inventory/ledger', [StockLedgerController::class, 'index'])->name('inventory.ledger');
     Route::get('inventory/ledger/export', [StockLedgerController::class, 'export'])->name('inventory.ledger.export');
-    Route::get('inventory/ledger/{ledger}', [StockLedgerController::class, 'show'])
-        ->whereNumber('ledger')->name('inventory.ledger.show');
+    Route::get('inventory/ledger/{ledger}/serials', [StockLedgerController::class, 'serials'])
+        ->whereNumber('ledger')->name('inventory.ledger.serials');
 
     // ── YÊU CẦU NHẬP / XUẤT KHO ──────────────────────────────────────────────
     Route::get('stock-requests', [StockRequestController::class, 'index'])
@@ -214,7 +214,7 @@ Route::middleware('auth')->group(function () {
         ->name('stock-in-requests.template');
     Route::post('stock-in-requests/import', [StockInRequestController::class, 'import'])
         ->name('stock-in-requests.import');
-    Route::resource('stock-in-requests', StockInRequestController::class)->except(['index']);
+    Route::resource('stock-in-requests', StockInRequestController::class)->except(['index', 'destroy']);
     Route::post('stock-in-requests/{stock_in_request}/complete', [StockInRequestController::class, 'complete'])
         ->name('stock-in-requests.complete');
     Route::post('stock-in-requests/{stock_in_request}/cancel', [StockInRequestController::class, 'cancel'])
@@ -225,7 +225,7 @@ Route::middleware('auth')->group(function () {
         ->name('stock-out-requests.template');
     Route::post('stock-out-requests/import', [StockOutRequestController::class, 'import'])
         ->name('stock-out-requests.import');
-    Route::resource('stock-out-requests', StockOutRequestController::class)->except(['index']);
+    Route::resource('stock-out-requests', StockOutRequestController::class)->except(['index', 'destroy']);
     Route::post('stock-out-requests/{stock_out_request}/complete', [StockOutRequestController::class, 'complete'])
         ->name('stock-out-requests.complete');
     Route::post('stock-out-requests/{stock_out_request}/cancel', [StockOutRequestController::class, 'cancel'])
@@ -290,6 +290,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('under-construction', fn() => view('under-construction'))
         ->name('under-construction');
+
+    // Trang Design System sống — chỉ bật trong môi trường local
+    if (app()->isLocal()) {
+        Route::get('dev/design-system', fn () => view('dev.design-system'))
+            ->name('dev.design-system');
+    }
 
     // ── PENDING — trỏ tạm về under-construction ───────────────────────────────
     $pending = [

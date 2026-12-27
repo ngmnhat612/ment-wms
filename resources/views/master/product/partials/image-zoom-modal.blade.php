@@ -15,10 +15,9 @@
         </div>
         <button type="button" class="btn-close btn-close-white ms-auto" data-coreui-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body d-flex align-items-center justify-content-center overflow-hidden p-0"
-           id="imgZoomViewport" style="height:75vh; cursor:grab;">
-        <img id="imgZoomModalImg" src="" alt=""
-             style="max-width:none; max-height:none; user-select:none; pointer-events:none;">
+      <div class="modal-body d-flex align-items-center justify-content-center overflow-hidden p-0 wms-zoom-stage"
+           id="imgZoomViewport">
+        <img id="imgZoomModalImg" src="" alt="" class="wms-zoom-img-pan">
       </div>
     </div>
   </div>

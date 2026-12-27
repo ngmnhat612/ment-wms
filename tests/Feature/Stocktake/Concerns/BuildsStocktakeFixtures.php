@@ -7,6 +7,8 @@ use App\Enums\InventoryCheckType;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Account;
+use App\Models\Master\Department;
+use App\Models\Master\Employee;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
@@ -52,7 +54,7 @@ trait BuildsStocktakeFixtures
         ]);
     }
 
-    /** Tạo phiếu kiểm kê Toàn kho rồi bắt đầu (InProgress, đã đóng băng). */
+    /** Tạo phiếu kiểm kê Toàn kho rồi gán đủ người kiểm và bắt đầu (InProgress, đã đóng băng). */
     protected function makeStartedCheck(InventoryCheckType $type): InventoryCheck
     {
         $service = app(InventoryCheckService::class);
@@ -64,6 +66,18 @@ trait BuildsStocktakeFixtures
             'check_date'   => now()->toDateString(),
         ], []);
 
+        $this->assignDefaultCounter($check);
+
         return $service->start($check);
+    }
+
+    protected function assignDefaultCounter(InventoryCheck $check): Employee
+    {
+        $kho = Department::firstOrCreate(['name' => 'Kho'], ['code' => 'BP0001', 'status' => 1]);
+        $counter = Employee::factory()->create(['department_id' => $kho->id]);
+        $counter->warehouses()->syncWithoutDetaching([$check->warehouse_id]);
+        $check->details()->whereNull('assignment_id')->update(['assignment_id' => $counter->id]);
+
+        return $counter;
     }
 }

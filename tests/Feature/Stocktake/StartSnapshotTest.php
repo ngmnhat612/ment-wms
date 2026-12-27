@@ -47,6 +47,7 @@ class StartSnapshotTest extends TestCase
     public function test_start_adds_new_stock_and_drops_emptied_lines(): void
     {
         $check = $this->draft();
+        $this->assignDefaultCounter($check);
         $oldId = $check->details()->firstOrFail()->id;
 
         Stock::query()->update(['quantity' => 0]);
