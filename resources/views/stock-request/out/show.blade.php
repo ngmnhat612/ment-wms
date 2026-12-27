@@ -49,7 +49,7 @@
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value"><x-ui.code :value="$stockOutRequest->code" /></div>
+            <div class="wms-meta-value">{{ $stockOutRequest->code }}</div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Ngày yêu cầu</span>
@@ -57,7 +57,7 @@
         </div>
         <div class="col-md-6">
             <span class="wms-meta-label">Ghi chú</span>
-            <div class="wms-meta-value">{{ $stockOutRequest->note ?? '—' }}</div>
+            <div class="wms-meta-value">{{ $stockOutRequest->note ?? '-' }}</div>
         </div>
     </div>
 </x-ui.section-card>
@@ -70,7 +70,7 @@
                 <tr>
                     <th class="text-center col-idx">#</th>
                     <th>Ngày xuất</th>
-                    <th>Mã vật tư</th>
+                    <th>Mã MenT</th>
                     <th>Vật tư</th>
                     <th>ĐVT</th>
                     <th class="text-end">SL</th>
@@ -85,11 +85,11 @@
             <tbody>
             @forelse($stockOutRequest->details as $di => $detail)
                 <tr>
-                    <td class="text-center text-body-secondary">{{ $di + 1 }}</td>
+                    <th scope="row" class="text-center">{{ $di + 1 }}</th>
                     <td class="small">{{ format_date($detail->issue_date) }}</td>
                     <td><x-ui.code :value="$detail->product_code" /></td>
-                    <td class="small">{{ $detail->product_name ?? '—' }}</td>
-                    <td class="small">{{ $detail->uom_name ?? '—' }}</td>
+                    <td class="fw-medium">{{ $detail->product_name ?? '-' }}</td>
+                    <td class="small">{{ $detail->uom_name ?? '-' }}</td>
                     <td class="text-end">{{ format_qty($detail->quantity) }}</td>
                     <td class="text-end">
                         @if($detail->actual_qty !== null)
@@ -97,27 +97,21 @@
                                 {{ format_qty($detail->actual_qty) }}
                             </span>
                         @else
-                            <span class="text-body-secondary">—</span>
+                            <span class="text-body-secondary">-</span>
                         @endif
                     </td>
                     <td>
                         @if ($detail->receiver)
                             <div class="fw-medium">{{ $detail->receiver->name }}</div>
-                            <div class="small text-body-secondary font-monospace">{{ $detail->receiver->code }}</div>
+                            <div><x-ui.code :value="$detail->receiver->code" empty="" /></div>
                         @else
-                            <span class="text-body-secondary small">—</span>
+                            <span class="text-body-secondary small">-</span>
                         @endif
                     </td>
-                    <td class="small">{{ $detail->sn_code ?? '—' }}</td>
-                    <td>{{ $detail->lot_number ?? '—' }}</td>
-                    <td class="small">
-                        @if($detail->serial_number)
-                            <span class="font-monospace">{{ $detail->serial_number }}</span>
-                        @else
-                            —
-                        @endif
-                    </td>
-                    <td class="small">{{ $detail->note ?? '—' }}</td>
+                    <td><x-ui.code :value="$detail->sn_code" /></td>
+                    <td><x-ui.code :value="$detail->lot_number" /></td>
+                    <td><x-ui.code :value="$detail->serial_number" /></td>
+                    <td class="small">{{ $detail->note ?? '-' }}</td>
                 </tr>
             @empty
                 <x-ui.empty-state :colspan="12" icon="cil-description" text="Không có dòng chi tiết." />

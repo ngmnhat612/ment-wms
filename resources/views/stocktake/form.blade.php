@@ -9,7 +9,7 @@
   <li class="breadcrumb-item"><a href="{{ route('stocktakes.index') }}">Kiểm kê</a></li>
   @if($isEdit)
     <li class="breadcrumb-item"><a href="{{ route('stocktakes.show', $inventoryCheck) }}">{{ $inventoryCheck->code }}</a></li>
-    <li class="breadcrumb-item active">Chỉnh sửa phiếu kiểm kê</li>
+    <li class="breadcrumb-item active">Chỉnh sửa</li>
   @else
     <li class="breadcrumb-item active">Thêm phiếu kiểm kê</li>
   @endif
@@ -18,7 +18,7 @@
 @section('content')
 
 {{-- HEADER --}}
-<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa phiếu kiểm kê' : 'Thêm phiếu kiểm kê'">
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu kiểm kê'">
   <x-slot:actions>
     <a href="{{ $isEdit ? route('stocktakes.show', $inventoryCheck) : route('stocktakes.index') }}" class="btn btn-outline-secondary">
       Quay lại
@@ -96,16 +96,14 @@
     <div class="row g-2 wms-scroll-locations">
       @foreach($locations as $loc)
       <div class="col-sm-6 col-lg-3">
-        <div class="form-check">
-          <input class="form-check-input location-cb" type="checkbox"
+        <div class="form-check d-flex align-items-center gap-2">
+          <input class="form-check-input location-cb mt-0" type="checkbox"
                 name="location_ids[]" value="{{ $loc->id }}"
                 id="loc_{{ $loc->id }}"
                 @checked(in_array($loc->id, old('location_ids', $selectedLocationIds ?? [])))>
           <label class="form-check-label" for="loc_{{ $loc->id }}">
-            <span class="fw-semibold">{{ $loc->code }}</span>
-            @if($loc->name !== $loc->code)
-              <span class="fw-semibold">- {{ $loc->name }}</span>
-            @endif
+            <div class="fw-medium">{{ $loc->name }}</div>
+            <div><x-ui.code :value="$loc->code" empty="" /></div>
           </label>
         </div>
       </div>
@@ -118,9 +116,7 @@
 
   {{-- ACTIONS --}}
   <div class="d-flex justify-content-end gap-2">
-    <a href="{{ $isEdit ? route('stocktakes.show', $inventoryCheck) : route('stocktakes.index') }}" class="btn btn-outline-secondary">Hủy</a>
     <button type="submit" class="btn btn-primary">
-      <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
       Lưu
     </button>
   </div>

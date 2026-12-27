@@ -3,7 +3,7 @@
     Tự động gắn nút <x-ui.filter-button> ở cuối form.
 --}}
 @props([
-    'title',
+    'title' => null,
     'action' => null,
     'fields' => [],
     'active' => null,
@@ -14,10 +14,19 @@
     $action ??= url()->current();
 @endphp
 
-<div {{ $attributes->class('card-header d-flex align-items-center gap-2 flex-wrap') }}>
-    <span class="fw-semibold flex-shrink-0">{{ $title }}</span>
-    <form method="GET" action="{{ $action }}" class="wms-inline-filter">
-        {{ $slot }}
-        <x-ui.filter-button :fields="$fields" :active="$active" :reset-url="$resetUrl ?? $action" />
+<div {{ $attributes->class('card-header') }}>
+    <form method="GET" action="{{ $action }}" class="wms-filter-layout">
+        <div class="wms-filter-fields">
+            <div class="wms-inline-filter">
+                @if (filled($title))
+                    <span class="fw-semibold flex-shrink-0 me-auto">{{ $title }}</span>
+                @endif
+                {{ $slot }}
+            </div>
+        </div>
+
+        <div class="wms-filter-actions">
+            <x-ui.filter-button :fields="$fields" :active="$active" :reset-url="$resetUrl ?? $action" />
+        </div>
     </form>
 </div>

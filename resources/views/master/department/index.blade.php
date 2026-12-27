@@ -25,16 +25,18 @@
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <x-ui.inline-filter title="Bộ phận" :action="route('master.department.index')" :fields="['search', 'status']">
+    <x-ui.inline-filter :action="route('master.department.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên bộ phận">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên bộ phận"
+               aria-label="Tìm kiếm theo mã hoặc tên bộ phận">
       </div>
 
-      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -52,7 +54,7 @@
               <th class="text-center col-idx">#</th>
               <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th class="col-xl">Ghi chú</th>
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
             </tr>
@@ -69,11 +71,11 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($departments->currentPage() - 1) * $departments->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$department->code" /></td>
-                <td class="fw-medium">{{ $department->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $department->name ?? '-' }}</td>
                 <td class="small" title="{{ $department->note }}">
                   {{ truncate_text($department->note) }}
                 </td>
@@ -181,7 +183,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="dSubmitBtn" class="btn btn-primary">
               <span id="dSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="dSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="dSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -312,24 +313,20 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('dSubmitBtn');
     const spinner = document.getElementById('dSubmitSpinner');
-    const icon    = document.getElementById('dSubmitIcon');
     const label   = document.getElementById('dSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('departmentModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('dSubmitBtn');
     const spinner = document.getElementById('dSubmitSpinner');
-    const icon    = document.getElementById('dSubmitIcon');
     const label   = document.getElementById('dSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

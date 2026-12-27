@@ -55,7 +55,7 @@ class PermissionScreenTest extends TestCase
         foreach ($urls as $url) {
             $this->get($url)->assertOk();
         }
-        $this->get(route('permissions.account', $this->admin))->assertOk()->assertDontSee('Lưu quyền riêng');
+        $this->get(route('permissions.account', $this->admin))->assertOk()->assertDontSee('form="accountPermissionsForm"', false);
     }
 
     public function test_admin_saves_defaults_with_history_and_seeder_keeps_them(): void

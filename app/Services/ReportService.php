@@ -51,7 +51,8 @@ class ReportService
             // Cặp có bút toán vẫn có thể bằng 0 hết (đã xuất sạch trước kỳ); ẩn đi.
             ->reject(fn ($r) => $r->opening_qty == 0 && $r->in_qty == 0 && $r->out_qty == 0 && $r->closing_qty == 0)
             ->map(function ($row) use ($warehouses, $categories) {
-                $row->warehouse_name = $warehouses->get($row->warehouse_id)->name ?? '—';
+                $row->warehouse_name = $warehouses->get($row->warehouse_id)->name ?? '-';
+                $row->category_code = $categories->get($row->category_id)->code ?? null;
                 $row->category_name = $categories->get($row->category_id)->name ?? null;
 
                 return $row;
@@ -95,13 +96,13 @@ class ReportService
     {
         return [
             'warehouse' => $filters['warehouse_id']
-                ? ($this->repository->warehouses()->firstWhere('id', $filters['warehouse_id'])->name ?? '—')
+                ? ($this->repository->warehouses()->firstWhere('id', $filters['warehouse_id'])->name ?? '-')
                 : 'Tất cả kho',
             'category' => $filters['category_id']
-                ? ($this->repository->categories()->firstWhere('id', $filters['category_id'])->name ?? '—')
+                ? ($this->repository->categories()->firstWhere('id', $filters['category_id'])->name ?? '-')
                 : 'Tất cả danh mục',
             'product' => $filters['product_id']
-                ? ($this->products->allOrdered()->firstWhere('id', $filters['product_id'])->name ?? '—')
+                ? ($this->products->allOrdered()->firstWhere('id', $filters['product_id'])->name ?? '-')
                 : 'Tất cả vật tư',
         ];
     }

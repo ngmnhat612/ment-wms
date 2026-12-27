@@ -204,12 +204,15 @@ class StockIssueTest extends TestCase
     {
         $issue  = $this->makeIssue(4);
         $checks = app(InventoryCheckService::class);
-        $check  = $checks->start($checks->create([
+        $draft  = $checks->create([
             'warehouse_id' => $this->warehouse->id,
             'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
             'check_type'   => InventoryCheckType::Quantity->value,
             'check_date'   => now()->toDateString(),
-        ], []));
+        ], []);
+        $counter = Employee::factory()->create();
+        $draft->details()->update(['assignment_id' => $counter->id]);
+        $check  = $checks->start($draft);
 
         $this->post(route('issues.complete', $issue))->assertSessionHas('error');
         $this->assertStringContainsString('Không thể hoàn thành phiếu xuất ' . $issue->code, session('error'));

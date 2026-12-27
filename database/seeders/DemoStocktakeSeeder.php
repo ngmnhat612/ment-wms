@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckType;
 use App\Models\Master\Account;
+use App\Models\Master\Employee;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
@@ -33,13 +34,23 @@ class DemoStocktakeSeeder extends Seeder
         ];
 
         activity()->withoutLogs(fn () => DB::transaction(function () use ($checks, $note, $differences) {
+            $warehouse = Warehouse::where('code', 'WH0001')->firstOrFail();
             $check = $checks->create([
-                'warehouse_id' => Warehouse::where('code', 'WH0001')->firstOrFail()->id,
+                'warehouse_id' => $warehouse->id,
                 'check_scope'  => InventoryCheckScope::ByArea->value,
                 'check_type'   => InventoryCheckType::Quantity->value,
                 'check_date'   => now()->toDateString(),
                 'note'         => $note,
             ], [Location::where('code', 'VT0003')->firstOrFail()->id]);
+
+            $counterId = Employee::active()
+                ->whereHas('department', fn ($q) => $q->where('name', 'Kho'))
+                ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouse->id))
+                ->value('id');
+
+            if ($counterId) {
+                $check->details()->update(['assignment_id' => $counterId]);
+            }
 
             $checks->start($check);
 

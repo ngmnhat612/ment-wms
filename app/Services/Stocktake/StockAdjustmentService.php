@@ -71,8 +71,8 @@ class StockAdjustmentService
      */
     public function create(InventoryCheck $inventoryCheck, array $header, array $detailIds, array $existingSerialIds = [], array $newSerialNumbers = [], array $actualQtyOverrides = [], array $actualLocationOverrides = []): StockAdjustment
     {
-        if ($inventoryCheck->status !== InventoryCheckStatus::Completed) {
-            throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã Hoàn thành.');
+        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
+            throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
         }
 
         $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
@@ -86,8 +86,8 @@ class StockAdjustmentService
             //     claimOrFail) — lớp bảo vệ chạy đúng cả khi DB bỏ qua lock.
             $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $inventoryCheck->id);
 
-            if (! $lockedCheck || $lockedCheck->status !== InventoryCheckStatus::Completed) {
-                throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã Hoàn thành.');
+            if (! $lockedCheck || ! in_array($lockedCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
+                throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
             }
 
             $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($lockedCheck, $detailIds);
@@ -239,8 +239,43 @@ class StockAdjustmentService
                 'approved_by' => Auth::id(),
             ]);
 
+            $this->syncInventoryCheckStatusAfterAdjustment((int) $adjustment->check_id);
+
             return $adjustment->fresh();
         });
+    }
+
+    /**
+     * Khi toàn bộ dòng chênh lệch của phiếu kiểm kê đã được điều chỉnh xong
+     * (thuộc các phiếu điều chỉnh đã Duyệt/Completed), tự động chuyển trạng thái
+     * phiếu kiểm kê từ Điều chỉnh (Adjusting) sang Hoàn thành (Completed).
+     */
+    private function syncInventoryCheckStatusAfterAdjustment(int $checkId): void
+    {
+        $lockedCheck = $this->adjustmentRepository->lockInventoryCheck($checkId);
+
+        if (! $lockedCheck || $lockedCheck->status !== InventoryCheckStatus::Adjusting) {
+            return;
+        }
+
+        $hasUnresolved = InventoryCheckDetail::query()
+            ->where('inventory_check_id', $lockedCheck->id)
+            ->where(function ($q) {
+                $q->whereRaw('diff_qty != 0')
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('actual_location_id')
+                            ->whereNotNull('system_location_id')
+                            ->whereColumn('actual_location_id', '!=', 'system_location_id');
+                    });
+            })
+            ->whereDoesntHave('adjustmentDetail', fn ($q) => $q
+                ->whereHas('adjustment', fn ($q2) => $q2
+                    ->where('status', DocumentStatus::Completed)))
+            ->exists();
+
+        if (! $hasUnresolved) {
+            $lockedCheck->update(['status' => InventoryCheckStatus::Completed->value]);
+        }
     }
 
     /**
@@ -435,7 +470,7 @@ class StockAdjustmentService
     {
         $lines = $alreadyLocked->map(function ($d) {
             $productName = $d->product?->name ?? 'N/A';
-            $lotCode     = $d->lot?->lot_code ?? '—';
+            $lotCode     = $d->lot?->lot_code ?? '-';
             $adjCode     = $d->lockedByAdjustment?->code ?? ('#' . $d->locked_by_adjustment_id);
 
             return "{$productName} (Lô {$lotCode}) — đã thuộc phiếu {$adjCode}";

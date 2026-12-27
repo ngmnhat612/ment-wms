@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Master\Account;
 use App\Models\Master\Department;
+use App\Models\Master\Employee;
 use App\Services\Permission\PermissionOverrideService;
 use App\Services\Permission\PermissionResolver;
 use App\Services\Permission\RoleDefaultService;
@@ -49,7 +50,7 @@ class PermissionController extends Controller
             'department_id' => ['required', 'exists:departments,id'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string'],
-            'reason' => ['required', 'string', 'max:500'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         return $this->attempt(fn () => $this->defaults->save(
@@ -57,7 +58,7 @@ class PermissionController extends Controller
             Role::findById((int) $data['role_id'], 'web'),
             Department::findOrFail($data['department_id']),
             $data['permissions'] ?? [],
-            $data['reason'],
+            $data['reason'] ?? '',
         ), 'Đã lưu quyền mặc định.');
     }
 
@@ -66,14 +67,47 @@ class PermissionController extends Controller
         Gate::authorize('permission.manage');
 
         $search = trim((string) $request->query('search'));
+        $sortReq = (string) $request->query('sort', '');
+        $sortDir = in_array($request->query('dir'), ['asc', 'desc'], true) ? $request->query('dir') : 'asc';
+
+        $query = Account::with('employee.department', 'roles')
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('username', 'like', "%{$search}%")
+                ->orWhereHas('employee', fn ($e) => $e->where('name', 'like', "%{$search}%"))));
+
+        if ($sortReq === 'employee') {
+            $query->orderBy(
+                Employee::select('name')
+                    ->whereColumn('employees.id', 'accounts.employee_id')
+                    ->limit(1),
+                $sortDir
+            );
+        } elseif ($sortReq === 'department') {
+            $query->orderBy(
+                Employee::select('departments.name')
+                    ->join('departments', 'departments.id', '=', 'employees.department_id')
+                    ->whereColumn('employees.id', 'accounts.employee_id')
+                    ->limit(1),
+                $sortDir
+            );
+        } elseif ($sortReq === 'role') {
+            $query->orderBy(
+                \Illuminate\Support\Facades\DB::table('model_has_roles')
+                    ->select('roles.name')
+                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                    ->whereColumn('model_has_roles.model_id', 'accounts.id')
+                    ->where('model_has_roles.model_type', Account::class)
+                    ->limit(1),
+                $sortDir
+            );
+        } elseif ($sortReq === 'username') {
+            $query->orderBy('username', $sortDir);
+        } else {
+            $query->orderBy('username');
+        }
 
         return view('permissions.accounts', [
-            'accounts' => Account::with('employee.department', 'roles')
-                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                    ->where('username', 'like', "%{$search}%")
-                    ->orWhereHas('employee', fn ($e) => $e->where('name', 'like', "%{$search}%"))))
-                ->orderBy('username')
-                ->paginate(20),
+            'accounts' => $query->orderBy('accounts.id')->paginate(20)->withQueryString(),
         ]);
     }
 
@@ -94,11 +128,11 @@ class PermissionController extends Controller
         $data = $request->validate([
             'overrides' => ['required', 'array'],
             'overrides.*' => ['nullable', 'in:allow,deny'],
-            'reason' => ['required', 'string', 'max:500'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         return $this->attempt(
-            fn () => $this->overrides->apply($request->user(), $account, $data['overrides'], $data['reason']),
+            fn () => $this->overrides->apply($request->user(), $account, $data['overrides'], $data['reason'] ?? ''),
             'Đã lưu quyền riêng.',
         );
     }
@@ -107,10 +141,10 @@ class PermissionController extends Controller
     {
         Gate::authorize('permission.manage');
 
-        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
         return $this->attempt(
-            fn () => $this->overrides->restoreDefaults($request->user(), $account, $data['reason']),
+            fn () => $this->overrides->restoreDefaults($request->user(), $account, $data['reason'] ?? ''),
             'Đã khôi phục quyền mặc định.',
         );
     }

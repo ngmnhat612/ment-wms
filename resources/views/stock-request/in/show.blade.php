@@ -33,7 +33,6 @@
         @if($stockInRequest->status === \App\Enums\DocumentStatus::Completed)
             @can('receipt.create')
             <a href="{{ route('receipts.create', ['stock_in_request_id' => $stockInRequest->id]) }}" class="btn btn-primary">
-                <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-thick-from-top') }}"></use></svg>
                 Nhập
             </a>
             @endcan
@@ -50,7 +49,7 @@
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value"><x-ui.code :value="$stockInRequest->code" /></div>
+            <div class="wms-meta-value">{{ $stockInRequest->code }}</div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Ngày yêu cầu</span>
@@ -58,7 +57,7 @@
         </div>
         <div class="col-md-6">
             <span class="wms-meta-label">Ghi chú</span>
-            <div class="wms-meta-value">{{ $stockInRequest->note ?? '—' }}</div>
+            <div class="wms-meta-value">{{ $stockInRequest->note ?? '-' }}</div>
         </div>
     </div>
 </x-ui.section-card>
@@ -91,35 +90,35 @@
             <tbody>
             @forelse($stockInRequest->details as $di => $detail)
                 <tr>
-                    <td class="text-center text-body-secondary">{{ $di + 1 }}</td>
-                    <td class="small">{{ $detail->reference_no ?? '—' }}</td>
+                    <th scope="row" class="text-center">{{ $di + 1 }}</th>
+                    <td class="small">{{ $detail->reference_no ?? '-' }}</td>
                     <td class="small">{{ format_date($detail->received_date) }}</td>
                     <td><x-ui.code :value="$detail->product_code" /></td>
                     <td><x-ui.code :value="$detail->new_product_code" /></td>
-                    <td class="small">{{ $detail->product_name ?? '—' }}</td>
-                    <td class="small">{{ $detail->product_specification ?? '—' }}</td>
-                    <td class="small">{{ $detail->uom_name ?? '—' }}</td>
-                    <td class="small">{{ $detail->brand_name ?? '—' }}</td>
+                    <td class="fw-medium">{{ $detail->product_name ?? '-' }}</td>
+                    <td class="small">{{ $detail->product_specification ?? '-' }}</td>
+                    <td class="small">{{ $detail->uom_name ?? '-' }}</td>
+                    <td class="small">{{ $detail->brand_name ?? '-' }}</td>
                     <td class="text-end">{{ format_qty($detail->quantity) }}</td>
-                    <td>{{ $detail->lot_number ?? '—' }}</td>
+                    <td><x-ui.code :value="$detail->lot_number" /></td>
                     <td class="small">{{ format_date($detail->qc_date) }}</td>
                     <td>
                         @if ($detail->qcEmployee)
                             <div class="fw-medium">{{ $detail->qcEmployee->name }}</div>
-                            <div class="small text-body-secondary font-monospace">{{ $detail->qcEmployee->code }}</div>
+                            <div><x-ui.code :value="$detail->qcEmployee->code" empty="" /></div>
                         @else
-                            <span class="text-body-secondary small">—</span>
+                            <span class="text-body-secondary small">-</span>
                         @endif
                     </td>
-                    <td class="small">{{ $detail->qc_result ?? '—' }}</td>
-                    <td class="small">{{ $detail->solution ?? '—' }}</td>
-                    <td class="small">{{ $detail->note ?? '—' }}</td>
+                    <td class="small">{{ $detail->qc_result ?? '-' }}</td>
+                    <td class="small">{{ $detail->solution ?? '-' }}</td>
+                    <td class="small">{{ $detail->note ?? '-' }}</td>
                     <td>
                         @if ($detail->requester)
                             <div class="fw-medium">{{ $detail->requester->name }}</div>
-                            <div class="small text-body-secondary font-monospace">{{ $detail->requester->code }}</div>
+                            <div><x-ui.code :value="$detail->requester->code" empty="" /></div>
                         @else
-                            <span class="text-body-secondary small">—</span>
+                            <span class="text-body-secondary small">-</span>
                         @endif
                     </td>
                 </tr>

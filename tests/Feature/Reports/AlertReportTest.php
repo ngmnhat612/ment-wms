@@ -195,7 +195,7 @@ class AlertReportTest extends TestCase
         $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         foreach (['below_min', 'near_expiry'] as $report) {
-            $this->get(route("reports.alerts.{$report}"))->assertOk()->assertSee('P1')->assertSee('Xuất Excel');
+            $this->get(route("reports.alerts.{$report}"))->assertOk()->assertSee('P1')->assertSee('Excel');
         }
         $this->get(route('reports.alerts.slow_moving', ['days' => 0]))->assertOk()->assertSee('P1');
         $this->get(route('reports.alerts.slow_moving', ['days' => -1]))->assertSessionHasErrors('days');

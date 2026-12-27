@@ -294,6 +294,8 @@ class StockFreezeTest extends TestCase
             'check_type'   => 1,
             'check_date'   => now()->toDateString(),
         ], $locationIds);
+        $counter = \App\Models\Master\Employee::factory()->create();
+        $check->details()->update(['assignment_id' => $counter->id]);
 
         return $service->start($check);
     }

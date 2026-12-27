@@ -370,6 +370,8 @@ class StockReceiptServiceTest extends TestCase
             'check_type'   => 1,
             'check_date'   => now()->toDateString(),
         ]);
+        $counter = \App\Models\Master\Employee::factory()->create();
+        $check->details()->update(['assignment_id' => $counter->id]);
 
         return $service->start($check);
     }

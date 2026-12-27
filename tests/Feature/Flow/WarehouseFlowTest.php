@@ -119,6 +119,7 @@ class WarehouseFlowTest extends TestCase
         $adjustment = $this->adjust($check, $detail->id);
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionMissing('error');
 
+        $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
         $this->assertStock(8, 0);
         $this->assertEquals(2, (float) StockLedger::latest('id')->first()->quantity);
     }
@@ -268,13 +269,16 @@ class WarehouseFlowTest extends TestCase
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $check = InventoryCheck::firstOrFail();
 
+        $counter = \App\Models\Master\Employee::factory()->create();
+        $check->details()->update(['assignment_id' => $counter->id]);
+
         $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
         $detail = $check->details()->firstOrFail();
         $this->put(route('stocktakes.details.update', $check), [
             'details' => [['id' => $detail->id, 'actual_qty' => $actual]],
         ])->assertSessionMissing('error');
         $this->post(route('stocktakes.complete', $check))->assertSessionMissing('error');
-        $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $check->fresh()->status);
 
         return [$check, $detail];
     }

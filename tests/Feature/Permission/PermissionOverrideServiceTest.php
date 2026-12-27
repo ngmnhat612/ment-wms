@@ -93,7 +93,7 @@ class PermissionOverrideServiceTest extends TestCase
             [$this->staff, ['warehouse.view' => 'allow'], 'x'],           // trang Kho hàng chỉ Admin
             [$this->staff, ['khong.co' => 'allow'], 'x'],
             [$this->staff, ['receipt.approve' => 'maybe'], 'x'],
-            [$this->staff, ['receipt.approve' => 'allow'], '  '],         // thiếu lý do
+            [$this->staff, ['receipt.approve' => 'allow'], str_repeat('a', 501)], // lý do vượt quá 500 ký tự
         ];
 
         foreach ($cases as [$target, $changes, $reason]) {

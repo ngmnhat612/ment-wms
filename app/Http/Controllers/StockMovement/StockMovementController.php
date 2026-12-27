@@ -63,7 +63,7 @@ class StockMovementController extends Controller
         $sort = $sort ?? '';
         $dir  = $dir ?? '';
 
-        $allowedSorts = ['code', 'linked_code', 'created_by', 'approved_by', 'doc_date', 'note'];
+        $allowedSorts = ['code', 'linked_code', 'created_by', 'approved_by', 'doc_date', 'created_at', 'note'];
 
         if ($sort === '' || ! in_array($sort, $allowedSorts, true) || $dir === '') {
             return $all->sortByDesc('created_at')->values();
@@ -86,9 +86,9 @@ class StockMovementController extends Controller
             'code'               => $receipt->code,
             'linked_id'          => $receipt->stockInRequest?->id,
             'linked_code'        => $receipt->stockInRequest?->code,
-            'created_by'         => $receipt->createdBy?->display_name,
+            'created_by'         => $receipt->createdBy?->employee?->name ?? $receipt->createdBy?->username,
             'created_by_code'    => $receipt->createdBy?->employee?->code,
-            'approved_by'        => $receipt->approvedBy?->display_name,
+            'approved_by'        => $receipt->approvedBy?->employee?->name ?? $receipt->approvedBy?->username,
             'approved_by_code'   => $receipt->approvedBy?->employee?->code,
             'doc_date'           => $receipt->receipt_date,
             'note'               => $receipt->note,
@@ -105,9 +105,9 @@ class StockMovementController extends Controller
             'code'               => $issue->code,
             'linked_id'          => $issue->stockOutRequest?->id,
             'linked_code'        => $issue->stockOutRequest?->code,
-            'created_by'         => $issue->createdBy?->display_name,
+            'created_by'         => $issue->createdBy?->employee?->name ?? $issue->createdBy?->username,
             'created_by_code'    => $issue->createdBy?->employee?->code,
-            'approved_by'        => $issue->approvedBy?->display_name,
+            'approved_by'        => $issue->approvedBy?->employee?->name ?? $issue->approvedBy?->username,
             'approved_by_code'   => $issue->approvedBy?->employee?->code,
             'doc_date'           => $issue->issue_date,
             'note'               => $issue->note,

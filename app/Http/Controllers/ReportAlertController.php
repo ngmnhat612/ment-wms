@@ -88,6 +88,7 @@ class ReportAlertController extends Controller
     {
         $page = LengthAwarePaginator::resolveCurrentPage();
         $perPage = 20;
+        $rows = $this->applySort($rows);
 
         return view("reports.alerts.{$view}", [
             'rows' => new LengthAwarePaginator(
@@ -98,6 +99,25 @@ class ReportAlertController extends Controller
                 ['path' => request()->url(), 'query' => request()->query()],
             ),
         ] + $this->service->filterOptions());
+    }
+
+    private function applySort(Collection $rows): Collection
+    {
+        $sort = (string) request('sort', '');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        $numericCols = ['qty', 'min_qty', 'max_qty', 'shortage', 'days_left', 'idle_days', 'lot_number'];
+        $stringCols = ['product_code', 'product_name', 'uom_name', 'lot_code', 'expiry_date', 'last_issue_at'];
+
+        if (! in_array($sort, array_merge($numericCols, $stringCols), true)) {
+            return $rows;
+        }
+
+        $isNum = in_array($sort, $numericCols, true);
+        $callback = fn ($row) => $isNum
+            ? (float) ($row->{$sort} ?? 0)
+            : mb_strtolower((string) ($row->{$sort} ?? ''));
+
+        return ($dir === 'desc' ? $rows->sortByDesc($callback) : $rows->sortBy($callback))->values();
     }
 
     private function download(string $name, array $headings, Collection $rows): BinaryFileResponse

@@ -23,12 +23,20 @@ interface StockLedgerRepositoryInterface
     /** Truy vấn danh sách theo bộ lọc (chưa phân trang), dùng để xuất Excel theo chunk. */
     public function listQuery(array $filters): \Illuminate\Database\Eloquent\Builder;
 
-    public function findWithRelations(int $id): StockLedger;
+    /**
+     * Danh sách sê-ri thuộc cùng một nhóm giao dịch với bút toán đại diện $ledgerId.
+     *
+     * @return array{ledger: StockLedger, serials: Collection}
+     */
+    public function groupSerials(int $ledgerId): array;
 
-    /** Hai bút toán (Ra, Vào) của cùng một dòng tồn trong một lần chuyển. */
-    public function transferLegs(StockLedger $ledger): Collection;
-
-    public function adjustmentCheckId(int $adjustmentId): ?int;
+    /**
+     * Map [adjustment_id => check_id] theo danh sách phiếu điều chỉnh trên trang (tránh N+1).
+     *
+     * @param  int[]  $adjustmentIds
+     * @return array<int, int>
+     */
+    public function adjustmentCheckIds(array $adjustmentIds): array;
 
     /**
      * Tổng số lượng Nhập / Xuất trong kỳ đang lọc (KPI cards).

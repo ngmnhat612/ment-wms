@@ -28,17 +28,17 @@ class SupplierRepository implements SupplierRepositoryInterface
             $query->where('status', $filters['status']);
         }
 
-        $sortable = ['code', 'name', 'tax_code'];
+        $sortable = ['code', 'name', 'tax_code', 'note'];
         $sortReq  = $filters['sort'] ?? '';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
-        if (in_array($sortReq, $sortable)) {
+        if (in_array($sortReq, $sortable, true)) {
             $query->orderBy($sortReq, $sortDir);
         } else {
             $query->orderByDesc('created_at');
         }
 
-        return $query->paginate($perPage)->withQueryString();
+        return $query->orderBy('id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function totalCount(): int

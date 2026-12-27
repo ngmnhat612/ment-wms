@@ -72,17 +72,17 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($warehouses->currentPage() - 1) * $warehouses->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$wh->code" /></td>
-                <td class="fw-medium">{{ $wh->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $wh->name ?? '-' }}</td>
                 <td>
                   @if ($wh->manager)
                     <div class="fw-medium">{{ $wh->manager->name }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $wh->manager->code }}</div>
+                    <div><x-ui.code :value="$wh->manager->code" empty="" /></div>
                   @else
-                    <span class="text-body-secondary small">—</span>
+                    <span class="text-body-secondary small">-</span>
                   @endif
                 </td>
                 <td class="small">
@@ -92,11 +92,11 @@
                       {{ $wh->phone }}
                     </a>
                   @else
-                    —
+                    -
                   @endif
                 </td>
                 <td class="small text-truncate cell-truncate" title="{{ $wh->address }}">
-                  {{ $wh->address ?: '—' }}
+                  {{ $wh->address ?: '-' }}
                 </td>
                 <td class="small" title="{{ $wh->note }}">{{ truncate_text($wh->note) }}</td>
                 <td class="text-center">
@@ -250,7 +250,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="wSubmitBtn" class="btn btn-primary">
               <span id="wSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="wSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="wSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -295,7 +294,7 @@
         codeEl.classList.remove('bg-body-secondary');
     }
 
-    // Gán giá trị SAU if/else — không bị reset ghi đè nữa
+    // Gán giá trị SAU if/else - không bị reset ghi đè nữa
     codeEl.value = code;
     document.getElementById('wName').value    = name;
     document.getElementById('wManager').value = managerId ?? '';
@@ -393,12 +392,10 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('wSubmitBtn');
     const spinner = document.getElementById('wSubmitSpinner');
-    const icon    = document.getElementById('wSubmitIcon');
     const label   = document.getElementById('wSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
@@ -406,12 +403,10 @@
   document.getElementById('warehouseModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('wSubmitBtn');
     const spinner = document.getElementById('wSubmitSpinner');
-    const icon    = document.getElementById('wSubmitIcon');
     const label   = document.getElementById('wSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

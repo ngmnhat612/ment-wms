@@ -9,6 +9,7 @@ use App\Enums\InventoryCheckType;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Employee;
+use App\Rules\ReservedWarehouseDepartmentName;
 use App\Models\Master\Location;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
@@ -28,7 +29,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         $sort = $filters['sort'] ?? '';
         $dir  = $filters['dir'] ?? '';
 
-        $sortable = ['code', 'created_by', 'check_date', 'purpose', 'note', 'check_type'];
+        $sortable = ['code', 'created_by', 'check_date', 'created_at', 'purpose', 'note', 'check_type'];
 
         if ($sort === 'created_by') {
             // created_by hiển thị là tên nhân viên (quan hệ), không sort trực tiếp trên cột này.
@@ -223,7 +224,10 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             ->join('inventory_check', 'inventory_check.id', '=', 'inventory_check_detail.inventory_check_id')
             ->whereIn('inventory_check_detail.product_id', $productIds)
             ->whereIn('inventory_check_detail.system_location_id', $locationIds)
-            ->where('inventory_check.status', InventoryCheckStatus::Completed->value)
+            ->whereIn('inventory_check.status', [
+                InventoryCheckStatus::Adjusting->value,
+                InventoryCheckStatus::Completed->value,
+            ])
             ->whereRaw('inventory_check_detail.diff_qty < 0')
             ->whereNotExists(function ($query) {
                 $query->selectRaw('1')
@@ -273,7 +277,10 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         $query = InventoryCheckDetail::query()
             ->whereHas('inventoryCheck', fn ($q) => $q
                 ->where('warehouse_id', $warehouseId)
-                ->where('status', \App\Enums\InventoryCheckStatus::Completed))
+                ->whereIn('status', [
+                    InventoryCheckStatus::Adjusting->value,
+                    InventoryCheckStatus::Completed->value,
+                ]))
             ->where(function ($q) {
                 // Lệch SỐ LƯỢNG (diff_qty computed column != 0) HOẶC lệch
                 // VỊ TRÍ (actual_location_id khác system_location_id, cả
@@ -502,6 +509,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return Employee::query()
             ->active()
             ->whereKey($employeeId)
+            ->whereHas('department', fn ($q) => $q->where('name', ReservedWarehouseDepartmentName::NAME))
             ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouseId))
             ->exists();
     }

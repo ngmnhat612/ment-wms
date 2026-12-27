@@ -72,9 +72,9 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(3, Serial::where('product_id', $this->productId('DEMO-SERIAL'))->count());
 
-        // Kiểm kê hoàn thành, đếm đủ, có chênh lệch, không còn đóng băng kho
+        // Kiểm kê đã chốt số liệu, đếm đủ, có chênh lệch (chờ Điều chỉnh), không còn đóng băng kho
         $check = InventoryCheck::firstOrFail();
-        $this->assertSame(InventoryCheckStatus::Completed, $check->status);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $check->status);
         $details = InventoryCheckDetail::where('inventory_check_id', $check->id)->get();
         $this->assertTrue($details->every(fn ($d) => $d->actual_qty !== null));
         $this->assertEqualsCanonicalizing(

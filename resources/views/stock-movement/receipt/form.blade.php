@@ -4,8 +4,13 @@
 
 @section('breadcrumb')
 <li class="breadcrumb-item">Nghiệp vụ kho</li>
-<li class="breadcrumb-item"><a href="{{ route('stock-movements.index') }}">Nhập/Xuất kho</a></li>
-<li class="breadcrumb-item active">{{ isset($receipt) ? $receipt->code : 'Thêm phiếu nhập' }}</li>
+<li class="breadcrumb-item"><a href="{{ route('stock-movements.index') }}">Nhập/Xuất</a></li>
+@if(isset($receipt))
+<li class="breadcrumb-item"><a href="{{ route('receipts.show', $receipt->id) }}">{{ $receipt->code }}</a></li>
+<li class="breadcrumb-item active">Chỉnh sửa</li>
+@else
+<li class="breadcrumb-item active">Thêm phiếu nhập</li>
+@endif
 @endsection
 
 @section('content')
@@ -16,7 +21,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
 @endphp
 
 {{-- HEADER --}}
-<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa phiếu nhập' : 'Thêm phiếu nhập'">
+<x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu nhập'">
     <x-slot:actions>
         <a href="{{ $isEdit ? route('receipts.show', $receipt->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
             Quay lại
@@ -93,22 +98,18 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
     </datalist>
 
     {{-- ── CHI TIẾT PHIẾU ── --}}
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">
-                Chi tiết phiếu
-            </span>
-            <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng">
+    <x-ui.section-card title="Chi tiết phiếu" flush>
+        <x-slot:actions>
+            <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
                 <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
             </button>
-        </div>
+        </x-slot:actions>
 
-        <div class="card-body p-0">
-            <div id="lotSerialAlertContainer"></div>
+        <div id="lotSerialAlertContainer"></div>
 
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="detailTable">
-                    <thead class="table-light">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="detailTable">
+                <thead class="table-light text-nowrap">
                         <tr>
                             <th class="text-center col-idx">#</th>
                             <th class="col-min-180">Vật tư <span class="text-danger">*</span></th>
@@ -147,7 +148,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                         @foreach($rows as $i => $lineRow)
                         @php
                         if (is_array($lineRow)) {
-                            // Dữ liệu cũ (old input) sau khi validate lỗi — đã là FLAT lines[i]
+                            // Dữ liệu cũ (old input) sau khi validate lỗi - đã là FLAT lines[i]
                             $productId = $lineRow['product_id'] ?? '';
                             $product = $products->firstWhere('id', (int) $productId);
                             $tracking = (int) ($product?->tracking_type?->value ?? 1);
@@ -190,7 +191,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                         <tr>
                             {{-- <input type="hidden" name="lines[{{ $i }}][expiry_date]" class="expiry-date-hidden"
                                 value="{{ $expiryDate }}"> --}}
-                            <td class="row-number text-center text-body-secondary small">{{ $i + 1 }}</td>
+                            <th scope="row" class="row-number text-center">{{ $i + 1 }}</th>
                             <td>
                                 <input type="hidden" name="lines[{{ $i }}][product_id]"
                                     class="product-id-hidden" value="{{ $productId }}">
@@ -250,7 +251,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                             </td>
                             {{-- Lot field: 1 lô dùng chung cho cả dòng (và mọi serial con).
                                  old_lot_id: lot_id ĐANG GÁN cho dòng này TRƯỚC KHI sửa (chỉ có
-                                 giá trị ở chế độ Edit) — dùng để Service tái sử dụng lại đúng
+                                 giá trị ở chế độ Edit) - dùng để Service tái sử dụng lại đúng
                                  Lô cũ nếu người dùng XÓA TRẮNG ô Lô (không phải sinh Lô mới),
                                  tránh "nhảy cóc" số Lô khi không có gì thay đổi thực sự. --}}
                             <td>
@@ -264,23 +265,21 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                                     placeholder="Tự động" min="1" step="1"
                                     oninput="clearFieldError(this)">
                             </td>
-                            {{-- Serial field: nhập tự do (Chip input) — mỗi mã cách nhau
-                                <space> sẽ tự tách thành 1 Chip. Giá trị thật vẫn là chuỗi
-                                "SN0001 SN0002 ..." lưu trong input ẩn do ChipInput tự sinh
-                                theo data-coreui-name, KHÔNG giới hạn theo danh sách có sẵn
-                                (khác issue/form — ở đây Sê-ri là mã MỚI người dùng tự đặt). --}}
+                            {{-- Serial field: Multi Select (allowCreate) chuẩn CoreUI 5 --}}
                             <td>
-                                <div class="chip-input chip-input-sm {{ $tracking === 1 ? 'disabled' : '' }}"
-                                    id="serialChip-{{ $i }}"
-                                    data-coreui-chip-input
-                                    data-coreui-name="lines[{{ $i }}][serial_numbers]"
-                                    data-coreui-separator=" "
-                                    data-coreui-placeholder="{{ $tracking === 1 ? '-' : 'Nhập mã, nhấn <space> để tạo Sê-ri' }}"
-                                    data-coreui-disabled="{{ $tracking === 1 ? 'true' : 'false' }}">
-                                    @foreach(explode(' ', trim($serialNumbers)) as $sn)
-                                        @continue(!$sn)
-                                        <span class="chip">{{ $sn }}</span>
-                                    @endforeach
+                                @php
+                                    $initSerials = array_values(array_filter(explode(' ', trim((string) $serialNumbers))));
+                                @endphp
+                                <div class="serial-multi-select"
+                                    id="serialMs-{{ $i }}"
+                                    data-wms-multi-select
+                                    data-wms-sm="true"
+                                    data-wms-allow-create="true"
+                                    data-wms-name="lines[{{ $i }}][serial_numbers]"
+                                    data-wms-separator=" "
+                                    data-wms-placeholder="{{ $tracking === 1 ? '-' : 'Nhập mã, nhấn Enter/Space' }}"
+                                    data-wms-disabled="{{ $tracking === 1 ? 'true' : 'false' }}"
+                                    data-wms-values='@json($initSerials)'>
                                 </div>
                             </td>
                             <td>
@@ -293,9 +292,9 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                                     name="lines[{{ $i }}][note]" value="{{ $note }}"
                                     placeholder="Nhập" maxlength="500">
                             </td>
-                            <td class="text-end pe-3">
+                            <td class="text-center">
                                 <button type="button" class="btn btn-sm btn-outline-danger"
-                                    onclick="removeRow(this)" title="Xóa dòng">
+                                    onclick="removeRow(this)" title="Xóa dòng" aria-label="Xóa dòng">
                                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                                 </button>
                             </td>
@@ -313,27 +312,24 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                 </svg>
                 Chưa có vật tư nào.
             </div>
-        </div>
 
-        <div class="card-footer d-flex justify-content-between align-items-center py-2">
+        <x-slot:footer>
             <small class="text-body-secondary">
-                Tổng dòng: <strong id="rowCount">{{ $isEdit ? $receipt->lines->count() : 0 }}</strong>
+                Tổng dòng: <strong id="rowCount">{{ $rows->count() }}</strong>
             </small>
-        </div>
-    </div>
+        </x-slot:footer>
+    </x-ui.section-card>
 
     {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="receiptSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
             <span class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-            <svg class="icon me-1 submit-icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
             <span class="submit-label">Lưu &amp; Thêm mới</span>
         </button>
         @endif
         <button type="submit" id="receiptSubmitBtnSave" class="btn btn-primary" name="action" value="save">
             <span class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-            <svg class="icon me-1 submit-icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
             <span class="submit-label">Lưu</span>
         </button>
     </div>
@@ -364,21 +360,21 @@ function countSerials(str) {
 // ── Áp tracking lên một <tr> ──────────────────────────────────────
 function applyTracking(tr, tracking) {
     const lotInput = tr.querySelector('.lot-input');
-    const chipEl = tr.querySelector('.chip-input');
+    const msEl = tr.querySelector('.serial-multi-select');
     const actualInput = tr.querySelector('.actual-qty-input');
-    if (!lotInput || !chipEl) return;
+    if (!lotInput || !msEl) return;
 
     // Reset
     lotInput.classList.remove('is-invalid');
-    chipEl.classList.remove('is-invalid');
+    msEl.classList.remove('is-invalid');
 
-    // Lô luôn mở, không bắt buộc — để trống sẽ tự sinh mã ở backend
+    // Lô luôn mở, không bắt buộc - để trống sẽ tự sinh mã ở backend
     lotInput.placeholder = 'Tự động';
 
     switch (tracking) {
         case TRACKING_LOT:
             // Khóa serial; actual_qty nhập tay bình thường
-            setupChipInput(tr, { disabled: true, placeholder: '-' })?.clear();
+            setupSerialMs(tr, { disabled: true, placeholder: '-' })?.clear();
             if (actualInput) {
                 actualInput.readOnly = false;
                 actualInput.classList.remove('bg-body-secondary');
@@ -387,8 +383,8 @@ function applyTracking(tr, tracking) {
 
         case TRACKING_LOT_AND_SERIAL:
             // Mở serial; actual_qty giờ luôn = số serial đếm được, khóa không cho tự gõ
-            setupChipInput(tr, { disabled: false, placeholder: 'Nhập mã, nhấn <space> để tạo Sê-ri' });
-            bindChipInputEvents(tr);
+            setupSerialMs(tr, { disabled: false, placeholder: 'Nhập mã, nhấn Enter/Space' });
+            bindSerialMsEvents(tr);
             if (actualInput) {
                 actualInput.readOnly = true;
                 actualInput.classList.add('bg-body-secondary');
@@ -468,40 +464,25 @@ function onReceiverInput(input) {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// CHIP INPUT (Sê-ri) — nhập tự do, gõ mã rồi cách (space) để tạo Chip
+// MULTI SELECT (Sê-ri) - nhập tự do, gõ mã rồi Enter/Space để tạo tag
 // ══════════════════════════════════════════════════════════════════
 
-// ── Lấy instance ChipInput đã khởi tạo trên 1 dòng ─────────────────
-function getChipInput(tr) {
-    const el = tr.querySelector('.chip-input');
-    return el ? coreui.ChipInput.getOrCreateInstance(el) : null;
+function getSerialMs(tr) {
+    const el = tr.querySelector('.serial-multi-select');
+    return el ? window.WmsMultiSelect?.getOrCreateInstance(el) : null;
 }
 
-// ── Lấy danh sách mã serial hiện có trong ChipInput ────────────────
 function getSerialValues(tr) {
-    const ci = getChipInput(tr);
-    return ci ? ci.getValues() : [];
+    const ms = getSerialMs(tr);
+    return ms ? ms.getValues() : [];
 }
 
-// ── Khởi tạo / cấu hình lại ChipInput trên 1 dòng ──────────────────
-function setupChipInput(tr, { disabled, placeholder }) {
-    const chipEl = tr.querySelector('.chip-input');
-    if (!chipEl) return null;
-
-    const existing = coreui.ChipInput.getInstance(chipEl);
-    if (existing) existing.dispose();
-
-    chipEl.classList.toggle('disabled', disabled);
-
-    return new coreui.ChipInput(chipEl, {
-        name: chipEl.dataset.coreuiName,
-        separator: ' ',
-        disabled,
-        placeholder
-    });
+function setupSerialMs(tr, { disabled, placeholder }) {
+    const ms = getSerialMs(tr);
+    if (!ms) return null;
+    return ms.setDisabled(disabled, placeholder);
 }
 
-// ── Đồng bộ Thực nhập = số serial hiện có trong ChipInput ──────────
 function syncActualQtyFromSerial(tr) {
     const actualInput = tr.querySelector('.actual-qty-input');
     const productInput = tr.querySelector('.product-input');
@@ -511,43 +492,14 @@ function syncActualQtyFromSerial(tr) {
     }
 }
 
-// ── Gắn validate + đồng bộ cho ChipInput của 1 dòng ────────────────
-// Khác issue/form: KHÔNG có whitelist availableSerials (Sê-ri ở đây là
-// mã MỚI người dùng tự đặt khi nhập kho, không phải chọn từ tồn có sẵn).
-// Chỉ chặn thêm mã trùng trong cùng dòng.
-function bindChipInputEvents(tr) {
-    const chipEl = tr.querySelector('.chip-input');
-    if (!chipEl) return;
+function bindSerialMsEvents(tr) {
+    const el = tr.querySelector('.serial-multi-select');
+    if (!el || el.dataset.msBound === '1') return;
+    el.dataset.msBound = '1';
 
-    chipEl.addEventListener('add.coreui.chip-input', event => {
-        const ci = getChipInput(tr);
-        if (ci && ci.getValues().includes(event.value)) {
-            event.preventDefault();
-            chipEl.classList.add('is-invalid');
-            return;
-        }
-        chipEl.classList.remove('is-invalid');
-    });
-
-    chipEl.addEventListener('change.coreui.chip-input', () => {
+    el.addEventListener('change.wms.multi-select', () => {
         syncActualQtyFromSerial(tr);
-        clearFieldError(chipEl);
-    });
-}
-
-// ── Ép hidden input về dạng space-separated trước khi submit ──
-// Lý do: coreui.ChipInput._syncHiddenInput() LUÔN nối giá trị bằng
-// dấu phẩy "," cứng trong code (không đọc lại `separator` cấu hình),
-// nên phải tự ghi đè lại ngay trước khi submit.
-function fixChipInputSeparatorsBeforeSubmit() {
-    document.querySelectorAll('#detailBody .chip-input[data-coreui-chip-input]').forEach(chipEl => {
-        const ci = coreui.ChipInput.getInstance(chipEl);
-        if (!ci) return; // chưa init -> bỏ qua (cần sửa mục 2 bên dưới)
-
-        const values = ci.getValues(); // mảng đúng, ví dụ ['111','222','333']
-        const name = chipEl.dataset.coreuiName;
-        const hidden = chipEl.querySelector(`input[type="hidden"][name="${CSS.escape(name)}"]`);
-        if (hidden) hidden.value = values.join(' ');
+        clearFieldError(el);
     });
 }
 
@@ -560,7 +512,7 @@ function rowTemplate(i) {
     return `
 <tr>
   <input type="hidden" name="lines[${i}][expiry_date]" class="expiry-date-hidden" value="">
-  <td class="row-number text-center text-body-secondary small">${i + 1}</td>
+  <th scope="row" class="row-number text-center">${i + 1}</th>
   <td>
     <input type="hidden" name="lines[${i}][product_id]" class="product-id-hidden" value="">
     <input type="text" class="form-control form-control-sm product-input" list="productDatalist"
@@ -605,12 +557,14 @@ function rowTemplate(i) {
         oninput="clearFieldError(this)">
   </td>
 <td>
-    <div class="chip-input chip-input-sm disabled" id="serialChip-${i}"
-        data-coreui-chip-input
-        data-coreui-name="lines[${i}][serial_numbers]"
-        data-coreui-separator=" "
-        data-coreui-placeholder="-"
-        data-coreui-disabled="true">
+    <div class="serial-multi-select" id="serialMs-${i}"
+        data-wms-multi-select
+        data-wms-sm="true"
+        data-wms-allow-create="true"
+        data-wms-name="lines[${i}][serial_numbers]"
+        data-wms-separator=" "
+        data-wms-placeholder="-"
+        data-wms-disabled="true">
     </div>
 </td>
   <td>
@@ -629,13 +583,20 @@ function rowTemplate(i) {
 
 function addRow() {
     document.getElementById('detailBody').insertAdjacentHTML('beforeend', rowTemplate(rowIndex++));
+    const newRow = document.getElementById('detailBody').lastElementChild;
+    if (newRow) {
+        setupSerialMs(newRow, { disabled: true, placeholder: '-' });
+        bindSerialMsEvents(newRow);
+    }
     syncRowNumbers();
     toggleEmptyState();
     updateTotals();
 }
 
 function removeRow(btn) {
-    btn.closest('tr').remove();
+    const tr = btn.closest('tr');
+    getSerialMs(tr)?.dispose();
+    tr.remove();
     syncRowNumbers();
     toggleEmptyState();
     updateTotals();
@@ -666,7 +627,7 @@ function updateTotals() {
 
 function clearFieldError(input) {
     input.classList.remove('is-invalid');
-    if (!document.querySelector('.lot-input.is-invalid, .chip-input.is-invalid')) {
+    if (!document.querySelector('.lot-input.is-invalid, .serial-multi-select.is-invalid')) {
         document.getElementById('lotSerialAlertContainer').innerHTML = '';
     }
 }
@@ -677,8 +638,8 @@ function validateLotSerial() {
 
     document.querySelectorAll('#detailBody tr').forEach(tr => {
         const lotInput = tr.querySelector('.lot-input');
-        const chipEl = tr.querySelector('.chip-input');
-        [lotInput, chipEl].forEach(el => el?.classList.remove('is-invalid'));
+        const msEl = tr.querySelector('.serial-multi-select');
+        [lotInput, msEl].forEach(el => el?.classList.remove('is-invalid'));
     });
 
     // ── Bước 1: Serial bắt buộc + actual_qty phải khớp số serial ────
@@ -687,12 +648,12 @@ function validateLotSerial() {
         const tracking = parseInt(productInput?.dataset?.tracking) || TRACKING_LOT;
         if (tracking !== TRACKING_LOT_AND_SERIAL) return;
 
-        const chipEl = tr.querySelector('.chip-input');
+        const msEl = tr.querySelector('.serial-multi-select');
         const serials = getSerialValues(tr);
 
         if (serials.length === 0) {
-            chipEl.classList.add('is-invalid');
-            errors.push(`Dòng ${i+1}: Hàng theo <strong>Lô+Sê-ri</strong> — chưa nhập Mã Serial (cách nhau bằng dấu cách).`);
+            msEl?.classList.add('is-invalid');
+            errors.push(`Dòng ${i+1}: Hàng theo <strong>Lô+Sê-ri</strong> - chưa nhập Mã Serial.`);
             return;
         }
 
@@ -700,7 +661,7 @@ function validateLotSerial() {
         const seenInRow = new Set();
         for (const s of serials) {
             if (seenInRow.has(s)) {
-                chipEl.classList.add('is-invalid');
+                msEl?.classList.add('is-invalid');
                 errors.push(`Dòng ${i+1}: Mã Serial <strong>"${s}"</strong> bị lặp lại trong cùng dòng.`);
                 break;
             }
@@ -712,14 +673,14 @@ function validateLotSerial() {
     const serialMap = {}; // { product_id: { serial_value: rowIndex } }
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const productId = tr.querySelector('.product-id-hidden')?.value;
-        const chipEl = tr.querySelector('.chip-input');
+        const msEl = tr.querySelector('.serial-multi-select');
         const serials = getSerialValues(tr);
         if (!productId) return;
 
         serials.forEach(serialVal => {
             if (!serialMap[productId]) serialMap[productId] = {};
             if (serialMap[productId][serialVal] !== undefined) {
-                chipEl.classList.add('is-invalid');
+                msEl?.classList.add('is-invalid');
                 const firstRow = serialMap[productId][serialVal] + 1;
                 errors.push(
                     `Dòng ${i+1}: Số Serial <strong>"${serialVal}"</strong> đã nhập ở dòng ${firstRow} (cùng sản phẩm).`
@@ -730,7 +691,7 @@ function validateLotSerial() {
         });
     });
 
-    // ── Bước 3: Số Lô trùng — chỉ trùng trong CÙNG 1 sản phẩm mới là lỗi ──
+    // ── Bước 3: Số Lô trùng - chỉ trùng trong CÙNG 1 sản phẩm mới là lỗi ──
     const lotNumberMap = {}; // { productId: { lotNumber: rowIndex } }
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const lotInput = tr.querySelector('.lot-input');
@@ -753,7 +714,6 @@ function validateLotSerial() {
 }
 
 document.getElementById('receiptForm').addEventListener('submit', function(e) {
-    fixChipInputSeparatorsBeforeSubmit();
     const errors = validateLotSerial();
     if (errors.length) {
         e.preventDefault();
@@ -769,7 +729,7 @@ document.getElementById('receiptForm').addEventListener('submit', function(e) {
             behavior: 'smooth',
             block: 'nearest'
         });
-        document.querySelector('.lot-input.is-invalid, .chip-input.is-invalid')?.focus();
+        document.querySelector('.lot-input.is-invalid, .serial-multi-select.is-invalid .wms-ms-search')?.focus();
         return; // Có lỗi → dừng, KHÔNG disable nút
     }
 
@@ -797,15 +757,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const productInput = tr.querySelector('.product-input');
         if (productInput?.value) onProductInput(productInput);
 
-        // Khởi tạo lại ChipInput đúng cấu hình cho dòng render sẵn (chế độ Sửa)
-        const chipEl = tr.querySelector('.chip-input');
-        if (chipEl) {
+        const msEl = tr.querySelector('.serial-multi-select');
+        if (msEl) {
             const tracking = parseInt(productInput?.dataset?.tracking) || TRACKING_LOT;
-            setupChipInput(tr, {
+            setupSerialMs(tr, {
                 disabled: tracking === TRACKING_LOT,
-                placeholder: tracking === TRACKING_LOT ? '-' : 'Nhập mã, dấu cách để tạo Chip'
+                placeholder: tracking === TRACKING_LOT ? '-' : 'Nhập mã, nhấn Enter/Space'
             });
-            bindChipInputEvents(tr);
+            bindSerialMsEvents(tr);
         }
     });
 

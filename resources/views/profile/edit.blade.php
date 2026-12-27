@@ -8,13 +8,11 @@
 
 @section('content')
 
-  <x-ui.page-header title="Cài đặt tài khoản" />
-
   <div class="row g-4">
 
     {{-- Thông tin cá nhân --}}
     <div class="col-lg-6">
-      <x-ui.section-card title="Thông tin cá nhân" icon="cil-user" icon-color="primary" class="h-100">
+      <x-ui.section-card title="Thông tin cá nhân" class="h-100">
         <form method="POST" action="{{ route('profile.update') }}" data-submit-loading="Đang lưu...">
           @csrf
           @method('PATCH')
@@ -35,12 +33,11 @@
           </div>
 
           <div class="mb-4">
-            <x-ui.form-field name="department" label="Bộ phận" :value="$employee->department?->name ?? '—'" disabled />
+            <x-ui.form-field name="department" label="Bộ phận" :value="$employee->department?->name ?? '-'" disabled />
           </div>
 
           <button type="submit" class="btn btn-primary">
-            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
-            Lưu thay đổi
+            Lưu
           </button>
         </form>
       </x-ui.section-card>
@@ -48,7 +45,7 @@
 
     {{-- Đổi mật khẩu --}}
     <div class="col-lg-6">
-      <x-ui.section-card title="Đổi mật khẩu" icon="cil-lock-locked" icon-color="warning" class="h-100">
+      <x-ui.section-card title="Đổi mật khẩu" class="h-100">
         <form method="POST" action="{{ route('password.update') }}" data-submit-loading="Đang lưu...">
           @csrf
           @method('PUT')
@@ -76,7 +73,6 @@
           @endif
 
           <button type="submit" class="btn btn-primary">
-            <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-lock-locked') }}"></use></svg>
             Đổi mật khẩu
           </button>
         </form>

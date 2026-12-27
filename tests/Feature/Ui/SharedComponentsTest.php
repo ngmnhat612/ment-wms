@@ -19,8 +19,8 @@ class SharedComponentsTest extends TestCase
         $this->assertSame('100', format_qty(100));
         $this->assertSame('0', format_qty(0));
         $this->assertSame('-2.125', format_qty(-2.125));
-        $this->assertSame('—', format_qty(null));
-        $this->assertSame('—', format_qty('abc'));
+        $this->assertSame('-', format_qty(null));
+        $this->assertSame('-', format_qty('abc'));
         $this->assertSame('-', format_qty('', empty: '-'));
     }
 
@@ -32,7 +32,7 @@ class SharedComponentsTest extends TestCase
         $this->assertSame('16/12/2026', format_date(Carbon::create(2026, 12, 16)));
 
         foreach ([null, '', 'abc', '05/12/2026', '2026-02-30', '0000-00-00', '2026-12-16 25:00', 20261216] as $invalid) {
-            $this->assertSame('—', format_date($invalid));
+            $this->assertSame('-', format_date($invalid));
         }
     }
 
@@ -51,24 +51,41 @@ class SharedComponentsTest extends TestCase
     {
         $this->blade('<x-ui.filter-bar title="Nhập/Xuất">ô lọc<x-slot:extra>Hôm nay</x-slot:extra></x-ui.filter-bar>')
             ->assertSee('method="GET"', false)
+            ->assertSee('wms-filter-layout', false)
+            ->assertSee('wms-filter-fields', false)
+            ->assertSee('wms-filter-actions', false)
+            ->assertSee('btn-group', false)
+            ->assertSee('btn-outline-secondary', false)
+            ->assertSee('cil-filter', false)
+            ->assertSee('cil-filter-x', false)
+            ->assertSee('disabled', false)
             ->assertSee('ô lọc')
             ->assertSee('Hôm nay')
-            ->assertDontSee('Xóa lọc');
+            ->assertDontSee('href="/reset"', false);
 
         $this->app['request']->query->set('search', 'PN');
 
         $this->blade('<x-ui.filter-bar reset-url="/reset">x</x-ui.filter-bar>')
-            ->assertSee('Xóa lọc')
-            ->assertSee('href="/reset"', false);
+            ->assertSee('btn-secondary', false)
+            ->assertSee('cil-filter-x', false)
+            ->assertSee('href="/reset"', false)
+            ->assertDontSee('disabled', false);
     }
 
     public function test_stat_card(): void
     {
         $this->blade('<x-ui.stat-card label="Tổng nhập" value="1,200" color="success" href="/r" />')
-            ->assertSee('border-start-success', false)
+            ->assertSee('text-white bg-success', false)
             ->assertSee('1,200')
             ->assertSee('stretched-link', false)
             ->assertDontSee('<svg', false);
+
+        $this->blade('<x-ui.stat-card variant="icon" label="Tổng nhập trong kỳ" value="+1,279" color="success" icon="cil-arrow-thick-bottom" />')
+            ->assertSee('card h-100 overflow-hidden', false)
+            ->assertSee('bg-success text-white p-4 me-3', false)
+            ->assertSee('text-success', false)
+            ->assertSee('+1,279')
+            ->assertSee('cil-arrow-thick-bottom', false);
     }
 
     public function test_form_field_renders_value_and_error(): void
@@ -122,7 +139,7 @@ class SharedComponentsTest extends TestCase
             ->assertSee('PN-001');
 
         $this->blade('<x-ui.code :value="null" />')
-            ->assertSee('—')
+            ->assertSee('-')
             ->assertDontSee('<code', false);
     }
 
@@ -137,6 +154,9 @@ class SharedComponentsTest extends TestCase
     public function test_inline_filter(): void
     {
         $this->blade('<x-ui.inline-filter title="Danh mục" action="/master/category" :fields="[\'search\']"><input name="search" /></x-ui.inline-filter>')
+            ->assertSee('wms-filter-layout', false)
+            ->assertSee('wms-filter-fields', false)
+            ->assertSee('wms-filter-actions', false)
             ->assertSee('wms-inline-filter', false)
             ->assertSee('Danh mục');
     }

@@ -26,42 +26,52 @@
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
-      <x-ui.filter-bar title="Danh sách vật tư" :action="route('master.product.index')" :reset-url="route('master.product.index')">
-        <div class="col-md-4">
-          <x-ui.form-field name="search" label="Tìm theo mã / tên" :value="request('search')" maxlength="500" placeholder="Mã hoặc tên vật tư" />
+      <x-ui.filter-bar :action="route('master.product.index')" :reset-url="route('master.product.index')">
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search" maxlength="500"
+                   value="{{ request('search') }}"
+                   placeholder="Tìm kiếm theo mã hoặc tên vật tư"
+                   aria-label="Tìm kiếm theo mã hoặc tên vật tư">
+          </div>
         </div>
-        <div class="col-md-4">
-          <x-ui.form-field name="search_spec" label="Thông số kỹ thuật" :value="request('search_spec')" maxlength="500" placeholder="Tìm theo thông số kỹ thuật" />
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search_spec" maxlength="500"
+                   value="{{ request('search_spec') }}"
+                   placeholder="Tìm kiếm theo thông số kỹ thuật"
+                   aria-label="Tìm kiếm theo thông số kỹ thuật">
+          </div>
         </div>
-        <div class="col-md-4">
-          <x-ui.form-field name="category_id" label="Danh mục">
-            <select class="form-select" name="category_id" id="category_id" onchange="this.form.submit()">
-              <option value="">Tất cả danh mục</option>
-              @foreach ($categories as $cat)
-                <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-4 col-xl-2">
+          <select class="form-select" name="category_id" aria-label="Danh mục" onchange="this.form.submit()">
+            <option value="">Danh mục</option>
+            @foreach ($categories as $cat)
+              <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-4">
-          <x-ui.form-field name="tracking_type" label="Theo dõi">
-            <select class="form-select" name="tracking_type" id="tracking_type" onchange="this.form.submit()">
-              <option value="">Tất cả</option>
-              @foreach (\App\Enums\TrackingType::options() as $val => $label)
-                <option value="{{ $val }}" @selected(request('tracking_type') === (string) $val)>{{ $label }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-4 col-xl-2">
+          <select class="form-select" name="tracking_type" aria-label="Theo dõi" onchange="this.form.submit()">
+            <option value="">Theo dõi</option>
+            @foreach (\App\Enums\TrackingType::options() as $val => $label)
+              <option value="{{ $val }}" @selected(request('tracking_type') === (string) $val)>{{ $label }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-4">
-          <x-ui.form-field name="status" label="Trạng thái">
-            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
-              <option value="">Tất cả</option>
-              @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
-                <option value="{{ $val }}" @selected(request('status') === (string) $val)>{{ $label }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-4 col-xl-2">
+          <select class="form-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
+            <option value="">Trạng thái</option>
+            @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
+              <option value="{{ $val }}" @selected(request('status') === (string) $val)>{{ $label }}</option>
+            @endforeach
+          </select>
         </div>
       </x-ui.filter-bar>
     </div>
@@ -77,7 +87,7 @@
               <x-ui.sort-th col="name" label="Tên" />
               <x-ui.sort-th col="specification" label="TSKT" class="col-lg" />
               <th class="col-sm">Danh mục</th>
-              <th class="col-sm">ĐVT</th>
+              <x-ui.sort-th col="uom" label="ĐVT" class="col-sm" />
               <th class="col-md">Theo dõi</th>
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
@@ -86,9 +96,9 @@
           <tbody>
             @forelse ($products as $index => $product)
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($products->currentPage() - 1) * $products->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td>
                   @if ($product->image_path)
                     <img src="{{ Storage::url($product->image_path) }}"
@@ -104,27 +114,27 @@
                   @endif
                 </td>
                 <td><x-ui.code :value="$product->code" /></td>
-                <td class="fw-medium">{{ $product->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $product->name ?? '-' }}</td>
                 <td class="small" title="{{ $product->specification }}">
                   {{ truncate_text($product->specification) }}
                 </td>
-                <td class="small">{{ $product->category?->code ?? '—' }}</td>
-                <td class="small">{{ $product->uom?->name ?? '—' }}</td>
-                <td class="small">{{ $product->tracking_type?->label() ?? '—' }}</td>
+                <td class="small" title="{{ $product->category?->name ?? '' }}">{{ $product->category?->code ?? '-' }}</td>
+                <td class="small">{{ $product->uom?->name ?? '-' }}</td>
+                <td class="small">{{ $product->tracking_type?->label() ?? '-' }}</td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$product->status" />
                 </td>
                 <td class="text-center">
                   <x-ui.row-actions>
                     @can('product.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
+                    <button type="button" class="btn btn-outline-primary"
                             onclick="openForm({{ $product->id }})"
                             title="Chỉnh sửa" aria-label="Chỉnh sửa">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                     </button>
                     @endcan
                     @can('product.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
+                    <button type="button" class="btn btn-outline-danger"
                             data-delete-trigger
                             data-delete-id="{{ $product->id }}"
                             data-delete-name="{{ $product->name }}"
@@ -286,23 +296,19 @@
                 <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-image') }}"></use>
               </svg>
             </div>
-            <div class="flex-grow-1">
+            <div class="flex-grow-1 min-w-0">
               <div class="d-flex align-items-center gap-2">
                 <input type="file" id="pImage" name="image" class="d-none"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       onchange="previewImage(this)">
 
-                <button type="button" class="btn btn-outline-primary btn-sm flex-shrink-0"
-                        onclick="document.getElementById('pImage').click()">
-                  Chọn tệp
-                </button>
-
-                <span class="form-control form-control-sm text-truncate" id="fileNameDisplay"
-                      title="Không tệp nào được chọn">
-                  Không tệp nào được chọn
-                </span>
+                <label for="pImage" class="input-group input-group-sm mb-0 wms-file-input">
+                  <span class="input-group-text">Chọn tệp</span>
+                  <span class="form-control text-truncate" id="fileNameDisplay" title="Không tệp nào được chọn">Không tệp nào được chọn</span>
+                </label>
 
                 <button type="button" id="clearImageBtn" class="btn-close btn-close-xs d-none flex-shrink-0"
+                        title="Xóa ảnh" aria-label="Xóa ảnh"
                         onclick="clearImage()"></button>
               </div>
               @error('image')
@@ -421,7 +427,6 @@
         <div class="d-flex gap-2">
           <button type="submit" id="productSubmitBtn" class="btn btn-primary flex-grow-1">
             <span id="productSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-            <svg id="productSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
             <span id="productSubmitLabel">Lưu</span>
           </button>
           <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="offcanvas">Hủy</button>
@@ -529,7 +534,7 @@
   }
 
   // Set giá trị cho <select>, fallback về '' (option mặc định "- Chọn ... -")
-  // nếu giá trị không khớp option nào tồn tại — tránh hiển thị rỗng "lạ".
+  // nếu giá trị không khớp option nào tồn tại - tránh hiển thị rỗng "lạ".
   // Nếu option khớp nhưng đang bị ẩn (data-inactive="1", tức option của một
   // bản ghi đã Ngưng hoạt động), hiện tạm option đó lên để vẫn hiển thị đúng
   // giá trị đang chọn thay vì rơi về rỗng.
@@ -546,7 +551,7 @@
 
   // Gán giá trị cho ô ĐVT (text + datalist) khi mở form edit hoặc khôi phục
   // old input: hiển thị TÊN vào ô text, giữ nguyên tên đó trong hidden field
-  // (name="uom_name") — không cần resolve id ở đây, Service sẽ tự làm khi
+  // (name="uom_name") - không cần resolve id ở đây, Service sẽ tự làm khi
   // submit. Cho phép hiển thị cả tên ĐVT đã Ngưng hoạt động (vẫn đang được
   // product tham chiếu) vì $uomsAllIds đã bao gồm toàn bộ ĐVT.
   function setUomText(name) {
@@ -555,7 +560,7 @@
   }
 
   // Hiện ghi chú nhỏ khi ô "Gợi ý vị trí" đang hiển thị giá trị KẾ THỪA từ
-  // danh mục (product chưa có PutawayRule riêng) — sửa và Lưu sẽ tạo rule
+  // danh mục (product chưa có PutawayRule riêng) - sửa và Lưu sẽ tạo rule
   // riêng theo product, ghi đè giá trị kế thừa này.
   function toggleLocationInheritedHint(isInherited) {
     const hint = document.getElementById('pLocationInheritedHint');
@@ -649,7 +654,8 @@
       if (icon) { icon.classList.add('d-none'); }
       if (btn)  { btn.classList.remove('d-none'); }
       if (nameDsp) {
-          const text = fileName || 'Không tệp nào được chọn';
+          const fallback = src && !src.startsWith('data:') ? decodeURIComponent(src.split('/').pop()) : '';
+          const text = fileName || fallback || 'Không tệp nào được chọn';
           nameDsp.textContent = text;
           nameDsp.title = text;
       }
@@ -752,12 +758,12 @@
 
       document.getElementById('productOffcanvasTitle').textContent = 'Chỉnh sửa vật tư';
 
-      // Gọi toggleVariantMode TRƯỚC — nó sẽ tạm set action = routeStore,
+      // Gọi toggleVariantMode TRƯỚC - nó sẽ tạm set action = routeStore,
       // nhưng ta ghi đè lại đúng action/method NGAY SAU ĐÓ nên không ảnh hưởng.
       toggleVariantMode(false);
       document.getElementById('variantToggleWrap').classList.add('d-none');
 
-      // Set action/method ĐÚNG — phải nằm sau toggleVariantMode()
+      // Set action/method ĐÚNG - phải nằm sau toggleVariantMode()
       document.getElementById('productForm').action = `${routeBase}/${id}`;
       document.getElementById('formMethod').value   = 'PUT';
 
@@ -1031,7 +1037,7 @@
 
     // Nếu mã MenT / mã MenT gốc đang bị đánh dấu lỗi từ lần kiểm tra AJAX lúc
     // blur trước đó (trùng mã / mã gốc không tồn tại) -> chặn, không cho submit
-    // trong lúc chưa sửa lại. Đây chỉ là lớp UX phụ — FormRequest phía backend
+    // trong lúc chưa sửa lại. Đây chỉ là lớp UX phụ - FormRequest phía backend
     // vẫn là lớp chặn thật cuối cùng (vd: mã vừa bị người khác tạo trùng ngay
     // trước khi submit thì AJAX blur không kịp bắt, backend vẫn sẽ chặn).
     const codeEl        = isVariant ? document.getElementById('pVariantCode') : document.getElementById('pCode');
@@ -1055,12 +1061,10 @@
 
     const btn     = document.getElementById('productSubmitBtn');
     const spinner = document.getElementById('productSubmitSpinner');
-    const icon    = document.getElementById('productSubmitIcon');
     const label   = document.getElementById('productSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
@@ -1068,12 +1072,10 @@
   document.getElementById('productOffcanvas').addEventListener('hidden.coreui.offcanvas', function () {
     const btn     = document.getElementById('productSubmitBtn');
     const spinner = document.getElementById('productSubmitSpinner');
-    const icon    = document.getElementById('productSubmitIcon');
     const label   = document.getElementById('productSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 
@@ -1095,7 +1097,7 @@
 
   // Đồng bộ giá trị gõ tay (pUomText) vào hidden field name="uom_name" gửi
   // lên server. KHÁC resolveLocation(): không cần kiểm tra "tồn tại hay
-  // không" — ĐVT cho phép nhập tên MỚI, Service sẽ tự tạo khi lưu (giống
+  // không" - ĐVT cho phép nhập tên MỚI, Service sẽ tự tạo khi lưu (giống
   // cơ chế mã cha ở biến thể), nên tên nào cũng hợp lệ miễn không rỗng.
   function resolveUom() {
     const text = document.getElementById('pUomText').value.trim();

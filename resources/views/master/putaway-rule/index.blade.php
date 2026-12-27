@@ -25,22 +25,24 @@
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <x-ui.inline-filter title="Gán gợi ý vị trí" :action="route('master.putaway-rule.index')" :fields="['search', 'apply_on', 'status']">
+    <x-ui.inline-filter :action="route('master.putaway-rule.index')" :fields="['search', 'apply_on', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo vật tư hoặc danh mục">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo vật tư hoặc danh mục"
+               aria-label="Tìm kiếm theo vật tư hoặc danh mục">
       </div>
 
-      <select class="form-select wms-filter-select" name="apply_on" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="apply_on" aria-label="Quy tắc áp dụng" onchange="this.form.submit()">
         <option value="">Quy tắc áp dụng</option>
         <option value="product" @selected(request('apply_on') === 'product')>Theo vật tư</option>
         <option value="category" @selected(request('apply_on') === 'category')>Theo danh mục</option>
       </select>
 
-      <select class="form-select wms-filter-select-sm" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select-sm" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -58,8 +60,8 @@
               <th class="text-center col-idx">#</th>
               <th class="col-md">Quy tắc áp dụng</th>
               <x-ui.sort-th col="applies_on" label="Áp dụng cho" />
-              <th>Vị trí gợi ý</th>
-              <th class="col-lg">Ghi chú</th>
+              <x-ui.sort-th col="location" label="Vị trí gợi ý" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
             </tr>
@@ -78,26 +80,27 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td class="small">
                   {{ $rule->product_id ? 'Theo vật tư' : 'Theo danh mục' }}
                 </td>
                 <td>
                   @if ($rule->product_id)
-                    <div class="fw-medium">{{ $rule->product->name ?? '—' }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $rule->product->code ?? '' }}</div>
+                    <div class="fw-medium">{{ $rule->product->name ?? '-' }}</div>
+                    <div><x-ui.code :value="$rule->product->code ?? null" empty="" /></div>
                   @else
-                    <div class="fw-medium">{{ $rule->category->name ?? '—' }}</div>
+                    <div class="fw-medium">{{ $rule->category->name ?? '-' }}</div>
+                    <div><x-ui.code :value="$rule->category->code ?? null" empty="" /></div>
                   @endif
                 </td>
                 <td>
                   @if ($rule->destinationLocation)
                     <div class="fw-medium">{{ $rule->destinationLocation->name }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $rule->destinationLocation->code }}</div>
+                    <div><x-ui.code :value="$rule->destinationLocation->code" empty="" /></div>
                   @else
-                    <span class="text-body-secondary small">—</span>
+                    <span class="text-body-secondary small">-</span>
                   @endif
                 </td>
                 <td class="small" title="{{ $rule->note }}">
@@ -280,7 +283,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
               <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-              <svg id="rSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="rSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -315,11 +317,11 @@
   const routeStore = '{{ route('master.putaway-rule.store') }}';
   const routeBase  = '{{ url('master/putaway-rule') }}';
 
-  // Danh sách gốc — chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
+  // Danh sách gốc - chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
   // và cũng là nền cho danh sách được phép chọn khi CHỈNH SỬA.
   const products = @json($products->map(fn($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name]));
 
-  // Danh sách đầy đủ (kể cả Ngưng hoạt động) — CHỈ dùng để tra cứu tên/mã của
+  // Danh sách đầy đủ (kể cả Ngưng hoạt động) - CHỈ dùng để tra cứu tên/mã của
   // 1 vật tư cụ thể (vật tư đang được gán sẵn cho rule khi mở form Chỉnh sửa).
   // Không dùng để hiển thị toàn bộ lựa chọn, để tránh cho phép gán MỚI một
   // vật tư khác đang Ngưng hoạt động.
@@ -327,7 +329,7 @@
 
   const hasServerErrors = {{ $errors->any() ? 'true' : 'false' }};
 
-  // ID của vật tư hiện đang gán cho rule đang mở (nếu đang Ngưng hoạt động) —
+  // ID của vật tư hiện đang gán cho rule đang mở (nếu đang Ngưng hoạt động) -
   // item DUY NHẤT được phép giữ nguyên trong lựa chọn dù đã Ngưng hoạt động.
   // Reset về null mỗi khi mở modal.
   let currentInactiveProductId = null;
@@ -346,7 +348,7 @@
     return extra ? [...products, extra] : products;
   }
 
-  // Cập nhật lại nội dung datalist Vật tư theo pool được phép chọn hiện tại —
+  // Cập nhật lại nội dung datalist Vật tư theo pool được phép chọn hiện tại -
   // chạy lại mỗi khi mở modal, vì "vật tư inactive được phép" thay đổi theo rule.
   function refreshProductDatalist() {
     const datalist = document.getElementById('productDatalist');
@@ -371,7 +373,7 @@
     }
   }
 
-  // Ẩn lại toàn bộ option Ngưng hoạt động của 1 <select> — dùng khi chuyển
+  // Ẩn lại toàn bộ option Ngưng hoạt động của 1 <select> - dùng khi chuyển
   // sang chế độ Tạo mới, đảm bảo Tạo mới chỉ có thể chọn giá trị active.
   function hideAllInactiveOptions(selectId) {
     document.getElementById(selectId)
@@ -461,7 +463,7 @@
 
     clearValidation();
 
-    // Xác định vật tư hiện tại của rule có đang Ngưng hoạt động không — nếu
+    // Xác định vật tư hiện tại của rule có đang Ngưng hoạt động không - nếu
     // có, đây là vật tư DUY NHẤT được "mở khoá" tạm thời để vẫn hiển thị
     // đúng, các vật tư inactive khác vẫn không được chọn.
     const isProductInactive = productId != null && !products.some(p => p.id == productId);
@@ -543,7 +545,7 @@
     };
     const mapped = elMap[field];
     if (!mapped) {
-      // Field không có ô lỗi riêng (vd: note, warehouse_id) — vẫn hiển thị
+      // Field không có ô lỗi riêng (vd: note, warehouse_id) - vẫn hiển thị
       // để không mất thông tin, gắn tạm vào ô lỗi Vật tư (luôn hiển thị).
       document.getElementById('rProductError').textContent = message;
       return;
@@ -555,11 +557,9 @@
   function resetSubmitButton() {
     const btn     = document.getElementById('rSubmitBtn');
     const spinner = document.getElementById('rSubmitSpinner');
-    const icon    = document.getElementById('rSubmitIcon');
     const label   = document.getElementById('rSubmitLabel');
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   }
 
@@ -594,11 +594,9 @@
     const form    = document.getElementById('ruleForm');
     const btn     = document.getElementById('rSubmitBtn');
     const spinner = document.getElementById('rSubmitSpinner');
-    const icon    = document.getElementById('rSubmitIcon');
     const label   = document.getElementById('rSubmitLabel');
     btn.disabled    = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
 
     try {
@@ -632,7 +630,7 @@
         return;
       }
 
-      // Lỗi không mong đợi (500, mất phiên đăng nhập, v.v.) — vẫn tránh
+      // Lỗi không mong đợi (500, mất phiên đăng nhập, v.v.) - vẫn tránh
       // im lặng: báo qua field vật tư (luôn hiển thị) rồi khôi phục nút Lưu.
       document.getElementById('rProductError').textContent = 'Đã có lỗi xảy ra, vui lòng thử lại.';
       resetSubmitButton();

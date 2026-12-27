@@ -105,6 +105,7 @@ class InventoryFreezeDetailTest extends TestCase
     {
         $check = $this->makeCheck(InventoryCheckScope::ByArea, [$this->locA->id]);
         $check->selectedLocations()->delete();
+        $this->assignDefaultCounter($check);
 
         $freeze = app(InventoryCheckService::class)->start($check)->freezes()->active()->firstOrFail();
 
@@ -134,8 +135,16 @@ class InventoryFreezeDetailTest extends TestCase
 
     private function start(InventoryCheckScope $scope, array $locationIds = []): InventoryFreeze
     {
-        $check = app(InventoryCheckService::class)->start($this->makeCheck($scope, $locationIds));
+        $check = $this->makeCheck($scope, $locationIds);
+        $this->assignDefaultCounter($check);
+        $check = app(InventoryCheckService::class)->start($check);
 
         return $check->freezes()->active()->firstOrFail();
+    }
+
+    private function assignDefaultCounter(InventoryCheck $check): void
+    {
+        $counter = \App\Models\Master\Employee::factory()->create();
+        $check->details()->update(['assignment_id' => $counter->id]);
     }
 }

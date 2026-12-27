@@ -27,7 +27,7 @@ class ReportController extends Controller
 
         return $this->summary($request, function (array $report) {
             $page = LengthAwarePaginator::resolveCurrentPage();
-            $rows = $report['rows'];
+            $rows = $this->applySort($report['rows']);
 
             return view('reports.index', [
                 'rows' => new LengthAwarePaginator(
@@ -41,6 +41,22 @@ class ReportController extends Controller
                 'query' => array_filter($report['filters'], fn ($v) => $v !== null),
             ] + $this->service->filterOptions());
         });
+    }
+
+    private function applySort(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $sort = (string) request('sort', '');
+        $dir = request('dir') === 'desc' ? 'desc' : 'asc';
+        $allowed = ['uom_name', 'opening_qty', 'in_qty', 'out_qty', 'closing_qty'];
+
+        if (! in_array($sort, $allowed, true)) {
+            return $rows;
+        }
+
+        $numeric = $sort !== 'uom_name';
+        $callback = fn ($row) => $numeric ? (float) ($row->{$sort} ?? 0) : mb_strtolower((string) ($row->{$sort} ?? ''));
+
+        return ($dir === 'desc' ? $rows->sortByDesc($callback) : $rows->sortBy($callback))->values();
     }
 
     public function exportExcel(StockSummaryRequest $request)

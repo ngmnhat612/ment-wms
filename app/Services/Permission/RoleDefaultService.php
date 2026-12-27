@@ -45,15 +45,15 @@ class RoleDefaultService
     }
 
     /** @param string[] $permissions toàn bộ quyền được tick */
-    public function save(Account $actor, Role $role, Department $department, array $permissions, string $reason): void
+    public function save(Account $actor, Role $role, Department $department, array $permissions, ?string $reason = null): void
     {
         Gate::forUser($actor)->authorize('permission.manage');
 
-        $reason = trim($reason);
+        $reason = trim((string) $reason);
         $editable = array_keys($this->editable());
 
-        if ($reason === '' || mb_strlen($reason) > 500) {
-            throw new DomainException('Vui lòng nhập lý do (tối đa 500 ký tự).');
+        if (mb_strlen($reason) > 500) {
+            throw new DomainException('Lý do tối đa 500 ký tự.');
         }
 
         if (! in_array($role->name, self::ROLES, true)) {
@@ -96,7 +96,7 @@ class RoleDefaultService
                 ->withProperties([
                     'old' => array_fill_keys($added, 'off') + array_fill_keys($removed, 'on'),
                     'attributes' => array_fill_keys($added, 'on') + array_fill_keys($removed, 'off'),
-                    'reason' => $reason,
+                    'reason' => $reason !== '' ? $reason : null,
                 ])
                 ->log("Đổi quyền mặc định: {$role->name} - {$department->name}");
         });

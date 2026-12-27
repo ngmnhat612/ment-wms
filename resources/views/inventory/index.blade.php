@@ -20,39 +20,41 @@
   {{-- BẢNG TỒN KHO --}}
   <div class="card">
     <div class="card-header">
-      <x-ui.filter-bar title="Tồn kho hiện tại" :action="route('inventory.index')" :reset-url="route('inventory.index')">
-        <div class="col-md-4">
-          <x-ui.form-field name="search" label="Tìm kiếm" :value="request('search')" placeholder="Mã, tên vật tư, Lô hoặc Sê-ri" />
+      <x-ui.filter-bar :action="route('inventory.index')" :reset-url="route('inventory.index')">
+        <div class="col-md-6 col-xl-4">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search" maxlength="200"
+                   value="{{ request('search') }}"
+                   placeholder="Tìm kiếm theo mã, tên vật tư, lô hoặc sê-ri"
+                   aria-label="Tìm kiếm theo mã, tên vật tư, lô hoặc sê-ri">
+          </div>
         </div>
-        <div class="col-md-3">
-          <x-ui.form-field name="category_id" label="Danh mục">
-            <select class="form-select" name="category_id" id="category_id" onchange="this.form.submit()">
-              <option value="">Tất cả danh mục</option>
-              @foreach ($categories ?? [] as $cat)
-                <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-3">
+          <select class="form-select" name="category_id" aria-label="Danh mục" onchange="this.form.submit()">
+            <option value="">Danh mục</option>
+            @foreach ($categories ?? [] as $cat)
+              <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-3">
-          <x-ui.form-field name="location_id" label="Vị trí">
-            <select class="form-select" name="location_id" id="location_id" onchange="this.form.submit()">
-              <option value="">Tất cả vị trí</option>
-              @foreach ($locations ?? [] as $loc)
-                <option value="{{ $loc->id }}" @selected(request('location_id') == $loc->id)>{{ $loc->code }} - {{ $loc->name }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-3">
+          <select class="form-select" name="location_id" aria-label="Vị trí" onchange="this.form.submit()">
+            <option value="">Vị trí</option>
+            @foreach ($locations ?? [] as $loc)
+              <option value="{{ $loc->id }}" @selected(request('location_id') == $loc->id)>{{ $loc->code }} - {{ $loc->name }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="status" label="Trạng thái">
-            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
-              <option value="">Tất cả</option>
-              @foreach (\App\Enums\LotSerialStatus::options() as $val => $label)
-                <option value="{{ $val }}" @selected(request('status') == (string) $val)>{{ $label }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
+            <option value="">Trạng thái</option>
+            @foreach (\App\Enums\LotSerialStatus::options() as $val => $label)
+              <option value="{{ $val }}" @selected(request('status') == (string) $val)>{{ $label }}</option>
+            @endforeach
+          </select>
         </div>
       </x-ui.filter-bar>
     </div>
@@ -66,7 +68,7 @@
               <x-ui.sort-th col="product_code" label="Mã" class="align-middle col-md" />
               <x-ui.sort-th col="product_name" label="Tên" class="align-middle col-min-200" />
               <th class="align-middle col-sm">Danh mục</th>
-              <th class="align-middle col-sm">ĐVT</th>
+              <x-ui.sort-th col="uom" label="ĐVT" class="align-middle col-sm" />
               <th class="text-center col-xl">
                 Vị trí
                 <div class="d-flex mt-1">
@@ -74,10 +76,10 @@
                   <span class="flex-fill">Hiện tại</span>
                 </div>
               </th>
-              <th class="text-center align-middle col-sm">Lô</th>
+              <x-ui.sort-th col="lot_number" label="Lô" class="text-center align-middle col-sm" />
               <x-ui.sort-th col="expiry_date" label="HSD" class="text-end align-middle col-md" />
               <x-ui.sort-th col="quantity" label="Tồn kho" class="text-end align-middle col-sm" />
-              <th class="text-end align-middle col-sm">Đang giữ</th>
+              <x-ui.sort-th col="reserved_qty" label="Đang giữ" class="text-end align-middle col-sm" />
               <x-ui.sort-th col="available_qty" label="Khả dụng" class="text-end align-middle col-sm" />
               <th class="text-center align-middle col-status">Trạng thái</th>
               <th class="text-center align-middle col-actions">Thao tác</th>
@@ -110,9 +112,9 @@
               }
             @endphp
             <tr class="{{ $stockAlert === 'zero' ? 'table-secondary opacity-75' : ($stockAlert === 'low' ? 'table-warning' : '') }}">
-              <td class="text-center text-body-secondary">
+              <th scope="row" class="text-center">
                 {{ method_exists($stocks, 'currentPage') ? ($stocks->currentPage() - 1) * $stocks->perPage() + $loop->iteration : $loop->iteration }}
-              </td>
+              </th>
               <td><x-ui.code :value="$row->product_code" /></td>
               <td>
                 <div class="fw-medium">{{ $row->product_name }}</div>
@@ -123,24 +125,24 @@
                   </div>
                 @endif
               </td>
-              <td class="small">{{ $row->category_code ?? '—' }}</td>
+              <td class="small" title="{{ $row->category_name ?? '' }}">{{ $row->category_code ?? '-' }}</td>
               <td class="small">{{ $row->uom_name }}</td>
               <td>
                 <div class="d-flex align-items-center">
                   <div class="text-center col-half">
                     @if($row->prev_location_code || $row->prev_location_name)
                       <div class="fw-medium">{{ $row->prev_location_name }}</div>
-                      <div class="small text-body-secondary font-monospace">{{ $row->prev_location_code }}</div>
+                      <div><x-ui.code :value="$row->prev_location_code" empty="" /></div>
                     @else
-                      <span class="text-body-secondary small">—</span>
+                      <span class="text-body-secondary small">-</span>
                     @endif
                   </div>
                   <div class="text-center col-half">
                     @if($row->location_code || $row->location_name)
                       <div class="fw-medium">{{ $row->location_name }}</div>
-                      <div class="small text-body-secondary font-monospace">{{ $row->location_code }}</div>
+                      <div><x-ui.code :value="$row->location_code" empty="" /></div>
                     @else
-                      <span class="text-body-secondary small">—</span>
+                      <span class="text-body-secondary small">-</span>
                     @endif
                   </div>
                 </div>
@@ -149,14 +151,14 @@
                 @if($row->lot_id)
                   <span class="fw-medium">{{ $row->lot_number }}</span>
                 @else
-                  <span class="text-body-secondary">—</span>
+                  <span class="text-body-secondary">-</span>
                 @endif
               </td>
               <td class="text-end">
                 @if($row->expiry_date)
                   <x-ui.status-badge :label="format_date($row->expiry_date)" :color="$expiryClass" />
                 @else
-                  <span class="text-body-secondary small">—</span>
+                  <span class="text-body-secondary small">-</span>
                 @endif
               </td>
               <td class="text-end fw-semibold {{ $qty == 0 ? 'text-body-secondary' : '' }}">
@@ -166,7 +168,7 @@
                 @if((float) $row->reserved_qty > 0)
                   <span class="text-warning fw-medium">{{ format_qty($row->reserved_qty) }}</span>
                 @else
-                  <span class="text-body-secondary">—</span>
+                  <span class="text-body-secondary">-</span>
                 @endif
               </td>
               <td class="text-end fw-bold {{ $available <= 0 ? 'text-danger' : 'text-primary' }}">
@@ -191,7 +193,7 @@
                             data-product-code="{{ $row->product_code }}"
                             data-lot-number="{{ $row->lot_number }}"
                             onclick="openSerialDetailModal(this)">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
                     </button>
                   @endif
                   @can('inventory.relocate')
@@ -258,7 +260,6 @@
                   <tr>
                     <th class="text-center col-idx">#</th>
                     <th>Sê-ri</th>
-                    <th class="text-end col-sm">SL</th>
                     <th class="text-center col-status">Trạng thái</th>
                   </tr>
                 </thead>
@@ -328,7 +329,6 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="editLocationSubmitBtn" class="btn btn-primary">
-              <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               Lưu
             </button>
           </div>
@@ -389,9 +389,8 @@
         data.serials.forEach((s, index) => {
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td class="text-center text-body-secondary">${index + 1}</td>
+            <th scope="row" class="text-center">${index + 1}</th>
             <td><code class="text-primary fw-medium">${s.serial_number}</code></td>
-            <td class="text-end">${s.quantity}</td>
             <td class="text-center"><span class="${s.status_badge}">${s.status_label}</span></td>
           `;
           tbody.appendChild(tr);
@@ -411,12 +410,12 @@
     document.getElementById('editFromLocationId').value = btn.dataset.locationId;
 
     document.getElementById('editProductLabel').value =
-      (btn.dataset.productCode ? btn.dataset.productCode + ' - ' : '') + (btn.dataset.productName || '—');
+      (btn.dataset.productCode ? btn.dataset.productCode + ' - ' : '') + (btn.dataset.productName || '-');
 
-    document.getElementById('editLotLabel').value = btn.dataset.lotNumber || '—';
+    document.getElementById('editLotLabel').value = btn.dataset.lotNumber || '-';
 
     document.getElementById('editCurrentLocationLabel').value =
-      (btn.dataset.locationCode ? btn.dataset.locationCode + ' - ' : '') + (btn.dataset.locationName || '—');
+      (btn.dataset.locationCode ? btn.dataset.locationCode + ' - ' : '') + (btn.dataset.locationName || '-');
 
     const select = document.getElementById('editToLocationId');
     select.value = '';

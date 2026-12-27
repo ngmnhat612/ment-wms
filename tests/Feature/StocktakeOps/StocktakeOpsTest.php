@@ -9,6 +9,7 @@ use App\Exports\StocktakeDiscrepancyExport;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Account;
+use App\Models\Master\Department;
 use App\Models\Master\Employee;
 use App\Models\Master\Product;
 use App\Models\Stocktake\InventoryCheck;
@@ -67,6 +68,19 @@ class StocktakeOpsTest extends TestCase
         ]);
     }
 
+    /** Phiếu Nháp có 2 dòng (tồn 10 và 5), chưa gán người kiểm. */
+    private function draftCheck(InventoryCheckType $type = InventoryCheckType::Quantity): InventoryCheck
+    {
+        $this->addSecondStockLine();
+
+        return $this->service()->create([
+            'warehouse_id' => $this->warehouse->id,
+            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
+            'check_type'   => $type->value,
+            'check_date'   => now()->toDateString(),
+        ], [])->load('details');
+    }
+
     /** Phiếu Đang kiểm kê có 2 dòng (tồn 10 và 5). */
     private function startedCheck(InventoryCheckType $type = InventoryCheckType::Quantity): InventoryCheck
     {
@@ -80,9 +94,16 @@ class StocktakeOpsTest extends TestCase
         return $check->details()->get()->first(fn ($d) => (float) $d->system_qty === $systemQty);
     }
 
-    private function employeeInWarehouse(string $name): Employee
+    private function employeeInWarehouse(string $name, string $departmentName = 'Kho'): Employee
     {
-        $employee = Employee::factory()->create(['name' => $name]);
+        $department = Department::firstOrCreate(
+            ['name' => $departmentName],
+            ['code' => 'BP-' . Str::upper(Str::random(4)), 'status' => 1]
+        );
+        $employee = Employee::factory()->create([
+            'name'          => $name,
+            'department_id' => $department->id,
+        ]);
         $employee->warehouses()->attach($this->warehouse->id);
 
         return $employee;
@@ -97,11 +118,11 @@ class StocktakeOpsTest extends TestCase
         ]);
     }
 
-    // ── Giao người đếm ───────────────────────────────────────────────────
+    // ── Giao người kiểm ───────────────────────────────────────────────────
 
     public function test_manager_assigns_counter_to_selected_lines_only(): void
     {
-        $check    = $this->startedCheck();
+        $check    = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
 
         $this->post(route('stocktakes.assign-counter', $check), [
@@ -116,7 +137,7 @@ class StocktakeOpsTest extends TestCase
 
     public function test_empty_employee_unassigns_counter(): void
     {
-        $check    = $this->startedCheck();
+        $check    = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
         $line     = $this->line($check, 10);
         $this->service()->assignCounter($check, [$line->id], $employee->id);
@@ -131,7 +152,7 @@ class StocktakeOpsTest extends TestCase
 
     public function test_employee_outside_warehouse_is_rejected(): void
     {
-        $check    = $this->startedCheck();
+        $check    = $this->draftCheck();
         $outsider = Employee::factory()->create();
         $line     = $this->line($check, 10);
 
@@ -145,18 +166,24 @@ class StocktakeOpsTest extends TestCase
 
     public function test_assign_requires_at_least_one_line(): void
     {
-        $check = $this->startedCheck();
+        $check = $this->draftCheck();
 
         $this->post(route('stocktakes.assign-counter', $check), ['detail_ids' => []])
             ->assertSessionHasErrors('detail_ids');
     }
 
-    public function test_cannot_assign_on_completed_check(): void
+    public function test_cannot_assign_on_in_progress_or_completed_check(): void
     {
         $check = $this->startedCheck();
+        $employee = $this->employeeInWarehouse('Nguyen Van A');
+
+        $this->post(route('stocktakes.assign-counter', $check), [
+            'detail_ids'  => [$this->line($check, 10)->id],
+            'employee_id' => $employee->id,
+        ])->assertSessionHas('error');
+
         $this->countLines($check, 10, 5);
         $this->service()->complete($check);
-        $employee = $this->employeeInWarehouse('Nguyen Van A');
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'detail_ids'  => [$this->line($check, 10)->id],
@@ -164,34 +191,50 @@ class StocktakeOpsTest extends TestCase
         ])->assertSessionHas('error');
     }
 
+    public function test_start_is_blocked_while_lines_are_unassigned(): void
+    {
+        $check = $this->draftCheck();
+        $employee = $this->employeeInWarehouse('Nguyen Van A');
+
+        $this->post(route('stocktakes.start', $check))->assertSessionHas('error');
+        $this->assertSame(InventoryCheckStatus::Draft, $check->fresh()->status);
+
+        $this->service()->assignCounter($check, $check->details->pluck('id')->all(), $employee->id);
+        $this->post(route('stocktakes.start', $check))->assertSessionHas('success');
+        $this->assertSame(InventoryCheckStatus::InProgress, $check->fresh()->status);
+    }
+
     public function test_user_without_manage_permission_cannot_assign_but_can_view_and_print(): void
     {
-        $check = $this->startedCheck();
+        $check = $this->draftCheck();
         $this->actingAs($this->memberOf('Kho')); // Nhân viên Kho
 
         $this->post(route('stocktakes.assign-counter', $check), ['detail_ids' => [1]])->assertForbidden();
 
-        $this->get(route('stocktakes.show', $check))->assertOk()->assertDontSee('Giao người đếm');
+        $this->get(route('stocktakes.show', $check))->assertOk()->assertDontSee('Giao người kiểm');
         $this->get(route('stocktakes.print', $check))->assertOk();
     }
 
-    public function test_manager_sees_assign_form_on_in_progress_check(): void
+    public function test_manager_sees_assign_form_on_draft_and_hidden_on_in_progress(): void
     {
-        $check = $this->startedCheck();
+        $draft = $this->draftCheck();
+        $this->get(route('stocktakes.show', $draft))->assertOk()->assertSee('Giao người kiểm');
 
-        $this->get(route('stocktakes.show', $check))->assertOk()->assertSee('Giao người đếm');
+        $this->assignDefaultCounter($draft);
+        $this->service()->start($draft);
+
+        $this->get(route('stocktakes.show', $draft))->assertOk()->assertDontSee('Giao người kiểm');
     }
 
     // ── Lọc / dữ liệu trang chi tiết ─────────────────────────────────────
 
     public function test_filters_by_assignee_none_and_only_diff(): void
     {
-        $check    = $this->startedCheck();
+        $check    = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
         $line10   = $this->line($check, 10);
         $line5    = $this->line($check, 5);
         $this->service()->assignCounter($check, [$line10->id], $employee->id);
-        $this->countLines($check, 7, 5); // dòng tồn 10 lệch (-3), dòng tồn 5 khớp
 
         $all = $this->get(route('stocktakes.show', $check))->viewData('visibleDetails');
         $this->assertCount(2, $all);
@@ -202,6 +245,10 @@ class StocktakeOpsTest extends TestCase
         $unassigned = $this->get(route('stocktakes.show', [$check, 'assignee' => 'none']))->viewData('visibleDetails');
         $this->assertSame([$line5->id], $unassigned->pluck('id')->all());
 
+        $this->service()->assignCounter($check, [$line5->id], $employee->id);
+        $this->service()->start($check);
+        $this->countLines($check, 7, 5); // dòng tồn 10 lệch (-3), dòng tồn 5 khớp
+
         $onlyDiff = $this->get(route('stocktakes.show', [$check, 'only_diff' => 1]))->viewData('visibleDetails');
         $this->assertSame([$line10->id], $onlyDiff->pluck('id')->all());
 
@@ -210,15 +257,18 @@ class StocktakeOpsTest extends TestCase
 
     public function test_show_passes_warehouse_scoped_options(): void
     {
-        $check    = $this->startedCheck();
-        $inside   = $this->employeeInWarehouse('Nguyen Van A');
-        $outsider = Employee::factory()->create();
+        $check      = $this->startedCheck();
+        $inside     = $this->employeeInWarehouse('Nguyen Van A', 'Kho');
+        $otherDept  = $this->employeeInWarehouse('Le Cung Ung', 'Cung ứng');
+        $outsider   = Employee::factory()->create();
 
         $response = $this->get(route('stocktakes.show', $check));
 
         $employeeIds = $response->viewData('counterOptions')->pluck('id')->all();
         $this->assertContains($inside->id, $employeeIds);
+        $this->assertNotContains($otherDept->id, $employeeIds);
         $this->assertNotContains($outsider->id, $employeeIds);
+        $response->assertSee($inside->code . ' - ' . $inside->name);
 
         $locationIds = $response->viewData('locationOptions')->pluck('id')->all();
         $this->assertEqualsCanonicalizing([$this->locA->id, $this->locB->id, $this->locC->id], $locationIds);
@@ -260,9 +310,12 @@ class StocktakeOpsTest extends TestCase
 
     public function test_print_sheet_hides_system_qty_by_default_and_filters_by_assignee(): void
     {
-        $check    = $this->startedCheck();
+        $check    = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
+        $other    = $this->employeeInWarehouse('Tran Van B');
         $this->service()->assignCounter($check, [$this->line($check, 10)->id], $employee->id);
+        $this->service()->assignCounter($check, [$this->line($check, 5)->id], $other->id);
+        $this->service()->start($check);
 
         $this->get(route('stocktakes.print', $check))
             ->assertOk()

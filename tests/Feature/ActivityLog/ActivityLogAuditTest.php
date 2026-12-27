@@ -83,7 +83,7 @@ class ActivityLogAuditTest extends TestCase
         $this->assertSame(['updated', 'completed'], $this->events());
 
         $this->get(route('activity-log.show', $log->id))->assertOk()->assertSee('Số lượng: 5');
-        $this->get(route('activity-log.index', ['subject_code' => 'YCN', 'result' => 'success', 'log_name' => 'document']))
+        $this->get(route('activity-log.index', ['search' => 'YCN']))
             ->assertOk()->assertSee('YCN-TEST');
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }

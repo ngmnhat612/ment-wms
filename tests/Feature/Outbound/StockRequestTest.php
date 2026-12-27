@@ -263,26 +263,6 @@ class StockRequestTest extends TestCase
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
 
-    #[DataProvider('kinds')]
-    public function test_only_draft_can_be_deleted(string $kind): void
-    {
-        $this->asAdmin();
-        $k      = $this->kind($kind);
-        $draft  = $this->makeDraft($kind);
-        $done   = $this->makeDraft($kind);
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $done->id]));
-
-        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $done->id]))
-            ->assertSessionHas('error', 'Chỉ có thể xóa phiếu ở trạng thái Nháp.');
-        $this->assertDatabaseHas($k['table'], ['id' => $done->id]);
-
-        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $draft->id]))
-            ->assertRedirect(route('stock-requests.index'))
-            ->assertSessionHas('success');
-        $this->assertDatabaseMissing($k['table'], ['id' => $draft->id]);
-        $this->assertDatabaseMissing($k['detail_table'], [$k['table'] . '_id' => $draft->id]);
-    }
-
     // ── Phân quyền ───────────────────────────────────────────────────────
 
     #[DataProvider('kinds')]
@@ -309,7 +289,7 @@ class StockRequestTest extends TestCase
     }
 
     #[DataProvider('kinds')]
-    public function test_manager_of_other_department_can_write_but_not_delete(string $kind): void
+    public function test_manager_of_other_department_can_write(string $kind): void
     {
         $this->asAdmin();
         $k   = $this->kind($kind);
@@ -318,7 +298,6 @@ class StockRequestTest extends TestCase
         $this->asManager('Kế toán');
         $this->get(route("{$k['prefix']}.create"))->assertOk();
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertSessionHas('success');
-        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $doc->id]))->assertForbidden();
 
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
@@ -339,21 +318,8 @@ class StockRequestTest extends TestCase
         $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, ['note' => 'X']))->assertForbidden();
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertForbidden();
         $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))->assertForbidden();
-        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $doc->id]))->assertForbidden();
 
         $this->assertSame(DocumentStatus::Draft, $doc->fresh()->status);
         $this->assertSame('Ghi chú test', $doc->fresh()->note);
-    }
-
-    #[DataProvider('kinds')]
-    public function test_warehouse_manager_cannot_delete_only_admin_can(string $kind): void
-    {
-        $this->asAdmin();
-        $k   = $this->kind($kind);
-        $doc = $this->makeDraft($kind);
-
-        $this->asManager('Kho');
-        $this->delete(route("{$k['prefix']}.destroy", [$k['param'] => $doc->id]))->assertForbidden();
-        $this->assertDatabaseHas($k['table'], ['id' => $doc->id]);
     }
 }

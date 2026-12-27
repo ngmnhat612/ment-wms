@@ -57,7 +57,6 @@ return [
     'stock_request.edit' => ['label' => 'Sửa yêu cầu nhập/xuất', 'default' => ['qlk', 'ql']],
     'stock_request.cancel' => ['label' => 'Hủy yêu cầu nhập/xuất', 'default' => ['qlk', 'ql']],
     'stock_request.complete' => ['label' => 'Hoàn thành yêu cầu nhập/xuất', 'default' => ['qlk', 'ql']],
-    'stock_request.delete' => ['label' => 'Xóa yêu cầu nhập/xuất', 'default' => []],
     'receipt.view' => ['label' => 'Xem phiếu nhập', 'default' => ['qlk', 'nvk', 'ql', 'nv']],
     'receipt.create' => ['label' => 'Tạo phiếu nhập Nháp', 'default' => ['qlk', 'nvk']],
     'receipt.edit' => ['label' => 'Sửa phiếu nhập Nháp', 'default' => ['qlk', 'nvk']],

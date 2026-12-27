@@ -24,16 +24,18 @@
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <x-ui.inline-filter title="Danh mục vật tư" :action="route('master.category.index')" :fields="['search', 'status']">
+    <x-ui.inline-filter :action="route('master.category.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên danh mục">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên danh mục"
+               aria-label="Tìm kiếm theo mã hoặc tên danh mục">
       </div>
 
-      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -51,8 +53,8 @@
               <th class="text-center col-idx">#</th>
               <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th class="col-xl">Vị trí gợi ý</th>
-              <th class="col-xl">Ghi chú</th>
+              <x-ui.sort-th col="location" label="Vị trí gợi ý" class="col-xl" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
             </tr>
@@ -74,9 +76,9 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($categories->currentPage() - 1) * $categories->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$cat->code" /></td>
                 <td class="fw-medium">
                   @if ($cat->parent)
@@ -84,14 +86,14 @@
                       <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-level-down') }}"></use></svg>
                     </span>
                   @endif
-                  {{ $cat->name ?? '—' }}
+                  {{ $cat->name ?? '-' }}
                 </td>
                 <td class="small">
                   @if ($cat->putawayRule && $cat->putawayRule->destinationLocation)
                     <code class="text-body-secondary">[{{ $cat->putawayRule->destinationLocation->code }}]</code>
                     {{ $cat->putawayRule->destinationLocation->name }}
                   @else
-                    <span class="text-body-secondary">—</span>
+                    <span class="text-body-secondary">-</span>
                   @endif
                 </td>
                 <td class="small" title="{{ $cat->note }}">
@@ -219,7 +221,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="catSubmitBtn" class="btn btn-primary">
               <span id="catSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="catSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="catSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -238,7 +239,7 @@
   const routeStore = '{{ route('master.category.store') }}';
   const routeBase  = '{{ url('master/category') }}';
 
-  // Danh sách vị trí Internal active — dùng để đối chiếu text nhập ở ô "Gợi ý vị trí"
+  // Danh sách vị trí Internal active - dùng để đối chiếu text nhập ở ô "Gợi ý vị trí"
   const catLocations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
 
   function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '') {
@@ -274,7 +275,7 @@
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
           document.getElementById('catStatusActive').checked = true;
-          // form.reset() xoá luôn 2 ô vị trí — set lại rõ ràng để tránh sót giá trị cũ
+          // form.reset() xoá luôn 2 ô vị trí - set lại rõ ràng để tránh sót giá trị cũ
           document.getElementById('catLocationText').value = '';
           document.getElementById('catLocation').value      = '';
       }
@@ -398,7 +399,7 @@
     }
 
     // Nếu người dùng gõ text vào ô vị trí nhưng không khớp option nào (hidden id rỗng),
-    // chặn submit — giống validate resolveLocation() ở form Sản phẩm.
+    // chặn submit - giống validate resolveLocation() ở form Sản phẩm.
     const locationText = document.getElementById('catLocationText').value.trim();
     const locationId    = document.getElementById('catLocation').value;
     if (locationText && !locationId) {
@@ -411,24 +412,20 @@
 
     const btn     = document.getElementById('catSubmitBtn');
     const spinner = document.getElementById('catSubmitSpinner');
-    const icon    = document.getElementById('catSubmitIcon');
     const label   = document.getElementById('catSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('categoryModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('catSubmitBtn');
     const spinner = document.getElementById('catSubmitSpinner');
-    const icon    = document.getElementById('catSubmitIcon');
     const label   = document.getElementById('catSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

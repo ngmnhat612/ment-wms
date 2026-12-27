@@ -4,7 +4,7 @@
 
 @section('breadcrumb')
 <li class="breadcrumb-item">Nghiệp vụ kho</li>
-<li class="breadcrumb-item"><a href="{{ route('stock-movements.index') }}">Nhập/Xuất kho</a></li>
+<li class="breadcrumb-item"><a href="{{ route('stock-movements.index') }}">Nhập/Xuất</a></li>
 <li class="breadcrumb-item active">{{ $receipt->code }}</li>
 @endsection
 
@@ -32,7 +32,7 @@
 
         @if($receipt->status !== \App\Enums\DocumentStatus::Cancelled)
             @can('print', $receipt)
-            <a href="{{ route('receipts.print', $receipt) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
+            <a href="{{ route('receipts.print', $receipt) }}" target="_blank" rel="noopener" class="btn btn-secondary">
                 <svg class="icon me-1">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
                 </svg>
@@ -52,7 +52,7 @@
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value"><x-ui.code :value="$receipt->code" /></div>
+            <div class="wms-meta-value">{{ $receipt->code }}</div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Phiếu liên kết</span>
@@ -68,7 +68,7 @@
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Ghi chú</span>
-            <div class="wms-meta-value">{{ $receipt->note ?? '—' }}</div>
+            <div class="wms-meta-value">{{ $receipt->note ?? '-' }}</div>
         </div>
     </div>
 </x-ui.section-card>
@@ -110,16 +110,16 @@
 
                     $lotNumber = $firstDetail->lot_number_snapshot
                         ?? $firstDetail->lot?->lot_number
-                        ?? '—';
+                        ?? '-';
                 @endphp
                 <tr>
-                    <td class="text-center text-body-secondary">{{ $li + 1 }}</td>
+                    <th scope="row" class="text-center">{{ $li + 1 }}</th>
                     <td>
-                        <div class="fw-medium">{{ $line->product->name ?? '—' }}</div>
-                        <div class="small text-body-secondary font-monospace">{{ $line->product->code ?? '' }}</div>
+                        <div class="fw-medium">{{ $line->product->name ?? '-' }}</div>
+                        <div><x-ui.code :value="$line->product->code ?? null" empty="" /></div>
                     </td>
-                    <td class="small">{{ $line->product?->specification ?? '—' }}</td>
-                    <td class="small">{{ $line->uom?->name ?? '—' }}</td>
+                    <td class="small">{{ $line->product?->specification ?? '-' }}</td>
+                    <td class="small">{{ $line->uom?->name ?? '-' }}</td>
                     <td class="text-end">{{ format_qty($line->expected_qty) }}</td>
                     <td class="text-end">
                         <span class="{{ $actualQty < $line->expected_qty ? 'text-warning' : 'text-success' }}">
@@ -129,32 +129,32 @@
                     <td>
                         @if ($firstDetail?->location)
                             <div class="fw-medium">{{ $firstDetail->location->name }}</div>
-                            <div class="small text-body-secondary font-monospace">{{ $firstDetail->location->code }}</div>
+                            <div><x-ui.code :value="$firstDetail->location->code" empty="" /></div>
                         @else
-                            <span class="text-body-secondary small">—</span>
+                            <span class="text-body-secondary small">-</span>
                         @endif
                     </td>
                     <td>
                         @if ($firstDetail?->receiver)
                             <div class="fw-medium">{{ $firstDetail->receiver->name }}</div>
-                            <div class="small text-body-secondary font-monospace">{{ $firstDetail->receiver->code }}</div>
+                            <div><x-ui.code :value="$firstDetail->receiver->code" empty="" /></div>
                         @else
-                            <span class="text-body-secondary small">—</span>
+                            <span class="text-body-secondary small">-</span>
                         @endif
                     </td>
-                    <td class="small">{{ $line->sn?->code ?? '—' }}</td>
-                    <td>{{ $lotNumber }}</td>
+                    <td><x-ui.code :value="$line->sn?->code" /></td>
+                    <td><x-ui.code :value="$lotNumber !== '-' ? $lotNumber : null" /></td>
                     <td class="small">
                         @if($tracking === 2 && $serialNumbers !== '')
-                            <span class="font-monospace">{{ $serialNumbers }}</span>
+                            <x-ui.code :value="$serialNumbers" />
                         @elseif($tracking === 2)
                             <span class="text-danger">Chưa có serial</span>
                         @else
-                            —
+                            -
                         @endif
                     </td>
-                    <td class="small">{{ $firstDetail->sub_warehouse ?? '—' }}</td>
-                    <td class="small">{{ $line->note ?? '—' }}</td>
+                    <td class="small">{{ $firstDetail->sub_warehouse ?? '-' }}</td>
+                    <td class="small">{{ $line->note ?? '-' }}</td>
                 </tr>
             @empty
                 <x-ui.empty-state :colspan="13" icon="cil-truck" text="Không có dòng chi tiết." />

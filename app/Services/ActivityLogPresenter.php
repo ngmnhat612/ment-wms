@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Repositories\Eloquent\ActivityLogRepository;
 use BackedEnum;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** Đổi dữ liệu thô của nhật ký thành nhãn tiếng Việt để hiển thị. */
@@ -15,8 +16,8 @@ class ActivityLogPresenter
         'created' => ['Tạo', 'success'], 'updated' => ['Sửa', 'info'], 'deleted' => ['Xóa', 'danger'],
         'approved' => ['Duyệt', 'success'], 'completed' => ['Hoàn thành', 'success'],
         'cancelled' => ['Hủy', 'danger'], 'started' => ['Bắt đầu', 'primary'],
-        'counted' => ['Nhập số đếm', 'info'], 'assigned' => ['Giao người đếm', 'info'],
-        'frozen' => ['Khóa kho', 'warning'], 'unfrozen' => ['Mở khóa kho', 'primary'],
+        'counted' => ['Nhập số đếm', 'info'], 'assigned' => ['Giao người kiểm', 'info'],
+        'frozen' => ['Đóng băng', 'warning'], 'unfrozen' => ['Mở băng', 'primary'],
         'permission_changed' => ['Đổi quyền', 'warning'],
         'locked' => ['Khóa tài khoản', 'warning'], 'unlocked' => ['Mở khóa tài khoản', 'primary'],
         'role_changed' => ['Đổi vai trò', 'warning'], 'password_changed' => ['Đổi mật khẩu', 'warning'],
@@ -58,6 +59,17 @@ class ActivityLogPresenter
         'lot_id' => 'Lô', 'serial_id' => 'Sê-ri', 'sn_id' => 'Dự án/SN', 'receiver_id' => 'Người nhận',
         'requester_id' => 'Người yêu cầu', 'qc_employee_id' => 'Người QC',
         'system_location_id' => 'Vị trí hệ thống', 'selectedLocations' => 'Khu vực kiểm kê',
+        'check_scope' => 'Phạm vi kiểm kê', 'check_type' => 'Loại kiểm kê',
+        'check_id' => 'Phiếu kiểm kê', 'unfrozen_at' => 'Thời điểm mở băng',
+        'stock_in_request_id' => 'Yêu cầu nhập', 'stock_out_request_id' => 'Yêu cầu xuất',
+        'received_date' => 'Ngày nhận', 'parent_id' => 'Trực thuộc', 'type' => 'Loại',
+        'tracking_type' => 'Kiểu theo dõi', 'stock_rotation' => 'Phương thức xuất',
+        'specification' => 'Thông số kỹ thuật', 'alert_before_expiry' => 'Cảnh báo trước hết hạn (ngày)',
+        'image_path' => 'Hình ảnh', 'min_qty' => 'Tồn tối thiểu', 'max_qty' => 'Tồn tối đa',
+        'tax_code' => 'Mã số thuế', 'phone' => 'Số điện thoại', 'email' => 'Email',
+        'address' => 'Địa chỉ', 'manager_id' => 'Người quản lý',
+        'root_location_id' => 'Vị trí gốc', 'is_primary' => 'Phụ trách chính',
+        'is_protected' => 'Tài khoản hệ thống',
     ];
 
     private const RELATIONS = [
@@ -79,19 +91,101 @@ class ActivityLogPresenter
 
     private array $names = [];
 
+    private const MODULE_GROUPS = [
+        'document'  => ['Nhập / Xuất', ['document', 'default']],
+        'stocktake' => ['Kiểm kê', ['stocktake']],
+        'master'    => ['Danh mục', ['master']],
+        'account'   => ['Tài khoản & Phân quyền', ['account', 'permission']],
+        'auth'      => ['Xác thực', ['auth']],
+    ];
+
+    private const EVENT_GROUPS = [
+        'create'  => ['Tạo mới', ['created']],
+        'update'  => ['Chỉnh sửa', ['updated', 'counted', 'assigned', 'permission_changed', 'role_changed', 'password_changed']],
+        'delete'  => ['Xóa', ['deleted']],
+        'approve' => ['Duyệt / Hoàn thành', ['started', 'approved', 'completed']],
+        'cancel'  => ['Hủy', ['cancelled']],
+        'lock'    => ['Khóa / Mở khóa', ['frozen', 'unfrozen', 'locked', 'unlocked', 'lockout']],
+        'auth'    => ['Đăng nhập / Đăng xuất', ['login', 'logout', 'login_failed']],
+    ];
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function eventBadges(): array
+    {
+        return self::EVENTS;
+    }
+
+    /** @return array<string, string> */
+    public static function moduleOptions(): array
+    {
+        return array_map(fn (array $g) => $g[0], self::MODULE_GROUPS);
+    }
+
+    /** @return string[]|null */
+    public static function moduleLogNames(string $module): ?array
+    {
+        return self::MODULE_GROUPS[$module][1] ?? null;
+    }
+
+    public function moduleLabel(?string $logName): string
+    {
+        foreach (self::MODULE_GROUPS as [$label, $names]) {
+            if (in_array($logName, $names, true)) {
+                return $label;
+            }
+        }
+
+        return $this->logName($logName);
+    }
+
+    /** @return array<string, string> */
+    public static function eventGroupOptions(): array
+    {
+        return array_map(fn (array $g) => $g[0], self::EVENT_GROUPS);
+    }
+
+    /** @return string[]|null */
+    public static function eventGroupEvents(string $group): ?array
+    {
+        return self::EVENT_GROUPS[$group][1] ?? null;
+    }
+
     public function event(?string $event): array
     {
-        return self::EVENTS[$event] ?? [$event ?? '—', 'secondary'];
+        return self::EVENTS[$event] ?? [$event ?? '-', 'secondary'];
     }
 
     public function logName(?string $name): string
     {
-        return self::LOG_NAMES[$name] ?? $name ?? '—';
+        return self::LOG_NAMES[$name] ?? $name ?? '-';
     }
 
     public function subjectType(?string $type): string
     {
-        return $type ? (self::SUBJECTS[class_basename($type)] ?? class_basename($type)) : '—';
+        return $type ? (self::SUBJECTS[class_basename($type)] ?? class_basename($type)) : '-';
+    }
+
+    /** Mã hiển thị của đối tượng: ưu tiên subject_code, sau đó username (cho Tài khoản/Xác thực), bỏ qua #id nội bộ. */
+    public function subjectCode(ActivityLog $log): ?string
+    {
+        $code = $log->properties->get('subject_code');
+        if (filled($code)) {
+            return (string) $code;
+        }
+
+        $username = $log->properties->get('username');
+        if (filled($username)) {
+            return (string) $username;
+        }
+
+        if ($log->subject_type === \App\Models\Master\Account::class
+            && $log->subject_id
+            && (int) $log->subject_id === (int) $log->causer_id
+            && filled($log->causer?->username)) {
+            return (string) $log->causer->username;
+        }
+
+        return null;
     }
 
     public function causer(ActivityLog $log): string
@@ -123,8 +217,8 @@ class ActivityLogPresenter
             foreach ($new as $permission => $value) {
                 $rows[] = [
                     'label'   => $catalog[$permission]['label'] ?? $permission,
-                    'old'     => self::OVERRIDES[$old[$permission] ?? 'default'] ?? '—',
-                    'new'     => self::OVERRIDES[$value] ?? '—',
+                    'old'     => self::OVERRIDES[$old[$permission] ?? 'default'] ?? '-',
+                    'new'     => self::OVERRIDES[$value] ?? '-',
                     'changed' => true,
                 ];
             }
@@ -137,10 +231,17 @@ class ActivityLogPresenter
                 continue;
             }
 
+            $oldVal = $this->value($field, $old[$field] ?? null, $log->subject_type, $log->subject_id);
+            $newVal = $this->value($field, $new[$field] ?? null, $log->subject_type, $log->subject_id);
+
+            if ($oldVal === '-' && $newVal === '-') {
+                continue;
+            }
+
             $rows[] = [
                 'label'   => $this->label($field),
-                'old'     => $this->value($field, $old[$field] ?? null, $log->subject_type),
-                'new'     => $this->value($field, $new[$field] ?? null, $log->subject_type),
+                'old'     => $oldVal,
+                'new'     => $newVal,
                 'changed' => ($old[$field] ?? null) != ($new[$field] ?? null),
             ];
         }
@@ -153,13 +254,21 @@ class ActivityLogPresenter
         return self::FIELDS[$field] ?? $field;
     }
 
-    private function value(string $field, mixed $value, ?string $type): string
+    private function value(string $field, mixed $value, ?string $type, ?int $subjectId = null): string
     {
         if ($value === null || $value === '' || $value === []) {
-            return '—';
+            return '-';
         }
 
         if (is_array($value)) {
+            if ($field === 'detail_ids') {
+                return $this->formatStocktakeDetails($value, $subjectId);
+            }
+
+            if ($field === 'selectedLocations') {
+                return $this->formatSelectedLocations($value);
+            }
+
             $lines = [];
             foreach ($value as $key => $item) {
                 if (preg_match(self::SENSITIVE, (string) $key)) {
@@ -184,11 +293,57 @@ class ActivityLogPresenter
             return $this->names[$field][$value] ??= $this->relatedName(self::RELATIONS[$field], (int) $value);
         }
 
-        if (is_string($value) && Str::endsWith($field, ['_date', 'date']) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value)) {
-            return Carbon::parse($value)->setTimezone(config('app.timezone'))->format('d/m/Y');
+        if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value)) {
+            if (Str::endsWith($field, '_at')) {
+                return Carbon::parse($value)->setTimezone(config('app.timezone'))->format('d/m/Y H:i:s');
+            }
+            if (Str::endsWith($field, ['_date', 'date'])) {
+                return Carbon::parse($value)->setTimezone(config('app.timezone'))->format('d/m/Y');
+            }
         }
 
         return is_bool($value) ? ($value ? 'Có' : 'Không') : (string) $value;
+    }
+
+    private function formatStocktakeDetails(array $ids, ?int $checkId = null): string
+    {
+        $intIds = array_values(array_filter(array_map('intval', $ids), fn (int $id) => $id > 0));
+        if ($intIds === []) {
+            return '-';
+        }
+
+        $positions = [];
+        if ($checkId) {
+            $allIds = DB::table('inventory_check_detail')
+                ->where('inventory_check_id', $checkId)
+                ->orderBy('id')
+                ->pluck('id');
+
+            foreach ($allIds as $idx => $detailId) {
+                $positions[(int) $detailId] = $idx + 1;
+            }
+        }
+
+        $labels = [];
+        foreach ($intIds as $idx => $id) {
+            $labels[] = 'Dòng ' . ($positions[$id] ?? ($idx + 1));
+        }
+
+        return implode(', ', $labels);
+    }
+
+    private function formatSelectedLocations(array $items): string
+    {
+        $names = [];
+        foreach ($items as $item) {
+            $loc = is_array($item) ? ($item['location_id'] ?? null) : $item;
+            if ($loc === null || $loc === '') {
+                continue;
+            }
+            $names[] = $this->value('location_id', $loc, null);
+        }
+
+        return $names !== [] ? implode(', ', $names) : '-';
     }
 
     private function relatedName(string $model, int $id): string

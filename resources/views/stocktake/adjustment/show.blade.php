@@ -59,7 +59,7 @@
   <div class="row g-3">
     <div class="col-md-3">
       <span class="wms-meta-label">Mã phiếu</span>
-      <div class="wms-meta-value"><x-ui.code :value="$adjustment->code" /></div>
+      <div class="wms-meta-value">{{ $adjustment->code }}</div>
     </div>
     <div class="col-md-3">
       <span class="wms-meta-label">Từ phiếu kiểm kê</span>
@@ -73,20 +73,20 @@
     </div>
     <div class="col-md-3">
       <span class="wms-meta-label">Ghi chú</span>
-      <div class="wms-meta-value">{{ $adjustment->note ?? '—' }}</div>
+      <div class="wms-meta-value">{{ $adjustment->note ?? '-' }}</div>
     </div>
   </div>
 </x-ui.section-card>
 
 {{-- BẢNG CHÊNH LỆCH --}}
-<x-ui.section-card title="Chi tiết điều chỉnh tồn kho" flush class="mb-3">
+<x-ui.section-card title="Chi tiết phiếu" flush class="mb-3">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead class="table-light text-nowrap">
         <tr>
           <th class="text-center col-idx">#</th>
           <th>Vật tư</th>
-          <th class="col-sm text-center">ĐVT</th>
+          <th class="col-sm">ĐVT</th>
           <th class="col-sm">Lô</th>
           <th class="col-min-180">Sê-ri</th>
           <th class="col-md">Vị trí hệ thống</th>
@@ -99,20 +99,32 @@
       <tbody>
         @forelse($groupedDetails as $group)
         @php
-          $first    = $group->first();
-          $diff     = (float) $group->sum('diff_qty');
-          $isPlus   = $diff > 0;
-          $rowClass = $isPlus ? 'table-success' : 'table-danger';
+          $first           = $group->first();
+          $diff            = (float) $group->sum('diff_qty');
+          $hasQtyDiff      = abs($diff) > 0.0001;
+          $isPlus          = $diff > 0;
+          $hasLocationDiff = $first->actual_location_id !== null
+            && $first->system_location_id !== null
+            && (int) $first->actual_location_id !== (int) $first->system_location_id;
+          $rowClass = $hasQtyDiff
+            ? ($isPlus ? 'table-success' : 'table-danger')
+            : ($hasLocationDiff ? 'table-warning' : '');
           $serials  = $group->pluck('serial.serial_number')->filter()->values();
         @endphp
         <tr class="{{ $rowClass }}">
-          <td class="text-center text-body-secondary">{{ $loop->iteration }}</td>
+          <th scope="row" class="text-center">{{ $loop->iteration }}</th>
           <td>
-            <div class="fw-semibold small">{{ $first->product->name ?? '—' }}</div>
-            <div class="text-body-secondary wms-cell-sub font-monospace">{{ $first->product->code ?? '' }}</div>
+            <div class="fw-medium">{{ $first->product->name ?? '-' }}</div>
+            <div><x-ui.code :value="$first->product->code ?? null" empty="" /></div>
           </td>
-          <td class="small text-center text-body-secondary">{{ $first->uom->name ?? '—' }}</td>
-          <td class="small text-body-secondary">{{ $first->lot->lot_code ?? '—' }}</td>
+          <td class="small text-body-secondary">{{ $first->uom->name ?? '-' }}</td>
+          <td class="text-center">
+            @if($first->lot?->lot_number)
+              <span class="fw-medium">{{ $first->lot->lot_number }}</span>
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
           <td class="small text-body-secondary">
             @if($serials->isNotEmpty())
               <div class="d-flex flex-wrap gap-1">
@@ -121,15 +133,38 @@
                 @endforeach
               </div>
             @else
-              —
+              -
             @endif
           </td>
-          <td class="small text-body-secondary">{{ $first->systemLocation->code ?? '—' }}</td>
-          <td class="small text-body-secondary">{{ $first->actualLocation->code ?? '—' }}</td>
-          <td class="text-end">{{ format_qty($group->sum('system_qty'), 3, '0') }}</td>
+          <td>
+            @if($first->systemLocation)
+              <div class="fw-medium">{{ $first->systemLocation->name }}</div>
+              <div><x-ui.code :value="$first->systemLocation->code" empty="" /></div>
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+          <td>
+            @if($first->actualLocation)
+              <div class="fw-medium">{{ $first->actualLocation->name }}</div>
+              <div><x-ui.code :value="$first->actualLocation->code" empty="" /></div>
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+          <td class="text-end fw-semibold">{{ format_qty($group->sum('system_qty'), 3, '0') }}</td>
           <td class="text-end fw-semibold">{{ format_qty($group->sum('actual_qty'), 3, '0') }}</td>
-          <td class="text-end fw-bold {{ $isPlus ? 'text-success' : 'text-danger' }}">
-            {{ $isPlus ? '+' : '' }}{{ format_qty($diff, 3, '0') }}
+          <td class="text-end">
+            @if($hasQtyDiff)
+              <div class="fw-bold {{ $isPlus ? 'text-success' : 'text-danger' }}">
+                {{ $isPlus ? '+' : '' }}{{ format_qty($diff, 3, '0') }}
+              </div>
+            @elseif(! $hasLocationDiff)
+              <span class="text-body-secondary">0</span>
+            @endif
+            @if($hasLocationDiff)
+              <div class="fw-semibold text-warning small">Lệch vị trí</div>
+            @endif
           </td>
         </tr>
         @empty
@@ -143,9 +178,13 @@
           <td class="text-end">{{ format_qty($details->sum('system_qty'), 3, '0') }}</td>
           <td class="text-end">{{ format_qty($details->sum('actual_qty'), 3, '0') }}</td>
           <td class="text-end">
-            <span class="{{ $netTotal >= 0 ? 'text-success' : 'text-danger' }}">
-              {{ $netTotal >= 0 ? '+' : '' }}{{ format_qty($netTotal, 3, '0') }}
-            </span>
+            @if($netTotal > 0)
+              <span class="text-success">+{{ format_qty($netTotal, 3, '0') }}</span>
+            @elseif($netTotal < 0)
+              <span class="text-danger">{{ format_qty($netTotal, 3, '0') }}</span>
+            @else
+              <span class="text-body-secondary">0</span>
+            @endif
           </td>
         </tr>
       </tfoot>

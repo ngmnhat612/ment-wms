@@ -30,34 +30,44 @@
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
-      <x-ui.filter-bar title="Nhập/Xuất" :action="route('stock-movements.index')" :reset-url="route('stock-movements.index')">
-        <div class="col-md-3">
-          <x-ui.form-field name="search" label="Tìm kiếm" :value="request('search')" maxlength="50" placeholder="Tìm theo mã phiếu" />
+      <x-ui.filter-bar :action="route('stock-movements.index')" :reset-url="route('stock-movements.index')">
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search" maxlength="50"
+                   value="{{ request('search') }}"
+                   placeholder="Tìm kiếm theo mã phiếu"
+                   aria-label="Tìm kiếm theo mã phiếu">
+          </div>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="movement_type" label="Loại">
-            <select class="form-select" name="movement_type" id="movement_type" onchange="this.form.submit()">
-              <option value="">Nhập/Xuất</option>
-              <option value="receipt" @selected(request('movement_type') == 'receipt')>Nhập</option>
-              <option value="issue" @selected(request('movement_type') == 'issue')>Xuất</option>
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="movement_type" aria-label="Loại" onchange="this.form.submit()">
+            <option value="">Loại</option>
+            <option value="receipt" @selected(request('movement_type') == 'receipt')>Nhập</option>
+            <option value="issue" @selected(request('movement_type') == 'issue')>Xuất</option>
+          </select>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="status" label="Trạng thái">
-            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
-              <option value="">Tất cả</option>
-              @foreach (\App\Enums\DocumentStatus::cases() as $case)
-                <option value="{{ $case->value }}" @selected(request('status') == $case->value)>{{ $case->label() }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
+            <option value="">Trạng thái</option>
+            @foreach (\App\Enums\DocumentStatus::cases() as $case)
+              <option value="{{ $case->value }}" @selected(request('status') == $case->value)>{{ $case->label() }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="date_from" label="Từ ngày" type="date" :value="request('date_from')" />
+        <div class="col-md-6 col-xl">
+          <div class="input-group">
+            <span class="input-group-text">Từ</span>
+            <input type="date" class="form-control" name="date_from" value="{{ request('date_from') }}" title="Từ ngày" aria-label="Từ ngày">
+          </div>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="date_to" label="Đến ngày" type="date" :value="request('date_to')" />
+        <div class="col-md-6 col-xl">
+          <div class="input-group">
+            <span class="input-group-text">Đến</span>
+            <input type="date" class="form-control" name="date_to" value="{{ request('date_to') }}" title="Đến ngày" aria-label="Đến ngày">
+          </div>
         </div>
       </x-ui.filter-bar>
     </div>
@@ -73,7 +83,7 @@
               <x-ui.sort-th col="linked_code" label="Phiếu liên kết" class="col-md" />
               <x-ui.sort-th col="created_by" label="Người tạo" />
               <x-ui.sort-th col="approved_by" label="Người duyệt" />
-              <x-ui.sort-th col="doc_date" label="Ngày" class="col-md" />
+              <x-ui.sort-th col="created_at" label="Ngày tạo" class="col-md" />
               <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
@@ -88,9 +98,9 @@
                 $linkedRoute = $isReceipt ? 'stock-in-requests.show' : 'stock-out-requests.show';
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($movements->currentPage() - 1) * $movements->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td class="fw-medium">{{ $isReceipt ? 'Nhập' : 'Xuất' }}</td>
                 <td>
                   <x-ui.code :value="$movement->code" :href="route($showRoute, $movement->id)" />
@@ -101,24 +111,24 @@
                 <td>
                   @if($movement->created_by)
                     <div class="fw-medium">{{ $movement->created_by }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $movement->created_by_code }}</div>
+                    <div><x-ui.code :value="$movement->created_by_code" empty="" /></div>
                   @else
-                    —
+                    -
                   @endif
                 </td>
                 <td>
                   @if($movement->approved_by)
                     <div class="fw-medium">{{ $movement->approved_by }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $movement->approved_by_code }}</div>
+                    <div><x-ui.code :value="$movement->approved_by_code" empty="" /></div>
                   @else
-                    —
+                    -
                   @endif
                 </td>
                 <td class="small">
-                  {{ format_date($movement->doc_date) }}
+                  {{ format_date($movement->created_at) }}
                 </td>
                 <td class="small text-body-secondary text-truncate cell-truncate" title="{{ $movement->note }}">
-                  {{ $movement->note ?? '—' }}
+                  {{ $movement->note ?? '-' }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$status" />
@@ -127,7 +137,7 @@
                   <x-ui.row-actions>
                     <a href="{{ route($showRoute, $movement->id) }}"
                        class="btn btn-sm btn-outline-primary" title="Xem chi tiết" aria-label="Xem chi tiết">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
                     </a>
                   </x-ui.row-actions>
                 </td>

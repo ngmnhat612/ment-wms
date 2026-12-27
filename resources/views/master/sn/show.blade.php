@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Chi tiết dự án — ' . $sn->name)
+@section('title', 'Chi tiết dự án - ' . $sn->name)
 
 @section('breadcrumb')
   <li class="breadcrumb-item">Danh mục</li>
@@ -11,15 +11,12 @@
 @section('content')
 
   {{-- HEADER --}}
-  <x-ui.page-header :title="$sn->name" subtitle="Vật tư đã Nhập/Xuất cho dự án này">
+  <x-ui.page-header :title="$sn->name">
     <x-slot:badge>
       <x-ui.code :value="$sn->code" />
     </x-slot:badge>
     <x-slot:actions>
-      <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-arrow-left') }}"></use></svg>
-        Quay lại
-      </a>
+      <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">Quay lại</a>
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -27,27 +24,38 @@
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar
-        title="Lịch sử vật tư"
         :action="route('master.sn.show', $sn)"
         :reset-url="route('master.sn.show', $sn)"
         :active="(bool) ($direction || $search || $dateFrom || $dateTo)">
-        <div class="col-sm-6 col-lg-2">
-          <x-ui.form-field name="date_from" label="Từ ngày" type="date" :value="$dateFrom" />
+        <div class="col-md-6 col-xl-4">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search" maxlength="200"
+                   value="{{ $search }}"
+                   placeholder="Tìm kiếm theo mã phiếu, mã MenT, tên vật tư hoặc sê-ri"
+                   aria-label="Tìm kiếm theo mã phiếu, mã MenT, tên vật tư hoặc sê-ri">
+          </div>
         </div>
-        <div class="col-sm-6 col-lg-2">
-          <x-ui.form-field name="date_to" label="Đến ngày" type="date" :value="$dateTo" />
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="direction" aria-label="Loại" onchange="this.form.submit()">
+            <option value="">Loại</option>
+            <option value="in" @selected($direction === 'in')>Nhập</option>
+            <option value="out" @selected($direction === 'out')>Xuất</option>
+          </select>
         </div>
-        <div class="col-sm-6 col-lg-2">
-          <x-ui.form-field name="direction" label="Loại">
-            <select class="form-select" name="direction" id="direction">
-              <option value="">Tất cả</option>
-              <option value="in" @selected($direction === 'in')>Nhập</option>
-              <option value="out" @selected($direction === 'out')>Xuất</option>
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">Từ</span>
+            <input type="date" class="form-control" name="date_from" value="{{ $dateFrom }}" title="Từ ngày" aria-label="Từ ngày">
+          </div>
         </div>
-        <div class="col-sm-6 col-lg-6">
-          <x-ui.form-field name="search" label="Tìm kiếm" :value="$search" placeholder="Mã phiếu / Mã MenT / tên vật tư / Sê-ri..." />
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">Đến</span>
+            <input type="date" class="form-control" name="date_to" value="{{ $dateTo }}" title="Đến ngày" aria-label="Đến ngày">
+          </div>
         </div>
       </x-ui.filter-bar>
     </div>
@@ -58,25 +66,25 @@
           <thead class="table-light">
             <tr>
               <th class="text-center col-idx">#</th>
-              <th class="text-nowrap col-md">Ngày</th>
+              <x-ui.sort-th col="transaction_date" label="Ngày" class="text-nowrap col-md" />
               <th class="col-sm">Loại</th>
-              <th class="col-md">Mã MenT</th>
-              <th class="col-min-180">Tên vật tư</th>
-              <th>Thông số kỹ thuật</th>
-              <th class="col-xs">ĐVT</th>
-              <th>Người nhận</th>
-              <th>Lô</th>
-              <th>Mục đích sử dụng</th>
-              <th>Sê-ri</th>
+              <x-ui.sort-th col="product_code" label="Mã MenT" class="col-md" />
+              <x-ui.sort-th col="product_name" label="Tên vật tư" class="col-min-180" />
+              <x-ui.sort-th col="specification" label="TSKT" class="col-lg" />
+              <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
+              <x-ui.sort-th col="receiver_name" label="Người nhận" class="col-md" />
+              <x-ui.sort-th col="lot_number" label="Lô" class="col-sm" />
+              <x-ui.sort-th col="purpose" label="Mục đích sử dụng" class="col-lg" />
+              <x-ui.sort-th col="serial_number" label="Sê-ri" class="col-md" />
             </tr>
           </thead>
           <tbody>
             @forelse ($ledgers as $index => $row)
               @php $isIn = $row->direction === 'in'; @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($ledgers->currentPage() - 1) * $ledgers->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td class="small text-body-secondary text-nowrap">
                   {{ format_date($row->transaction_date) }}
                 </td>
@@ -85,23 +93,15 @@
                 </td>
                 <td><x-ui.code :value="$row->product_code" /></td>
                 <td class="fw-medium small">{{ $row->product_name }}</td>
-                <td class="small text-body-secondary">{{ $row->specification ?? '—' }}</td>
+                <td class="small text-body-secondary">{{ $row->specification ?? '-' }}</td>
                 <td class="small text-body-secondary">{{ $row->uom_name }}</td>
-                <td class="small text-body-secondary">{{ $row->receiver_name ?? '—' }}</td>
+                <td class="small text-body-secondary">{{ $row->receiver_name ?? '-' }}</td>
                 <td class="small">
-                  @if($row->lot_number)
-                    <code>{{ $row->lot_number }}</code>
-                  @else
-                    <span class="text-body-secondary">—</span>
-                  @endif
+                  <x-ui.code :value="$row->lot_number" />
                 </td>
-                <td class="small text-body-secondary">{{ $row->purpose ?? '—' }}</td>
+                <td class="small text-body-secondary">{{ $row->purpose ?? '-' }}</td>
                 <td class="small">
-                  @if($row->serial_number)
-                    <code>{{ $row->serial_number }}</code>
-                  @else
-                    <span class="text-body-secondary">—</span>
-                  @endif
+                  <x-ui.code :value="$row->serial_number" />
                 </td>
               </tr>
             @empty

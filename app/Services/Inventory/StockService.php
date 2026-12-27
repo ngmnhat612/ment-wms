@@ -394,7 +394,7 @@ class StockService
     {
         $group = (string) Str::uuid();
         $now   = now();
-        $code  = $ref['reference_code'] ?? 'CV-' . $now->format('ymdHis') . '-' . strtoupper(substr($group, 0, 4));
+        $code  = $ref['reference_code'] ?? 'CN-' . $now->format('ymdHis') . '-' . strtoupper(substr($group, 0, 4));
 
         foreach ($stocks as $stock) {
             $quantity = (float) $stock->quantity;

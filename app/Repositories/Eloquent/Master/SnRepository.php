@@ -26,11 +26,11 @@ class SnRepository implements SnRepositoryInterface
             $query->where('status', $filters['status']);
         }
 
-        $sortable = ['code', 'name'];
-        $sortBy   = in_array($filters['sort'] ?? '', $sortable) ? $filters['sort'] : 'created_at';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortable = ['code', 'name', 'note'];
+        $sortBy   = in_array($filters['sort'] ?? '', $sortable, true) ? $filters['sort'] : 'created_at';
+        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
-        return $query->orderBy($sortBy, $sortDir)->paginate($perPage)->withQueryString();
+        return $query->orderBy($sortBy, $sortDir)->orderBy('id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function allActive(): Collection

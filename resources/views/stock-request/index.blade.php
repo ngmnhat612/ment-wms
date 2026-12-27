@@ -30,34 +30,44 @@
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
-      <x-ui.filter-bar title="Yêu cầu Nhập/Xuất" :reset-url="route('stock-requests.index')">
-        <div class="col-md-3">
-          <x-ui.form-field name="search" label="Tìm kiếm" :value="request('search')" placeholder="Tìm theo mã phiếu" />
+      <x-ui.filter-bar :reset-url="route('stock-requests.index')">
+        <div class="col-md-6 col-xl-3">
+          <div class="input-group">
+            <span class="input-group-text">
+              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
+            </span>
+            <input type="text" class="form-control" name="search" maxlength="200"
+                   value="{{ request('search') }}"
+                   placeholder="Tìm kiếm theo mã phiếu"
+                   aria-label="Tìm kiếm theo mã phiếu">
+          </div>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="request_type" label="Loại">
-            <select class="form-select" name="request_type" id="request_type" onchange="this.form.submit()">
-              <option value="">Nhập/Xuất</option>
-              <option value="in" @selected(request('request_type') == 'in')>Nhập</option>
-              <option value="out" @selected(request('request_type') == 'out')>Xuất</option>
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="request_type" aria-label="Loại" onchange="this.form.submit()">
+            <option value="">Loại</option>
+            <option value="in" @selected(request('request_type') == 'in')>Nhập</option>
+            <option value="out" @selected(request('request_type') == 'out')>Xuất</option>
+          </select>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="status" label="Trạng thái">
-            <select class="form-select" name="status" id="status" onchange="this.form.submit()">
-              <option value="">Tất cả</option>
-              @foreach (\App\Enums\DocumentStatus::cases() as $case)
-                <option value="{{ $case->value }}" @selected(request('status') == $case->value)>{{ $case->label() }}</option>
-              @endforeach
-            </select>
-          </x-ui.form-field>
+        <div class="col-md-6 col-xl-2">
+          <select class="form-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
+            <option value="">Trạng thái</option>
+            @foreach (\App\Enums\DocumentStatus::cases() as $case)
+              <option value="{{ $case->value }}" @selected(request('status') == $case->value)>{{ $case->label() }}</option>
+            @endforeach
+          </select>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="date_from" label="Từ ngày" type="date" :value="request('date_from')" />
+        <div class="col-md-6 col-xl">
+          <div class="input-group">
+            <span class="input-group-text">Từ</span>
+            <input type="date" class="form-control" name="date_from" value="{{ request('date_from') }}" title="Từ ngày" aria-label="Từ ngày">
+          </div>
         </div>
-        <div class="col-md-2">
-          <x-ui.form-field name="date_to" label="Đến ngày" type="date" :value="request('date_to')" />
+        <div class="col-md-6 col-xl">
+          <div class="input-group">
+            <span class="input-group-text">Đến</span>
+            <input type="date" class="form-control" name="date_to" value="{{ request('date_to') }}" title="Đến ngày" aria-label="Đến ngày">
+          </div>
         </div>
       </x-ui.filter-bar>
     </div>
@@ -71,7 +81,7 @@
               <th class="col-md">Loại</th>
               <x-ui.sort-th col="code" label="Mã phiếu" class="col-md" />
               <x-ui.sort-th col="created_by" label="Người tạo" />
-              <x-ui.sort-th col="doc_date" label="Ngày yêu cầu" class="col-md" />
+              <x-ui.sort-th col="created_at" label="Ngày tạo" class="col-md" />
               <x-ui.sort-th col="note" label="Ghi chú" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
@@ -85,9 +95,9 @@
                   $showRoute = $isIn ? 'stock-in-requests.show' : 'stock-out-requests.show';
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($requests->currentPage() - 1) * $requests->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td class="fw-medium">
                   @if ($isIn)
                       Yêu cầu nhập
@@ -101,16 +111,16 @@
                 <td>
                   @if($stockRequest->created_by)
                     <div class="fw-medium">{{ $stockRequest->created_by }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $stockRequest->created_by_code }}</div>
+                    <div><x-ui.code :value="$stockRequest->created_by_code" empty="" /></div>
                   @else
-                    —
+                    -
                   @endif
                 </td>
                 <td class="small">
-                  {{ format_date($stockRequest->doc_date) }}
+                  {{ format_date($stockRequest->created_at) }}
                 </td>
                 <td class="small text-body-secondary text-truncate cell-truncate" title="{{ $stockRequest->note }}">
-                  {{ $stockRequest->note ?? '—' }}
+                  {{ $stockRequest->note ?? '-' }}
                 </td>
                 <td class="text-center">
                   <x-ui.status-badge :status="$status" />
@@ -119,20 +129,8 @@
                   <x-ui.row-actions>
                     <a href="{{ route($showRoute, $stockRequest->id) }}"
                        class="btn btn-sm btn-outline-primary" title="Xem chi tiết" aria-label="Xem chi tiết">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
                     </a>
-                    @if ($status === \App\Enums\DocumentStatus::Draft)
-                      @can('stock_request.delete')
-                      <button type="button" class="btn btn-sm btn-outline-danger"
-                              data-delete-trigger
-                              data-delete-modal="{{ $isIn ? 'deleteModalIn' : 'deleteModalOut' }}"
-                              data-delete-id="{{ $stockRequest->id }}"
-                              data-delete-name="{{ $stockRequest->code }}"
-                              title="Xóa" aria-label="Xóa">
-                        <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                      </button>
-                      @endcan
-                    @endif
                   </x-ui.row-actions>
                 </td>
               </tr>
@@ -146,9 +144,5 @@
 
     <x-ui.pagination :paginator="$requests" label="phiếu" />
   </div>
-
-  {{-- MODAL XÁC NHẬN XÓA (hai loại phiếu có hai địa chỉ xóa khác nhau) --}}
-  <x-ui.delete-modal id="deleteModalIn" noun="phiếu yêu cầu nhập" :base="url('stock-in-requests')" />
-  <x-ui.delete-modal id="deleteModalOut" noun="phiếu yêu cầu xuất" :base="url('stock-out-requests')" />
 
 @endsection

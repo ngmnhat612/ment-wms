@@ -68,11 +68,11 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($brands->currentPage() - 1) * $brands->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$brand->code" /></td>
-                <td class="fw-medium">{{ $brand->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $brand->name ?? '-' }}</td>
                 <td class="small" title="{{ $brand->note }}">
                   {{ truncate_text($brand->note) }}
                 </td>
@@ -180,7 +180,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="bSubmitBtn" class="btn btn-primary">
               <span id="bSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="bSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="bSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -314,24 +313,20 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('bSubmitBtn');
     const spinner = document.getElementById('bSubmitSpinner');
-    const icon    = document.getElementById('bSubmitIcon');
     const label   = document.getElementById('bSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('brandModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('bSubmitBtn');
     const spinner = document.getElementById('bSubmitSpinner');
-    const icon    = document.getElementById('bSubmitIcon');
     const label   = document.getElementById('bSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

@@ -24,16 +24,18 @@
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <x-ui.inline-filter title="Dự án" :action="route('master.sn.index')" :fields="['search', 'status']">
+    <x-ui.inline-filter :action="route('master.sn.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên dự án">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên dự án"
+               aria-label="Tìm kiếm theo mã hoặc tên dự án">
       </div>
 
-      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -51,7 +53,7 @@
               <th class="text-center col-idx">#</th>
               <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th class="col-xl">Ghi chú</th>
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions-lg">Thao tác</th>
             </tr>
@@ -68,11 +70,11 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($sns->currentPage() - 1) * $sns->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$sn->code" :href="route('master.sn.show', $sn)" /></td>
-                <td class="fw-medium">{{ $sn->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $sn->name ?? '-' }}</td>
                 <td class="small" title="{{ $sn->note }}">
                   {{ truncate_text($sn->note) }}
                 </td>
@@ -91,7 +93,7 @@
                     <a href="{{ route('master.sn.show', $sn) }}"
                        class="btn btn-sm btn-outline-primary"
                        title="Xem chi tiết" aria-label="Xem chi tiết">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use></svg>
+                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
                     </a>
                     @can('project.delete')
                     <button type="button" class="btn btn-sm btn-outline-danger"
@@ -185,7 +187,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="sSubmitBtn" class="btn btn-primary">
               <span id="sSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="sSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="sSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -316,24 +317,20 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('sSubmitBtn');
     const spinner = document.getElementById('sSubmitSpinner');
-    const icon    = document.getElementById('sSubmitIcon');
     const label   = document.getElementById('sSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('snModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('sSubmitBtn');
     const spinner = document.getElementById('sSubmitSpinner');
-    const icon    = document.getElementById('sSubmitIcon');
     const label   = document.getElementById('sSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

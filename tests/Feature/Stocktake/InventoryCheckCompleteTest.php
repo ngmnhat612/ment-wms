@@ -4,6 +4,7 @@ namespace Tests\Feature\Stocktake;
 
 use App\Enums\InventoryCheckStatus;
 use App\Enums\InventoryCheckType;
+use App\Models\Master\Department;
 use App\Models\Master\Employee;
 use App\Services\Stocktake\InventoryCheckService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,7 +65,7 @@ class InventoryCheckCompleteTest extends TestCase
 
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => 0]]);
 
-        $this->assertSame(InventoryCheckStatus::Completed, $this->service()->complete($check)->status);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $this->service()->complete($check)->status);
     }
 
     public function test_location_check_needs_actual_location_not_quantity(): void
@@ -81,7 +82,7 @@ class InventoryCheckCompleteTest extends TestCase
 
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_location_id' => $this->locB->id]]);
 
-        $this->assertSame(InventoryCheckStatus::Completed, $this->service()->complete($check)->status);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $this->service()->complete($check)->status);
     }
 
     public function test_both_check_needs_quantity_and_location(): void
@@ -116,9 +117,15 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_assign_counter_assigns_and_unassigns(): void
     {
-        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->service()->create([
+            'warehouse_id' => $this->warehouse->id,
+            'check_scope'  => \App\Enums\InventoryCheckScope::EntireWarehouse->value,
+            'check_type'   => InventoryCheckType::Quantity->value,
+            'check_date'   => now()->toDateString(),
+        ], []);
         $detail   = $check->details()->firstOrFail();
-        $employee = Employee::factory()->create();
+        $kho      = Department::firstOrCreate(['name' => 'Kho'], ['code' => 'BP0001', 'status' => 1]);
+        $employee = Employee::factory()->create(['department_id' => $kho->id]);
         $employee->warehouses()->attach($this->warehouse->id);
 
         $this->assertSame(1, $this->service()->assignCounter($check, [$detail->id], $employee->id));

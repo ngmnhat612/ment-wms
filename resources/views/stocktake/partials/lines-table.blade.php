@@ -58,7 +58,7 @@
         };
 
         $rowClass = $highlightDiff && $hasDiff
-          ? ($diff > 0 ? 'table-success' : 'table-danger')
+          ? ($diff > 0 ? 'table-success' : ($diff < 0 ? 'table-danger' : 'table-warning'))
           : '';
       @endphp
       <tr class="{{ $rowClass }}">
@@ -70,33 +70,52 @@
           </td>
         @endif
 
-        <td class="text-body-secondary small text-center">{{ $loop->iteration }}</td>
+        <th scope="row" class="text-center">{{ $loop->iteration }}</th>
 
         <td>
-          <div class="fw-semibold small">{{ $detail->product->name ?? '—' }}</div>
-          <div class="text-body-secondary wms-cell-sub font-monospace">{{ $detail->product->code ?? '' }}</div>
+          <div class="fw-medium">{{ $detail->product->name ?? '-' }}</div>
+          <div><x-ui.code :value="$detail->product->code ?? null" empty="" /></div>
         </td>
 
-        <td class="small text-body-secondary">{{ $detail->uom->name ?? '—' }}</td>
-        <td class="small text-body-secondary">{{ $detail->lot->lot_code ?? '—' }}</td>
-        <td class="small text-body-secondary">{{ $detail->systemLocation->code ?? '—' }}</td>
+        <td class="small text-body-secondary">{{ $detail->uom->name ?? '-' }}</td>
+        <td class="text-center">
+          @if($detail->lot?->lot_number)
+            <span class="fw-medium">{{ $detail->lot->lot_number }}</span>
+          @else
+            <span class="text-body-secondary">-</span>
+          @endif
+        </td>
+        <td>
+          @if($detail->systemLocation)
+            <div class="fw-medium">{{ $detail->systemLocation->name }}</div>
+            <div><x-ui.code :value="$detail->systemLocation->code" empty="" /></div>
+          @else
+            <span class="text-body-secondary">-</span>
+          @endif
+        </td>
 
-        <td class="small">
+        <td>
           @if($canEditLoc)
             <select name="details[{{ $loop->index }}][actual_location_id]"
                     class="form-select form-select-sm actual-location-select"
+                    data-wms-autocomplete
+                    data-wms-cleaner="true"
+                    data-wms-placeholder="Chọn hoặc tìm vị trí"
                     data-detail-id="{{ $detail->id }}"
                     data-system-location="{{ $detail->system_location_id }}">
               <option value="">- Chưa kiểm -</option>
               @foreach($locationOptions ?? [] as $loc)
                 <option value="{{ $loc->id }}"
                   @selected(old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id)>
-                  {{ $loc->code }}@if((int) $loc->id === (int) $detail->system_location_id) (đúng vị trí)@endif
+                  {{ $loc->code }} - {{ $loc->name }}@if((int) $loc->id === (int) $detail->system_location_id) (đúng vị trí)@endif
                 </option>
               @endforeach
             </select>
+          @elseif($detail->actualLocation)
+            <div class="fw-medium">{{ $detail->actualLocation->name }}</div>
+            <div><x-ui.code :value="$detail->actualLocation->code" empty="" /></div>
           @else
-            <span class="text-body-secondary">{{ $detail->actualLocation->code ?? '—' }}</span>
+            <span class="text-body-secondary">-</span>
           @endif
         </td>
 
@@ -107,43 +126,56 @@
             <input type="hidden" name="details[{{ $loop->index }}][id]" value="{{ $detail->id }}">
           @endif
           @if($canEditQty)
+            @php
+              $actualQtyValue = $detail->actual_qty !== null
+                ? rtrim(rtrim((string) $detail->actual_qty, '0'), '.')
+                : '';
+            @endphp
             <input type="number"
                    name="details[{{ $loop->index }}][actual_qty]"
                    class="form-control form-control-sm text-end actual-qty-input input-qty-sm"
                    min="0" step="1"
-                   value="{{ old("details.{$loop->index}.actual_qty", $detail->actual_qty) }}"
+                   value="{{ old("details.{$loop->index}.actual_qty", $actualQtyValue) }}"
                    placeholder="Nhập"
                    data-detail-id="{{ $detail->id }}"
                    data-system="{{ $detail->system_qty }}">
           @else
             <span class="{{ $isCounted ? 'fw-semibold' : 'text-body-secondary' }}">
-              {{ $isCounted ? format_qty($detail->actual_qty) : '—' }}
+              {{ $isCounted ? format_qty($detail->actual_qty) : '-' }}
             </span>
           @endif
         </td>
 
         <td class="text-end">
           @if(! $isCounted)
-            <span class="text-body-secondary">—</span>
+            <span class="text-body-secondary">-</span>
           @elseif($checkType === \App\Enums\InventoryCheckType::Location)
             @if($hasLocationDiff)
-              <span class="fw-bold text-danger small">Lệch vị trí</span>
+              <span class="fw-semibold text-warning small">Lệch vị trí</span>
             @else
               <span class="text-body-secondary">Khớp</span>
             @endif
-          @elseif($diff > 0)
-            <span class="fw-bold text-success">+{{ format_qty($diff) }}</span>
-          @elseif($diff < 0)
-            <span class="fw-bold text-danger">{{ format_qty($diff) }}</span>
-          @elseif($hasLocationDiff)
-            <span class="fw-bold text-warning small">Lệch vị trí</span>
           @else
-            <span class="text-body-secondary">0</span>
+            @if($diff > 0)
+              <div class="fw-bold text-success">+{{ format_qty($diff) }}</div>
+            @elseif($diff < 0)
+              <div class="fw-bold text-danger">{{ format_qty($diff) }}</div>
+            @elseif(! $hasLocationDiff)
+              <span class="text-body-secondary">0</span>
+            @endif
+            @if($hasLocationDiff)
+              <div class="fw-semibold text-warning small">Lệch vị trí</div>
+            @endif
           @endif
         </td>
 
-        <td class="small text-body-secondary">
-          {{ $detail->assignment->name ?? '—' }}
+        <td>
+          @if($detail->assignment)
+            <div class="fw-medium">{{ $detail->assignment->name }}</div>
+            <div><x-ui.code :value="$detail->assignment->code" empty="" /></div>
+          @else
+            <span class="text-body-secondary">-</span>
+          @endif
         </td>
 
         <td class="text-center">
@@ -168,7 +200,7 @@
         <td class="text-end">{{ format_qty($details->sum('system_qty'), 3, '0') }}</td>
         <td class="text-end">
           @php $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty'); @endphp
-          {{ $totalActual > 0 ? format_qty($totalActual) : '—' }}
+          {{ $totalActual > 0 ? format_qty($totalActual) : '-' }}
         </td>
         <td class="text-end">
           @php $totalDiff = $details->whereNotNull('actual_qty')->sum('diff_qty'); @endphp

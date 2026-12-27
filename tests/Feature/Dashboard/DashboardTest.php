@@ -55,8 +55,9 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertViewIs('dashboard.index')
             ->assertDontSee('Đang được phát triển')
-            ->assertSee('Tổng tồn kho')
-            ->assertSee('Giao dịch gần nhất');
+            ->assertSee('Việc cần làm hôm nay')
+            ->assertSee('Cảnh báo tồn kho')
+            ->assertSee('Giao dịch gần đây');
     }
 
     public function test_nhan_vien_also_sees_dashboard(): void
@@ -66,7 +67,8 @@ class DashboardTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('Đang được phát triển')
-            ->assertSee('Giao dịch gần nhất');
+            ->assertSee('Việc cần làm hôm nay')
+            ->assertSee('Giao dịch gần đây');
     }
 
     public function test_summary_has_expected_shape_on_empty_database(): void
@@ -74,8 +76,14 @@ class DashboardTest extends TestCase
         $summary = app(DashboardService::class)->getSummary();
 
         $this->assertSame(0, $summary['cards']['products']);
-        $this->assertSame(0.0, $summary['cards']['total_qty']);
         $this->assertSame(0, $summary['cards']['pending']);
+        $this->assertSame(0, $summary['tasks']['receipts_draft']);
+        $this->assertSame(0, $summary['tasks']['issues_draft']);
+        $this->assertSame(0, $summary['tasks']['requests_draft']);
+        $this->assertSame(0, $summary['tasks']['stocktakes_open']);
+        $this->assertSame(0, $summary['alerts']['below_min_count']);
+        $this->assertSame(0, $summary['alerts']['near_expiry_count']);
+        $this->assertSame(0, $summary['alerts']['slow_moving_count']);
         $this->assertCount(DashboardService::CHART_DAYS, $summary['movement']['labels']);
         $this->assertCount(0, $summary['recent']);
     }
@@ -113,11 +121,11 @@ class DashboardTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('T1');
     }
 
-    public function test_summary_runs_at_most_ten_queries(): void
+    public function test_summary_runs_with_bounded_queries(): void
     {
         DB::enableQueryLog();
         app(DashboardService::class)->getSummary();
 
-        $this->assertLessThanOrEqual(10, count(DB::getQueryLog()));
+        $this->assertLessThanOrEqual(22, count(DB::getQueryLog()));
     }
 }

@@ -27,11 +27,6 @@ class StockOutRequestPolicy
         return $account->can('stock_request.complete');
     }
 
-    public function delete(Account $account, StockOutRequest $stockOutRequest): bool
-    {
-        return $account->can('stock_request.delete');
-    }
-
     public function update(Account $account, StockOutRequest $stockOutRequest): bool
     {
         return $account->can('stock_request.edit');

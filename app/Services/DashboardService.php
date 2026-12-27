@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ActiveStatus;
 use App\Enums\DocumentStatus;
+use App\Enums\InventoryCheckStatus;
 use App\Enums\LedgerDirection;
 use App\Enums\LedgerTransactionType;
 use App\Enums\LocationType;
@@ -12,61 +13,189 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** A5: số liệu cho trang Dashboard. Mỗi lần gọi chạy đúng 7 truy vấn, không N+1. */
+/**
+ * Số liệu trang Dashboard: trả lời "hôm nay cần xử lý gì, và kho có gì bất thường?".
+ * Truy vấn cố định theo lô, không N+1; không cộng tổng số lượng của vật tư khác ĐVT.
+ */
 class DashboardService
 {
-    public const CHART_DAYS   = 30;
-    public const RECENT_LIMIT = 5;
+    public const CHART_DAYS       = 30;
+    public const RECENT_LIMIT     = 20;
+    public const TASK_LIST_LIMIT  = 5;
+    public const ALERT_LIST_LIMIT = 5;
 
     public function __construct(private readonly ReorderAlertService $alerts) {}
 
     public function getSummary(): array
     {
-        $receipts = $this->statusCounts('stock_receipt');
-        $issues   = $this->statusCounts('stock_issue');
-        $draft    = DocumentStatus::Draft->value;
+        $now            = Carbon::now();
+        $monthStart     = $now->copy()->startOfMonth()->toDateString();
+        $prevMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString();
+        $prevMonthEnd   = $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString();
+        $today          = $now->toDateString();
+
+        $receiptStats = $this->documentStats('stock_receipt', 'receipt_date', $monthStart, $today, $prevMonthStart, $prevMonthEnd);
+        $issueStats   = $this->documentStats('stock_issue', 'issue_date', $monthStart, $today, $prevMonthStart, $prevMonthEnd);
+        $inReqDraft   = $this->draftCount('stock_in_request');
+        $outReqDraft  = $this->draftCount('stock_out_request');
+        $checkStats   = $this->stocktakeStats();
+
+        $belowMinAll   = $this->alerts->belowMin();
+        $nearExpiryAll = $this->alerts->nearExpiry();
+        $slowMovingAll = $this->alerts->slowMoving();
+
+        $belowMinSorted = $belowMinAll
+            ->sortBy([
+                fn ($a, $b) => ((float) $a->qty <= 0 ? 0 : 1) <=> ((float) $b->qty <= 0 ? 0 : 1),
+                fn ($a, $b) => (float) $b->shortage <=> (float) $a->shortage,
+            ])
+            ->values();
+
+        $activeProducts = Product::query()->where('status', ActiveStatus::Active)->count();
 
         return [
-            'cards' => [
-                'products'  => Product::query()->where('status', ActiveStatus::Active)->count(),
-                'total_qty' => $this->totalQuantity(),
-                'pending'   => ($receipts[$draft] ?? 0) + ($issues[$draft] ?? 0),
-                'below_min' => $this->alerts->belowMin()->count(),
+            'generated_at' => $now,
+            'period'       => [
+                'month_from' => $monthStart,
+                'today'      => $today,
+                'chart_days' => self::CHART_DAYS,
+                'slow_days'  => (int) config('reports.slow_moving_days'),
             ],
-            'movement' => $this->movement(),
-            'statuses' => $this->statusChart($receipts, $issues),
-            'recent'   => $this->recent(),
+            'tasks' => [
+                'receipts_draft'       => $receiptStats['draft'],
+                'issues_draft'         => $issueStats['draft'],
+                'requests_draft'       => $inReqDraft + $outReqDraft,
+                'stocktakes_open'      => $checkStats['draft'] + $checkStats['adjusting'],
+                'stocktakes_draft'     => $checkStats['draft'],
+                'stocktakes_progress'  => $checkStats['in_progress'],
+                'stocktakes_adjusting' => $checkStats['adjusting'],
+                'receipt_items'        => $this->draftDocuments('stock_receipt', 'receipt_date'),
+                'issue_items'          => $this->draftDocuments('stock_issue', 'issue_date'),
+                'request_items'        => $this->draftRequests(),
+                'stocktake_items'      => $this->pendingStocktakes(),
+            ],
+            'alerts' => [
+                'below_min_count'   => $belowMinAll->count(),
+                'out_of_stock_count'=> $belowMinAll->filter(fn ($r) => (float) $r->qty <= 0)->count(),
+                'near_expiry_count' => $nearExpiryAll->count(),
+                'expired_count'     => $nearExpiryAll->filter(fn ($r) => (int) $r->days_left < 0)->count(),
+                'slow_moving_count' => $slowMovingAll->count(),
+                'below_min_items'   => $belowMinSorted->take(self::ALERT_LIST_LIMIT)->values(),
+                'near_expiry_items' => $nearExpiryAll->take(self::ALERT_LIST_LIMIT)->values(),
+                'slow_moving_items' => $slowMovingAll->take(self::ALERT_LIST_LIMIT)->values(),
+            ],
+            'cards' => [
+                'products'  => $activeProducts,
+                'pending'   => $receiptStats['draft'] + $issueStats['draft'],
+                'below_min' => $belowMinAll->count(),
+            ],
+            'movement'   => $this->movement(),
+            'recent'     => $this->recent(),
         ];
     }
 
-    private function totalQuantity(): float
-    {
-        return (float) DB::table('stocks')
-            ->join('locations', 'locations.id', '=', 'stocks.current_location_id')
-            ->where('locations.type', LocationType::Internal->value)
-            ->sum('stocks.quantity');
+    /** @return array{draft: int, this_month: int, prev_month: int} */
+    private function documentStats(
+        string $table,
+        string $dateColumn,
+        string $monthStart,
+        string $today,
+        string $prevMonthStart,
+        string $prevMonthEnd,
+    ): array {
+        $draft     = DocumentStatus::Draft->value;
+        $completed = DocumentStatus::Completed->value;
+
+        $row = DB::table($table)
+            ->selectRaw(
+                "SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS draft_cnt,
+                 SUM(CASE WHEN status = ? AND {$dateColumn} BETWEEN ? AND ? THEN 1 ELSE 0 END) AS month_cnt,
+                 SUM(CASE WHEN status = ? AND {$dateColumn} BETWEEN ? AND ? THEN 1 ELSE 0 END) AS prev_cnt",
+                [$draft, $completed, $monthStart, $today, $completed, $prevMonthStart, $prevMonthEnd]
+            )
+            ->first();
+
+        return [
+            'draft'      => (int) ($row->draft_cnt ?? 0),
+            'this_month' => (int) ($row->month_cnt ?? 0),
+            'prev_month' => (int) ($row->prev_cnt ?? 0),
+        ];
     }
 
-    /** @return array<int,int> status => số phiếu */
-    private function statusCounts(string $table): array
+    private function draftCount(string $table): int
+    {
+        return (int) DB::table($table)
+            ->where('status', DocumentStatus::Draft->value)
+            ->count();
+    }
+
+    /** @return array{draft: int, in_progress: int, adjusting: int} */
+    private function stocktakeStats(): array
+    {
+        $row = DB::table('inventory_check')
+            ->selectRaw(
+                'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS draft_cnt,
+                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS progress_cnt,
+                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS adjusting_cnt',
+                [
+                    InventoryCheckStatus::Draft->value,
+                    InventoryCheckStatus::InProgress->value,
+                    InventoryCheckStatus::Adjusting->value,
+                ]
+            )
+            ->first();
+
+        return [
+            'draft'       => (int) ($row->draft_cnt ?? 0),
+            'in_progress' => (int) ($row->progress_cnt ?? 0),
+            'adjusting'   => (int) ($row->adjusting_cnt ?? 0),
+        ];
+    }
+
+    private function draftDocuments(string $table, string $dateColumn): Collection
     {
         return DB::table($table)
-            ->selectRaw('status, COUNT(*) AS total')
-            ->groupBy('status')
-            ->pluck('total', 'status')
-            ->map(fn ($n) => (int) $n)
-            ->all();
+            ->where('status', DocumentStatus::Draft->value)
+            ->select(['id', 'code', "{$dateColumn} as doc_date"])
+            ->orderByDesc($dateColumn)
+            ->orderByDesc('id')
+            ->limit(self::TASK_LIST_LIMIT)
+            ->get();
     }
 
-    private function statusChart(array $receipts, array $issues): array
+    private function draftRequests(): Collection
     {
-        $cases = DocumentStatus::cases();
+        $in = DB::table('stock_in_request')
+            ->where('status', DocumentStatus::Draft->value)
+            ->selectRaw("id, code, request_date as doc_date, 'in' as req_type")
+            ->orderByDesc('request_date')
+            ->orderByDesc('id')
+            ->limit(self::TASK_LIST_LIMIT)
+            ->get();
 
-        return [
-            'labels'   => array_map(fn ($c) => $c->label(), $cases),
-            'receipts' => array_map(fn ($c) => $receipts[$c->value] ?? 0, $cases),
-            'issues'   => array_map(fn ($c) => $issues[$c->value] ?? 0, $cases),
-        ];
+        $out = DB::table('stock_out_request')
+            ->where('status', DocumentStatus::Draft->value)
+            ->selectRaw("id, code, request_date as doc_date, 'out' as req_type")
+            ->orderByDesc('request_date')
+            ->orderByDesc('id')
+            ->limit(self::TASK_LIST_LIMIT)
+            ->get();
+
+        return $in->concat($out)
+            ->sortByDesc('doc_date')
+            ->take(self::TASK_LIST_LIMIT)
+            ->values();
+    }
+
+    private function pendingStocktakes(): Collection
+    {
+        return DB::table('inventory_check')
+            ->whereIn('status', [InventoryCheckStatus::Draft->value, InventoryCheckStatus::Adjusting->value])
+            ->select(['id', 'code', 'check_date', 'status'])
+            ->orderByDesc('check_date')
+            ->orderByDesc('id')
+            ->limit(self::TASK_LIST_LIMIT)
+            ->get();
     }
 
     /** Nhập/xuất theo ngày trong CHART_DAYS ngày gần nhất (vị trí nội bộ, theo direction). */
@@ -109,13 +238,41 @@ class DashboardService
     {
         return DB::table('stock_ledger as l')
             ->join('products as p', 'p.id', '=', 'l.product_id')
-            ->join('warehouses as w', 'w.id', '=', 'l.warehouse_id')
-            ->select(
-                'l.transaction_date', 'l.transaction_type', 'l.direction', 'l.quantity', 'l.reference_code',
-                'p.code as product_code', 'p.name as product_name', 'w.name as warehouse_name'
+            ->leftJoin('uoms as u', 'u.id', '=', 'p.uom_id')
+            ->leftJoin('accounts as a', 'a.id', '=', 'l.created_by')
+            ->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
+            ->selectRaw(
+                'MAX(l.id) as id,
+                 MAX(l.transaction_date) as transaction_date,
+                 l.transaction_type,
+                 l.direction,
+                 l.reference_code,
+                 SUM(l.quantity) as quantity,
+                 COUNT(l.serial_id) as serial_count,
+                 MAX(p.code) as product_code,
+                 MAX(p.name) as product_name,
+                 MAX(u.name) as uom_name,
+                 MAX(e.name) as created_by_name,
+                 MAX(e.code) as created_by_code,
+                 MAX(a.username) as created_by_username'
             )
-            ->orderByDesc('l.transaction_date')
-            ->orderByDesc('l.id')
+            ->groupByRaw('CASE WHEN l.serial_id IS NULL THEN l.id ELSE 0 END')
+            ->groupBy([
+                'l.transaction_type',
+                'l.direction',
+                'l.reference_id',
+                'l.reference_type',
+                'l.reference_code',
+                'l.transfer_group',
+                'l.warehouse_id',
+                'l.product_id',
+                'l.location_id',
+                'l.lot_id',
+                'l.created_by',
+                'l.note',
+            ])
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
             ->limit(self::RECENT_LIMIT)
             ->get();
     }

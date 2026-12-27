@@ -220,8 +220,8 @@ class StockSummaryReportTest extends TestCase
             ->assertSee('P1')
             ->assertSee('12.5')
             ->assertSee('01/12/2026')
-            ->assertSee('Xuất Excel')
-            ->assertSee('Xuất PDF');
+            ->assertSee('Excel')
+            ->assertSee('PDF');
 
         $this->get(route('reports.index', ['date_from' => '2026-12-31', 'date_to' => '2026-12-01']))
             ->assertSessionHasErrors('date_to');

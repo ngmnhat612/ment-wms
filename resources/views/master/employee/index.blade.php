@@ -23,16 +23,18 @@
 
   {{-- BẢNG NHÂN VIÊN --}}
   <div class="card">
-    <x-ui.inline-filter title="Nhân viên" :action="route('master.employee.index')" :fields="['search', 'department_id', 'status']">
+    <x-ui.inline-filter :action="route('master.employee.index')" :fields="['search', 'department_id', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã, tên nhân viên hoặc số điện thoại">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã, tên nhân viên hoặc số điện thoại"
+               aria-label="Tìm kiếm theo mã, tên nhân viên hoặc số điện thoại">
       </div>
 
-      <select class="form-select wms-filter-select-lg" name="department_id" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select-lg" name="department_id" aria-label="Bộ phận" onchange="this.form.submit()">
         <option value="">Bộ phận</option>
         @foreach ($departments as $dept)
           <option value="{{ $dept->id }}" @selected((string) request('department_id') === (string) $dept->id)>
@@ -41,7 +43,7 @@
         @endforeach
       </select>
 
-      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -61,9 +63,9 @@
               <x-ui.sort-th col="name" label="Họ tên" />
               <th class="col-md">Số điện thoại</th>
               <th class="col-md">Bộ phận</th>
-              <th class="col-sm">Vai trò</th>
-              <th class="col-lg">Tài khoản</th>
-              <th class="col-md">Ghi chú</th>
+              <x-ui.sort-th col="role" label="Vai trò" class="col-sm" />
+              <x-ui.sort-th col="username" label="Tài khoản" class="col-lg" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-md" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions-lg">Thao tác</th>
             </tr>
@@ -92,11 +94,11 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($employees->currentPage() - 1) * $employees->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$emp->code" /></td>
-                <td class="fw-medium">{{ $emp->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $emp->name ?? '-' }}</td>
                 <td class="small">
                   @if ($emp->phone_number)
                     <span class="text-body text-decoration-none">
@@ -104,18 +106,18 @@
                       {{ $emp->phone_number }}
                     </span>
                   @else
-                    —
+                    -
                   @endif
                 </td>
-                <td class="small">{{ $emp->department->name ?? '—' }}</td>
+                <td class="small">{{ $emp->department->name ?? '-' }}</td>
 
                 {{-- Vai trò --}}
                 <td class="small">
                   @if ($emp->account)
                     @php $roleName = $emp->account->getRoleNames()->first(); @endphp
-                    {{ $roleName ?? '—' }}
+                    {{ $roleName ?? '-' }}
                   @else
-                    —
+                    -
                   @endif
                 </td>
 
@@ -127,7 +129,7 @@
                       {{ $emp->account->username }}
                     </span>
                   @else
-                    —
+                    -
                   @endif
                 </td>
 
@@ -295,7 +297,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="empSubmitBtn" class="btn btn-primary">
               <span id="empSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="empSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="empSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -330,6 +331,7 @@
                 <label class="form-label fw-medium">Tên đăng nhập <span class="text-danger" id="accUsernameRequired">*</span></label>
                     <input type="text" class="form-control @error('username') is-invalid @enderror" name="username" id="accUsername"
                         placeholder="Chỉ dùng chữ thường, số và @ _ ." maxlength="100" value="{{ old('username') }}"
+                        autocomplete="off"
                         oninput="sanitizeUsernameInput(this); this.classList.remove('is-invalid')"
                         onblur="checkAccountUsernameUnique(this, 'accUsernameError')">
                     <div class="invalid-feedback" id="accUsernameError">@error('username'){{ $message }}@enderror</div>
@@ -341,8 +343,9 @@
                   <input type="password"
                         class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
                         name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="500"
+                        autocomplete="new-password"
                         oninput="this.classList.remove('is-invalid'); document.getElementById('accPasswordConfirm').classList.remove('is-invalid')">
-                  <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                  <button type="button" id="accPasswordToggleBtn" class="btn btn-secondary" tabindex="-1"
                           onclick="togglePasswordVisibility('accPassword', this)" aria-label="Hiện/ẩn mật khẩu">
                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-low-vision') }}"></use></svg>
                   </button>
@@ -360,6 +363,7 @@
                 <input type="password"
                       class="form-control @error('password_confirmation') is-invalid @enderror @error('new_password_confirmation') is-invalid @enderror"
                       name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="500"
+                      autocomplete="new-password"
                       oninput="this.classList.remove('is-invalid'); document.getElementById('accPassword').classList.remove('is-invalid')">
                 @error('password_confirmation')
                   <div class="invalid-feedback">{{ $message }}</div>
@@ -404,7 +408,6 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" class="btn btn-primary">
-              <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               Lưu
             </button>
           </div>
@@ -648,39 +651,50 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('empSubmitBtn');
     const spinner = document.getElementById('empSubmitSpinner');
-    const icon    = document.getElementById('empSubmitIcon');
     const label   = document.getElementById('empSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('employeeModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('empSubmitBtn');
     const spinner = document.getElementById('empSubmitSpinner');
-    const icon    = document.getElementById('empSubmitIcon');
     const label   = document.getElementById('empSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 
   // ===== TÀI KHOẢN (dùng chung Thêm/Sửa) =====
   function openAccountModal(empId, empName, empCode, account = null, keepErrors = false) {
-    const modal  = new coreui.Modal(document.getElementById('accountModal'));
-    const form   = document.getElementById('accountForm');
-    const title  = document.getElementById('accountModalLabel');
-    const method = document.getElementById('accMethod');
-    const userEl = document.getElementById('accUsername');
+    const modalEl = document.getElementById('accountModal');
+    const modal   = coreui.Modal.getOrCreateInstance(modalEl);
+    const form    = document.getElementById('accountForm');
+    const title   = document.getElementById('accountModalLabel');
+    const method  = document.getElementById('accMethod');
+    const userEl  = document.getElementById('accUsername');
 
     if (!keepErrors) {
       form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-      form.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
+      form.querySelectorAll('.invalid-feedback').forEach(el => {
+        if (el.id) {
+          el.textContent = '';
+        } else {
+          el.remove();
+        }
+      });
       form.reset();
+    }
+
+    const pwdEl = document.getElementById('accPassword');
+    const pwdToggleBtn = document.getElementById('accPasswordToggleBtn');
+    if (pwdEl) pwdEl.type = 'password';
+    if (pwdToggleBtn) {
+      pwdToggleBtn.classList.add('btn-secondary');
+      pwdToggleBtn.classList.remove('btn-outline-secondary');
     }
 
     document.getElementById('accEmployeeId').value = empId;
@@ -691,9 +705,11 @@
       title.textContent = 'Chỉnh sửa tài khoản';
       method.value       = 'PUT';
 
-      userEl.value    = account.username;
       userEl.disabled = true;
       userEl.removeAttribute('name');
+      userEl.value    = account.username;
+      userEl.classList.remove('is-invalid');
+      clearFieldErrorEl(userEl, 'accUsernameError');
       document.getElementById('accUsernameRequired').classList.add('d-none');
 
       document.getElementById('accPasswordLabel').innerHTML =
@@ -720,26 +736,28 @@
       document.getElementById('accStatusActive').checked = true;
     }
 
+    focusOnShown(modalEl, account ? pwdEl : userEl);
     modal.show();
-    setTimeout(() => userEl.focus(), 300);
   }
 
   function togglePasswordVisibility(inputId, btnEl) {
     const input = document.getElementById(inputId);
-    const isPassword = input.type === 'password';
-    input.type = isPassword ? 'text' : 'password';
-    btnEl.classList.toggle('opacity-50', isPassword ? false : true);
-    }
+    const isShowing = input.type === 'password';
+    input.type = isShowing ? 'text' : 'password';
+    btnEl.classList.toggle('btn-outline-secondary', isShowing);
+    btnEl.classList.toggle('btn-secondary', !isShowing);
+  }
 
   // ===== username.unique (AJAX, dùng lúc blur ở ô Tên đăng nhập) =====
   // Không check khi field đang disabled (đang Sửa tài khoản -> username bị khoá)
   // hoặc khi để trống.
   async function checkAccountUsernameUnique(inputEl, errorId) {
     const username = inputEl.value.trim();
+    const isCreate = document.getElementById('accMethod')?.value === 'POST';
 
     inputEl.classList.remove('is-invalid');
     clearFieldErrorEl(inputEl, errorId);
-    if (!username || inputEl.disabled) return;
+    if (!isCreate || !username || inputEl.disabled) return;
 
     try {
       const res = await fetch(
@@ -757,7 +775,14 @@
 
       const data = await res.json();
 
-      if (!document.body.contains(inputEl)) return;
+      if (
+        !document.body.contains(inputEl) ||
+        inputEl.disabled ||
+        document.getElementById('accMethod')?.value !== 'POST' ||
+        inputEl.value.trim() !== username
+      ) {
+        return;
+      }
 
       if (data.exists) {
         inputEl.classList.add('is-invalid');

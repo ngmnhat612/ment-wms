@@ -1,67 +1,94 @@
 /* ==========================================================================
-   MenT WMS — Design Tokens (v2.0)
-   Chạy trên nền CoreUI 5 + Bootstrap 5 (Light Mode mặc định, sẵn sàng mở rộng Dark Mode).
-   Không dùng mã màu hex trực tiếp trong Blade view; mọi màu đi qua biến --cui-* / --wms-*.
+   MenT WMS — CoreUI 5.5.0 Theme & Density Configuration
+   Màu thương hiệu Primary: #285658 (rgb 40, 86, 88)
+   Mật độ cỡ chữ cơ sở: 0.875rem (14px) phù hợp màn hình WMS.
    ========================================================================== */
 
-:root {
-  /* Brand & Semantic Palette (đảm bảo độ tương phản WCAG AA trên nền sáng) */
-  --wms-primary: #5856d6;
-  --wms-primary-hover: #4745b8;
-  --wms-primary-subtle: #eeedfb;
-  --wms-success: #15803d;
-  --wms-success-subtle: #e6f6ec;
-  --wms-warning: #b45309;
-  --wms-warning-subtle: #fef3d6;
-  --wms-danger: #dc2626;
-  --wms-danger-subtle: #fde8e8;
-  --wms-info: #0369a1;
-  --wms-info-subtle: #e0f2fe;
-  --wms-secondary: #475569;
-  --wms-secondary-subtle: #f1f5f9;
+:root,
+[data-coreui-theme="light"] {
+  --cui-body-font-size: 0.875rem;
 
-  /* Neutral Surfaces & Borders */
-  --wms-bg: #f4f6f9;
-  --wms-surface: #ffffff;
-  --wms-surface-muted: #f8fafc;
-  --wms-border: #e2e8f0;
-  --wms-border-strong: #cbd5e1;
-  --wms-ink: #1e293b;
-  --wms-ink-muted: #64748b;
-  --wms-sidebar-bg: #1e2532;
-  --wms-sidebar-border: rgba(255, 255, 255, 0.08);
+  /* Brand Primary (#285658) */
+  --cui-primary: #285658;
+  --cui-primary-rgb: 40, 86, 88;
+  --cui-primary-text-emphasis: #153335;
+  --cui-primary-bg-subtle: #e6efef;
+  --cui-primary-border-subtle: #b4cecf;
 
-  /* Elevation & Radius */
-  --wms-radius: 0.5rem;
-  --wms-radius-sm: 0.375rem;
-  --wms-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --wms-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --wms-focus-ring: 0 0 0 0.2rem rgba(88, 86, 214, 0.18);
+  /* Links & focus ring */
+  --cui-link-color: #285658;
+  --cui-link-color-rgb: 40, 86, 88;
+  --cui-link-hover-color: #1d4042;
+  --cui-link-hover-color-rgb: 29, 64, 66;
+  --cui-focus-ring-color: rgba(40, 86, 88, 0.25);
+}
 
-  /* Typography & Density (100% system-ui offline) */
-  --wms-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --wms-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --wms-font-size-base: 0.875rem; /* 14px: tối ưu mật độ cho màn hình WMS 1366px */
-  --wms-font-size-sm: 0.8125rem;
-  --wms-font-size-xs: 0.75rem;
-  --wms-card-header-min-h: 3rem;
+/* Primary buttons */
+.btn-primary {
+  --cui-btn-color: #fff;
+  --cui-btn-bg: #285658;
+  --cui-btn-border-color: #285658;
+  --cui-btn-hover-color: #fff;
+  --cui-btn-hover-bg: #21484a;
+  --cui-btn-hover-border-color: #1d4042;
+  --cui-btn-focus-shadow-rgb: 40, 86, 88;
+  --cui-btn-active-color: #fff;
+  --cui-btn-active-bg: #1d4042;
+  --cui-btn-active-border-color: #193739;
+  --cui-btn-disabled-color: #fff;
+  --cui-btn-disabled-bg: #285658;
+  --cui-btn-disabled-border-color: #285658;
+}
 
-  /* Ánh xạ sang biến CoreUI 5 */
-  --cui-font-sans-serif: var(--wms-font-sans);
-  --cui-font-monospace: var(--wms-font-mono);
-  --cui-body-font-size: var(--wms-font-size-base);
-  --cui-body-bg: var(--wms-bg);
-  --cui-body-color: var(--wms-ink);
-  --cui-secondary-color: var(--wms-ink-muted);
-  --cui-border-color: var(--wms-border);
-  --cui-card-border-radius: var(--wms-radius);
-  --cui-card-border-color: var(--wms-border);
-  --cui-card-cap-bg: var(--wms-surface);
-  --cui-card-cap-padding-y: 0.75rem;
-  --cui-card-cap-padding-x: 1rem;
-  --cui-table-hover-bg: var(--wms-surface-muted);
-  --cui-table-border-color: var(--wms-border);
-  --cui-border-radius: var(--wms-radius-sm);
-  --cui-primary: var(--wms-primary);
-  --cui-warning-text-emphasis: #9a5b00;
+.btn-outline-primary {
+  --cui-btn-color: #285658;
+  --cui-btn-border-color: #285658;
+  --cui-btn-hover-color: #fff;
+  --cui-btn-hover-bg: #285658;
+  --cui-btn-hover-border-color: #285658;
+  --cui-btn-focus-shadow-rgb: 40, 86, 88;
+  --cui-btn-active-color: #fff;
+  --cui-btn-active-bg: #285658;
+  --cui-btn-active-border-color: #285658;
+  --cui-btn-disabled-color: #285658;
+  --cui-btn-disabled-border-color: #285658;
+}
+
+/* Form controls, selects & checkboxes */
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: #6b9b9d;
+  box-shadow: 0 0 0 0.25rem rgba(40, 86, 88, 0.25);
+}
+
+.form-check-input:checked,
+.form-check-input[type="checkbox"]:indeterminate {
+  background-color: #285658;
+  border-color: #285658;
+}
+
+/* Pagination, dropdowns, pills, list-group & progress */
+.pagination {
+  --cui-pagination-active-bg: #285658;
+  --cui-pagination-active-border-color: #285658;
+  --cui-pagination-focus-box-shadow: 0 0 0 0.25rem rgba(40, 86, 88, 0.25);
+}
+
+.dropdown-menu {
+  --cui-dropdown-link-active-bg: #285658;
+}
+
+.nav-pills {
+  --cui-nav-pills-link-active-bg: #285658;
+}
+
+.list-group {
+  --cui-list-group-active-bg: #285658;
+  --cui-list-group-active-border-color: #285658;
+}
+
+.progress,
+.progress-stacked {
+  --cui-progress-bar-bg: #285658;
 }

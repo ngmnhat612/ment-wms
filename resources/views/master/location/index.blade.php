@@ -24,15 +24,17 @@
   </x-ui.page-header>
 
   <div class="card">
-    <x-ui.inline-filter title="Vị trí kho" :action="route('master.location.index')" :fields="['search', 'status']">
+    <x-ui.inline-filter :action="route('master.location.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vị trí kho">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên vị trí kho"
+               aria-label="Tìm kiếm theo mã hoặc tên vị trí kho">
       </div>
-      <select class="form-select wms-filter-select-sm" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select-sm" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -50,8 +52,8 @@
               <th class="text-center col-idx">#</th>
               <x-ui.sort-th col="code" label="Mã" class="col-md" />
               <x-ui.sort-th col="name" label="Tên" />
-              <th class="col-lg">Vị trí cha</th>
-              <th class="col-xl">Ghi chú</th>
+              <x-ui.sort-th col="parent" label="Vị trí cha" class="col-lg" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
             </tr>
@@ -71,15 +73,15 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$loc->code" /></td>
                 <td class="fw-medium">{{ $loc->name }}</td>
                 <td>
                   @if ($loc->parent)
                     <div class="fw-medium">{{ $loc->parent->name }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $loc->parent->code }}</div>
+                    <div><x-ui.code :value="$loc->parent->code" empty="" /></div>
                   @else
                     <span class="text-body-secondary small">Gốc</span>
                   @endif
@@ -206,7 +208,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="locSubmitBtn" class="btn btn-primary">
               <span id="locSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <svg id="locSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="locSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -331,24 +332,20 @@
     // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
-    const icon    = document.getElementById('locSubmitIcon');
     const label   = document.getElementById('locSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
   });
 
   document.getElementById('locationModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
-    const icon    = document.getElementById('locSubmitIcon');
     const label   = document.getElementById('locSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 

@@ -43,15 +43,24 @@ class LocationRepository implements LocationRepositoryInterface
             $query->where('locations.status', $filters['status']);
         }
 
-        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
-        if (in_array($filters['sort'] ?? '', ['code', 'name'])) {
-            $query->orderBy('locations.' . $filters['sort'], $sortDir);
+        if ($sortReq === 'parent') {
+            $query->orderBy(
+                Location::from('locations as parent_loc')
+                    ->select('parent_loc.code')
+                    ->whereColumn('parent_loc.id', 'locations.parent_id')
+                    ->limit(1),
+                $sortDir
+            );
+        } elseif (in_array($sortReq, ['code', 'name', 'note'], true)) {
+            $query->orderBy('locations.' . $sortReq, $sortDir);
         } else {
             $query->orderByDesc('locations.created_at');
         }
 
-        return $query->paginate($perPage)->withQueryString();
+        return $query->orderBy('locations.id', $sortDir)->paginate($perPage)->withQueryString();
     }
 
     public function totalCount(): int

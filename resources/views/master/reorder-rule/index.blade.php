@@ -25,16 +25,18 @@
 
   {{-- BẢNG DANH SÁCH --}}
   <div class="card">
-    <x-ui.inline-filter title="Gán Min - Max" :action="route('master.reorder-rule.index')" :fields="['search', 'status']">
+    <x-ui.inline-filter :action="route('master.reorder-rule.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
         <span class="input-group-text">
           <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
         </span>
         <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên vật tư">
+               value="{{ request('search') }}"
+               placeholder="Tìm kiếm theo mã hoặc tên vật tư"
+               aria-label="Tìm kiếm theo mã hoặc tên vật tư">
       </div>
 
-      <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
+      <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
           <option value="{{ $val }}" @selected(request('status') === (string) $val)>
@@ -54,8 +56,8 @@
               <x-ui.sort-th col="product_name" label="Tên vật tư" />
               <x-ui.sort-th col="min_qty" label="Min" class="text-end col-sm" />
               <x-ui.sort-th col="max_qty" label="Max" class="text-end col-sm" />
-              <th class="col-lg">Người phụ trách</th>
-              <th class="col-lg">Ghi chú</th>
+              <x-ui.sort-th col="employee" label="Người phụ trách" class="col-lg" />
+              <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
               <th class="text-center col-status">Trạng thái</th>
               <th class="text-center col-actions">Thao tác</th>
             </tr>
@@ -74,19 +76,19 @@
                 ];
               @endphp
               <tr>
-                <td class="text-center text-body-secondary">
+                <th scope="row" class="text-center">
                   {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
-                </td>
+                </th>
                 <td><x-ui.code :value="$rule->product->code ?? null" /></td>
-                <td class="fw-medium">{{ $rule->product->name ?? '—' }}</td>
+                <td class="fw-medium">{{ $rule->product->name ?? '-' }}</td>
                 <td class="text-end">{{ format_qty($rule->min_qty) }}</td>
                 <td class="text-end">{{ format_qty($rule->max_qty) }}</td>
                 <td>
                   @if ($rule->employee)
                     <div class="fw-medium">{{ $rule->employee->name }}</div>
-                    <div class="small text-body-secondary font-monospace">{{ $rule->employee->code }}</div>
+                    <div><x-ui.code :value="$rule->employee->code" empty="" /></div>
                   @else
-                    <span class="text-body-secondary small">—</span>
+                    <span class="text-body-secondary small">-</span>
                   @endif
                 </td>
                 <td class="small" title="{{ $rule->note }}">
@@ -152,7 +154,7 @@
                     <input type="text" class="form-control" id="rProductText"
                         placeholder="Nhập hoặc chọn"
                         list="productDatalist" autocomplete="off">
-                    {{-- Datalist render sẵn (chỉ active) — JS sẽ ghi đè nội dung
+                    {{-- Datalist render sẵn (chỉ active) - JS sẽ ghi đè nội dung
                         động qua refreshDatalists() mỗi khi mở modal, thêm đúng 1
                         option Ngưng hoạt động nếu đó là giá trị hiện tại của rule --}}
                     <datalist id="productDatalist">
@@ -206,7 +208,7 @@
                     <input type="text" class="form-control" id="rEmployeeText"
                         placeholder="Nhập hoặc chọn"
                         list="employeeDatalist" autocomplete="off">
-                    {{-- Datalist render sẵn (chỉ active) — JS sẽ ghi đè nội dung
+                    {{-- Datalist render sẵn (chỉ active) - JS sẽ ghi đè nội dung
                         động qua refreshDatalists() mỗi khi mở modal --}}
                     <datalist id="employeeDatalist">
                         @foreach ($employees as $emp)
@@ -253,7 +255,6 @@
             <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
             <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
               <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-              <svg id="rSubmitIcon" class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-save') }}"></use></svg>
               <span id="rSubmitLabel">Lưu</span>
             </button>
           </div>
@@ -297,12 +298,12 @@
   const routeStore = '{{ route('master.reorder-rule.store') }}';
   const routeBase  = '{{ url('master/reorder-rule') }}';
 
-  // Danh sách gốc — chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
+  // Danh sách gốc - chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
   // và cũng là nền cho danh sách được phép chọn khi CHỈNH SỬA.
   const products  = @json($products->map(fn($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name]));
   const employees = @json($employees->map(fn($e) => ['id' => $e->id, 'code' => $e->code, 'name' => $e->name]));
 
-  // Danh sách đầy đủ (kể cả Ngưng hoạt động) — CHỈ dùng để tra cứu tên/mã của
+  // Danh sách đầy đủ (kể cả Ngưng hoạt động) - CHỈ dùng để tra cứu tên/mã của
   // 1 item cụ thể (item đang được gán sẵn cho rule khi mở form Chỉnh sửa).
   // Không dùng để hiển thị toàn bộ lựa chọn, để tránh cho phép gán MỚI một
   // vật tư/người phụ trách khác đang Ngưng hoạt động.
@@ -312,7 +313,7 @@
   const hasServerErrors = {{ $errors->any() ? 'true' : 'false' }};
 
   // ID của vật tư / người phụ trách hiện đang gán cho rule đang mở (nếu đang
-  // Ngưng hoạt động) — item DUY NHẤT được phép giữ nguyên trong lựa chọn dù
+  // Ngưng hoạt động) - item DUY NHẤT được phép giữ nguyên trong lựa chọn dù
   // đã Ngưng hoạt động. Reset về null mỗi khi mở modal.
   let currentInactiveProductId  = null;
   let currentInactiveEmployeeId = null;
@@ -404,7 +405,7 @@
     document.getElementById('rMaxQtyError').textContent   = '';
   }
 
-  // Cập nhật lại nội dung datalist theo pool được phép chọn hiện tại — chạy
+  // Cập nhật lại nội dung datalist theo pool được phép chọn hiện tại - chạy
   // lại mỗi khi mở modal, vì "item inactive được phép" thay đổi theo rule.
   function refreshDatalists() {
     const prodDatalist = document.getElementById('productDatalist');
@@ -461,7 +462,7 @@
     document.getElementById('rId').value = id ?? '';
 
     // Xác định vật tư/người phụ trách hiện tại của rule có đang Ngưng hoạt
-    // động không — nếu có, đây là item DUY NHẤT được "mở khoá" tạm thời để
+    // động không - nếu có, đây là item DUY NHẤT được "mở khoá" tạm thời để
     // vẫn hiển thị đúng, các item inactive khác vẫn không được chọn.
     const isProductInactive  = productId != null && !products.some(p => p.id == productId);
     const isEmployeeInactive = employeeId != null && !employees.some(e => e.id == employeeId);
@@ -554,7 +555,7 @@
       if (err)   err.textContent = errors[field][0];
     });
 
-    // min_qty/max_qty dùng chung 1 cặp ô — nếu lỗi chỉ trả về ở max_qty
+    // min_qty/max_qty dùng chung 1 cặp ô - nếu lỗi chỉ trả về ở max_qty
     // (vd. rule gte), vẫn tô đỏ luôn ô Min để người dùng thấy rõ cặp liên quan.
     if (errors.max_qty && !errors.min_qty) {
       document.getElementById('rMinQty').classList.add('is-invalid');
@@ -597,12 +598,10 @@
     const form    = document.getElementById('ruleForm');
     const btn     = document.getElementById('rSubmitBtn');
     const spinner = document.getElementById('rSubmitSpinner');
-    const icon    = document.getElementById('rSubmitIcon');
     const label   = document.getElementById('rSubmitLabel');
 
     btn.disabled = true;
     spinner.classList.remove('d-none');
-    icon.classList.add('d-none');
     label.textContent = 'Đang lưu...';
 
     fetch(form.action, {
@@ -637,7 +636,6 @@
       .finally(() => {
         btn.disabled = false;
         spinner.classList.add('d-none');
-        icon.classList.remove('d-none');
         label.textContent = 'Lưu';
       });
   });
@@ -650,12 +648,10 @@
   document.getElementById('ruleModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('rSubmitBtn');
     const spinner = document.getElementById('rSubmitSpinner');
-    const icon    = document.getElementById('rSubmitIcon');
     const label   = document.getElementById('rSubmitLabel');
 
     btn.disabled = false;
     spinner.classList.add('d-none');
-    icon.classList.remove('d-none');
     label.textContent = 'Lưu';
   });
 </script>

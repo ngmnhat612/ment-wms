@@ -14,7 +14,7 @@ enum ActiveStatus: int
     {
         return match($this) {
             self::Active   => 'Hoạt động',
-            self::Inactive => 'Ngưng hoạt động',
+            self::Inactive => 'Ngưng',
         };
     }
 

@@ -96,6 +96,20 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             $union = $receipt->unionAll($issue);
         }
 
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+        $sortable = [
+            'transaction_date' => 'ledger.transaction_date',
+            'product_code'     => 'ledger.product_code',
+            'product_name'     => 'ledger.product_name',
+            'specification'    => 'ledger.specification',
+            'uom_name'         => 'ledger.uom_name',
+            'receiver_name'    => 'ledger.receiver_name',
+            'lot_number'       => 'ledger.lot_number',
+            'purpose'          => 'ledger.purpose',
+            'serial_number'    => 'ledger.serial_number',
+        ];
+
         // Bọc UNION làm subquery để filter/sort/paginate trên toàn bộ tập kết quả.
         $query = DB::table(DB::raw("({$union->toSql()}) as ledger"))
             ->mergeBindings($union)
@@ -108,9 +122,15 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                         ->orWhere('ledger.product_name', 'like', "%{$search}%")
                         ->orWhere('ledger.serial_number', 'like', "%{$search}%");
                 });
-            })
-            ->orderByDesc('ledger.transaction_date')
-            ->orderByDesc('ledger.detail_id');
+            });
+
+        if (isset($sortable[$sortReq])) {
+            $query->orderBy($sortable[$sortReq], $sortDir)
+                ->orderByDesc('ledger.detail_id');
+        } else {
+            $query->orderByDesc('ledger.transaction_date')
+                ->orderByDesc('ledger.detail_id');
+        }
 
         $page    = request()->integer('page', 1);
         $total   = (clone $query)->count();

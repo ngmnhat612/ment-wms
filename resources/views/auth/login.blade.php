@@ -1,16 +1,16 @@
 @section('title', 'Đăng nhập')
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-coreui-theme="light">
 <head>
     @include('layouts.partials.head')
 </head>
-<body class="min-vh-100 d-flex flex-row align-items-center">
+<body class="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
 
     <div class="container py-4">
         <div class="row justify-content-center">
             <div class="col-lg-8">
 
-                <div class="card-group d-block d-md-flex row shadow-sm">
+                <div class="card-group d-block d-md-flex row">
 
                     {{-- Form đăng nhập --}}
                     <div class="card col-md-7 p-4 mb-0">
@@ -79,7 +79,7 @@
                                  class="wms-login-logo">
                             <div>
                                 <h2 class="h4 fw-semibold mb-1">MenT WMS</h2>
-                                <p class="small mb-0 opacity-75">Hệ thống quản lý kho vật tư</p>
+                                <p class="small mb-0 opacity-75">Hệ thống quản lý kho MenT</p>
                             </div>
                         </div>
                     </div>

@@ -70,7 +70,7 @@ class AlertReportRepository implements AlertReportRepositoryInterface
             ->join('lots as l', 'l.id', '=', 's.lot_id')
             ->whereNotNull('l.expiry_date')
             ->whereDate('l.expiry_date', '<=', $date)
-            ->select('s.qty', 'l.lot_code', 'l.expiry_date', 'p.alert_before_expiry');
+            ->select('s.qty', 'l.lot_code', 'l.lot_number', 'l.expiry_date', 'p.alert_before_expiry');
 
         return $this->describe($query, 's.product_id', 's.warehouse_id', $warehouseId, $categoryIds)->get();
     }
@@ -87,7 +87,7 @@ class AlertReportRepository implements AlertReportRepositoryInterface
 
     public function categories(): Collection
     {
-        return DB::table('categories')->orderBy('name')->get(['id', 'name', 'parent_id']);
+        return DB::table('categories')->orderBy('name')->get(['id', 'code', 'name', 'parent_id']);
     }
 
     private function internalStock(): Builder
@@ -117,7 +117,7 @@ class AlertReportRepository implements AlertReportRepositoryInterface
             ->leftJoin('uoms as u', 'u.id', '=', 'p.uom_id')
             ->when($warehouseId, fn ($q) => $q->where($warehouseColumn, $warehouseId))
             ->when($categoryIds, fn ($q) => $q->whereIn('p.category_id', $categoryIds))
-            ->addSelect('p.code as product_code', 'p.name as product_name', 'c.name as category_name', 'u.name as uom_name', 'w.name as warehouse_name')
+            ->addSelect('p.code as product_code', 'p.name as product_name', 'c.code as category_code', 'c.name as category_name', 'u.name as uom_name', 'w.name as warehouse_name')
             ->orderBy('p.code')
             ->orderBy('w.name');
     }
