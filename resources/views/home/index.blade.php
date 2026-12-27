@@ -6,18 +6,7 @@
   <div class="card">
     <div class="card-body py-5 text-center">
       <img src="{{ asset('images/MENT.ico') }}" alt="MenT WMS" class="wms-login-logo mb-3">
-      <h4 class="fw-semibold mb-2">{{ $greeting }}, {{ $displayName }}!</h4>
-
-      @if($roleName || $departmentName)
-        <div class="d-flex justify-content-center flex-wrap gap-2 mb-3">
-          @if($roleName)
-            <x-ui.status-badge :label="$roleName" color="primary" />
-          @endif
-          @if($departmentName)
-            <x-ui.status-badge :label="$departmentName" color="secondary" />
-          @endif
-        </div>
-      @endif
+      <h4 class="fw-semibold mb-3">{{ $greeting }}, {{ $displayName }}!</h4>
 
       <p class="text-body-secondary mb-0">
         Chào mừng bạn đến với Hệ thống Quản lý Kho <strong>MenT WMS</strong>.

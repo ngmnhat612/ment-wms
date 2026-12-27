@@ -24,7 +24,7 @@ class DashboardController extends Controller
 
     public function home(): View
     {
-        $account = auth()->user()->loadMissing(['employee.department', 'roles']);
+        $account = auth()->user()->loadMissing('employee');
         $hour    = (int) now()->format('H');
 
         $greeting = match (true) {
@@ -44,11 +44,9 @@ class DashboardController extends Controller
         $hasAnyMenu = collect($navPermissions)->contains(fn (string $p) => $account->can($p));
 
         return view('home.index', [
-            'greeting'       => $greeting,
-            'displayName'    => $account->employee?->name ?? $account->username,
-            'roleName'       => $account->roles->first()?->name,
-            'departmentName' => $account->employee?->department?->name,
-            'hasAnyMenu'     => $hasAnyMenu,
+            'greeting'    => $greeting,
+            'displayName' => $account->employee?->name ?? $account->username,
+            'hasAnyMenu'  => $hasAnyMenu,
         ]);
     }
 }

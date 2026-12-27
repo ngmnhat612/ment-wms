@@ -17,7 +17,7 @@
                         <div class="card-body">
 
                             <h1 class="h3 fw-semibold mb-1">Đăng nhập</h1>
-                            <p class="text-body-secondary small mb-4">Đăng nhập hệ thống quản lý kho MenT WMS</p>
+                            <p class="text-body-secondary small mb-4">Đăng nhập Hệ thống Quản lý Kho MenT WMS</p>
 
                             @if (session('status'))
                                 <div class="alert alert-success mb-3">{{ session('status') }}</div>
@@ -79,7 +79,7 @@
                                  class="wms-login-logo">
                             <div>
                                 <h2 class="h4 fw-semibold mb-1">MenT WMS</h2>
-                                <p class="small mb-0 opacity-75">Hệ thống quản lý kho MenT</p>
+                                <p class="small mb-0 opacity-75">Hệ thống Quản lý Kho MenT</p>
                             </div>
                         </div>
                     </div>

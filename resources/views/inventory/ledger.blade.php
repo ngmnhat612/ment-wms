@@ -4,7 +4,6 @@
 
 @section('breadcrumb')
   <li class="breadcrumb-item">Tồn kho</li>
-  <li class="breadcrumb-item"><a href="{{ route('inventory.index') }}">Tồn kho hiện tại</a></li>
   <li class="breadcrumb-item active">Nhật ký giao dịch</li>
 @endsection
 
