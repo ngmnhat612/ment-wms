@@ -13,10 +13,14 @@
     {{-- Breadcrumb nằm cùng hàng trên header --}}
     <nav class="d-none d-md-flex" aria-label="breadcrumb">
       <ol class="breadcrumb my-0">
-        <li class="breadcrumb-item">
-          <a href="{{ route('dashboard') }}">Trang chủ</a>
-        </li>
-        @yield('breadcrumb')
+        @if(request()->routeIs('home'))
+          <li class="breadcrumb-item active">Trang chủ</li>
+        @else
+          <li class="breadcrumb-item">
+            <a href="{{ route('dashboard') }}">Trang chủ</a>
+          </li>
+          @yield('breadcrumb')
+        @endif
       </ol>
     </nav>
 

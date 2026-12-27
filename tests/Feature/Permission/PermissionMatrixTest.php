@@ -75,15 +75,35 @@ class PermissionMatrixTest extends TestCase
 
     public function test_landing_page_depends_on_permissions(): void
     {
-        $this->actingAs($this->memberOf('Điện'))
-            ->get(route('dashboard'))->assertRedirect(route('stock-requests.index'));
+        $electric = $this->memberOf('Điện');
+
+        $this->actingAs($electric)
+            ->get(route('dashboard'))->assertRedirect(route('home'));
+
+        $this->actingAs($electric)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('Chào buổi')
+            ->assertSee('MenT WMS')
+            ->assertDontSee('chưa được phân quyền chức năng');
 
         $orphan = Account::factory()->create();
         $orphan->assignRole('Nhân viên');
 
         $this->actingAs($orphan)
-            ->get(route('dashboard'))->assertRedirect(route('profile.edit'))->assertSessionHas('warning');
-        $this->get(route('profile.edit'))->assertOk();
+            ->get(route('dashboard'))->assertRedirect(route('home'));
+
+        $this->actingAs($orphan)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('Chào buổi')
+            ->assertSee('chưa được phân quyền chức năng')
+            ->assertDontSee('Nghiệp vụ kho')
+            ->assertDontSee('Danh mục')
+            ->assertDontSee('Đối tác &amp; Kho', false)
+            ->assertDontSee('Tồn kho')
+            ->assertDontSee('Báo cáo')
+            ->assertDontSee('Admin');
     }
 
     public function test_sidebar_hides_menus_without_permission(): void
