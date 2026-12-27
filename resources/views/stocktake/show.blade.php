@@ -354,7 +354,7 @@
 </x-ui.confirm-modal>
 @endif
 
-@if($status === \App\Enums\InventoryCheckStatus::InProgress)
+@if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck))
 <x-ui.confirm-modal
   id="completeModal"
   title="Xác nhận hoàn thành"

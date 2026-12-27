@@ -67,7 +67,7 @@ class EmployeeService
             'name'          => $data['name'],
             'unique_name'   => $data['name'] . ' ' . $code,
             'phone_number'  => $data['phone_number'] ?? null,
-            'department_id' => $data['department_id'] ?: null,
+            'department_id' => ($data['department_id'] ?? null) ?: null,
             'note'          => $data['note'] ?? null,
             'status'        => $data['status'],
         ]);
@@ -86,11 +86,16 @@ class EmployeeService
         }
 
         DB::transaction(function () use ($employee, $data) {
+            // Không gửi trường bộ phận thì giữ nguyên; gửi rỗng mới là gỡ bộ phận.
+            $departmentId = array_key_exists('department_id', $data)
+                ? ($data['department_id'] ?: null)
+                : $employee->department_id;
+
             $this->employeeRepository->update($employee, [
                 'name'          => $data['name'],
                 'unique_name'   => $data['name'] . ' ' . $employee->code,
                 'phone_number'  => $data['phone_number'] ?? null,
-                'department_id' => $data['department_id'] ?: null,
+                'department_id' => $departmentId,
                 'note'          => $data['note'] ?? null,
                 'status'        => $data['status'],
             ]);

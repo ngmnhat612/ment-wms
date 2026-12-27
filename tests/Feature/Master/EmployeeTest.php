@@ -141,7 +141,7 @@ class EmployeeTest extends TestCase
         $this->assertSame($beforeCount, Employee::count());
     }
 
-    public function test_store_fails_without_department(): void
+    public function test_store_succeeds_without_department(): void
     {
         $this->actingAsAdmin();
 
@@ -150,7 +150,8 @@ class EmployeeTest extends TestCase
             'status' => 1,
         ]);
 
-        $response->assertSessionHasErrors('department_id');
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('employees', ['name' => 'Nguyễn Văn A', 'department_id' => null]);
     }
 
     public function test_store_fails_when_department_does_not_exist(): void
@@ -213,7 +214,7 @@ class EmployeeTest extends TestCase
         $this->assertDatabaseHas('employees', ['id' => $employee->id, 'name' => 'Tên mới']);
     }
 
-    public function test_update_fails_without_department(): void
+    public function test_update_succeeds_without_department(): void
     {
         $this->actingAsAdmin();
         $employee = Employee::factory()->create();
@@ -223,7 +224,8 @@ class EmployeeTest extends TestCase
             'status' => 1,
         ]);
 
-        $response->assertSessionHasErrors('department_id');
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('employees', ['id' => $employee->id, 'name' => 'Tên mới', 'department_id' => null]);
     }
 
     public function test_updating_employee_to_inactive_also_deactivates_linked_account(): void

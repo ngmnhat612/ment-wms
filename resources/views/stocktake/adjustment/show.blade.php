@@ -193,7 +193,7 @@
   </div>
 </x-ui.section-card>
 
-@if($canComplete)
+@if($canComplete && auth()->user()->can('complete', $adjustment))
 <x-ui.confirm-modal
   id="approveModal"
   title="Xác nhận duyệt"
