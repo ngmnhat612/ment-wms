@@ -24,9 +24,20 @@
         Dashboard
       </a>
     </li>
+    @else
+    <li class="nav-item">
+      <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}"
+         href="{{ route('home') }}">
+        <svg class="nav-icon">
+          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-home') }}"></use>
+        </svg>
+        Trang chủ
+      </a>
+    </li>
     @endcan
 
     {{-- NGHIỆP VỤ KHO --}}
+    @canany(['stock_request.view', 'receipt.view', 'issue.view', 'stocktake.view'])
     <li class="nav-title">Nghiệp vụ kho</li>
 
     @can('stock_request.view')
@@ -64,6 +75,7 @@
       </a>
     </li>
     @endcan
+    @endcanany
 
     {{-- TỒN KHO --}}
     @canany(['inventory.view', 'ledger.view'])
@@ -95,6 +107,7 @@
     @endcanany
 
     {{-- DANH MỤC --}}
+    @canany(['project.view', 'product.view', 'category.view', 'reorder_rule.view', 'putaway_rule.view', 'supplier.view', 'location.view'])
     <li class="nav-title">Danh mục</li>
 
     @can('project.view')
@@ -109,7 +122,8 @@
     </li>
     @endcan
 
-    <li class="nav-group {{ request()->routeIs('master.product.*', 'master.category.*', 'master.uom*', 'master.brand.*') ? 'show' : '' }}">
+    @canany(['product.view', 'category.view', 'reorder_rule.view', 'putaway_rule.view'])
+    <li class="nav-group {{ request()->routeIs('master.product.*', 'master.category.*', 'master.uom*', 'master.brand.*', 'master.reorder-rule.*', 'master.putaway-rule.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-tags') }}"></use>
@@ -155,7 +169,9 @@
     @endcan
       </ul>
     </li>
+    @endcanany
 
+    @canany(['supplier.view', 'location.view'])
     <li class="nav-group {{ request()->routeIs('master.supplier.*', 'master.location.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
@@ -184,6 +200,8 @@
     @endcan
       </ul>
     </li>
+    @endcanany
+    @endcanany
 
     {{-- BÁO CÁO --}}
     @canany(['report.view'])
@@ -232,11 +250,12 @@
     @endcanany
 
     {{-- ADMIN --}}
-    @canany(['uom.view', 'department.view', 'employee.view', 'activity_log.view'])
+    @canany(['uom.view', 'department.view', 'employee.view', 'permission.manage', 'activity_log.view'])
     <li class="nav-divider"></li>
     <li class="nav-title">Admin</li>
 
-    <li class="nav-group {{ request()->routeIs('master.employee.*', 'master.warehouse.*') ? 'show' : '' }}">
+    @canany(['uom.view', 'department.view', 'employee.view'])
+    <li class="nav-group {{ request()->routeIs('master.uom.*', 'master.department.*', 'master.employee.*', 'master.warehouse.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-settings') }}"></use>
@@ -317,7 +336,7 @@
     @endcan
 
     {{-- ── A: Nhật ký hệ thống ── --}}
-    @can('activity-log.view')
+    @can('activity_log.view')
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
         href="{{ route('activity-log.index') }}">
@@ -329,6 +348,7 @@
     </li>
     @endcan
     {{-- ── /A ── --}}
+    @endcanany
   </ul>
 
   <div class="sidebar-footer border-top d-none d-md-flex">

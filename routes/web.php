@@ -53,7 +53,8 @@ Route::get('/', fn() => redirect()->route('dashboard'));
 
 Route::middleware('auth')->group(function () {
 
-    // ── DASHBOARD ─────────────────────────────────────────────────────────────
+    // ── TRANG CHỦ & DASHBOARD ─────────────────────────────────────────────────
+    Route::get('/home', [DashboardController::class, 'home'])->name('home');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // ── Thông báo của chính mình ──
