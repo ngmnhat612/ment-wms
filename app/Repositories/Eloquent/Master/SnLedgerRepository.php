@@ -12,16 +12,11 @@ use Illuminate\Support\Facades\DB;
 class SnLedgerRepository implements SnLedgerRepositoryInterface
 {
     /**
-     * Trạng thái phiếu được coi là giao dịch THẬT đã xảy ra (Nhập/Xuất kho
-     * thực tế) — chỉ lấy phiếu Completed, bỏ qua Draft/Cancelled.
-     */
-    private const COMPLETED_STATUS = 2;
-
-    /**
-     * Query nền cho nhánh NHẬP — join stock_receipt_detail -> line -> header,
+     * Query nền cho nhánh NHẬP — gộp theo từng dòng phiếu nhập (stock_receipt_line),
      * chuẩn hoá về đúng bộ cột dùng chung với nhánh XUẤT để UNION ALL được.
+     * Chỉ lấy phiếu Completed (DocumentStatus::Completed), bỏ qua Draft/Cancelled.
      */
-    private function receiptQuery(int $snId): Builder
+    private function receiptQuery(int $snId, ?string $search = null): Builder
     {
         return DB::table('stock_receipt_detail as d')
             ->join('stock_receipt_line as l', 'l.id', '=', 'd.stock_receipt_line_id')
@@ -29,29 +24,58 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ->join('products as p', 'p.id', '=', 'l.product_id')
             ->join('uoms as u', 'u.id', '=', 'l.uom_id')
             ->leftJoin('employees as e', 'e.id', '=', 'd.receiver_id')
+            ->leftJoin('lots as lot', 'lot.id', '=', 'd.lot_id')
+            ->leftJoin('serials as ser', 'ser.id', '=', 'd.serial_id')
             ->where('l.sn_id', $snId)
-            ->where('h.status', self::COMPLETED_STATUS)
+            ->where('h.status', DocumentStatus::Completed->value)
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($qq) use ($search) {
+                    $qq->where('h.code', 'like', "%{$search}%")
+                        ->orWhere('p.code', 'like', "%{$search}%")
+                        ->orWhere('p.name', 'like', "%{$search}%")
+                        ->orWhereExists(function ($sub) use ($search) {
+                            $sub->select(DB::raw(1))
+                                ->from('stock_receipt_detail as sd')
+                                ->leftJoin('serials as ss', 'ss.id', '=', 'sd.serial_id')
+                                ->whereColumn('sd.stock_receipt_line_id', 'l.id')
+                                ->whereRaw('COALESCE(sd.serial_number_snapshot, ss.serial_number) like ?', ["%{$search}%"]);
+                        });
+                });
+            })
+            ->groupBy([
+                'l.id',
+                'h.id',
+                'h.receipt_date',
+                'h.code',
+                'p.code',
+                'p.name',
+                'p.specification',
+                'u.name',
+            ])
             ->select([
                 DB::raw("'in' as direction"),
+                'l.id as line_id',
+                'h.id as document_id',
                 'h.receipt_date as transaction_date',
                 'h.code as reference_code',
                 'p.code as product_code',
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                'e.unique_name as receiver_name',
-                DB::raw('COALESCE(d.lot_number_snapshot, NULL) as lot_number'),
-                DB::raw('COALESCE(d.serial_number_snapshot, NULL) as serial_number'),
-                'd.actual_qty as quantity',
-                'd.note as purpose',
-                'd.id as detail_id',
+                DB::raw('MAX(e.name) as receiver_name'),
+                DB::raw('MAX(e.code) as receiver_code'),
+                DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
+                DB::raw('SUM(d.actual_qty) as quantity'),
+                DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),
+                DB::raw('COUNT(COALESCE(d.serial_number_snapshot, ser.serial_number)) as serial_count'),
+                DB::raw('MAX(d.id) as detail_id'),
             ]);
     }
 
     /**
-     * Query nền cho nhánh XUẤT — join stock_issue_detail -> line -> header.
+     * Query nền cho nhánh XUẤT — gộp theo từng dòng phiếu xuất (stock_issue_line).
      */
-    private function issueQuery(int $snId): Builder
+    private function issueQuery(int $snId, ?string $search = null): Builder
     {
         return DB::table('stock_issue_detail as d')
             ->join('stock_issue_line as l', 'l.id', '=', 'd.stock_issue_line_id')
@@ -59,22 +83,51 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ->join('products as p', 'p.id', '=', 'l.product_id')
             ->join('uoms as u', 'u.id', '=', 'l.uom_id')
             ->leftJoin('employees as e', 'e.id', '=', 'd.receiver_id')
+            ->leftJoin('lots as lot', 'lot.id', '=', 'd.lot_id')
+            ->leftJoin('serials as ser', 'ser.id', '=', 'd.serial_id')
             ->where('l.sn_id', $snId)
-            ->where('h.status', self::COMPLETED_STATUS)
+            ->where('h.status', DocumentStatus::Completed->value)
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($qq) use ($search) {
+                    $qq->where('h.code', 'like', "%{$search}%")
+                        ->orWhere('p.code', 'like', "%{$search}%")
+                        ->orWhere('p.name', 'like', "%{$search}%")
+                        ->orWhereExists(function ($sub) use ($search) {
+                            $sub->select(DB::raw(1))
+                                ->from('stock_issue_detail as sd')
+                                ->leftJoin('serials as ss', 'ss.id', '=', 'sd.serial_id')
+                                ->whereColumn('sd.stock_issue_line_id', 'l.id')
+                                ->whereRaw('COALESCE(sd.serial_number_snapshot, ss.serial_number) like ?', ["%{$search}%"]);
+                        });
+                });
+            })
+            ->groupBy([
+                'l.id',
+                'h.id',
+                'h.issue_date',
+                'h.code',
+                'p.code',
+                'p.name',
+                'p.specification',
+                'u.name',
+            ])
             ->select([
                 DB::raw("'out' as direction"),
+                'l.id as line_id',
+                'h.id as document_id',
                 'h.issue_date as transaction_date',
                 'h.code as reference_code',
                 'p.code as product_code',
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                'e.unique_name as receiver_name',
-                DB::raw('COALESCE(d.lot_number_snapshot, NULL) as lot_number'),
-                DB::raw('COALESCE(d.serial_number_snapshot, NULL) as serial_number'),
-                'd.actual_qty as quantity',
-                'd.note as purpose',
-                'd.id as detail_id',
+                DB::raw('MAX(e.name) as receiver_name'),
+                DB::raw('MAX(e.code) as receiver_code'),
+                DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
+                DB::raw('SUM(d.actual_qty) as quantity'),
+                DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),
+                DB::raw('COUNT(COALESCE(d.serial_number_snapshot, ser.serial_number)) as serial_count'),
+                DB::raw('MAX(d.id) as detail_id'),
             ]);
     }
 
@@ -85,8 +138,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
         $dateFrom  = $filters['date_from'] ?? null;
         $dateTo    = $filters['date_to'] ?? null;
 
-        $receipt = $this->receiptQuery($snId);
-        $issue   = $this->issueQuery($snId);
+        $receipt = $this->receiptQuery($snId, $search);
+        $issue   = $this->issueQuery($snId, $search);
 
         if ($direction === 'in') {
             $union = $receipt;
@@ -100,29 +153,22 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
         $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
         $sortable = [
             'transaction_date' => 'ledger.transaction_date',
+            'reference_code'   => 'ledger.reference_code',
             'product_code'     => 'ledger.product_code',
             'product_name'     => 'ledger.product_name',
             'specification'    => 'ledger.specification',
             'uom_name'         => 'ledger.uom_name',
+            'quantity'         => 'ledger.quantity',
             'receiver_name'    => 'ledger.receiver_name',
             'lot_number'       => 'ledger.lot_number',
             'purpose'          => 'ledger.purpose',
-            'serial_number'    => 'ledger.serial_number',
         ];
 
-        // Bọc UNION làm subquery để filter/sort/paginate trên toàn bộ tập kết quả.
-        $query = DB::table(DB::raw("({$union->toSql()}) as ledger"))
-            ->mergeBindings($union)
+        // Bọc UNION làm subquery bằng fromSub() để binding của cả 2 nhánh
+        // UNION nằm đúng trong bindings['from'] trước bindings['where'].
+        $query = DB::query()->fromSub($union, 'ledger')
             ->when($dateFrom, fn ($q) => $q->whereDate('ledger.transaction_date', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('ledger.transaction_date', '<=', $dateTo))
-            ->when($search, function ($q) use ($search) {
-                $q->where(function ($qq) use ($search) {
-                    $qq->where('ledger.reference_code', 'like', "%{$search}%")
-                        ->orWhere('ledger.product_code', 'like', "%{$search}%")
-                        ->orWhere('ledger.product_name', 'like', "%{$search}%")
-                        ->orWhere('ledger.serial_number', 'like', "%{$search}%");
-                });
-            });
+            ->when($dateTo, fn ($q) => $q->whereDate('ledger.transaction_date', '<=', $dateTo));
 
         if (isset($sortable[$sortReq])) {
             $query->orderBy($sortable[$sortReq], $sortDir)
@@ -143,5 +189,47 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             $page,
             ['path' => request()->url(), 'query' => request()->query()],
         );
+    }
+
+    public function getLineSerials(int $snId, string $direction, int $lineId): array
+    {
+        $isIn        = $direction === 'in';
+        $detailTable = $isIn ? 'stock_receipt_detail' : 'stock_issue_detail';
+        $lineTable   = $isIn ? 'stock_receipt_line' : 'stock_issue_line';
+        $headerTable = $isIn ? 'stock_receipt' : 'stock_issue';
+        $lineFk      = $isIn ? 'stock_receipt_line_id' : 'stock_issue_line_id';
+        $headerFk    = $isIn ? 'stock_receipt_id' : 'stock_issue_id';
+
+        $rows = DB::table("{$detailTable} as d")
+            ->join("{$lineTable} as l", 'l.id', '=', "d.{$lineFk}")
+            ->join("{$headerTable} as h", 'h.id', '=', "l.{$headerFk}")
+            ->join('products as p', 'p.id', '=', 'l.product_id')
+            ->leftJoin('lots as lot', 'lot.id', '=', 'd.lot_id')
+            ->leftJoin('serials as ser', 'ser.id', '=', 'd.serial_id')
+            ->where('l.sn_id', $snId)
+            ->where('l.id', $lineId)
+            ->where('h.status', DocumentStatus::Completed->value)
+            ->orderBy('d.id')
+            ->select([
+                'p.code as product_code',
+                'p.name as product_name',
+                DB::raw('COALESCE(d.lot_number_snapshot, lot.lot_number) as lot_number'),
+                DB::raw('COALESCE(d.serial_number_snapshot, ser.serial_number) as serial_number'),
+            ])
+            ->get();
+
+        $first = $rows->first();
+
+        return [
+            'product_code' => $first?->product_code,
+            'product_name' => $first?->product_name,
+            'lot_number'   => $first?->lot_number,
+            'serials'      => $rows
+                ->pluck('serial_number')
+                ->filter(fn ($s) => filled($s))
+                ->values()
+                ->map(fn ($s) => ['serial_number' => (string) $s])
+                ->all(),
+        ];
     }
 }

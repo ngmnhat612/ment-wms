@@ -45,6 +45,11 @@ class SnService
         return $this->snLedgerRepository->searchBySn($snId, $filters);
     }
 
+    public function getLineSerials(int $snId, string $direction, int $lineId): array
+    {
+        return $this->snLedgerRepository->getLineSerials($snId, $direction, $lineId);
+    }
+
     // ===== WRITE =====
 
     /**

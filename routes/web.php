@@ -169,6 +169,8 @@ Route::middleware('auth')->group(function () {
         // Dự án
         Route::get('sn/check-code', [SnController::class, 'checkCode'])
             ->name('sn.checkCode');
+        Route::get('sn/{sn}/serials', [SnController::class, 'serials'])
+            ->name('sn.serials');
         Route::resource('sn', SnController::class)
             ->only(['index', 'show', 'store', 'update', 'destroy']);
     });

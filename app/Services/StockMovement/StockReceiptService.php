@@ -508,7 +508,7 @@ class StockReceiptService
             $rows[] = [
                 'product_id'   => $line['product_id'],
                 'uom_id'       => $line['uom_id'],
-                'sn_id'        => $line['sn_id'] ?? null,
+                'sn_id'        => ! empty($line['sn_id']) ? (int) $line['sn_id'] : null,
                 'expected_qty' => $line['expected_qty'],
                 'note'         => $line['note'] ?? null,
                 'details'      => $this->prepareDetailRows($line, $receipt, $oldLotIdsOfThisReceipt),

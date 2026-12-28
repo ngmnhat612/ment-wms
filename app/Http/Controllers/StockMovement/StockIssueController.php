@@ -53,7 +53,7 @@ class StockIssueController extends Controller
         $outRequest = $requestId ? $this->outRequestRepository->findWithDetails($requestId) : null;
 
         if ($outRequest) {
-            $formData['prefillLines'] = $this->buildPrefillLines($outRequest, $formData['products']);
+            $formData['prefillLines'] = $this->buildPrefillLines($outRequest, $formData['products'], $formData['sns']);
             $formData['prefillRequest'] = $outRequest;
         }
 
@@ -61,7 +61,7 @@ class StockIssueController extends Controller
     }
 
     /** Dòng điền sẵn từ Yêu cầu xuất; bỏ qua dòng không khớp mã vật tư. Vị trí và Lô chọn tay. */
-    private function buildPrefillLines($outRequest, $products): array
+    private function buildPrefillLines($outRequest, $products, $sns = null): array
     {
         $lines = [];
 
@@ -74,11 +74,16 @@ class StockIssueController extends Controller
                 continue;
             }
 
+            $sn = ($detail->sn_code && $sns)
+                ? $sns->firstWhere('code', $detail->sn_code)
+                : null;
+
             $lines[] = [
                 'product_id'   => $product->id,
                 'uom_id'       => $product->uom_id,
                 'expected_qty' => (float) $detail->quantity,
                 'receiver_id'  => $detail->receiver_id,
+                'sn_id'        => $sn?->id,
                 'note'         => $detail->note,
             ];
         }
@@ -308,6 +313,7 @@ class StockIssueController extends Controller
             'snsJson' => $sns->map(fn ($s) => [
                 'id'   => $s->id,
                 'code' => $s->code,
+                'name' => $s->name,
             ])->values(),
         ];
     }

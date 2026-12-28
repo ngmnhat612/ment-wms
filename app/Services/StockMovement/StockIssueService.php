@@ -442,7 +442,7 @@ class StockIssueService
             $rows[] = [
                 'product_id'   => $line['product_id'],
                 'uom_id'       => $line['uom_id'],
-                'sn_id'        => $line['sn_id'] ?? null,
+                'sn_id'        => ! empty($line['sn_id']) ? (int) $line['sn_id'] : null,
                 'expected_qty' => $line['expected_qty'],
                 'note'         => $line['note'] ?? null,
                 'details'      => $this->prepareDetailRows($line),
@@ -467,17 +467,20 @@ class StockIssueService
 
         $lotNumberInput = trim((string) ($line['lot_number'] ?? ''));
         $lotId = null;
+        $lotNumber = null;
 
         if ($lotNumberInput !== '' && ctype_digit($lotNumberInput)) {
             $lot = $this->lotRepository->findByLotNumber((int) $lotNumberInput, (int) $productId);
             $lotId = $lot?->id;
+            $lotNumber = $lot?->lot_number ?? (int) $lotNumberInput;
         }
 
         $commonAttrs = [
-            'location_id'   => $line['location_id'] ?? null,
-            'receiver_id'   => $line['receiver_id'] ?? null,
-            'sub_warehouse' => $line['sub_warehouse'] ?? null,
-            'note'          => $line['note'] ?? null,
+            'location_id'         => $line['location_id'] ?? null,
+            'receiver_id'         => $line['receiver_id'] ?? null,
+            'sub_warehouse'       => $line['sub_warehouse'] ?? null,
+            'note'                => $line['note'] ?? null,
+            'lot_number_snapshot' => $lotNumber,
         ];
 
         // Sản phẩm KHÔNG theo Sê-ri: 1 dòng detail duy nhất, actual_qty nhập tay.
@@ -498,12 +501,15 @@ class StockIssueService
 
         $rows = [];
         foreach ($serialNumbers as $serialNumber) {
-            $serial = Serial::where('serial_number', $serialNumber)->first();
+            $serial = Serial::where('product_id', $productId)
+                ->where('serial_number', $serialNumber)
+                ->first();
 
             $rows[] = array_merge($commonAttrs, [
-                'lot_id'     => $serial?->lot_id ?? $lotId,
-                'serial_id'  => $serial?->id,
-                'actual_qty' => 1,
+                'lot_id'                 => $lotId ?? $serial?->lot_id,
+                'serial_id'              => $serial?->id,
+                'serial_number_snapshot' => $serialNumber,
+                'actual_qty'             => 1,
             ]);
         }
 
