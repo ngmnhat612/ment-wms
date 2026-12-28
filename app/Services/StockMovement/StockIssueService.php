@@ -22,6 +22,7 @@ use App\Services\Inventory\StockService;
 class StockIssueService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\HandlesDocumentConcurrency;
     use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
@@ -49,8 +50,18 @@ class StockIssueService
      */
     public function create(array $header, array $lineRows): StockIssue
     {
-        $saved = DB::transaction(function () use ($header, $lineRows) {
-            $issue = $this->auditedCreate('lines', function () use ($header, $lineRows) {
+        $saved = $this->runInTransaction(function () use ($header, $lineRows) {
+            $preparedLines = $this->prepareLineRows($lineRows);
+
+            // Thứ tự khóa: kho → tồn (theo id tăng dần).
+            $locationIds = collect($preparedLines)
+                ->flatMap(fn ($l) => collect($l['details'] ?? [])->pluck('location_id'))
+                ->filter()
+                ->all();
+            $this->stockService->assertNotFrozen((int) $header['warehouse_id'], $locationIds);
+            $this->stockService->lockStocksInOrder((int) $header['warehouse_id'], $this->extractStockItemsFromPrepared($preparedLines));
+
+            $issue = $this->auditedCreate('lines', function () use ($header, $preparedLines) {
                 $issue = $this->issueRepository->create([
                     'warehouse_id'         => $header['warehouse_id'],
                     'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
@@ -59,9 +70,8 @@ class StockIssueService
                     'status'               => DocumentStatus::Draft->value,
                     'note'                 => $header['note'] ?? null,
                     'issue_date'           => $header['issue_date'],
+                    'lock_version'         => 1,
                 ]);
-
-                $preparedLines = $this->prepareLineRows($lineRows);
 
                 $this->issueRepository->replaceDetails($issue, $preparedLines);
 
@@ -70,7 +80,7 @@ class StockIssueService
                 return $issue;
             });
 
-            return $issue;
+            return $issue->fresh();
         });
 
         $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Created, $saved);
@@ -79,70 +89,94 @@ class StockIssueService
     }
 
     /**
-     * Cập nhật phiếu Draft. Vì replaceDetails() xóa toàn bộ dòng cũ và tạo lại
-     * dòng mới, ta phải RELEASE giữ chỗ cũ (theo dữ liệu hiện có trong DB,
-     * trước khi xóa) rồi RESERVE lại theo dữ liệu mới, để reserved_qty luôn
-     * khớp với nội dung mới nhất của phiếu.
+     * Cập nhật phiếu Draft. Thứ tự khóa: phiếu (stock_issue) → kho → tồn (theo id tăng dần).
      */
-    public function update(StockIssue $issue, array $header, array $lineRows): StockIssue
-    {
-        $this->assertDraft($issue, 'chỉnh sửa');
+    public function update(
+        StockIssue $issue,
+        array $header,
+        array $lineRows,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockIssue {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
-        $saved = DB::transaction(function () use ($issue, $header, $lineRows) {
-            $issue->load('lines.details');
-            $this->releaseIssue($issue);
+        $saved = $this->runInTransaction(function () use ($issue, $header, $lineRows, $version, $enforcePolicy) {
+            $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('update', $locked, $enforcePolicy);
+            $this->assertDraft($locked, 'chỉnh sửa');
 
-            $this->auditedUpdate($issue, 'lines', function () use ($issue, $header, $lineRows) {
-                $this->issueRepository->update($issue, [
+            $locked->load('lines.details');
+            $preparedLines = $this->prepareLineRows($lineRows);
+
+            $locationIds = collect($preparedLines)
+                ->flatMap(fn ($l) => collect($l['details'] ?? [])->pluck('location_id'))
+                ->filter()
+                ->all();
+            $this->stockService->assertNotFrozen((int) $locked->warehouse_id, $locationIds);
+
+            $stockItems = array_merge(
+                $this->extractStockItemsFromIssue($locked),
+                $this->extractStockItemsFromPrepared($preparedLines)
+            );
+            $this->stockService->lockStocksInOrder((int) $locked->warehouse_id, $stockItems);
+
+            $this->releaseIssue($locked);
+
+            $this->auditedUpdate($locked, 'lines', function () use ($locked, $header, $preparedLines) {
+                $this->issueRepository->update($locked, [
                     'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
                     'note'                 => $header['note'] ?? null,
                     'issue_date'           => $header['issue_date'],
+                    'lock_version'         => $this->nextLockVersion($locked),
                 ]);
 
-                $preparedLines = $this->prepareLineRows($lineRows);
+                $this->issueRepository->replaceDetails($locked, $preparedLines);
 
-                $this->issueRepository->replaceDetails($issue, $preparedLines);
-
-                $this->reserveLines($issue, $preparedLines);
+                $this->reserveLines($locked, $preparedLines);
             });
 
-            return $issue->fresh();
+            return $locked->fresh();
         });
 
+        $issue->refresh();
         $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Updated, $saved);
 
         return $saved;
     }
 
     /**
-     * Draft → Completed. Bước DUY NHẤT trừ tồn kho (qua StockService).
-     * Giờ phải loop 2 tầng: lines -> details, vì product_id/uom_id nằm ở
-     * line (cha), còn actual_qty/lot_id/serial_id/location_id nằm ở detail (con).
-     * Vẫn dùng gợi ý FEFO/FIFO qua StockService::suggestStockForIssue() để
-     * chọn đúng lô/vị trí trước khi trừ tồn (ưu tiên vị trí người dùng chọn).
-     *
-     * Trước khi decrease() từng dòng, RELEASE giữ chỗ tương ứng (nếu có) —
-     * đúng thứ tự release() rồi decrease() như StockService đã định nghĩa,
-     * tránh vừa giữ chỗ vừa trừ tồn trùng lặp trên cùng 1 lượng hàng.
+     * Draft → Completed. Thứ tự khóa: phiếu (stock_issue) → kho → tồn (theo id tăng dần).
      */
-    public function complete(StockIssue $issue): void
-    {
-        if ($issue->status !== DocumentStatus::Draft) {
-            throw new \DomainException('Chỉ có thể hoàn tất phiếu đang ở trạng thái Nháp.');
-        }
+    public function complete(
+        StockIssue $issue,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): void {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
-        if ($issue->lines()->count() === 0) {
-            throw new \DomainException('Phiếu chưa có hàng hóa. Vui lòng thêm ít nhất một dòng.');
-        }
+        $this->runInTransaction(function () use ($issue, $version, $enforcePolicy) {
+            $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('complete', $locked, $enforcePolicy);
 
-        $issue->load('lines.details', 'lines.product');
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new \DomainException('Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
+            }
 
-        DB::transaction(function () use ($issue) {
-            // A9: kiểm tra đóng băng kiểm kê lúc hoàn thành phiếu, TRƯỚC khi
-            // release/decrease dòng nào. Bị chặn thì rollback, phiếu vẫn Nháp.
-            $this->assertNotFrozenForIssue($issue);
+            $locked->load('lines.details', 'lines.product');
 
-            foreach ($issue->lines as $line) {
+            if ($locked->lines->isEmpty()) {
+                throw new \DomainException('Phiếu chưa có hàng hóa. Vui lòng thêm ít nhất một dòng.');
+            }
+
+            // A9: kiểm tra đóng băng kiểm kê lúc duyệt phiếu (khóa warehouses trước stocks).
+            $this->assertNotFrozenForIssue($locked);
+            $this->stockService->lockStocksInOrder((int) $locked->warehouse_id, $this->extractStockItemsFromIssue($locked));
+
+            foreach ($locked->lines as $line) {
                 $details = $line->details;
                 $isSerialTracked = $details->count() > 1 || $details->first()?->serial_id;
 
@@ -154,16 +188,8 @@ class StockIssueService
                     $reservedQty = $isSerialTracked
                         ? (float) ($detail->actual_qty ?: 1)
                         : (float) $line->expected_qty;
-                    $this->releaseDetail($issue, $line, $detail, $reservedQty);
+                    $this->releaseDetail($locked, $line, $detail, $reservedQty);
 
-                    // Trừ tồn thật ĐÚNG theo Lô/Vị trí/Serial người dùng đã chọn
-                    // (và đã giữ chỗ ở bước reserveLines() lúc Draft) — KHÔNG
-                    // dùng suggestStockForIssue() ở đây, vì hàm đó tự chọn Lô
-                    // theo FEFO/FIFO trên toàn Vị trí, bỏ qua lot_id cụ thể của
-                    // dòng. Với 2 dòng cùng Vật tư nhưng khác Lô, dùng gợi ý sẽ
-                    // khiến cả 2 dòng cùng bị gom về 1 Lô (thường là Lô có hạn
-                    // dùng/received_date sớm nhất), trừ sai/trừ đúp 1 Lô và bỏ
-                    // sót Lô còn lại — đúng bug đã gặp trên môi trường thật.
                     if (! $detail->lot_id) {
                         $product = $line->product;
                         $productLabel = $product ? "{$product->code} - {$product->name}" : "ID {$line->product_id}";
@@ -173,16 +199,16 @@ class StockIssueService
                     }
 
                     $this->stockService->decrease([
-                        'warehouse_id'     => $issue->warehouse_id,
+                        'warehouse_id'     => $locked->warehouse_id,
                         'product_id'       => $line->product_id,
                         'location_id'      => $detail->location_id,
                         'quantity'         => $qty,
                         'lot_id'           => $detail->lot_id,
                         'serial_id'        => $detail->serial_id,
                         'transaction_type' => StockService::TYPE_ISSUE,
-                        'reference_id'     => $issue->id,
+                        'reference_id'     => $locked->id,
                         'reference_type'   => 'stock_issue',
-                        'reference_code'   => $issue->code,
+                        'reference_code'   => $locked->code,
                         'created_by'       => Auth::id(),
                     ]);
 
@@ -190,15 +216,18 @@ class StockIssueService
                 }
             }
 
-            $this->issueRepository->update($issue, [
-                'status'      => DocumentStatus::Completed->value,
-                'approved_by' => Auth::id(),
+            $this->issueRepository->update($locked, [
+                'status'       => DocumentStatus::Completed->value,
+                'approved_by'  => Auth::id(),
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
+
+        $issue->refresh();
     }
 
     /**
-     * A9: chặn hoàn thành phiếu xuất khi kho/vị trí xuất hàng đang đóng băng.
+     * A9: chặn duyệt phiếu xuất khi kho/vị trí xuất hàng đang đóng băng.
      * Thông báo nêu mã phiếu xuất và mã phiếu kiểm kê đang giữ băng.
      */
     private function assertNotFrozenForIssue(StockIssue $issue): void
@@ -208,7 +237,7 @@ class StockIssueService
         try {
             $this->stockService->assertNotFrozen((int) $issue->warehouse_id, $locationIds);
         } catch (StockFrozenException $e) {
-            throw new \DomainException("Không thể hoàn thành phiếu xuất {$issue->code}: {$e->getMessage()}", 0, $e);
+            throw new \DomainException("Không thể duyệt phiếu xuất {$issue->code}: {$e->getMessage()}", 0, $e);
         }
     }
 
@@ -218,26 +247,75 @@ class StockIssueService
      * cho các phiếu khác — không còn đúng như trước (Draft "chưa từng đụng
      * tồn kho" chỉ còn áp dụng cho quantity thật, không áp dụng cho reserved_qty).
      */
-    public function cancel(StockIssue $issue): void
-    {
-        if ($issue->status === DocumentStatus::Completed) {
-            throw new \DomainException('Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
-        }
+    public function cancel(
+        StockIssue $issue,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): void {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
-        if ($issue->status === DocumentStatus::Cancelled) {
-            throw new \DomainException('Phiếu đã được hủy trước đó.');
-        }
+        $cancelled = $this->runInTransaction(function () use ($issue, $version, $enforcePolicy) {
+            $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('cancel', $locked, $enforcePolicy);
 
-        DB::transaction(function () use ($issue) {
-            $issue->load('lines.details');
-            $this->releaseIssue($issue);
+            if ($locked->status === DocumentStatus::Completed) {
+                throw new \DomainException('Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
+            }
 
-            $this->issueRepository->update($issue, [
-                'status' => DocumentStatus::Cancelled->value,
+            if ($locked->status === DocumentStatus::Cancelled) {
+                throw new \DomainException('Phiếu đã được hủy trước đó.');
+            }
+
+            $locked->load('lines.details');
+            $this->stockService->lockStocksInOrder((int) $locked->warehouse_id, $this->extractStockItemsFromIssue($locked));
+            $this->releaseIssue($locked);
+
+            return $this->issueRepository->update($locked, [
+                'status'       => DocumentStatus::Cancelled->value,
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
 
-        $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Cancelled, $issue);
+        $issue->refresh();
+        $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Cancelled, $cancelled);
+    }
+
+    /** @return array<int, array{product_id:int, lot_id:?int, location_id:?int, serial_id:?int}> */
+    private function extractStockItemsFromPrepared(array $preparedLines): array
+    {
+        $items = [];
+        foreach ($preparedLines as $line) {
+            foreach ($line['details'] ?? [] as $detail) {
+                $items[] = [
+                    'product_id'  => (int) $line['product_id'],
+                    'lot_id'      => ! empty($detail['lot_id']) ? (int) $detail['lot_id'] : null,
+                    'location_id' => ! empty($detail['location_id']) ? (int) $detail['location_id'] : null,
+                    'serial_id'   => ! empty($detail['serial_id']) ? (int) $detail['serial_id'] : null,
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /** @return array<int, array{product_id:int, lot_id:?int, location_id:?int, serial_id:?int}> */
+    private function extractStockItemsFromIssue(StockIssue $issue): array
+    {
+        $items = [];
+        foreach ($issue->lines as $line) {
+            foreach ($line->details as $detail) {
+                $items[] = [
+                    'product_id'  => (int) $line->product_id,
+                    'lot_id'      => $detail->lot_id ? (int) $detail->lot_id : null,
+                    'location_id' => $detail->location_id ? (int) $detail->location_id : null,
+                    'serial_id'   => $detail->serial_id ? (int) $detail->serial_id : null,
+                ];
+            }
+        }
+
+        return $items;
     }
 
     private function assertDraft(StockIssue $issue, string $action): void

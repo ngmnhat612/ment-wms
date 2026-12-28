@@ -81,8 +81,9 @@ class StockReceiptTest extends TestCase
         $receipt = $this->makeReceipt(10);
 
         $this->put(route('receipts.update', $receipt), $this->payload([
-            'note'  => 'Đã sửa',
-            'lines' => [$this->line(3)],
+            'lock_version' => $receipt->lock_version,
+            'note'         => 'Đã sửa',
+            'lines'        => [$this->line(3)],
         ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('receipts.show', $receipt))
@@ -98,7 +99,7 @@ class StockReceiptTest extends TestCase
     {
         $receipt = $this->makeReceipt(10);
 
-        $this->post(route('receipts.approve', $receipt))
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])
             ->assertRedirect(route('receipts.show', $receipt))
             ->assertSessionHas('success', "Phiếu {$receipt->code} đã được duyệt. Tồn kho đã được cập nhật.");
 
@@ -115,9 +116,9 @@ class StockReceiptTest extends TestCase
     public function test_approve_twice_shows_error_and_does_not_double_stock(): void
     {
         $receipt = $this->makeReceipt(10);
-        $this->post(route('receipts.approve', $receipt));
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version]);
 
-        $this->post(route('receipts.approve', $receipt))
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
 
         $this->assertEqualsWithDelta(10, $this->stockQty(), 0.0001);
@@ -127,7 +128,7 @@ class StockReceiptTest extends TestCase
     {
         $receipt = $this->makeReceipt(10);
 
-        $this->post(route('receipts.cancel', $receipt))
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->lock_version])
             ->assertRedirect(route('receipts.show', $receipt))
             ->assertSessionHas('success', "Đã hủy phiếu {$receipt->code}.");
 
@@ -138,16 +139,19 @@ class StockReceiptTest extends TestCase
     public function test_completed_receipt_cannot_be_cancelled_or_edited(): void
     {
         $receipt = $this->makeReceipt(10);
-        $this->post(route('receipts.approve', $receipt));
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version]);
 
-        $this->post(route('receipts.cancel', $receipt))
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->fresh()->lock_version])
             ->assertSessionHas('error', 'Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
 
         $this->get(route('receipts.edit', $receipt))
             ->assertRedirect(route('receipts.show', $receipt))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
 
-        $this->put(route('receipts.update', $receipt), $this->payload(['lines' => [$this->line(1)]]))
+        $this->put(route('receipts.update', $receipt), $this->payload([
+            'lock_version' => $receipt->fresh()->lock_version,
+            'lines'        => [$this->line(1)],
+        ]))
             ->assertRedirect(route('receipts.edit', $receipt))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
 
@@ -158,9 +162,9 @@ class StockReceiptTest extends TestCase
     public function test_cancelled_receipt_cannot_be_approved(): void
     {
         $receipt = $this->makeReceipt(10);
-        $this->post(route('receipts.cancel', $receipt));
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->lock_version]);
 
-        $this->post(route('receipts.approve', $receipt))
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
 
         $this->assertSame(0, Stock::count());
@@ -171,12 +175,12 @@ class StockReceiptTest extends TestCase
     public function test_approve_is_blocked_while_warehouse_is_frozen_and_works_after_stocktake_ends(): void
     {
         $first = $this->makeReceipt(10);
-        $this->post(route('receipts.approve', $first));
+        $this->post(route('receipts.approve', $first), ['lock_version' => $first->lock_version]);
 
         $second = $this->makeReceipt(5);   // tạo Nháp TRƯỚC khi bắt đầu kiểm kê
         $check  = $this->startCheck();
 
-        $this->post(route('receipts.approve', $second))
+        $this->post(route('receipts.approve', $second), ['lock_version' => $second->lock_version])
             ->assertSessionHas('error', fn ($msg) => str_contains($msg, $second->code) && str_contains($msg, $check->code));
 
         $this->assertSame(DocumentStatus::Draft, $second->fresh()->status);
@@ -186,7 +190,7 @@ class StockReceiptTest extends TestCase
     public function test_store_is_rejected_when_location_is_frozen(): void
     {
         $first = $this->makeReceipt(10);
-        $this->post(route('receipts.approve', $first));
+        $this->post(route('receipts.approve', $first), ['lock_version' => $first->lock_version]);
         $this->startCheck();
 
         $this->post(route('receipts.store'), $this->payload())
@@ -294,9 +298,9 @@ class StockReceiptTest extends TestCase
             ->assertSee(route('receipts.edit', $receipt))
             ->assertSee('Hủy')
             ->assertDontSee('data-coreui-target="#confirmModal"', false);
-        $this->post(route('receipts.approve', $receipt))->assertForbidden();
-        $this->post(route('receipts.cancel', $receipt))->assertSessionHas('success');
-        $this->post(route('receipts.cancel', $receipt))->assertForbidden();
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertForbidden();
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionHas('success');
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->fresh()->lock_version])->assertForbidden();
     }
 
     public function test_manager_of_other_department_is_forbidden_but_warehouse_manager_can_approve(): void
@@ -304,12 +308,12 @@ class StockReceiptTest extends TestCase
         $receipt = $this->makeReceipt(10);
 
         $this->actingAsManager('Kế toán');
-        $this->post(route('receipts.approve', $receipt))->assertForbidden();
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertForbidden();
         $this->post(route('receipts.store'), $this->payload())->assertForbidden();
         $this->assertSame(DocumentStatus::Draft, $receipt->fresh()->status);
 
         $this->actingAsManager('Kho');
-        $this->post(route('receipts.approve', $receipt))->assertSessionHas('success');
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionHas('success');
         $this->assertEqualsWithDelta(10, $this->stockQty(), 0.0001);
     }
 

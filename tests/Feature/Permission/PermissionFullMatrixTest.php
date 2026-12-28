@@ -542,19 +542,20 @@ class PermissionFullMatrixTest extends TestCase
                     $doc = $this->draft($route, $model, $dateField, $f);
                     $note = $this->next();
 
-                    return ['method' => 'PUT', 'url' => route("{$route}.update", $doc), 'data' => $this->documentData($f, $dateField, $note),
+                    return ['method' => 'PUT', 'url' => route("{$route}.update", $doc),
+                        'data' => array_merge($this->documentData($f, $dateField, $note), ['lock_version' => $doc->lock_version]),
                         'done' => fn () => $doc->fresh()->note === $note];
                 },
             ],
             'cancel' => ['cancel' => function () use ($route, $draft, $hasStatus) {
                 $doc = $draft();
 
-                return ['method' => 'POST', 'url' => route("{$route}.cancel", $doc), 'done' => $hasStatus($doc, DocumentStatus::Cancelled)];
+                return ['method' => 'POST', 'url' => route("{$route}.cancel", $doc), 'data' => ['lock_version' => $doc->lock_version], 'done' => $hasStatus($doc, DocumentStatus::Cancelled)];
             }],
             'approve', 'complete' => [$verb => function () use ($verb, $route, $draft, $hasStatus) {
                 $doc = $draft();
 
-                return ['method' => 'POST', 'url' => route("{$route}.{$verb}", $doc), 'done' => $hasStatus($doc, DocumentStatus::Completed)];
+                return ['method' => 'POST', 'url' => route("{$route}.{$verb}", $doc), 'data' => ['lock_version' => $doc->lock_version], 'done' => $hasStatus($doc, DocumentStatus::Completed)];
             }],
         };
     }
@@ -599,7 +600,7 @@ class PermissionFullMatrixTest extends TestCase
                 return function () use ($method, $name, $done, $route, $draft) {
                     $doc = $draft();
 
-                    return ['method' => $method, 'url' => route("{$route}.{$name}", $doc), 'done' => fn () => $done($doc)];
+                    return ['method' => $method, 'url' => route("{$route}.{$name}", $doc), 'data' => ['lock_version' => $doc->lock_version], 'done' => fn () => $done($doc)];
                 };
             };
 
@@ -620,7 +621,8 @@ class PermissionFullMatrixTest extends TestCase
                         $doc = $draft();
                         $note = $this->next();
 
-                        return ['method' => 'PUT', 'url' => route("{$route}.update", $doc), 'data' => $data($note),
+                        return ['method' => 'PUT', 'url' => route("{$route}.update", $doc),
+                            'data' => array_merge($data($note), ['lock_version' => $doc->lock_version]),
                             'done' => fn () => $doc->fresh()->note === $note];
                     },
                 ],
@@ -703,7 +705,8 @@ class PermissionFullMatrixTest extends TestCase
                     $check = $this->draftCheck($f);
                     $note = $this->next();
 
-                    return ['method' => 'PUT', 'url' => route('stocktakes.update', $check), 'data' => $checkData($f, $note),
+                    return ['method' => 'PUT', 'url' => route('stocktakes.update', $check),
+                        'data' => array_merge($checkData($f, $note), ['lock_version' => $check->lock_version]),
                         'done' => fn () => $check->fresh()->note === $note];
                 },
             ],
@@ -711,19 +714,19 @@ class PermissionFullMatrixTest extends TestCase
                 'start' => function () use ($status) {
                     $check = $this->assignDefaultCounter($this->draftCheck($this->fixture()));
 
-                    return ['method' => 'POST', 'url' => route('stocktakes.start', $check), 'done' => $status($check, InventoryCheckStatus::InProgress)];
+                    return ['method' => 'POST', 'url' => route('stocktakes.start', $check), 'data' => ['lock_version' => $check->lock_version], 'done' => $status($check, InventoryCheckStatus::InProgress)];
                 },
                 'complete' => function () use ($status) {
                     $check = $this->countedCheck($this->fixture());
 
-                    return ['method' => 'POST', 'url' => route('stocktakes.complete', $check), 'done' => $status($check, InventoryCheckStatus::Adjusting)];
+                    return ['method' => 'POST', 'url' => route('stocktakes.complete', $check), 'data' => ['lock_version' => $check->lock_version], 'done' => $status($check, InventoryCheckStatus::Adjusting)];
                 },
                 'details' => function () {
                     $check = $this->startedCheck($this->fixture());
                     $detail = $check->details()->first();
 
                     return ['method' => 'PUT', 'url' => route('stocktakes.details.update', $check),
-                        'data' => ['details' => [['id' => $detail->id, 'actual_qty' => 7]]],
+                        'data' => ['details' => [['id' => $detail->id, 'actual_qty' => 7, 'lock_version' => $detail->lock_version]]],
                         'done' => fn () => $detail->fresh()->actual_qty !== null && (float) $detail->fresh()->actual_qty === 7.0];
                 },
                 'assign-counter' => function () {
@@ -735,14 +738,14 @@ class PermissionFullMatrixTest extends TestCase
                     WarehouseEmployee::create(['warehouse_id' => $f['warehouse']->id, 'employee_id' => $counter->id]);
 
                     return ['method' => 'POST', 'url' => route('stocktakes.assign-counter', $check),
-                        'data' => ['detail_ids' => [$detail->id], 'employee_id' => $counter->id],
+                        'data' => ['detail_ids' => [$detail->id], 'employee_id' => $counter->id, 'lock_version' => $check->lock_version],
                         'done' => fn () => (int) $detail->fresh()->assignment_id === $counter->id];
                 },
             ],
             'cancel' => ['cancel' => function () use ($status) {
                 $check = $this->draftCheck($this->fixture());
 
-                return ['method' => 'POST', 'url' => route('stocktakes.cancel', $check), 'done' => $status($check, InventoryCheckStatus::Cancelled)];
+                return ['method' => 'POST', 'url' => route('stocktakes.cancel', $check), 'data' => ['lock_version' => $check->lock_version], 'done' => $status($check, InventoryCheckStatus::Cancelled)];
             }],
             'export' => ['discrepancy' => $this->get_(fn () => route('stocktakes.export-discrepancy', $this->countedCheck($this->fixture())))],
         };
@@ -772,6 +775,7 @@ class PermissionFullMatrixTest extends TestCase
                 [$check, $adjustment] = $this->draftAdjustment();
 
                 return ['method' => 'POST', 'url' => route("stocktakes.adjustment.{$name}", [$check, $adjustment]),
+                    'data' => ['lock_version' => $adjustment->lock_version],
                     'done' => fn () => $adjustment->fresh()->status === $target];
             };
         };
@@ -795,7 +799,8 @@ class PermissionFullMatrixTest extends TestCase
                     $note = $this->next();
 
                     return ['method' => 'PUT', 'url' => route('stocktakes.adjustment.update', [$check, $adjustment]),
-                        'data' => $this->adjustmentData($check, $note), 'done' => fn () => $adjustment->fresh()->note === $note];
+                        'data' => array_merge($this->adjustmentData($check, $note), ['lock_version' => $adjustment->lock_version]),
+                        'done' => fn () => $adjustment->fresh()->note === $note];
                 },
             ],
             'complete' => ['complete' => $change('complete', DocumentStatus::Completed)],
@@ -837,7 +842,7 @@ class PermissionFullMatrixTest extends TestCase
                     $data['lines'][0]['actual_qty'] = 2; // 0 thì duyệt không phát sinh ledger
                     $this->post(route('receipts.store'), $data)->assertSessionHasNoErrors();
                     $receipt = StockReceipt::where('note', $data['note'])->firstOrFail();
-                    $this->post(route('receipts.approve', $receipt))->assertSessionMissing('error');
+                    $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionMissing('error');
 
                     return route('inventory.ledger.serials', StockLedger::query()->latest('id')->value('id'));
                 }),

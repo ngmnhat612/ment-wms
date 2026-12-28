@@ -122,9 +122,16 @@ class StockService
     public function reserve(array $params): void
     {
         DB::transaction(function () use ($params) {
+            $warehouseId = $this->resolveWarehouseId($params);
+            if ($warehouseId !== null) {
+                $this->assertNotFrozen($warehouseId, [$params['location_id']]);
+            }
+
             $stock = $this->lockStockRow($params);
 
-            $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
+            if ($warehouseId === null || $warehouseId !== (int) $stock->warehouse_id) {
+                $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
+            }
 
             $available = (float) $stock->quantity - (float) $stock->reserved_qty;
 
@@ -135,7 +142,7 @@ class StockService
             }
 
             $stock->increment('reserved_qty', $params['quantity']);
-        });
+        }, 3);
     }
 
     /**
@@ -149,7 +156,7 @@ class StockService
 
             $newReserved = max(0, (float) $stock->reserved_qty - (float) $params['quantity']);
             $stock->update(['reserved_qty' => $newReserved]);
-        });
+        }, 3);
     }
 
     /**
@@ -167,9 +174,16 @@ class StockService
     public function decrease(array $params): void
     {
         DB::transaction(function () use ($params) {
+            $warehouseId = $this->resolveWarehouseId($params);
+            if ($warehouseId !== null) {
+                $this->assertNotFrozen($warehouseId, [$params['location_id']]);
+            }
+
             $stock = $this->lockStockRow($params);
 
-            $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
+            if ($warehouseId === null || $warehouseId !== (int) $stock->warehouse_id) {
+                $this->assertNotFrozen((int) $stock->warehouse_id, [$stock->current_location_id]);
+            }
 
             if ((float) $stock->quantity < (float) $params['quantity']) {
                 throw new \DomainException(
@@ -205,7 +219,7 @@ class StockService
             $this->syncLotStatus($params['lot_id']);
 
             $this->recordLedger($params, $stock, LedgerDirection::Out, $newQuantity);
-        });
+        }, 3);
     }
 
     /**
@@ -242,6 +256,10 @@ class StockService
             if ($target && (int) $target->warehouse_id !== (int) $params['warehouse_id']) {
                 throw new \DomainException('Vị trí nhập không thuộc kho của giao dịch.');
             }
+
+            // Thứ tự khóa thống nhất: kho (assertNotFrozen khóa warehouses) → tồn (theo id tăng dần).
+            $this->assertNotFrozen((int) $params['warehouse_id'], [$params['location_id']]);
+
             // Mỗi Lô chỉ nằm ở đúng 1 Vị trí (theo lot_id, không phân biệt
             // serial_id — sản phẩm theo Lô+Sê-ri có nhiều dòng serial nhưng
             // cùng chung 1 vị trí của Lô). Tìm dòng Stock hiện tại của Lô
@@ -251,15 +269,18 @@ class StockService
                 ->where('warehouse_id', $params['warehouse_id'])
                 ->where('product_id', $params['product_id'])
                 ->where('lot_id', $params['lot_id'])
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->first();
 
-            // A9: chặn nếu vị trí nhập HOẶC vị trí hiện tại của Lô (sẽ bị
-            // chuyển đi bên dưới) đang bị đóng băng kiểm kê.
-            $this->assertNotFrozen(
-                (int) $params['warehouse_id'],
-                [$params['location_id'], $existingLotStock?->current_location_id]
-            );
+            // A9: kiểm tra thêm vị trí hiện tại của Lô (nếu khác vị trí nhập,
+            // kho đã được khóa ở trên nên không đảo thứ tự khóa).
+            if ($existingLotStock && (int) $existingLotStock->current_location_id !== (int) $params['location_id']) {
+                $this->assertNotFrozen(
+                    (int) $params['warehouse_id'],
+                    [$params['location_id'], $existingLotStock->current_location_id]
+                );
+            }
 
             // Chỉ thực sự "relocate" khi Lô ĐÃ có tồn kho từ trước VÀ vị trí
             // đó KHÁC vị trí nhập lần này. Cờ này dùng để quyết định
@@ -279,6 +300,7 @@ class StockService
                     ->where('warehouse_id', $params['warehouse_id'])
                     ->where('product_id', $params['product_id'])
                     ->where('lot_id', $params['lot_id'])
+                    ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
 
@@ -347,7 +369,7 @@ class StockService
             ]);
 
             $this->recordLedger($params, $stock, LedgerDirection::In, (float) $stock->quantity);
-        });
+        }, 3);
     }
 
     /**
@@ -448,10 +470,19 @@ class StockService
     public function relocate(array $params): int
     {
         return DB::transaction(function () use ($params) {
+            $fromLocation = Location::query()->find($params['from_location_id']);
+            if ($fromLocation) {
+                $this->assertNotFrozen(
+                    (int) $fromLocation->warehouse_id,
+                    [$params['from_location_id'], $params['to_location_id']]
+                );
+            }
+
             $stocks = Stock::query()
                 ->where('product_id', $params['product_id'])
                 ->where('current_location_id', $params['from_location_id'])
                 ->where('lot_id', $params['lot_id'])
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
 
@@ -461,10 +492,12 @@ class StockService
                 );
             }
 
-            $this->assertNotFrozen(
-                (int) $stocks->first()->warehouse_id,
-                [$params['from_location_id'], $params['to_location_id']]
-            );
+            if (! $fromLocation || (int) $fromLocation->warehouse_id !== (int) $stocks->first()->warehouse_id) {
+                $this->assertNotFrozen(
+                    (int) $stocks->first()->warehouse_id,
+                    [$params['from_location_id'], $params['to_location_id']]
+                );
+            }
 
             // Chỉ chuyển trong cùng kho, đích phải là vị trí nội bộ.
             // relocate() không đổi stocks.warehouse_id.
@@ -493,7 +526,62 @@ class StockService
             }
 
             return $stocks->count();
-        });
+        }, 3);
+    }
+
+    /**
+     * Khóa trước toàn bộ dòng tồn kho có thể bị tác động trong 1 giao dịch nhiều dòng
+     * theo thứ tự id tăng dần (chống deadlock AB-BA khi hai phiếu xuất/điều chỉnh
+     * cùng đụng nhiều vật tư theo thứ tự dòng ngược nhau).
+     *
+     * @param  array<int, array{product_id:int, lot_id?:?int, location_id?:?int, serial_id?:?int}>  $items
+     */
+    public function lockStocksInOrder(int $warehouseId, array $items): void
+    {
+        $productIds = array_values(array_unique(array_filter(array_map(
+            fn (array $item) => isset($item['product_id']) ? (int) $item['product_id'] : null,
+            $items
+        ))));
+
+        if ($productIds === []) {
+            return;
+        }
+
+        $lotIds = array_values(array_unique(array_filter(array_map(
+            fn (array $item) => isset($item['lot_id']) && $item['lot_id'] !== null ? (int) $item['lot_id'] : null,
+            $items
+        ))));
+
+        $ids = Stock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->whereIn('product_id', $productIds)
+            ->when($lotIds !== [], fn ($q) => $q->whereIn('lot_id', $lotIds))
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        if ($ids !== []) {
+            Stock::query()
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+        }
+    }
+
+    private function resolveWarehouseId(array $params): ?int
+    {
+        if (! empty($params['warehouse_id'])) {
+            return (int) $params['warehouse_id'];
+        }
+
+        if (! empty($params['location_id'])) {
+            $wid = Location::query()->whereKey($params['location_id'])->value('warehouse_id');
+
+            return $wid !== null ? (int) $wid : null;
+        }
+
+        return null;
     }
 
     /**

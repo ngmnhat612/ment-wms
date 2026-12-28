@@ -31,6 +31,11 @@ class StockOutRequestRepository implements StockOutRequestRepositoryInterface
         ])->find($id);
     }
 
+    public function lockForUpdate(int $id): ?StockOutRequest
+    {
+        return StockOutRequest::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
     public function create(array $headerData): StockOutRequest
     {
         return StockOutRequest::create($headerData);

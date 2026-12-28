@@ -238,8 +238,17 @@ class StockReceiptServiceTest extends TestCase
 
     public function test_approve_twice_throws_and_does_not_double_stock(): void
     {
-        $receipt = $this->makeReceipt([$this->line($this->locA, 10)]);
+        $receipt      = $this->makeReceipt([$this->line($this->locA, 10)]);
+        $staleReceipt = StockReceipt::findOrFail($receipt->id);
+
         $this->service->approve($receipt);
+
+        try {
+            $this->service->approve($staleReceipt);
+            $this->fail('Phải ném DocumentConflictException khi duyệt lại từ bản ghi Nháp cũ.');
+        } catch (\App\Exceptions\DocumentConflictException $e) {
+            $this->assertStringContainsString('Phiếu đã được người khác thay đổi', $e->getMessage());
+        }
 
         try {
             $this->service->approve($receipt->fresh());

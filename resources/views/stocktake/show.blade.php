@@ -273,6 +273,7 @@
     <form method="POST" action="{{ route('stocktakes.assign-counter', $inventoryCheck) }}"
           id="assignForm" class="mt-3 pt-3 border-top">
       @csrf
+      <input type="hidden" name="lock_version" value="{{ $inventoryCheck->lock_version }}">
       <div class="wms-filter-layout">
         <div class="wms-filter-fields d-flex flex-wrap gap-2 align-items-center">
           <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người kiểm</label>
@@ -343,7 +344,8 @@
   confirm-label="Bắt đầu"
   cancel-label="Đóng"
   variant="success"
-  :action="route('stocktakes.start', $inventoryCheck)">
+  :action="route('stocktakes.start', $inventoryCheck)"
+  :lock-version="$inventoryCheck->lock_version">
   <div class="text-center">
     <p class="text-body-secondary mb-1">
       Bắt đầu kiểm kê phiếu<br>
@@ -361,7 +363,8 @@
   confirm-label="Hoàn thành"
   cancel-label="Đóng"
   variant="success"
-  :action="route('stocktakes.complete', $inventoryCheck)">
+  :action="route('stocktakes.complete', $inventoryCheck)"
+  :lock-version="$inventoryCheck->lock_version">
   <div class="text-center">
     <p class="text-body-secondary mb-1">
       Hoàn thành kiểm kê phiếu<br>
@@ -379,7 +382,8 @@
   confirm-label="Hủy"
   cancel-label="Đóng"
   variant="danger"
-  :action="route('stocktakes.cancel', $inventoryCheck)">
+  :action="route('stocktakes.cancel', $inventoryCheck)"
+  :lock-version="$inventoryCheck->lock_version">
   <div class="text-center">
     <p class="text-body-secondary mb-1">
       Bạn có chắc muốn hủy phiếu<br>
@@ -398,6 +402,16 @@
     document.querySelectorAll('.js-detail-check').forEach((c) => {
       c.checked = e.target.checked;
     });
+  });
+
+  document.getElementById('detailsForm')?.addEventListener('input', (e) => {
+    const dirtyInput = e.target.closest('tr')?.querySelector('[data-row-dirty]');
+    if (dirtyInput) dirtyInput.value = '1';
+  });
+
+  document.getElementById('detailsForm')?.addEventListener('change', (e) => {
+    const dirtyInput = e.target.closest('tr')?.querySelector('[data-row-dirty]');
+    if (dirtyInput) dirtyInput.value = '1';
   });
 </script>
 @endpush

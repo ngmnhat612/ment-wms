@@ -185,7 +185,11 @@ class StockRequestTest extends TestCase
         $d1 = $k['detail'];
         $d2 = array_replace($k['detail'], ['product_code' => 'VT02', 'quantity' => 7]);
 
-        $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, ['note' => 'Đã sửa', 'details' => [$d1, $d2]]))
+        $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, [
+            'lock_version' => $doc->lock_version,
+            'note'         => 'Đã sửa',
+            'details'      => [$d1, $d2],
+        ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route("{$k['prefix']}.show", [$k['param'] => $doc->id]));
 
@@ -199,9 +203,12 @@ class StockRequestTest extends TestCase
         $this->asAdmin();
         $k   = $this->kind($kind);
         $doc = $this->makeDraft($kind);
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]));
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version]);
 
-        $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, ['note' => 'Sửa lén']))
+        $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, [
+            'lock_version' => $doc->fresh()->lock_version,
+            'note'         => 'Sửa lén',
+        ]))
             ->assertRedirect(route("{$k['prefix']}.edit", [$k['param'] => $doc->id]))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
 
@@ -218,7 +225,7 @@ class StockRequestTest extends TestCase
         $k   = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])
             ->assertRedirect(route("{$k['prefix']}.show", [$k['param'] => $doc->id]))
             ->assertSessionHas('success');
 
@@ -226,7 +233,7 @@ class StockRequestTest extends TestCase
         $this->assertSame(0, Stock::query()->count());
 
         // Hoàn thành lần hai bị từ chối, trạng thái giữ nguyên.
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
@@ -238,13 +245,13 @@ class StockRequestTest extends TestCase
         $k   = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
-        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))->assertSessionHas('success');
+        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])->assertSessionHas('success');
         $this->assertSame(DocumentStatus::Cancelled, $doc->fresh()->status);
 
-        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))
+        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]), ['lock_version' => $doc->fresh()->lock_version])
             ->assertSessionHas('error', 'Phiếu đã được hủy trước đó.');
 
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
         $this->assertSame(DocumentStatus::Cancelled, $doc->fresh()->status);
     }
@@ -255,9 +262,9 @@ class StockRequestTest extends TestCase
         $this->asAdmin();
         $k   = $this->kind($kind);
         $doc = $this->makeDraft($kind);
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]));
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version]);
 
-        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))
+        $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]), ['lock_version' => $doc->fresh()->lock_version])
             ->assertSessionHas('error', 'Không thể hủy phiếu đã hoàn thành.');
 
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
@@ -284,7 +291,7 @@ class StockRequestTest extends TestCase
 
         $this->asManager('Kho');
         $this->get(route("{$k['prefix']}.create"))->assertOk();
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertSessionHas('success');
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])->assertSessionHas('success');
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
 
@@ -297,7 +304,7 @@ class StockRequestTest extends TestCase
 
         $this->asManager('Kế toán');
         $this->get(route("{$k['prefix']}.create"))->assertOk();
-        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertSessionHas('success');
+        $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])->assertSessionHas('success');
 
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Stocktake;
 
+use App\Exceptions\DocumentConflictException;
+use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Stocktake\StockAdjustmentRequest;
 use App\Enums\TrackingType;
@@ -11,11 +13,13 @@ use App\Models\Stocktake\StockAdjustment;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
 use App\Services\Stocktake\StockAdjustmentService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class StockAdjustmentController extends Controller
 {
+    use HandlesDocumentConflicts;
     public function __construct(
         private StockAdjustmentService $adjustmentService,
         private StockAdjustmentRepositoryInterface $adjustmentRepository,
@@ -66,6 +70,10 @@ class StockAdjustmentController extends Controller
     {
         Gate::authorize('create', StockAdjustment::class);
 
+        if ($duplicate = $this->rejectDuplicateSubmission($request, route('stocktakes.show', $stocktake))) {
+            return $duplicate;
+        }
+
         try {
             $adjustment = $this->adjustmentService->create(
                 $stocktake,
@@ -96,12 +104,24 @@ class StockAdjustmentController extends Controller
         ]);
     }
 
-    public function complete(InventoryCheck $stocktake, StockAdjustment $adjustment)
+    public function complete(Request $request, InventoryCheck $stocktake, StockAdjustment $adjustment)
     {
         Gate::authorize('complete', $adjustment);
 
         try {
-            $this->adjustmentService->complete($adjustment);
+            $this->adjustmentService->complete(
+                $adjustment,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.adjustment.show', [$stocktake, $adjustment]),
+                route('stocktakes.adjustment.show', [$stocktake, $adjustment]),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.adjustment.show', [$stocktake, $adjustment])->with('error', $e->getMessage());
         }
@@ -110,12 +130,24 @@ class StockAdjustmentController extends Controller
             ->with('success', "Phiếu {$adjustment->code} đã được xác nhận. Tồn kho đã được cập nhật.");
     }
 
-    public function cancel(InventoryCheck $stocktake, StockAdjustment $adjustment)
+    public function cancel(Request $request, InventoryCheck $stocktake, StockAdjustment $adjustment)
     {
         Gate::authorize('cancel', $adjustment);
 
         try {
-            $this->adjustmentService->cancel($adjustment);
+            $this->adjustmentService->cancel(
+                $adjustment,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.adjustment.show', [$stocktake, $adjustment]),
+                route('stocktakes.adjustment.show', [$stocktake, $adjustment]),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.adjustment.show', [$stocktake, $adjustment])->with('error', $e->getMessage());
         }
@@ -151,7 +183,7 @@ class StockAdjustmentController extends Controller
 
     public function update(StockAdjustmentRequest $request, InventoryCheck $stocktake, StockAdjustment $adjustment)
     {
-        Gate::authorize('update', $adjustment);
+        abort_unless($request->user()->can('adjustment.edit'), 403);
 
         try {
             $this->adjustmentService->update(
@@ -161,7 +193,18 @@ class StockAdjustmentController extends Controller
                 $request->input('existing_serial_ids', []),
                 $request->input('new_serial_numbers', []),
                 $request->input('actual_qty', []),
-                $request->input('actual_location_id', [])
+                $request->input('actual_location_id', []),
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.adjustment.edit', [$stocktake, $adjustment]),
+                route('stocktakes.adjustment.show', [$stocktake, $adjustment]),
+                withInput: true
             );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.adjustment.edit', [$stocktake, $adjustment])

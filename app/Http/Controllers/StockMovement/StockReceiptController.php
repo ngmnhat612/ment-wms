@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\StockMovement;
 
+use App\Exceptions\DocumentConflictException;
+use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockMovement\StockReceiptRequest;
 use App\Enums\DocumentStatus;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Gate;
 
 class StockReceiptController extends Controller
 {
+    use HandlesDocumentConflicts;
     public function __construct(
         private StockReceiptService $receiptService,
         private StockReceiptRepositoryInterface $receiptRepository,
@@ -54,6 +57,10 @@ class StockReceiptController extends Controller
     public function store(StockReceiptRequest $request)
     {
         Gate::authorize('create', StockReceipt::class);
+
+        if ($duplicate = $this->rejectDuplicateSubmission($request, route('stock-movements.index'))) {
+            return $duplicate;
+        }
 
         try {
             $receipt = $this->receiptService->create(
@@ -108,13 +115,24 @@ class StockReceiptController extends Controller
 
     public function update(StockReceiptRequest $request, StockReceipt $receipt)
     {
-        Gate::authorize('update', $receipt);
+        abort_unless($request->user()->can('receipt.edit'), 403);
 
         try {
             $this->receiptService->update(
                 $receipt,
                 $request->only(['stock_in_request_id', 'note', 'receipt_date']),
-                $request->input('lines', [])
+                $request->input('lines', []),
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('receipts.edit', $receipt),
+                route('receipts.show', $receipt),
+                withInput: true
             );
         } catch (\DomainException $e) {
             return redirect()->route('receipts.edit', $receipt)
@@ -126,12 +144,24 @@ class StockReceiptController extends Controller
             ->with('success', "Đã cập nhật phiếu {$receipt->code} thành công.");
     }
 
-    public function approve(StockReceipt $receipt)
+    public function approve(Request $request, StockReceipt $receipt)
     {
         Gate::authorize('approve', $receipt);
 
         try {
-            $this->receiptService->approve($receipt);
+            $this->receiptService->approve(
+                $receipt,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('receipts.show', $receipt),
+                route('receipts.show', $receipt),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('receipts.show', $receipt)->with('error', $e->getMessage());
         }
@@ -140,12 +170,24 @@ class StockReceiptController extends Controller
             ->with('success', "Phiếu {$receipt->code} đã được duyệt. Tồn kho đã được cập nhật.");
     }
 
-    public function cancel(StockReceipt $receipt)
+    public function cancel(Request $request, StockReceipt $receipt)
     {
-        Gate::authorize('cancel', $receipt);
+        abort_unless($request->user()->can('receipt.cancel'), 403);
 
         try {
-            $this->receiptService->cancel($receipt);
+            $this->receiptService->cancel(
+                $receipt,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('receipts.show', $receipt),
+                route('receipts.show', $receipt),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('receipts.show', $receipt)->with('error', $e->getMessage());
         }

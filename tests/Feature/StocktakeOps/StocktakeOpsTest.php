@@ -126,8 +126,9 @@ class StocktakeOpsTest extends TestCase
         $employee = $this->employeeInWarehouse('Nguyen Van A');
 
         $this->post(route('stocktakes.assign-counter', $check), [
-            'detail_ids'  => [$this->line($check, 10)->id],
-            'employee_id' => $employee->id,
+            'lock_version' => $check->lock_version,
+            'detail_ids'   => [$this->line($check, 10)->id],
+            'employee_id'  => $employee->id,
         ])->assertRedirect(route('stocktakes.show', $check))
           ->assertSessionHas('success');
 
@@ -143,8 +144,9 @@ class StocktakeOpsTest extends TestCase
         $this->service()->assignCounter($check, [$line->id], $employee->id);
 
         $this->post(route('stocktakes.assign-counter', $check), [
-            'detail_ids'  => [$line->id],
-            'employee_id' => '',
+            'lock_version' => $check->fresh()->lock_version,
+            'detail_ids'   => [$line->id],
+            'employee_id'  => '',
         ])->assertSessionHas('success');
 
         $this->assertNull($line->fresh()->assignment_id);
@@ -157,8 +159,9 @@ class StocktakeOpsTest extends TestCase
         $line     = $this->line($check, 10);
 
         $this->post(route('stocktakes.assign-counter', $check), [
-            'detail_ids'  => [$line->id],
-            'employee_id' => $outsider->id,
+            'lock_version' => $check->lock_version,
+            'detail_ids'   => [$line->id],
+            'employee_id'  => $outsider->id,
         ])->assertSessionHas('error');
 
         $this->assertNull($line->fresh()->assignment_id);
@@ -178,16 +181,18 @@ class StocktakeOpsTest extends TestCase
         $employee = $this->employeeInWarehouse('Nguyen Van A');
 
         $this->post(route('stocktakes.assign-counter', $check), [
-            'detail_ids'  => [$this->line($check, 10)->id],
-            'employee_id' => $employee->id,
+            'lock_version' => $check->fresh()->lock_version,
+            'detail_ids'   => [$this->line($check, 10)->id],
+            'employee_id'  => $employee->id,
         ])->assertSessionHas('error');
 
         $this->countLines($check, 10, 5);
         $this->service()->complete($check);
 
         $this->post(route('stocktakes.assign-counter', $check), [
-            'detail_ids'  => [$this->line($check, 10)->id],
-            'employee_id' => $employee->id,
+            'lock_version' => $check->fresh()->lock_version,
+            'detail_ids'   => [$this->line($check, 10)->id],
+            'employee_id'  => $employee->id,
         ])->assertSessionHas('error');
     }
 
@@ -196,11 +201,11 @@ class StocktakeOpsTest extends TestCase
         $check = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
 
-        $this->post(route('stocktakes.start', $check))->assertSessionHas('error');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->lock_version])->assertSessionHas('error');
         $this->assertSame(InventoryCheckStatus::Draft, $check->fresh()->status);
 
         $this->service()->assignCounter($check, $check->details->pluck('id')->all(), $employee->id);
-        $this->post(route('stocktakes.start', $check))->assertSessionHas('success');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
         $this->assertSame(InventoryCheckStatus::InProgress, $check->fresh()->status);
     }
 
@@ -293,7 +298,7 @@ class StocktakeOpsTest extends TestCase
         $check = $this->startedCheck(InventoryCheckType::Location);
 
         // Chưa chọn vị trí thực tế: chưa hoàn thành được
-        $this->post(route('stocktakes.complete', $check))->assertSessionHas('error');
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('error');
 
         // Xác nhận "đúng vị trí" (= vị trí hệ thống) cho mọi dòng
         $rows = $check->details()->get()->map(fn ($d) => [
@@ -302,7 +307,7 @@ class StocktakeOpsTest extends TestCase
         ])->all();
         $this->service()->updateDetails($check, $rows);
 
-        $this->post(route('stocktakes.complete', $check))->assertSessionHas('success');
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
         $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
     }
 

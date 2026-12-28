@@ -26,7 +26,11 @@ class StockReceipt extends Model
 
     protected $fillable = [
         'warehouse_id', 'stock_in_request_id', 'code',
-        'created_by', 'approved_by', 'status', 'note', 'receipt_date',
+        'created_by', 'approved_by', 'status', 'note', 'receipt_date', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected $casts = [
@@ -36,6 +40,7 @@ class StockReceipt extends Model
         'stock_in_request_id' => 'integer',
         'created_by'          => 'integer',
         'approved_by'         => 'integer',
+        'lock_version'        => 'integer',
     ];
 
     // ===== RELATIONSHIPS =====

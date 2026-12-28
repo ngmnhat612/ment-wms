@@ -141,6 +141,7 @@ class InventoryCheckTest extends TestCase
         $this->assertSame(0, $check->details()->count(), 'Vị trí B không có tồn.');
 
         $this->put(route('stocktakes.update', $check), $this->payload([
+            'lock_version' => $check->lock_version,
             'check_scope'  => InventoryCheckScope::ByArea->value,
             'location_ids' => [$this->locA->id],
             'purpose'      => 'Đã sửa',
@@ -150,7 +151,7 @@ class InventoryCheckTest extends TestCase
         $this->assertSame('Đã sửa', $check->fresh()->purpose);
 
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
         $this->get(route('stocktakes.edit', $check))
             ->assertRedirect(route('stocktakes.show', $check))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
@@ -163,7 +164,7 @@ class InventoryCheckTest extends TestCase
         $check = $this->createCheck();
         $this->assignDefaultCounter($check);
 
-        $this->post(route('stocktakes.start', $check))
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])
             ->assertRedirect(route('stocktakes.show', $check))
             ->assertSessionHas('success');
 
@@ -177,9 +178,9 @@ class InventoryCheckTest extends TestCase
     {
         $check = $this->createCheck();
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
 
-        $this->post(route('stocktakes.start', $check))->assertSessionHas('error');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('error');
 
         $this->assertSame(1, $check->freezes()->count());
     }
@@ -191,13 +192,14 @@ class InventoryCheckTest extends TestCase
         $check  = $this->createCheck();
         $detail = $check->details()->firstOrFail();
 
-        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6]]])
+        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6, 'lock_version' => $detail->lock_version]]])
             ->assertSessionHas('error');
         $this->assertNull($detail->fresh()->actual_qty);
 
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
-        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6]]])
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
+        $detail->refresh();
+        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6, 'lock_version' => $detail->lock_version]]])
             ->assertSessionHas('success', 'Đã lưu số liệu đếm.');
         $this->assertEquals(6, $detail->fresh()->actual_qty);
     }
@@ -206,15 +208,16 @@ class InventoryCheckTest extends TestCase
     {
         $check = $this->createCheck();
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
 
-        $this->post(route('stocktakes.complete', $check))->assertSessionHas('error');
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('error');
         $this->assertStringContainsString('chưa đếm', session('error'));
         $this->assertSame(InventoryCheckStatus::InProgress, $check->fresh()->status);
         $this->assertTrue($this->frozen($check), 'Hoàn thành thất bại thì kho vẫn bị đóng băng.');
 
-        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $check->details()->first()->id, 'actual_qty' => 10]]]);
-        $this->post(route('stocktakes.complete', $check))->assertSessionHas('success');
+        $detail = $check->details()->firstOrFail();
+        $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 10, 'lock_version' => $detail->lock_version]]]);
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
 
         $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
         $this->assertFalse($this->frozen($check));
@@ -226,14 +229,14 @@ class InventoryCheckTest extends TestCase
     {
         $check = $this->createCheck();
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
 
-        $this->post(route('stocktakes.cancel', $check))->assertSessionHas('success');
+        $this->post(route('stocktakes.cancel', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
         $this->assertSame(InventoryCheckStatus::Cancelled, $check->fresh()->status);
         $this->assertFalse($this->frozen($check));
         app(StockService::class)->assertNotFrozen($this->warehouse->id, [$this->locA->id]);
 
-        $this->post(route('stocktakes.cancel', $check))->assertSessionHas('error');
+        $this->post(route('stocktakes.cancel', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('error');
         $this->assertSame(InventoryCheckStatus::Cancelled, $check->fresh()->status);
     }
 
@@ -241,12 +244,12 @@ class InventoryCheckTest extends TestCase
     {
         $check = $this->createCheck(['check_scope' => InventoryCheckScope::ByArea->value, 'location_ids' => [$this->locA->id]]);
         $this->assignDefaultCounter($check);
-        $this->post(route('stocktakes.start', $check));
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version]);
 
         $this->assertWarehouseLocked($this->locA->id);
         app(StockService::class)->assertNotFrozen($this->warehouse->id, [$this->locB->id]);
 
-        $this->post(route('stocktakes.cancel', $check));
+        $this->post(route('stocktakes.cancel', $check), ['lock_version' => $check->fresh()->lock_version]);
         app(StockService::class)->assertNotFrozen($this->warehouse->id, [$this->locA->id]);
         $this->addToAssertionCount(1);
     }
@@ -292,7 +295,7 @@ class InventoryCheckTest extends TestCase
         $this->assertSame(InventoryCheckStatus::Draft, $check->fresh()->status);
 
         $this->actingAsManager('Kho');
-        $this->post(route('stocktakes.start', $check))->assertSessionHas('success');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
         $this->assertTrue($this->frozen($check));
     }
 }

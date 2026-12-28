@@ -29,6 +29,7 @@ use App\Services\Concerns\CodeGeneratorService;
 class StockReceiptService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\HandlesDocumentConcurrency;
     use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
@@ -49,7 +50,7 @@ class StockReceiptService
      */
     public function create(array $header, array $lineRows): StockReceipt
     {
-        $saved = DB::transaction(function () use ($header, $lineRows) {
+        $saved = $this->runInTransaction(function () use ($header, $lineRows) {
             $receipt = $this->auditedCreate('lines', function () use ($header, $lineRows) {
                 $receipt = $this->receiptRepository->create([
                     'warehouse_id'        => $header['warehouse_id'],
@@ -59,6 +60,7 @@ class StockReceiptService
                     'status'              => DocumentStatus::Draft->value,
                     'note'                => $header['note'] ?? null,
                     'receipt_date'        => $header['receipt_date'],
+                    'lock_version'        => 1,
                 ]);
 
                 $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
@@ -66,7 +68,7 @@ class StockReceiptService
                 return $receipt;
             });
 
-            return $receipt;
+            return $receipt->fresh();
         });
 
         $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Created, $saved);
@@ -88,31 +90,44 @@ class StockReceiptService
      * Lô trước, các Serial cũ (chưa kịp xóa) sẽ khiến Lô luôn bị coi là
      * "còn dùng" và không bao giờ được giải phóng.
      */
-    public function update(StockReceipt $receipt, array $header, array $lineRows): StockReceipt
-    {
-        $this->assertDraft($receipt, 'chỉnh sửa');
+    public function update(
+        StockReceipt $receipt,
+        array $header,
+        array $lineRows,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockReceipt {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
 
-        $saved = DB::transaction(function () use ($receipt, $header, $lineRows) {
-            $oldLotIds    = $receipt->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
-            $oldSerialIds = $receipt->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
+        $saved = $this->runInTransaction(function () use ($receipt, $header, $lineRows, $version, $enforcePolicy) {
+            $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('update', $locked, $enforcePolicy);
+            $this->assertDraft($locked, 'chỉnh sửa');
 
-            $this->auditedUpdate($receipt, 'lines', function () use ($receipt, $header, $lineRows) {
-                $this->receiptRepository->update($receipt, [
+            $oldLotIds    = $locked->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
+            $oldSerialIds = $locked->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
+
+            $this->auditedUpdate($locked, 'lines', function () use ($locked, $header, $lineRows) {
+                $this->receiptRepository->update($locked, [
                     'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
                     'note'                => $header['note'] ?? null,
                     'receipt_date'        => $header['receipt_date'],
+                    'lock_version'        => $this->nextLockVersion($locked),
                 ]);
 
-                $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+                $this->receiptRepository->replaceDetails($locked, $this->prepareLineRows($lineRows, $locked));
             });
 
             // Dọn Sê-ri TRƯỚC, Lô SAU (xem lý do ở docblock phía trên).
             $this->releaseUnusedSerials($oldSerialIds);
             $this->releaseUnusedLots($oldLotIds);
 
-            return $receipt->fresh();
+            return $locked->fresh();
         });
 
+        $receipt->refresh();
         $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Updated, $saved);
 
         return $saved;
@@ -120,44 +135,65 @@ class StockReceiptService
 
     /**
      * Draft → Completed. Bước DUY NHẤT cập nhật tồn kho (qua StockService).
-     * Giờ phải loop 2 tầng: lines -> details, vì product_id/uom_id nằm ở
-     * line (cha), còn actual_qty/lot_id/serial_id/location_id nằm ở detail (con).
+     * Thứ tự khóa: phiếu (stock_receipt) → kho (warehouses) → tồn (stocks theo id tăng dần).
      */
-    public function approve(StockReceipt $receipt): void
-    {
-        if ($receipt->status !== DocumentStatus::Draft) {
-            throw new \DomainException('Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
-        }
+    public function approve(
+        StockReceipt $receipt,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): void {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
 
-        if ($receipt->lines()->count() === 0) {
-            throw new \DomainException('Phiếu chưa có hàng hóa. Vui lòng thêm ít nhất một dòng.');
-        }
+        $this->runInTransaction(function () use ($receipt, $version, $enforcePolicy) {
+            $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('approve', $locked, $enforcePolicy);
 
-        DB::transaction(function () use ($receipt) {
-            $receipt->load('lines.details');
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new \DomainException('Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
+            }
 
-            // A9: kiểm tra đóng băng kiểm kê ngay lúc hoàn thành phiếu, TRƯỚC khi
-            // cập nhật bất kỳ dòng tồn nào (trạng thái kiểm kê có thể đã đổi từ
-            // lúc tạo phiếu). Bị chặn thì rollback, phiếu vẫn ở trạng thái Nháp.
-            $this->assertNotFrozenForReceipt($receipt);
+            $locked->load('lines.details');
 
-            foreach ($receipt->lines as $line) {
+            if ($locked->lines->isEmpty()) {
+                throw new \DomainException('Phiếu chưa có hàng hóa. Vui lòng thêm ít nhất một dòng.');
+            }
+
+            // A9: kiểm tra đóng băng kiểm kê ngay lúc duyệt phiếu, TRƯỚC khi
+            // cập nhật bất kỳ dòng tồn nào (khóa warehouses trước stocks).
+            $this->assertNotFrozenForReceipt($locked);
+
+            $stockItems = [];
+            foreach ($locked->lines as $line) {
+                foreach ($line->details as $detail) {
+                    $stockItems[] = [
+                        'product_id'  => (int) $line->product_id,
+                        'lot_id'      => $detail->lot_id ? (int) $detail->lot_id : null,
+                        'location_id' => $detail->location_id ? (int) $detail->location_id : null,
+                        'serial_id'   => $detail->serial_id ? (int) $detail->serial_id : null,
+                    ];
+                }
+            }
+            $this->stockService->lockStocksInOrder((int) $locked->warehouse_id, $stockItems);
+
+            foreach ($locked->lines as $line) {
                 foreach ($line->details as $detail) {
                     $qty = $detail->actual_qty ?? $line->expected_qty;
                     if ($qty <= 0) continue;
 
                     $this->stockService->increase([
-                        'warehouse_id'     => $receipt->warehouse_id,
+                        'warehouse_id'     => $locked->warehouse_id,
                         'product_id'       => $line->product_id,
                         'location_id'      => $detail->location_id,
                         'quantity'         => $qty,
                         'lot_id'           => $detail->lot_id,
                         'serial_id'        => $detail->serial_id,
                         'transaction_type' => StockService::TYPE_RECEIPT,
-                        'reference_id'     => $receipt->id,
+                        'reference_id'     => $locked->id,
                         'reference_type'   => 'stock_receipt',
-                        'reference_code'   => $receipt->code,
-                        'note'             => "Nhập kho từ phiếu {$receipt->code}",
+                        'reference_code'   => $locked->code,
+                        'note'             => "Nhập kho từ phiếu {$locked->code}",
                         'created_by'       => Auth::id(),
                     ]);
 
@@ -165,15 +201,18 @@ class StockReceiptService
                 }
             }
 
-            $this->receiptRepository->update($receipt, [
-                'status'      => DocumentStatus::Completed,
-                'approved_by' => Auth::id(),
+            $this->receiptRepository->update($locked, [
+                'status'       => DocumentStatus::Completed,
+                'approved_by'  => Auth::id(),
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
+
+        $receipt->refresh();
     }
 
     /**
-     * A9: chặn hoàn thành phiếu nhập khi kho/vị trí nhận hàng đang đóng băng.
+     * A9: chặn duyệt phiếu nhập khi kho/vị trí nhận hàng đang đóng băng.
      * Thông báo nêu mã phiếu nhập và mã phiếu kiểm kê đang giữ băng.
      */
     private function assertNotFrozenForReceipt(StockReceipt $receipt): void
@@ -183,7 +222,7 @@ class StockReceiptService
         try {
             $this->stockService->assertNotFrozen((int) $receipt->warehouse_id, $locationIds);
         } catch (StockFrozenException $e) {
-            throw new \DomainException("Không thể hoàn thành phiếu nhập {$receipt->code}: {$e->getMessage()}", 0, $e);
+            throw new \DomainException("Không thể duyệt phiếu nhập {$receipt->code}: {$e->getMessage()}", 0, $e);
         }
     }
 
@@ -204,30 +243,44 @@ class StockReceiptService
      * hiển thị lịch sử của các detail đó vẫn nguyên vẹn nhờ
      * lot_number_snapshot/serial_number_snapshot đã lưu sẵn lúc tạo detail.
      */
-    public function cancel(StockReceipt $receipt): void
-    {
-        if ($receipt->status === DocumentStatus::Completed) {
-            throw new \DomainException('Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
-        }
+    public function cancel(
+        StockReceipt $receipt,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): void {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
 
-        if ($receipt->status === DocumentStatus::Cancelled) {
-            throw new \DomainException('Phiếu đã được hủy trước đó.');
-        }
+        $cancelled = $this->runInTransaction(function () use ($receipt, $version, $enforcePolicy) {
+            $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('cancel', $locked, $enforcePolicy);
 
-        DB::transaction(function () use ($receipt) {
-            $lotIds    = $receipt->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
-            $serialIds = $receipt->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
+            if ($locked->status === DocumentStatus::Completed) {
+                throw new \DomainException('Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
+            }
 
-            $this->receiptRepository->update($receipt, [
-                'status' => DocumentStatus::Cancelled->value,
+            if ($locked->status === DocumentStatus::Cancelled) {
+                throw new \DomainException('Phiếu đã được hủy trước đó.');
+            }
+
+            $lotIds    = $locked->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
+            $serialIds = $locked->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
+
+            $updated = $this->receiptRepository->update($locked, [
+                'status'       => DocumentStatus::Cancelled->value,
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
 
             // Dọn Sê-ri TRƯỚC, Lô SAU (xem lý do ở docblock phía trên).
             $this->releaseUnusedSerials($serialIds);
             $this->releaseUnusedLots($lotIds);
+
+            return $updated;
         });
 
-        $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Cancelled, $receipt);
+        $receipt->refresh();
+        $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Cancelled, $cancelled);
     }
 
     private function assertDraft(StockReceipt $receipt, string $action): void

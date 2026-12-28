@@ -66,7 +66,7 @@ return [
     'issue.create' => ['label' => 'Tạo phiếu xuất Nháp', 'default' => ['qlk', 'nvk']],
     'issue.edit' => ['label' => 'Sửa phiếu xuất Nháp', 'default' => ['qlk', 'nvk']],
     'issue.cancel' => ['label' => 'Hủy phiếu xuất Nháp', 'default' => ['qlk', 'nvk']],
-    'issue.complete' => ['label' => 'Hoàn thành phiếu xuất', 'default' => ['qlk']],
+    'issue.complete' => ['label' => 'Duyệt phiếu xuất', 'default' => ['qlk']],
     'stocktake.view' => ['label' => 'Xem kiểm kê', 'default' => ['qlk', 'nvk']],
     'stocktake.create' => ['label' => 'Tạo phiếu kiểm kê', 'default' => ['qlk']],
     'stocktake.edit' => ['label' => 'Sửa phiếu kiểm kê', 'default' => ['qlk']],

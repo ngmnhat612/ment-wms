@@ -25,7 +25,11 @@ class StockAdjustment extends Model
 
     protected $fillable = [
         'warehouse_id', 'code', 'check_id', 'approved_by', 'created_by',
-        'status', 'adjustment_date', 'note',
+        'status', 'adjustment_date', 'note', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -37,6 +41,7 @@ class StockAdjustment extends Model
             'created_by'      => 'integer',
             'status'          => DocumentStatus::class,
             'adjustment_date' => 'date',
+            'lock_version'    => 'integer',
         ];
     }
 

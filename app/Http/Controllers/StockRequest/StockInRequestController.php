@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\StockRequest;
 
+use App\Exceptions\DocumentConflictException;
+use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockRequest\StockInRequestRequest;
 use App\Enums\DocumentStatus;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Gate;
 
 class StockInRequestController extends Controller
 {
+    use HandlesDocumentConflicts;
     public function __construct(
         private StockInRequestService $inRequestService,
         private StockInRequestRepositoryInterface $inRequestRepository,
@@ -57,6 +60,10 @@ class StockInRequestController extends Controller
     public function store(StockInRequestRequest $request)
     {
         Gate::authorize('create', StockInRequest::class);
+
+        if ($duplicate = $this->rejectDuplicateSubmission($request, route('stock-requests.index'))) {
+            return $duplicate;
+        }
 
         try {
             $stockInRequest = $this->inRequestService->create(
@@ -106,7 +113,18 @@ class StockInRequestController extends Controller
             $this->inRequestService->update(
                 $stockInRequest,
                 $request->only(['warehouse_id', 'note']),
-                $request->input('details', [])
+                $request->input('details', []),
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stock-in-requests.edit', $stockInRequest),
+                route('stock-in-requests.show', $stockInRequest),
+                withInput: true
             );
         } catch (\DomainException $e) {
             return redirect()->route('stock-in-requests.edit', $stockInRequest)
@@ -118,12 +136,24 @@ class StockInRequestController extends Controller
             ->with('success', "Đã cập nhật phiếu {$stockInRequest->code} thành công.");
     }
 
-    public function complete(StockInRequest $stockInRequest)
+    public function complete(Request $request, StockInRequest $stockInRequest)
     {
         Gate::authorize('complete', $stockInRequest);
 
         try {
-            $this->inRequestService->complete($stockInRequest);
+            $this->inRequestService->complete(
+                $stockInRequest,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stock-in-requests.show', $stockInRequest),
+                route('stock-in-requests.show', $stockInRequest),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stock-in-requests.show', $stockInRequest)->with('error', $e->getMessage());
         }
@@ -132,12 +162,24 @@ class StockInRequestController extends Controller
             ->with('success', "Yêu cầu {$stockInRequest->code} đã hoàn tất.");
     }
 
-    public function cancel(StockInRequest $stockInRequest)
+    public function cancel(Request $request, StockInRequest $stockInRequest)
     {
         Gate::authorize('cancel', $stockInRequest);
 
         try {
-            $this->inRequestService->cancel($stockInRequest);
+            $this->inRequestService->cancel(
+                $stockInRequest,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stock-in-requests.show', $stockInRequest),
+                route('stock-in-requests.show', $stockInRequest),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stock-in-requests.show', $stockInRequest)->with('error', $e->getMessage());
         }

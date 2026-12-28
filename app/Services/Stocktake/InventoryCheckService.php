@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 class InventoryCheckService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\HandlesDocumentConcurrency;
 
     public function __construct(
         private InventoryCheckRepositoryInterface $checkRepository,
@@ -32,10 +33,12 @@ class InventoryCheckService
             ? $header['check_scope']
             : InventoryCheckScope::from((int) $header['check_scope']);
 
-        $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
-        $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
+        return $this->runInTransaction(function () use ($header, $scope, $locationIds) {
+            $this->freezeRepository->lockWarehouse((int) $header['warehouse_id']);
 
-        return DB::transaction(function () use ($header, $scope, $locationIds) {
+            $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
+            $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
+
             $inventoryCheck = $this->auditedCreate('selectedLocations', function () use ($header, $scope, $locationIds) {
                 $inventoryCheck = $this->checkRepository->create([
                     'warehouse_id' => $header['warehouse_id'],
@@ -47,6 +50,7 @@ class InventoryCheckService
                     'check_date'   => $header['check_date'],
                     'purpose'      => $header['purpose'] ?? null,
                     'note'         => $header['note'] ?? null,
+                    'lock_version' => 1,
                 ]);
 
                 $this->checkRepository->syncSelectedLocations(
@@ -58,109 +62,120 @@ class InventoryCheckService
                 return $inventoryCheck;
             });
 
-            return $inventoryCheck;
+            return $inventoryCheck->fresh();
         });
     }
 
-    /**
-     * Cập nhật thông tin phiếu kiểm kê còn Draft. Nếu $locationIds được
-     * truyền vào (check_scope=ByArea), Chi tiết kiểm kê sẽ được TÁI SINH
-     * HOÀN TOÀN theo Vị trí kiểm kê mới — xoá toàn bộ dòng cũ rồi generate
-     * lại từ tồn kho hiện tại (giống hệt create()). An toàn vì phiếu Draft
-     * chưa từng có số liệu đếm thực tế nào (chỉ InProgress mới đếm được).
-     *
-     * @param array<int> $locationIds Vị trí kiểm kê mới chọn — CHỈ có tác
-     *  dụng khi check_scope=ByArea (bỏ qua nếu Toàn kho). Luôn được dùng để
-     *  tái sinh lại Chi tiết kiểm kê, kể cả khi giống hệt lựa chọn cũ.
-     */
-    public function update(InventoryCheck $inventoryCheck, array $header, array $locationIds = []): InventoryCheck
-    {
-        $this->assertStatus($inventoryCheck, InventoryCheckStatus::Draft, 'chỉnh sửa');
+    public function update(
+        InventoryCheck $inventoryCheck,
+        array $header,
+        array $locationIds = [],
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): InventoryCheck {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
         $scope = $header['check_scope'] instanceof InventoryCheckScope
             ? $header['check_scope']
             : InventoryCheckScope::from((int) $header['check_scope']);
 
-        // Dùng location_ids MỚI (từ request) để kiểm tra trùng lặp — chính
-        // xác hơn suy từ details cũ, vì giờ details sắp được tái sinh theo
-        // giá trị mới này.
-        $this->assertNoActiveOverlap(
-            (int) $header['warehouse_id'],
-            $scope,
-            $scope === InventoryCheckScope::ByArea ? $locationIds : [],
-            excludeCheckId: $inventoryCheck->id
-        );
+        $updated = $this->runInTransaction(function () use ($inventoryCheck, $header, $scope, $locationIds, $version, $enforcePolicy) {
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('update', $locked, $enforcePolicy);
+            $this->assertStatus($locked, InventoryCheckStatus::Draft, 'chỉnh sửa');
 
-        return DB::transaction(function () use ($inventoryCheck, $header, $scope, $locationIds) {
-            $this->auditedUpdate($inventoryCheck, 'selectedLocations', function () use ($inventoryCheck, $header, $scope, $locationIds) {
-                $this->checkRepository->update($inventoryCheck, [
+            $warehouseIds = array_values(array_unique([(int) $locked->warehouse_id, (int) $header['warehouse_id']]));
+            sort($warehouseIds);
+            foreach ($warehouseIds as $wid) {
+                $this->freezeRepository->lockWarehouse($wid);
+            }
+
+            $this->assertNoActiveOverlap(
+                (int) $header['warehouse_id'],
+                $scope,
+                $scope === InventoryCheckScope::ByArea ? $locationIds : [],
+                excludeCheckId: $locked->id
+            );
+
+            $this->auditedUpdate($locked, 'selectedLocations', function () use ($locked, $header, $scope, $locationIds) {
+                $this->checkRepository->update($locked, [
                     'warehouse_id' => $header['warehouse_id'],
                     'check_scope'  => $header['check_scope'],
                     'check_type'   => $header['check_type'],
                     'check_date'   => $header['check_date'],
                     'purpose'      => $header['purpose'] ?? null,
                     'note'         => $header['note'] ?? null,
+                    'lock_version' => $this->nextLockVersion($locked),
                 ]);
 
-                // Tái sinh Chi tiết kiểm kê theo Vị trí kiểm kê MỚI. Áp dụng cho
-                // cả 2 chiều chuyển đổi phạm vi (ByArea <-> EntireWarehouse),
-                // không chỉ khi vẫn giữ ByArea — vì warehouse_id cũng có thể đã
-                // đổi, khiến toàn bộ details cũ (thuộc kho khác) không còn hợp lệ.
                 $this->checkRepository->syncSelectedLocations(
-                    $inventoryCheck,
+                    $locked,
                     $scope === InventoryCheckScope::ByArea ? $locationIds : []
                 );
-                $this->checkRepository->deleteAllDetails($inventoryCheck);
-                $this->checkRepository->generateDetailsFromStock($inventoryCheck, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
+                $this->checkRepository->deleteAllDetails($locked);
+                $this->checkRepository->generateDetailsFromStock($locked, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
             });
 
-            return $inventoryCheck->fresh();
+            return $locked->fresh();
         });
+
+        $inventoryCheck->refresh();
+
+        return $updated;
     }
 
     /**
-     * Draft -> InProgress. Cho phép thủ kho bắt đầu nhập số liệu đếm.
-     * Tự động đóng băng kho (theo phạm vi của phiếu) để tránh sai lệch số liệu.
-     *
-     * Khóa dòng kho trước khi đổi trạng thái + đóng băng: StockFreezeGuard
-     * khóa cùng dòng này trong transaction giao dịch tồn kho, nên giao dịch
-     * đang chạy phải xong trước khi kiểm kê bắt đầu (và ngược lại).
+     * Draft -> InProgress. Thứ tự khóa: phiếu (inventory_check) → kho (warehouses).
      */
-    public function start(InventoryCheck $inventoryCheck): InventoryCheck
-    {
-        $this->assertStatus($inventoryCheck, InventoryCheckStatus::Draft, 'bắt đầu kiểm kê');
+    public function start(
+        InventoryCheck $inventoryCheck,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): InventoryCheck {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
-        $unassigned = $inventoryCheck->details()->whereNull('assignment_id')->count();
-        if ($unassigned > 0) {
-            throw new \DomainException("Còn {$unassigned} dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.");
-        }
+        $started = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('manage', $locked, $enforcePolicy);
+            $this->assertStatus($locked, InventoryCheckStatus::Draft, 'bắt đầu kiểm kê');
 
-        return DB::transaction(function () use ($inventoryCheck) {
-            $this->freezeRepository->lockWarehouse((int) $inventoryCheck->warehouse_id);
+            $unassigned = $locked->details()->whereNull('assignment_id')->count();
+            if ($unassigned > 0) {
+                throw new \DomainException("Còn {$unassigned} dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.");
+            }
 
-            $inventoryCheck->update(['status' => InventoryCheckStatus::InProgress->value]);
+            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
 
-            $scope = $inventoryCheck->check_scope;
+            $locked->update([
+                'status'       => InventoryCheckStatus::InProgress->value,
+                'lock_version' => $this->nextLockVersion($locked),
+            ]);
+
+            $scope = $locked->check_scope;
 
             $locationIds = [];
 
             if ($scope === InventoryCheckScope::ByArea) {
-                // Vị trí đã chọn (gồm cả vị trí trống). Phiếu cũ tạo trước khi có
-                // bảng này thì chưa có dòng nào -> dùng tạm vị trí trong chi tiết.
-                $locationIds = $this->checkRepository->selectedLocationIds($inventoryCheck)
-                    ?: $this->checkRepository->detailLocationIds($inventoryCheck);
+                $locationIds = $this->checkRepository->selectedLocationIds($locked)
+                    ?: $this->checkRepository->detailLocationIds($locked);
             }
 
-            // Phiếu Theo khu vực mà không còn vị trí nào thì giữ nguyên chi tiết:
-            // sinh lại với danh sách rỗng sẽ lấy tồn của toàn kho.
             if ($scope === InventoryCheckScope::EntireWarehouse || $locationIds !== []) {
-                $this->refreshSnapshot($inventoryCheck, $locationIds);
+                $this->refreshSnapshot($locked, $locationIds);
             }
 
-            $this->freezeService->freeze($inventoryCheck, $scope->value, $locationIds);
+            $this->freezeService->freeze($locked, $scope->value, $locationIds);
 
-            return $inventoryCheck->fresh();
+            return $locked->fresh();
         });
+
+        $inventoryCheck->refresh();
+
+        return $started;
     }
 
     /**
@@ -205,34 +220,66 @@ class InventoryCheckService
      * $row['actual_qty'] và $row['id'] phải dùng ?? thay vì truy cập trực
      * tiếp, nếu không PHP 8 sẽ ném ErrorException "Undefined array key".
      */
-    public function updateDetails(InventoryCheck $inventoryCheck, array $rows): void
-    {
-        $this->assertStatus($inventoryCheck, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
+    public function updateDetails(
+        InventoryCheck $inventoryCheck,
+        array $rows,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): void {
+        $this->runInTransaction(function () use ($inventoryCheck, $rows, $requireVersion, $enforcePolicy) {
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+            if (! $locked) {
+                throw new \DomainException('Không tìm thấy phiếu kiểm kê.');
+            }
 
-        DB::transaction(function () use ($inventoryCheck, $rows) {
-            $detailIds = array_column($rows, 'id');
+            $this->authorizeLocked('manage', $locked, $enforcePolicy);
+            $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
 
-            $details = $inventoryCheck->details()
+            // Lọc bỏ các dòng người dùng không hề chỉnh sửa (dirty === '0') khi form gửi cả bảng,
+            // để hai người đếm hai dòng khác nhau không chặn nhau.
+            $candidateRows = array_values(array_filter($rows, function ($row) {
+                if (! is_array($row) || empty($row['id'])) {
+                    return false;
+                }
+
+                if (array_key_exists('dirty', $row) && (string) $row['dirty'] === '0') {
+                    return false;
+                }
+
+                return true;
+            }));
+
+            if ($candidateRows === []) {
+                return;
+            }
+
+            $detailIds = array_values(array_unique(array_map(fn ($r) => (int) $r['id'], $candidateRows)));
+            sort($detailIds);
+
+            $details = $locked->details()
                 ->whereIn('id', $detailIds)
+                ->orderBy('id')
+                ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
             $old = $new = [];
+            $anyRowSaved = false;
 
-            foreach ($rows as $row) {
-                $detail = $details->get($row['id'] ?? null);
+            foreach ($candidateRows as $row) {
+                $detail = $details->get((int) $row['id']);
 
                 if (! $detail) {
                     continue;
                 }
 
-                // Dùng chuỗi sentinel để phân biệt 3 trường hợp:
-                //  - key 'actual_qty' KHÔNG tồn tại trong $row (kiểm kê Theo
-                //    vị trí, form không gửi field này) -> giữ nguyên giá trị
-                //    actual_qty đã lưu trước đó, KHÔNG ghi đè thành null.
-                //  - $row['actual_qty'] === '' hoặc null (người dùng xóa
-                //    trắng ô nhập, hoặc chưa nhập) -> lưu null.
-                //  - có giá trị thật -> lưu giá trị đó.
+                $hasRowVersion = array_key_exists('lock_version', $row) && $row['lock_version'] !== '' && $row['lock_version'] !== null;
+                $rowVersion    = $hasRowVersion ? (int) $row['lock_version'] : null;
+
+                if ($requireVersion || $hasRowVersion) {
+                    $this->assertLockVersion($detail, $rowVersion);
+                }
+
                 $actualQty = array_key_exists('actual_qty', $row) ? $row['actual_qty'] : '__NOT_SENT__';
 
                 $actualQtyToSave = $actualQty === '__NOT_SENT__'
@@ -244,7 +291,7 @@ class InventoryCheckService
                     : $detail->actual_location_id;
 
                 if (($row['actual_location_id'] ?? '') !== '') {
-                    $this->assertValidActualLocation($inventoryCheck, (int) $actualLocationId);
+                    $this->assertValidActualLocation($locked, (int) $actualLocationId);
                 }
 
                 $detail->fill([
@@ -252,47 +299,52 @@ class InventoryCheckService
                     'actual_location_id' => $actualLocationId,
                 ]);
 
-                foreach (array_keys($detail->getDirty()) as $field) {
+                $dirtyFields = array_keys($detail->getDirty());
+                foreach ($dirtyFields as $field) {
                     $key = "dòng {$detail->id} · {$field}";
                     $old[$key] = $detail->getOriginal($field);
                     $new[$key] = $detail->getAttribute($field);
                 }
 
-                $detail->save();
+                if ($dirtyFields !== []) {
+                    $detail->lock_version = $this->nextLockVersion($detail);
+                    $detail->save();
+                    $detail->refresh();
+                    $anyRowSaved = true;
+                }
+            }
 
-                // diff_qty là computed column (storedAs) ở SQL Server — model
-                // trong bộ nhớ KHÔNG tự cập nhật giá trị này sau update(),
-                // nên phải refresh() để lấy đúng giá trị DB vừa tính lại.
-                $detail->refresh();
+            if ($anyRowSaved) {
+                // Yêu cầu 3: sửa bảng chi tiết cũng phải tăng phiên bản của phiếu cha.
+                $locked->update(['lock_version' => $this->nextLockVersion($locked)]);
             }
 
             if ($new) {
-                $this->logCheck($inventoryCheck, 'counted', 'Nhập kết quả đếm', ['old' => $old, 'attributes' => $new]);
+                $this->logCheck($locked, 'counted', 'Nhập kết quả đếm', ['old' => $old, 'attributes' => $new]);
             }
         });
+
+        $inventoryCheck->refresh();
     }
 
     /**
-     * InProgress -> Completed. Chốt số liệu kiểm kê thực tế.
-     * Tự động mở toàn bộ đóng băng còn hiệu lực của phiếu (nếu có).
-     *
-     * B10: KHÔNG cho hoàn thành khi còn dòng chưa đếm (quy tắc "đã đếm" theo
-     * check_type, xem InventoryCheckRepositoryInterface::uncountedDetails()).
-     * Khóa dòng phiếu trong transaction rồi đọc lại trạng thái, để hai lần
-     * bấm "Hoàn thành" đồng thời không chạy chồng nhau.
+     * InProgress -> Completed / Adjusting. Thứ tự khóa: phiếu (inventory_check) → kho (warehouses).
      */
-    public function complete(InventoryCheck $inventoryCheck): InventoryCheck
-    {
-        $this->assertStatus($inventoryCheck, InventoryCheckStatus::InProgress, 'hoàn thành kiểm kê');
+    public function complete(
+        InventoryCheck $inventoryCheck,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): InventoryCheck {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
-        return DB::transaction(function () use ($inventoryCheck) {
+        $completed = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
-
-            if (! $locked) {
-                throw new \DomainException('Không tìm thấy phiếu kiểm kê.');
-            }
-
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('manage', $locked, $enforcePolicy);
             $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'hoàn thành kiểm kê');
+
+            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
             $this->assertAllCounted($locked);
 
             $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->first();
@@ -304,44 +356,67 @@ class InventoryCheckService
             $hasDiscrepancy = $this->checkRepository->discrepancyDetails($locked)->isNotEmpty();
 
             $locked->update([
-                'status' => ($hasDiscrepancy ? InventoryCheckStatus::Adjusting : InventoryCheckStatus::Completed)->value,
+                'status'       => ($hasDiscrepancy ? InventoryCheckStatus::Adjusting : InventoryCheckStatus::Completed)->value,
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
 
             return $locked->fresh();
         });
+
+        $inventoryCheck->refresh();
+
+        return $completed;
     }
 
     /**
      * Gán (hoặc bỏ gán khi $employeeId = null) người đếm cho các dòng kiểm kê.
-     * Dành cho A10. Chỉ cho phép khi phiếu Nháp hoặc Đang kiểm kê; người đếm
-     * phải là nhân viên đang hoạt động và được phân công vào kho của phiếu.
-     *
-     * @param  array<int>  $detailIds  ID các dòng inventory_check_detail của phiếu này
-     * @return int Số dòng đã cập nhật
-     * @throws \DomainException
      */
-    public function assignCounter(InventoryCheck $inventoryCheck, array $detailIds, ?int $employeeId): int
-    {
-        if ($inventoryCheck->status !== InventoryCheckStatus::Draft) {
-            throw new \DomainException('Chỉ có thể gán người kiểm khi phiếu ở trạng thái Nháp.');
-        }
+    public function assignCounter(
+        InventoryCheck $inventoryCheck,
+        array $detailIds,
+        ?int $employeeId,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): int {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
-        if ($employeeId !== null
-            && ! $this->checkRepository->isActiveEmployeeInWarehouse($employeeId, (int) $inventoryCheck->warehouse_id)) {
-            throw new \DomainException('Người kiểm phải là nhân viên bộ phận Kho đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
-        }
+        $count = $this->runInTransaction(function () use ($inventoryCheck, $detailIds, $employeeId, $version, $enforcePolicy) {
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('manage', $locked, $enforcePolicy);
 
-        return DB::transaction(function () use ($inventoryCheck, $detailIds, $employeeId) {
-            $count = $this->checkRepository->assignCounter($inventoryCheck, $detailIds, $employeeId);
+            if ($locked->status !== InventoryCheckStatus::Draft) {
+                throw new \DomainException('Chỉ có thể gán người kiểm khi phiếu ở trạng thái Nháp.');
+            }
 
-            if ($count > 0) {
-                $this->logCheck($inventoryCheck, 'assigned', 'Giao người kiểm', [
-                    'attributes' => ['employee_id' => $employeeId, 'detail_ids' => array_values($detailIds)],
+            if ($employeeId !== null
+                && ! $this->checkRepository->isActiveEmployeeInWarehouse($employeeId, (int) $locked->warehouse_id)) {
+                throw new \DomainException('Người kiểm phải là nhân viên bộ phận Kho đang hoạt động và được phân công vào kho của phiếu kiểm kê.');
+            }
+
+            $sortedIds = array_values(array_unique(array_map('intval', $detailIds)));
+            sort($sortedIds);
+
+            $locked->details()->whereIn('id', $sortedIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
+            $updatedCount = $this->checkRepository->assignCounter($locked, $sortedIds, $employeeId);
+
+            if ($updatedCount > 0) {
+                $locked->details()->whereIn('id', $sortedIds)->increment('lock_version');
+                $locked->update(['lock_version' => $this->nextLockVersion($locked)]);
+
+                $this->logCheck($locked, 'assigned', 'Giao người kiểm', [
+                    'attributes' => ['employee_id' => $employeeId, 'detail_ids' => $sortedIds],
                 ]);
             }
 
-            return $count;
+            return $updatedCount;
         });
+
+        $inventoryCheck->refresh();
+
+        return $count;
     }
 
     private function logCheck(InventoryCheck $check, string $event, string $verb, array $properties): void
@@ -410,23 +485,42 @@ class InventoryCheckService
      * Hủy phiếu — chỉ cho phép khi Draft hoặc InProgress.
      * Tự động mở toàn bộ đóng băng còn hiệu lực của phiếu (nếu có).
      */
-    public function cancel(InventoryCheck $inventoryCheck): InventoryCheck
-    {
-        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::Draft, InventoryCheckStatus::InProgress], true)) {
-            throw new \DomainException('Chỉ có thể hủy phiếu ở trạng thái Nháp hoặc Đang kiểm kê.');
-        }
+    public function cancel(
+        InventoryCheck $inventoryCheck,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): InventoryCheck {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
-        return DB::transaction(function () use ($inventoryCheck) {
-            $activeFreeze = $inventoryCheck->freezes()->whereNull('unfrozen_at')->first();
+        $cancelled = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
+            $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('cancel', $locked, $enforcePolicy);
+
+            if (! in_array($locked->status, [InventoryCheckStatus::Draft, InventoryCheckStatus::InProgress], true)) {
+                throw new \DomainException('Chỉ có thể hủy phiếu ở trạng thái Nháp hoặc Đang kiểm kê.');
+            }
+
+            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
+
+            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->first();
 
             if ($activeFreeze) {
                 $this->freezeRepository->unfreeze($activeFreeze);
             }
 
-            $inventoryCheck->update(['status' => InventoryCheckStatus::Cancelled->value]);
+            $locked->update([
+                'status'       => InventoryCheckStatus::Cancelled->value,
+                'lock_version' => $this->nextLockVersion($locked),
+            ]);
 
-            return $inventoryCheck->fresh();
+            return $locked->fresh();
         });
+
+        $inventoryCheck->refresh();
+
+        return $cancelled;
     }
 
     private function assertStatus(InventoryCheck $inventoryCheck, InventoryCheckStatus $expected, string $action): void

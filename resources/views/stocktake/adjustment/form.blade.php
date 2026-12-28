@@ -103,7 +103,12 @@
       action="{{ $isEdit ? route('stocktakes.adjustment.update', [$inventoryCheck, $adjustment]) : route('stocktakes.adjustment.store', $inventoryCheck) }}"
       id="adjustmentForm" data-submit-loading="Đang lưu...">
   @csrf
-  @if($isEdit) @method('PUT') @endif
+  @if($isEdit)
+    @method('PUT')
+    <input type="hidden" name="lock_version" value="{{ old('lock_version', $adjustment->lock_version) }}">
+  @else
+    <x-ui.submission-token />
+  @endif
 
   {{-- THÔNG TIN CHUNG --}}
   <x-ui.section-card title="Thông tin phiếu" class="mb-3">

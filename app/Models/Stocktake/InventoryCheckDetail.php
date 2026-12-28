@@ -18,7 +18,11 @@ class InventoryCheckDetail extends Model
         'inventory_check_id', 'product_id', 'lot_id', 'serial_id',
         'system_location_id', 'actual_location_id', 'uom_id',
         'system_qty', 'actual_qty', 'assignment_id', 'note',
-        'locked_by_adjustment_id',
+        'locked_by_adjustment_id', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -36,6 +40,7 @@ class InventoryCheckDetail extends Model
             'actual_qty'               => 'decimal:3',
             'diff_qty'                 => 'decimal:3',
             'locked_by_adjustment_id'  => 'integer',
+            'lock_version'             => 'integer',
         ];
     }
 

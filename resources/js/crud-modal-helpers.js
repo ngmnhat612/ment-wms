@@ -213,10 +213,36 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// Tự động gắn loading spinner cho mọi form có [data-submit-loading]
+// Tự động gắn loading spinner + chống gửi đúp cho mọi form có [data-submit-loading]
+// và các form POST/PUT/PATCH/DELETE (trừ form có [data-allow-resubmit])
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form[data-submit-loading]').forEach((form) => {
         bindSubmitLoading(form, form.dataset.submitLoading || 'Đang lưu...');
+    });
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        if (method === 'GET' || form.hasAttribute('data-allow-resubmit')) return;
+
+        if (form.dataset.submitting === '1') {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.submitting = '1';
+
+        const submitters = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+        submitters.forEach((btn) => {
+            if (e.submitter && btn === e.submitter && btn.name) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = btn.name;
+                hidden.value = btn.value;
+                form.appendChild(hidden);
+            }
+            btn.disabled = true;
+        });
     });
 });
 

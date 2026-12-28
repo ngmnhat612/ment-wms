@@ -186,7 +186,8 @@
     confirm-label="Duyệt"
     cancel-label="Đóng"
     variant="success"
-    :action="route('receipts.approve', $receipt)">
+    :action="route('receipts.approve', $receipt)"
+    :lock-version="$receipt->lock_version">
     <div class="text-center">
         <p class="text-body-secondary mb-1">
             Xác nhận đã nhận đủ hàng theo phiếu<br>
@@ -202,7 +203,8 @@
     confirm-label="Hủy"
     cancel-label="Đóng"
     variant="danger"
-    :action="route('receipts.cancel', $receipt)">
+    :action="route('receipts.cancel', $receipt)"
+    :lock-version="$receipt->lock_version">
     <div class="text-center">
         <p class="text-body-secondary mb-1">
             Bạn có chắc muốn hủy phiếu<br>

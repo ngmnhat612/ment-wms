@@ -200,7 +200,8 @@
   confirm-label="Duyệt"
   cancel-label="Đóng"
   variant="success"
-  :action="route('stocktakes.adjustment.complete', [$inventoryCheck, $adjustment])">
+  :action="route('stocktakes.adjustment.complete', [$inventoryCheck, $adjustment])"
+  :lock-version="$adjustment->lock_version">
   <div class="text-center">
     <p class="text-body-secondary mb-1">
       Xác nhận duyệt phiếu điều chỉnh<br>
@@ -226,7 +227,8 @@
   confirm-label="Hủy"
   cancel-label="Đóng"
   variant="danger"
-  :action="route('stocktakes.adjustment.cancel', [$inventoryCheck, $adjustment])">
+  :action="route('stocktakes.adjustment.cancel', [$inventoryCheck, $adjustment])"
+  :lock-version="$adjustment->lock_version">
   <div class="text-center">
     <p class="text-body-secondary mb-1">
       Bạn có chắc muốn hủy phiếu<br>

@@ -27,7 +27,11 @@ class InventoryCheck extends Model
 
     protected $fillable = [
         'warehouse_id', 'code', 'check_scope', 'check_type', 'created_by',
-        'status', 'check_date', 'purpose', 'note',
+        'status', 'check_date', 'purpose', 'note', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -39,6 +43,7 @@ class InventoryCheck extends Model
             'check_type'   => InventoryCheckType::class,
             'status'       => InventoryCheckStatus::class,
             'check_date'   => 'date',
+            'lock_version' => 'integer',
         ];
     }
 

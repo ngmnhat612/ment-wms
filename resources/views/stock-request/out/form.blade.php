@@ -32,7 +32,12 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
 <form method="POST" action="{{ $action }}" id="stockOutRequestForm">
     <x-ui.form-errors class="mb-3" />
     @csrf
-    @if($isEdit) @method('PUT') @endif
+    @if($isEdit)
+        @method('PUT')
+        <input type="hidden" name="lock_version" value="{{ old('lock_version', $stockOutRequest->lock_version) }}">
+    @else
+        <x-ui.submission-token />
+    @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">

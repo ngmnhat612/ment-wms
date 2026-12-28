@@ -15,6 +15,7 @@
     'method' => 'POST',
     'icon' => null,
     'size' => 'sm',
+    'lockVersion' => null,
 ])
 
 @php
@@ -55,6 +56,9 @@
                         @csrf
                         @if (! in_array($httpMethod, ['GET', 'POST'], true))
                             @method($httpMethod)
+                        @endif
+                        @if ($lockVersion !== null)
+                            <input type="hidden" name="lock_version" value="{{ $lockVersion }}">
                         @endif
                         <button type="submit" class="btn btn-{{ $variant }} btn-sm" data-confirm-submit>{{ $confirmLabel }}</button>
                     </form>

@@ -23,6 +23,11 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
         ])->find($id);
     }
 
+    public function lockForUpdate(int $id): ?StockReceipt
+    {
+        return StockReceipt::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
     public function create(array $headerData): StockReceipt
     {
         return StockReceipt::create($headerData);

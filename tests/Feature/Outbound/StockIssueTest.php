@@ -142,7 +142,10 @@ class StockIssueTest extends TestCase
     {
         $issue = $this->makeIssue(4);
 
-        $this->put(route('issues.update', $issue), $this->payload(['lines' => [$this->line(7)]]))
+        $this->put(route('issues.update', $issue), $this->payload([
+            'lock_version' => $issue->lock_version,
+            'lines'        => [$this->line(7)],
+        ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
@@ -168,7 +171,7 @@ class StockIssueTest extends TestCase
     {
         $issue = $this->makeIssue(4);
 
-        $this->post(route('issues.complete', $issue))
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])
             ->assertRedirect()
             ->assertSessionHas('success');
 
@@ -190,11 +193,20 @@ class StockIssueTest extends TestCase
 
     public function test_complete_twice_does_not_deduct_twice(): void
     {
-        $issue = $this->makeIssue(4);
-        $this->post(route('issues.complete', $issue));
+        $issue      = $this->makeIssue(4);
+        $staleIssue = StockIssue::findOrFail($issue->id);
 
-        $this->post(route('issues.complete', $issue))
-            ->assertSessionHas('error', 'Chỉ có thể hoàn tất phiếu đang ở trạng thái Nháp.');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version]);
+
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->fresh()->lock_version])
+            ->assertSessionHas('error', 'Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
+
+        try {
+            app(\App\Services\StockMovement\StockIssueService::class)->complete($staleIssue);
+            $this->fail('Phải chặn duyệt đúp ngay cả khi cầm bản ghi Nháp cũ trong bộ nhớ.');
+        } catch (\App\Exceptions\DocumentConflictException $e) {
+            $this->assertStringContainsString('Phiếu đã được người khác thay đổi', $e->getMessage());
+        }
 
         $this->assertEquals(6, $this->stock()->quantity);
         $this->assertSame(1, StockLedger::query()->count());
@@ -214,8 +226,8 @@ class StockIssueTest extends TestCase
         $draft->details()->update(['assignment_id' => $counter->id]);
         $check  = $checks->start($draft);
 
-        $this->post(route('issues.complete', $issue))->assertSessionHas('error');
-        $this->assertStringContainsString('Không thể hoàn thành phiếu xuất ' . $issue->code, session('error'));
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])->assertSessionHas('error');
+        $this->assertStringContainsString('Không thể duyệt phiếu xuất ' . $issue->code, session('error'));
         $this->assertStringContainsString($check->code, session('error'));
 
         $this->assertSame(DocumentStatus::Draft, $issue->fresh()->status, 'Phiếu phải còn Nháp.');
@@ -225,7 +237,7 @@ class StockIssueTest extends TestCase
 
         $checks->cancel($check);
 
-        $this->post(route('issues.complete', $issue))->assertSessionHas('success');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->fresh()->lock_version])->assertSessionHas('success');
         $this->assertEquals(6, $this->stock()->quantity);
     }
 
@@ -235,27 +247,30 @@ class StockIssueTest extends TestCase
     {
         $issue = $this->makeIssue(4);
 
-        $this->post(route('issues.cancel', $issue))->assertSessionHas('success');
+        $this->post(route('issues.cancel', $issue), ['lock_version' => $issue->lock_version])->assertSessionHas('success');
 
         $this->assertSame(DocumentStatus::Cancelled, $issue->fresh()->status);
         $this->assertEquals(0, $this->stock()->reserved_qty);
         $this->assertEquals(10, $this->stock()->quantity);
         $this->assertSame(0, StockLedger::query()->count());
 
-        $this->post(route('issues.cancel', $issue))->assertSessionHas('error', 'Phiếu đã được hủy trước đó.');
-        $this->post(route('issues.complete', $issue))->assertSessionHas('error');
+        $this->post(route('issues.cancel', $issue), ['lock_version' => $issue->fresh()->lock_version])->assertSessionHas('error', 'Phiếu đã được hủy trước đó.');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->fresh()->lock_version])->assertSessionHas('error');
         $this->assertEquals(10, $this->stock()->quantity);
     }
 
     public function test_completed_issue_cannot_be_cancelled_or_edited(): void
     {
         $issue = $this->makeIssue(4);
-        $this->post(route('issues.complete', $issue));
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version]);
 
-        $this->post(route('issues.cancel', $issue))
+        $this->post(route('issues.cancel', $issue), ['lock_version' => $issue->fresh()->lock_version])
             ->assertSessionHas('error', 'Không thể hủy phiếu đã hoàn thành. Vui lòng tạo phiếu điều chỉnh.');
 
-        $this->put(route('issues.update', $issue), $this->payload(['lines' => [$this->line(1)]]))
+        $this->put(route('issues.update', $issue), $this->payload([
+            'lock_version' => $issue->fresh()->lock_version,
+            'lines'        => [$this->line(1)],
+        ]))
             ->assertSessionHas('error');
 
         $this->assertSame(DocumentStatus::Completed, $issue->fresh()->status);
@@ -341,7 +356,7 @@ class StockIssueTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $issue->fresh()->status);
 
         $this->actingAsManager('Kho');
-        $this->post(route('issues.complete', $issue))->assertSessionHas('success');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])->assertSessionHas('success');
         $this->assertEquals(6, $this->stock()->quantity);
     }
 }

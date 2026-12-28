@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Stocktake;
 
+use App\Exceptions\DocumentConflictException;
+use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Stocktake\InventoryCheckRequest;
 use App\Http\Requests\Stocktake\AssignCounterRequest;
@@ -22,6 +24,7 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class InventoryCheckController extends Controller
 {
+    use HandlesDocumentConflicts;
     public function __construct(
         private InventoryCheckService $checkService,
         private InventoryCheckRepositoryInterface $checkRepository,
@@ -61,6 +64,10 @@ class InventoryCheckController extends Controller
     public function store(InventoryCheckRequest $request)
     {
         Gate::authorize('create', InventoryCheck::class);
+
+        if ($duplicate = $this->rejectDuplicateSubmission($request, route('stocktakes.index'))) {
+            return $duplicate;
+        }
 
         try {
             $inventoryCheck = $this->checkService->create(
@@ -124,7 +131,18 @@ class InventoryCheckController extends Controller
             $this->checkService->update(
                 $stocktake,
                 $request->only(['warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note']),
-                $request->input('location_ids', [])
+                $request->input('location_ids', []),
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.edit', $stocktake),
+                route('stocktakes.show', $stocktake),
+                withInput: true
             );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.edit', $stocktake)
@@ -136,12 +154,24 @@ class InventoryCheckController extends Controller
             ->with('success', "Đã cập nhật phiếu {$stocktake->code} thành công.");
     }
 
-    public function start(InventoryCheck $stocktake)
+    public function start(Request $request, InventoryCheck $stocktake)
     {
         Gate::authorize('manage', $stocktake);
 
         try {
-            $this->checkService->start($stocktake);
+            $this->checkService->start(
+                $stocktake,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.show', $stocktake),
+                route('stocktakes.show', $stocktake),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
         }
@@ -155,7 +185,20 @@ class InventoryCheckController extends Controller
         Gate::authorize('manage', $stocktake);
 
         try {
-            $this->checkService->updateDetails($stocktake, $request->input('details', []));
+            $this->checkService->updateDetails(
+                $stocktake,
+                $request->input('details', []),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.show', $stocktake),
+                route('stocktakes.show', $stocktake),
+                withInput: true
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
         }
@@ -174,7 +217,17 @@ class InventoryCheckController extends Controller
             $count = $this->checkService->assignCounter(
                 $stocktake,
                 $request->validated('detail_ids'),
-                $employeeId ? (int) $employeeId : null
+                $employeeId ? (int) $employeeId : null,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.show', $stocktake),
+                route('stocktakes.show', $stocktake),
             );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
@@ -240,12 +293,24 @@ class InventoryCheckController extends Controller
         );
     }
 
-    public function complete(InventoryCheck $stocktake)
+    public function complete(Request $request, InventoryCheck $stocktake)
     {
         Gate::authorize('manage', $stocktake);
 
         try {
-            $this->checkService->complete($stocktake);
+            $this->checkService->complete(
+                $stocktake,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.show', $stocktake),
+                route('stocktakes.show', $stocktake),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
         }
@@ -254,12 +319,24 @@ class InventoryCheckController extends Controller
             ->with('success', "Phiếu {$stocktake->code} đã hoàn thành kiểm kê.");
     }
 
-    public function cancel(InventoryCheck $stocktake)
+    public function cancel(Request $request, InventoryCheck $stocktake)
     {
         Gate::authorize('cancel', $stocktake);
 
         try {
-            $this->checkService->cancel($stocktake);
+            $this->checkService->cancel(
+                $stocktake,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('stocktakes.show', $stocktake),
+                route('stocktakes.show', $stocktake),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('stocktakes.show', $stocktake)->with('error', $e->getMessage());
         }
