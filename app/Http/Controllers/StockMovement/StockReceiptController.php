@@ -275,6 +275,7 @@ class StockReceiptController extends Controller
             'snsJson' => $sns->map(fn ($s) => [
                 'id'   => $s->id,
                 'code' => $s->code,
+                'name' => $s->name,
             ])->values(),
         ];
     }

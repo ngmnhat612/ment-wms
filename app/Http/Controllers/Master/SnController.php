@@ -64,6 +64,27 @@ class SnController extends Controller
         ]);
     }
 
+    /**
+     * AJAX: danh sách Sê-ri thuộc 1 dòng phiếu Nhập/Xuất của dự án.
+     */
+    public function serials(Request $request, Sn $sn): JsonResponse
+    {
+        Gate::authorize('view', $sn);
+
+        $validated = $request->validate([
+            'direction' => 'required|in:in,out',
+            'line_id'   => 'required|integer|min:1',
+        ]);
+
+        return response()->json(
+            $this->snService->getLineSerials(
+                $sn->id,
+                $validated['direction'],
+                (int) $validated['line_id'],
+            )
+        );
+    }
+
     // ===== STORE =====
 
     public function store(StoreSnRequest $request): RedirectResponse

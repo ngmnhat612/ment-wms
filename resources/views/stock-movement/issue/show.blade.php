@@ -102,8 +102,13 @@
                         $actualQty = $tracking === 2
                             ? $line->details->count()
                             : ($firstDetail->actual_qty ?? 0);
-                        $serialNumbers = $line->details->pluck('serial.serial_number')->filter()->implode(' ');
-                        $lotNumber = $firstDetail->lot?->lot_number ?? '-';
+                        $serialNumbers = $line->details
+                            ->map(fn ($d) => $d->serial_number_snapshot ?: $d->serial?->serial_number)
+                            ->filter()
+                            ->implode(' ');
+                        $lotNumber = $firstDetail->lot_number_snapshot
+                            ?? $firstDetail->lot?->lot_number
+                            ?? '-';
                     @endphp
                     <tr>
                         <th scope="row" class="text-center">{{ $i + 1 }}</th>

@@ -131,7 +131,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                             <th class="col-sm">Thực xuất</th>
                             <th class="col-md">Vị trí <span class="text-danger">*</span></th>
                             <th class="col-md">Người nhận <span class="text-danger">*</span></th>
-                            <th class="col-sm">SN</th>
+                            <th class="col-md">SN</th>
                             <th class="col-sm">Lô <span class="text-danger">*</span></th>
                             <th class="col-min-200">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
                             <th class="col-sm">Kho phụ</th>
@@ -256,12 +256,15 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                                     oninput="onReceiverInput(this)" required>
                             </td>
                             <td>
-                                <select class="form-select form-select-sm" name="lines[{{ $i }}][sn_id]">
+                                <select class="form-select form-select-sm" name="lines[{{ $i }}][sn_id]"
+                                    data-wms-autocomplete
+                                    data-wms-cleaner="true"
+                                    data-wms-placeholder="Nhập hoặc chọn">
                                     <option value="">- Chọn -</option>
                                     @foreach($sns as $s)
                                     <option value="{{ $s->id }}"
                                         {{ (string) $snId === (string) $s->id ? 'selected' : '' }}>
-                                        {{ $s->code }}
+                                        {{ $s->code }}{{ $s->name ? ' - ' . $s->name : '' }}
                                     </option>
                                     @endforeach
                                 </select>
@@ -873,11 +876,20 @@ function onReceiverInput(input) {
     }
 }
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 // ── Thêm dòng mới ──────────────────────────────────────────────────
 function rowTemplate(i) {
-    const snOptions = SNS.map(s =>
-        `<option value="${s.id}">${s.code}</option>`
-    ).join('');
+    const snOptions = SNS.map(s => {
+        const label = s.name ? `${s.code} - ${s.name}` : s.code;
+        return `<option value="${s.id}">${escapeHtml(label)}</option>`;
+    }).join('');
 
     return `
 <tr>
@@ -916,7 +928,10 @@ function rowTemplate(i) {
            placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onReceiverInput(this)" required>
   </td>
   <td>
-    <select class="form-select form-select-sm" name="lines[${i}][sn_id]">
+    <select class="form-select form-select-sm" name="lines[${i}][sn_id]"
+            data-wms-autocomplete
+            data-wms-cleaner="true"
+            data-wms-placeholder="Nhập hoặc chọn">
       <option value="">- Chọn -</option>
       ${snOptions}
     </select>
