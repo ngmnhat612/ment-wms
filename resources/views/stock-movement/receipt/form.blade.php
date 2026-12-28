@@ -32,7 +32,12 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
 <form method="POST" action="{{ $action }}" id="receiptForm">
     <x-ui.form-errors class="mb-3" />
     @csrf
-    @if($isEdit) @method('PUT') @endif
+    @if($isEdit)
+        @method('PUT')
+        <input type="hidden" name="lock_version" value="{{ old('lock_version', $receipt->lock_version) }}">
+    @else
+        <x-ui.submission-token />
+    @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">

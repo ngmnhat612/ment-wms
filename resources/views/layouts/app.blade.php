@@ -37,6 +37,9 @@
                             <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
                         </svg>
                         {{ session('error') }}
+                        @if (session('conflict_reload_url'))
+                            <a href="{{ session('conflict_reload_url') }}" class="alert-link ms-2">Tải bản mới</a>
+                        @endif
                         <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
                     </div>
                     @endif

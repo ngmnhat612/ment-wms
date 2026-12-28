@@ -132,7 +132,7 @@ class StockAdjustmentTest extends TestCase
         $check      = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adjustment = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])
             ->assertRedirect(route('stocktakes.adjustment.show', [$check, $adjustment]))
             ->assertSessionHas('success');
 
@@ -158,7 +158,7 @@ class StockAdjustmentTest extends TestCase
         $check      = $this->completedCheck(InventoryCheckType::Quantity, 13);
         $adjustment = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
 
         $this->assertEquals(13, $this->stockQty());
         $row = $this->ledgerRows()->sole();
@@ -186,8 +186,8 @@ class StockAdjustmentTest extends TestCase
         $check      = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adjustment = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]));
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version]);
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể thao tác trên phiếu điều chỉnh ở trạng thái Nháp.');
 
         $this->assertEquals(7, $this->stockQty());
@@ -214,7 +214,7 @@ class StockAdjustmentTest extends TestCase
         ]);
         $ledgerBefore = StockLedger::query()->count();
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('error');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('error');
 
         $this->assertSame(DocumentStatus::Draft, $adjustment->fresh()->status, 'Phiếu phải còn Nháp để xử lý lại.');
         $this->assertEquals(2, $this->stockQty());
@@ -228,7 +228,7 @@ class StockAdjustmentTest extends TestCase
         $check      = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
         $adjustment = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
 
         $stock = Stock::query()->where('product_id', $this->product->id)->sole();
         $this->assertSame($this->locB->id, (int) $stock->current_location_id);
@@ -244,7 +244,7 @@ class StockAdjustmentTest extends TestCase
         $check      = $this->completedCheck(InventoryCheckType::Both, 12, $this->locC->id);
         $adjustment = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
 
         $stock = Stock::query()->where('product_id', $this->product->id)->sole();
         $this->assertSame($this->locC->id, (int) $stock->current_location_id);
@@ -290,7 +290,7 @@ class StockAdjustmentTest extends TestCase
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $first = $this->makeAdjustment($check);
 
-        $this->post(route('stocktakes.adjustment.cancel', [$check, $first]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.cancel', [$check, $first]), ['lock_version' => $first->lock_version])->assertSessionHas('success');
 
         $this->assertSame(DocumentStatus::Cancelled, $first->fresh()->status);
         $this->assertEquals(10, $this->stockQty());
@@ -299,7 +299,7 @@ class StockAdjustmentTest extends TestCase
 
         $second = $this->makeAdjustment($check);
         $this->assertNotSame($first->id, $second->id);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $second]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $second]), ['lock_version' => $second->lock_version])->assertSessionHas('success');
         $this->assertEquals(7, $this->stockQty());
         $this->assertCount(1, $this->ledgerRows(), 'Chỉ phiếu thứ hai được ghi sổ.');
     }
@@ -308,9 +308,9 @@ class StockAdjustmentTest extends TestCase
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adj   = $this->makeAdjustment($check);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]));
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]), ['lock_version' => $adj->lock_version]);
 
-        $this->post(route('stocktakes.adjustment.cancel', [$check, $adj]))
+        $this->post(route('stocktakes.adjustment.cancel', [$check, $adj]), ['lock_version' => $adj->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể thao tác trên phiếu điều chỉnh ở trạng thái Nháp.');
         $this->assertSame(DocumentStatus::Completed, $adj->fresh()->status);
 
@@ -371,7 +371,7 @@ class StockAdjustmentTest extends TestCase
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adjustment = $this->makeAdjustment($check);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
         $other = $this->completedCheck(InventoryCheckType::Quantity, 7);
 
         foreach ([
@@ -446,7 +446,7 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $adj->fresh()->status);
 
         $this->actingAsManager('Kho');
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]))->assertSessionHas('success');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]), ['lock_version' => $adj->lock_version])->assertSessionHas('success');
         $this->assertSame(DocumentStatus::Completed, $adj->fresh()->status);
         $this->assertEquals(7, $this->stockQty());
     }
@@ -455,9 +455,12 @@ class StockAdjustmentTest extends TestCase
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adj   = $this->makeAdjustment($check);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]));
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adj]), ['lock_version' => $adj->lock_version]);
 
-        $this->put(route('stocktakes.adjustment.update', [$check, $adj]), $this->storePayload($check, ['note' => 'Sửa lén']))
+        $this->put(route('stocktakes.adjustment.update', [$check, $adj]), $this->storePayload($check, [
+            'lock_version' => $adj->fresh()->lock_version,
+            'note'         => 'Sửa lén',
+        ]))
             ->assertForbidden();
 
         $this->assertSame('Điều chỉnh test', $adj->fresh()->note);

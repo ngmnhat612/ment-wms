@@ -31,6 +31,11 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
         ])->find($id);
     }
 
+    public function lockForUpdate(int $id): ?StockInRequest
+    {
+        return StockInRequest::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
     public function create(array $headerData): StockInRequest
     {
         return StockInRequest::create($headerData);

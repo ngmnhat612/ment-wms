@@ -124,6 +124,8 @@
         <td class="text-end">
           @if($canEditQty || $canEditLoc)
             <input type="hidden" name="details[{{ $loop->index }}][id]" value="{{ $detail->id }}">
+            <input type="hidden" name="details[{{ $loop->index }}][lock_version]" value="{{ old("details.{$loop->index}.lock_version", $detail->lock_version) }}">
+            <input type="hidden" name="details[{{ $loop->index }}][dirty]" value="{{ old("details.{$loop->index}.dirty", '0') }}" data-row-dirty>
           @endif
           @if($canEditQty)
             @php

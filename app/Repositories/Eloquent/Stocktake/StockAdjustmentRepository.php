@@ -93,6 +93,7 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
                             ->whereColumn('actual_location_id', '!=', 'system_location_id');
                     });
             })
+            ->orderBy('id')
             ->lockForUpdate()
             ->get();
     }

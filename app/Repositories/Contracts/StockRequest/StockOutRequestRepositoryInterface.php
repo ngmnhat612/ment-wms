@@ -15,6 +15,9 @@ interface StockOutRequestRepositoryInterface
 
     public function findWithDetails(int $id): ?StockOutRequest;
 
+    /** Khóa dòng phiếu yêu cầu xuất (lockForUpdate) và trả về bản đọc mới nhất. */
+    public function lockForUpdate(int $id): ?StockOutRequest;
+
     public function create(array $headerData): StockOutRequest;
 
     public function update(StockOutRequest $stockOutRequest, array $headerData): StockOutRequest;

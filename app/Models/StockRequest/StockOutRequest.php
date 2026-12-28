@@ -18,7 +18,11 @@ class StockOutRequest extends Model
     protected $table = 'stock_out_request';
 
     protected $fillable = [
-        'warehouse_id', 'created_by', 'code', 'request_date', 'status', 'note',
+        'warehouse_id', 'created_by', 'code', 'request_date', 'status', 'note', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected $casts = [
@@ -26,6 +30,7 @@ class StockOutRequest extends Model
         'warehouse_id' => 'integer',
         'created_by'   => 'integer',
         'request_date' => 'date',
+        'lock_version' => 'integer',
     ];
 
     public function warehouse()

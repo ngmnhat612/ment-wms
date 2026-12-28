@@ -366,7 +366,7 @@ class PermissionSecurityTest extends TestCase
         $this->actingAs($this->user('manager'));
 
         if ($receipt->fresh()->status === DocumentStatus::Draft) {
-            $this->post(route('receipts.approve', $receipt))->assertSessionMissing('error');
+            $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->fresh()->lock_version])->assertSessionMissing('error');
         }
     }
 
@@ -382,12 +382,14 @@ class PermissionSecurityTest extends TestCase
         $counter = $this->user('employee')->employee;
         \App\Models\Master\WarehouseEmployee::firstOrCreate(['warehouse_id' => $receipt->warehouse_id, 'employee_id' => $counter->id]);
         $this->post(route('stocktakes.assign-counter', $check), [
+            'lock_version' => $check->lock_version,
             'detail_ids' => $check->details()->pluck('id')->all(), 'employee_id' => $counter->id,
         ])->assertSessionMissing('error');
-        $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionMissing('error');
         // Đếm lệch so với tồn để có dòng chênh lệch cho việc xuất file.
+        $detail = $check->details()->firstOrFail();
         $this->put(route('stocktakes.details.update', $check), [
-            'details' => [['id' => $check->details()->firstOrFail()->id, 'actual_qty' => 3]],
+            'details' => [['id' => $detail->id, 'actual_qty' => 3, 'lock_version' => $detail->lock_version]],
         ])->assertSessionMissing('error');
 
         return $check->fresh();

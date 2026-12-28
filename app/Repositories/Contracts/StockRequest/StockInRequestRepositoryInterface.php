@@ -15,6 +15,9 @@ interface StockInRequestRepositoryInterface
 
     public function findWithDetails(int $id): ?StockInRequest;
 
+    /** Khóa dòng phiếu yêu cầu nhập (lockForUpdate) và trả về bản đọc mới nhất. */
+    public function lockForUpdate(int $id): ?StockInRequest;
+
     public function create(array $headerData): StockInRequest;
 
     public function update(StockInRequest $stockInRequest, array $headerData): StockInRequest;

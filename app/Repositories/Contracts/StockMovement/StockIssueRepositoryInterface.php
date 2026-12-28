@@ -16,6 +16,9 @@ interface StockIssueRepositoryInterface
 
     public function findWithDetails(int $id): ?StockIssue;
 
+    /** Khóa dòng phiếu xuất (lockForUpdate) và trả về bản đọc mới nhất. */
+    public function lockForUpdate(int $id): ?StockIssue;
+
     public function create(array $headerData): StockIssue;
 
     public function update(StockIssue $issue, array $headerData): StockIssue;

@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 class StockAdjustmentService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\HandlesDocumentConcurrency;
 
     public function __construct(
         private StockAdjustmentRepositoryInterface $adjustmentRepository,
@@ -71,19 +72,11 @@ class StockAdjustmentService
      */
     public function create(InventoryCheck $inventoryCheck, array $header, array $detailIds, array $existingSerialIds = [], array $newSerialNumbers = [], array $actualQtyOverrides = [], array $actualLocationOverrides = []): StockAdjustment
     {
-        if (! in_array($inventoryCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
-            throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
-        }
-
         $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
+        sort($detailIds);
 
-        return DB::transaction(function () use ($inventoryCheck, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
-            // B10 — chống 2 request đồng thời tạo điều chỉnh trùng:
-            //  1. Khóa dòng phiếu kiểm kê: mọi request tạo/sửa điều chỉnh
-            //     cho cùng phiếu xếp hàng tại đây.
-            //  2. Khóa + đọc lại các dòng chi tiết, kiểm tra lock TRONG khóa.
-            //  3. Cuối hàm chiếm dòng bằng UPDATE có điều kiện (xem
-            //     claimOrFail) — lớp bảo vệ chạy đúng cả khi DB bỏ qua lock.
+        return $this->runInTransaction(function () use ($inventoryCheck, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+            // Thứ tự khóa: phiếu cha (inventory_check) → dòng kiểm kê (id tăng dần).
             $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $inventoryCheck->id);
 
             if (! $lockedCheck || ! in_array($lockedCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
@@ -96,32 +89,26 @@ class StockAdjustmentService
                 throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
             }
 
-            // Chặn tuyệt đối: bất kỳ dòng nào đã bị khóa bởi phiếu điều chỉnh
-            // khác (còn Nháp hoặc đã Hoàn thành) không được chọn lại.
             $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
             if ($alreadyLocked->isNotEmpty()) {
                 throw new \DomainException($this->buildLockedMessage($alreadyLocked));
             }
 
-            // Áp giá trị Vị trí thực tế / Tồn thực tế được sửa tay TRƯỚC khi
-            // bung Lô+Sê-ri — expandLotSerialDetails() phải tính
-            // requiredSerialCount theo giá trị MỚI, không phải diff_qty gốc
-            // trong DB. Đồng thời ghi ngược lại InventoryCheckDetail ngay
-            // tại đây để card "Chi tiết kiểm kê" luôn đồng bộ.
-            $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $inventoryCheck->check_type);
+            $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $lockedCheck->check_type);
             $this->assertActualLocations($lockedCheck, $checkDetails);
 
-            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
+            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $lockedCheck->check_type);
 
-            $adjustment = $this->auditedCreate('details', function () use ($inventoryCheck, $header, $expandedDetails) {
+            $adjustment = $this->auditedCreate('details', function () use ($lockedCheck, $header, $expandedDetails) {
                 $adjustment = $this->adjustmentRepository->create([
-                    'warehouse_id'     => $inventoryCheck->warehouse_id,
-                    'code'             => $header['code'] ?? $this->adjustmentRepository->generateCode(),
-                    'check_id'         => $inventoryCheck->id,
-                    'created_by'       => Auth::id(),
-                    'status'           => DocumentStatus::Draft->value,
-                    'adjustment_date'  => $header['adjustment_date'],
-                    'note'             => $header['note'] ?? null,
+                    'warehouse_id'    => $lockedCheck->warehouse_id,
+                    'code'            => $header['code'] ?? $this->adjustmentRepository->generateCode(),
+                    'check_id'        => $lockedCheck->id,
+                    'created_by'      => Auth::id(),
+                    'status'          => DocumentStatus::Draft->value,
+                    'adjustment_date' => $header['adjustment_date'],
+                    'note'            => $header['note'] ?? null,
+                    'lock_version'    => 1,
                 ]);
 
                 $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
@@ -129,11 +116,9 @@ class StockAdjustmentService
                 return $adjustment;
             });
 
-            // Khóa các dòng gốc lại ngay — ngăn phiếu điều chỉnh khác chọn
-            // trùng, kể cả khi phiếu này còn Draft (chưa Duyệt).
             $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
 
-            return $adjustment;
+            return $adjustment->fresh();
         });
     }
 
@@ -162,25 +147,42 @@ class StockAdjustmentService
      * bị khóa từ lúc create()/update() (Draft), complete() chỉ đổi trạng
      * thái phiếu và cập nhật tồn kho thật.
      */
-    public function complete(StockAdjustment $adjustment): StockAdjustment
-    {
-        $this->assertDraft($adjustment);
+    public function complete(
+        StockAdjustment $adjustment,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockAdjustment {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
 
-        return DB::transaction(function () use ($adjustment) {
-            // B10 — khóa phiếu và đọc lại trạng thái: hai lần bấm "Duyệt"
-            // đồng thời (hoặc Duyệt + Hủy) không thể cùng ghi tồn kho.
-            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
-                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
+        $completed = $this->runInTransaction(function () use ($adjustment, $version, $enforcePolicy) {
+            // Thứ tự khóa thống nhất: phiếu cha (inventory_check) → phiếu (stock_adjustment) → kho → tồn (id tăng dần).
+            $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id);
 
-            $this->assertDraft($adjustment);
+            $locked = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('complete', $locked, $enforcePolicy);
+            $this->assertDraft($locked);
 
-            // relocate() chuyển TOÀN BỘ dòng stock của (vật tư, lô) ở vị trí
-            // nguồn. Dòng Lô+Sê-ri bị bung thành N dòng cùng (vật tư, lô,
-            // nguồn, đích) — chỉ được relocate 1 lần, nếu không lần 2 sẽ
-            // không còn tồn ở vị trí nguồn và lỗi cả phiếu.
+            $locked->load('details');
+
+            $locationIds = $locked->details
+                ->flatMap(fn ($d) => [$d->system_location_id, $d->actual_location_id])
+                ->filter()
+                ->all();
+            $this->stockService->assertNotFrozen((int) $locked->warehouse_id, $locationIds);
+
+            $stockItems = $locked->details->map(fn ($d) => [
+                'product_id'  => (int) $d->product_id,
+                'lot_id'      => $d->lot_id ? (int) $d->lot_id : null,
+                'location_id' => ($d->actual_location_id ?? $d->system_location_id) ? (int) ($d->actual_location_id ?? $d->system_location_id) : null,
+                'serial_id'   => $d->serial_id ? (int) $d->serial_id : null,
+            ])->all();
+            $this->stockService->lockStocksInOrder((int) $locked->warehouse_id, $stockItems);
+
             $relocated = [];
 
-            foreach ($adjustment->details as $detail) {
+            foreach ($locked->details as $detail) {
                 $needsRelocate = $detail->actual_location_id !== null
                     && $detail->system_location_id !== null
                     && (int) $detail->actual_location_id !== (int) $detail->system_location_id;
@@ -189,17 +191,17 @@ class StockAdjustmentService
                     $key = implode(':', [$detail->product_id, $detail->lot_id, $detail->system_location_id, $detail->actual_location_id]);
 
                     if (! isset($relocated[$key])) {
-                        $this->assertActualLocationInWarehouse((int) $adjustment->warehouse_id, (int) $detail->actual_location_id);
+                        $this->assertActualLocationInWarehouse((int) $locked->warehouse_id, (int) $detail->actual_location_id);
 
                         $this->stockService->relocate([
                             'product_id'       => $detail->product_id,
                             'lot_id'           => $detail->lot_id,
                             'from_location_id' => $detail->system_location_id,
                             'to_location_id'   => $detail->actual_location_id,
-                            'reference_id'     => $adjustment->id,
+                            'reference_id'     => $locked->id,
                             'reference_type'   => 'stock_adjustment',
-                            'reference_code'   => $adjustment->code,
-                            'note'             => $detail->note ?: $adjustment->note,
+                            'reference_code'   => $locked->code,
+                            'note'             => $detail->note ?: $locked->note,
                         ]);
 
                         $relocated[$key] = true;
@@ -213,18 +215,18 @@ class StockAdjustmentService
                 }
 
                 $params = [
-                    'warehouse_id'     => $adjustment->warehouse_id,
+                    'warehouse_id'     => $locked->warehouse_id,
                     'product_id'       => $detail->product_id,
                     'location_id'      => $detail->actual_location_id ?? $detail->system_location_id,
                     'lot_id'           => $detail->lot_id,
                     'serial_id'        => $detail->serial_id,
                     'quantity'         => abs($diff),
                     'transaction_type' => StockService::TYPE_ADJUSTMENT,
-                    'reference_id'     => $adjustment->id,
+                    'reference_id'     => $locked->id,
                     'reference_type'   => 'stock_adjustment',
-                    'reference_code'   => $adjustment->code,
+                    'reference_code'   => $locked->code,
                     'created_by'       => Auth::id(),
-                    'note'             => $detail->note ?: $adjustment->note,
+                    'note'             => $detail->note ?: $locked->note,
                 ];
 
                 if ($diff > 0) {
@@ -234,15 +236,22 @@ class StockAdjustmentService
                 }
             }
 
-            $adjustment->update([
-                'status'      => DocumentStatus::Completed->value,
-                'approved_by' => Auth::id(),
+            $locked->update([
+                'status'       => DocumentStatus::Completed->value,
+                'approved_by'  => Auth::id(),
+                'lock_version' => $this->nextLockVersion($locked),
             ]);
 
-            $this->syncInventoryCheckStatusAfterAdjustment((int) $adjustment->check_id);
+            if ($lockedCheck) {
+                $this->syncInventoryCheckStatusAfterAdjustment($lockedCheck);
+            }
 
-            return $adjustment->fresh();
+            return $locked->fresh();
         });
+
+        $adjustment->refresh();
+
+        return $completed;
     }
 
     /**
@@ -250,11 +259,9 @@ class StockAdjustmentService
      * (thuộc các phiếu điều chỉnh đã Duyệt/Completed), tự động chuyển trạng thái
      * phiếu kiểm kê từ Điều chỉnh (Adjusting) sang Hoàn thành (Completed).
      */
-    private function syncInventoryCheckStatusAfterAdjustment(int $checkId): void
+    private function syncInventoryCheckStatusAfterAdjustment(InventoryCheck $lockedCheck): void
     {
-        $lockedCheck = $this->adjustmentRepository->lockInventoryCheck($checkId);
-
-        if (! $lockedCheck || $lockedCheck->status !== InventoryCheckStatus::Adjusting) {
+        if ($lockedCheck->status !== InventoryCheckStatus::Adjusting) {
             return;
         }
 
@@ -274,7 +281,10 @@ class StockAdjustmentService
             ->exists();
 
         if (! $hasUnresolved) {
-            $lockedCheck->update(['status' => InventoryCheckStatus::Completed->value]);
+            $lockedCheck->update([
+                'status'       => InventoryCheckStatus::Completed->value,
+                'lock_version' => $this->nextLockVersion($lockedCheck),
+            ]);
         }
     }
 
@@ -304,32 +314,45 @@ class StockAdjustmentService
      * điều chỉnh không kéo theo hoàn tác thay đổi đã ghi nhận ở bước kiểm
      * kê thực tế.
      */
-    public function cancel(StockAdjustment $adjustment): StockAdjustment
-    {
-        $this->assertDraft($adjustment);
+    public function cancel(
+        StockAdjustment $adjustment,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockAdjustment {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
 
-        return DB::transaction(function () use ($adjustment) {
-            // B10 — khóa phiếu, đọc lại trạng thái (Hủy không chạy chồng với Duyệt).
-            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
-                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
+        $cancelled = $this->runInTransaction(function () use ($adjustment, $version, $enforcePolicy) {
+            // Thứ tự khóa: phiếu cha (inventory_check) → phiếu (stock_adjustment).
+            $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id);
 
-            $this->assertDraft($adjustment);
+            $locked = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('cancel', $locked, $enforcePolicy);
+            $this->assertDraft($locked);
 
-            $newlyCreatedSerialIds = $adjustment->details()
+            $newlyCreatedSerialIds = $locked->details()
                 ->whereNotNull('serial_id')
                 ->whereHas('checkDetail', fn ($q) => $q->whereRaw('diff_qty > 0'))
                 ->pluck('serial_id')
                 ->all();
 
             // Trả khóa: dòng kiểm kê có thể được chọn lại ở phiếu điều chỉnh mới.
-            $this->adjustmentRepository->releaseCheckDetails((int) $adjustment->id);
+            $this->adjustmentRepository->releaseCheckDetails((int) $locked->id);
 
-            $adjustment->update(['status' => DocumentStatus::Cancelled->value]);
+            $locked->update([
+                'status'       => DocumentStatus::Cancelled->value,
+                'lock_version' => $this->nextLockVersion($locked),
+            ]);
 
-            $this->releaseUnusedSerialsExcludingAdjustment($newlyCreatedSerialIds, $adjustment->id);
+            $this->releaseUnusedSerialsExcludingAdjustment($newlyCreatedSerialIds, $locked->id);
 
-            return $adjustment->fresh();
+            return $locked->fresh();
         });
+
+        $adjustment->refresh();
+
+        return $cancelled;
     }
 
     private function assertDraft(StockAdjustment $adjustment): void
@@ -395,28 +418,35 @@ class StockAdjustmentService
      * sách dòng MỚI được chọn; (3) khóa lại đúng danh sách mới sau khi lưu
      * thành công.
      */
-    public function update(StockAdjustment $adjustment, array $header, array $detailIds, array $existingSerialIds = [], array $newSerialNumbers = [], array $actualQtyOverrides = [], array $actualLocationOverrides = []): StockAdjustment
-    {
-        $this->assertDraft($adjustment);
-
+    public function update(
+        StockAdjustment $adjustment,
+        array $header,
+        array $detailIds,
+        array $existingSerialIds = [],
+        array $newSerialNumbers = [],
+        array $actualQtyOverrides = [],
+        array $actualLocationOverrides = [],
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockAdjustment {
+        $version   = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
         $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
+        sort($detailIds);
 
-        // B10 — TOÀN BỘ (mở khóa dòng cũ → kiểm tra → khóa lại) nằm trong một
-        // transaction: nếu bước kiểm tra ném lỗi thì rollback, các dòng cũ
-        // vẫn được phiếu này giữ (trước đây mở khóa NGOÀI transaction nên
-        // lỗi kiểm tra làm mất khóa, phiếu khác chiếm được cùng dòng).
-        return DB::transaction(function () use ($adjustment, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
-            $adjustment = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id)
-                ?? throw new \DomainException('Không tìm thấy phiếu điều chỉnh.');
-
-            $this->assertDraft($adjustment);
-
+        $updated = $this->runInTransaction(function () use ($adjustment, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides, $version, $enforcePolicy) {
+            // Thứ tự khóa thống nhất: phiếu cha (inventory_check) → phiếu (stock_adjustment) → chi tiết kiểm kê (id tăng dần).
             $inventoryCheck = $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id)
                 ?? throw new \DomainException('Không tìm thấy phiếu kiểm kê gốc.');
 
+            $locked = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('update', $locked, $enforcePolicy);
+            $this->assertDraft($locked);
+
             // Mở khóa toàn bộ dòng cũ đang thuộc phiếu này — tránh phiếu
             // đang sửa tự chặn chính mình ở bước kiểm tra lock bên dưới.
-            $this->adjustmentRepository->releaseCheckDetails((int) $adjustment->id);
+            $this->adjustmentRepository->releaseCheckDetails((int) $locked->id);
 
             $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($inventoryCheck, $detailIds);
 
@@ -429,10 +459,7 @@ class StockAdjustmentService
                 throw new \DomainException($this->buildLockedMessage($alreadyLocked));
             }
 
-            // Trước khi xoá + tạo lại details: chốt lại serial_id đang được
-            // các dòng "thừa" (do lần lưu TRƯỚC đó) sử dụng, để dọn dẹp các
-            // Serial không còn được tham chiếu (người dùng đổi/bỏ mã đã nhập).
-            $oldNewlyCreatedSerialIds = $adjustment->details()
+            $oldNewlyCreatedSerialIds = $locked->details()
                 ->whereNotNull('serial_id')
                 ->whereHas('checkDetail', fn ($q) => $q->whereRaw('diff_qty > 0'))
                 ->pluck('serial_id')
@@ -443,23 +470,27 @@ class StockAdjustmentService
 
             $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
 
-            $this->auditedUpdate($adjustment, 'details', function () use ($adjustment, $header, $expandedDetails) {
-                $adjustment->update([
+            $this->auditedUpdate($locked, 'details', function () use ($locked, $header, $expandedDetails) {
+                $locked->update([
                     'adjustment_date' => $header['adjustment_date'],
                     'note'            => $header['note'] ?? null,
+                    'lock_version'    => $this->nextLockVersion($locked),
                 ]);
 
-                $this->adjustmentRepository->deleteDetails($adjustment);
-                $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+                $this->adjustmentRepository->deleteDetails($locked);
+                $this->adjustmentRepository->createDetailsFromCheckDetails($locked, $expandedDetails);
             });
 
             $this->releaseUnusedSerials($oldNewlyCreatedSerialIds);
 
-            // Khóa lại đúng danh sách dòng MỚI vừa lưu.
-            $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
+            $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $locked->id);
 
-            return $adjustment->fresh('details');
+            return $locked->fresh('details');
         });
+
+        $adjustment->refresh();
+
+        return $updated;
     }
 
     /**

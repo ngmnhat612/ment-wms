@@ -152,7 +152,7 @@ class PermissionConstraintTest extends TestCase
         $gate = $type === 'receipts' ? 'receipt.approve' : 'issue.complete';
         $document = $type === 'receipts' ? $this->receive(10) : $this->draftIssueWithStock();
         $final = $status === DocumentStatus::Cancelled ? 'cancel' : ($type === 'receipts' ? 'approve' : 'complete');
-        $this->actingAs($this->user('manager'))->post(route("{$type}.{$final}", $document))->assertSessionMissing('error');
+        $this->actingAs($this->user('manager'))->post(route("{$type}.{$final}", $document), ['lock_version' => $document->lock_version])->assertSessionMissing('error');
         $this->assertSame($status, $document->fresh()->status);
 
         $staff = $this->user('employee');
@@ -161,8 +161,8 @@ class PermissionConstraintTest extends TestCase
         $before = $this->snapshot($document);
 
         $send = fn () => $action === 'cancel'
-            ? $this->post(route("{$type}.cancel", $document))
-            : $this->put(route("{$type}.update", $document), $this->documentPayload($type));
+            ? $this->post(route("{$type}.cancel", $document), ['lock_version' => $document->fresh()->lock_version])
+            : $this->put(route("{$type}.update", $document), array_merge($this->documentPayload($type), ['lock_version' => $document->fresh()->lock_version]));
 
         $this->actingAs($staff);
         $send()->assertForbidden();
@@ -185,11 +185,11 @@ class PermissionConstraintTest extends TestCase
         $this->override($staff, $type === 'receipts' ? 'receipt.approve' : 'issue.complete', 'deny');
         $this->actingAs($staff);
 
-        $this->put(route("{$type}.update", $document), $this->documentPayload($type))
+        $this->put(route("{$type}.update", $document), array_merge($this->documentPayload($type), ['lock_version' => $document->lock_version]))
             ->assertSessionHasNoErrors()->assertSessionMissing('error');
         $this->assertSame('sửa thử', $document->fresh()->note);
 
-        $this->post(route("{$type}.cancel", $document))->assertSessionMissing('error');
+        $this->post(route("{$type}.cancel", $document), ['lock_version' => $document->fresh()->lock_version])->assertSessionMissing('error');
         $this->assertSame(DocumentStatus::Cancelled, $document->fresh()->status);
     }
 
@@ -271,19 +271,21 @@ class PermissionConstraintTest extends TestCase
         $counter = $this->user('employee')->employee;
         $this->warehouse->employees()->syncWithoutDetaching([$counter->id]);
         $this->post(route('stocktakes.assign-counter', $check), [
+            'lock_version' => $check->lock_version,
             'detail_ids' => [$detail->id], 'employee_id' => $counter->id,
         ])->assertSessionMissing('error');
-        $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionMissing('error');
+        $detail->refresh();
         $this->put(route('stocktakes.details.update', $check), [
-            'details' => [['id' => $detail->id, 'actual_qty' => $counted]],
+            'details' => [['id' => $detail->id, 'actual_qty' => $counted, 'lock_version' => $detail->lock_version]],
         ])->assertSessionMissing('error');
-        $this->post(route('stocktakes.complete', $check))->assertSessionMissing('error');
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionMissing('error');
         $this->post(route('stocktakes.adjustment.store', $check), [
             'adjustment_date' => now()->toDateString(), 'detail_ids' => [$detail->id],
         ])->assertSessionMissing('error');
         $adjustment = StockAdjustment::firstOrFail();
 
-        $response = $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]));
+        $response = $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version]);
 
         $blocked ? $response->assertSessionHas('error') : $response->assertSessionMissing('error');
         $this->assertStock($blocked ? 10 : $counted, 8);
@@ -296,9 +298,9 @@ class PermissionConstraintTest extends TestCase
         $second = $this->issue(1);
         $this->assertStock(10, 10);
 
-        $this->post(route('issues.complete', $first))->assertSessionMissing('error');
+        $this->post(route('issues.complete', $first), ['lock_version' => $first->lock_version])->assertSessionMissing('error');
         $this->assertStock(1, 1);
-        $this->post(route('issues.complete', $second))->assertSessionMissing('error');
+        $this->post(route('issues.complete', $second), ['lock_version' => $second->lock_version])->assertSessionMissing('error');
         $this->assertStock(0, 0);
     }
 
@@ -319,7 +321,7 @@ class PermissionConstraintTest extends TestCase
             $this->assertSame($this->location->id, (int) Stock::firstOrFail()->current_location_id);
         }
 
-        $this->post(route('issues.cancel', $issue))->assertSessionMissing('error');
+        $this->post(route('issues.cancel', $issue), ['lock_version' => $issue->lock_version])->assertSessionMissing('error');
         $move();
         $this->assertSame($to->id, (int) Stock::firstOrFail()->current_location_id);
         $this->assertStock(10, 0);
@@ -396,7 +398,8 @@ class PermissionConstraintTest extends TestCase
 
     private function receiveAndApprove(float $qty): void
     {
-        $this->post(route('receipts.approve', $this->receive($qty)))->assertSessionMissing('error');
+        $receipt = $this->receive($qty);
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionMissing('error');
     }
 
     private function issue(float $qty): StockIssue

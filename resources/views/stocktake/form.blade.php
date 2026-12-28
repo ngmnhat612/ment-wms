@@ -30,7 +30,12 @@
 
 <form method="POST" action="{{ $isEdit ? route('stocktakes.update', $inventoryCheck) : route('stocktakes.store') }}" id="stocktakeForm" data-submit-loading="Đang lưu...">
   @csrf
-  @if($isEdit) @method('PUT') @endif
+  @if($isEdit)
+    @method('PUT')
+    <input type="hidden" name="lock_version" value="{{ old('lock_version', $inventoryCheck->lock_version) }}">
+  @else
+    <x-ui.submission-token />
+  @endif
 
   {{-- THÔNG TIN PHIẾU --}}
   <x-ui.section-card title="Thông tin phiếu" class="mb-3">

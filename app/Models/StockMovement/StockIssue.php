@@ -21,7 +21,11 @@ class StockIssue extends Model
 
     protected $fillable = [
         'warehouse_id', 'stock_out_request_id', 'code',
-        'created_by', 'approved_by', 'status', 'note', 'issue_date',
+        'created_by', 'approved_by', 'status', 'note', 'issue_date', 'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected $casts = [
@@ -31,6 +35,7 @@ class StockIssue extends Model
         'stock_out_request_id' => 'integer',
         'created_by'           => 'integer',
         'approved_by'          => 'integer',
+        'lock_version'         => 'integer',
     ];
 
     // ===== RELATIONSHIPS =====

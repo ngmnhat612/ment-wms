@@ -60,9 +60,9 @@ class WarehouseFlowTest extends TestCase
         $inRequest = StockInRequest::firstOrFail();
 
         $receipt = $this->receive(10, $inRequest->id);
-        $this->post(route('receipts.approve', $receipt))->assertSessionMissing('error');
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionMissing('error');
         $this->assertSame(DocumentStatus::Completed, $receipt->fresh()->status);
-        $this->post(route('stock-in-requests.complete', $inRequest))->assertSessionMissing('error');
+        $this->post(route('stock-in-requests.complete', $inRequest), ['lock_version' => $inRequest->lock_version])->assertSessionMissing('error');
         $this->assertSame(DocumentStatus::Completed, $inRequest->fresh()->status);
 
         // Yêu cầu xuất → phiếu xuất (giữ chỗ) → hoàn thành
@@ -71,7 +71,7 @@ class WarehouseFlowTest extends TestCase
         $outRequest = StockOutRequest::firstOrFail();
 
         // Nút "Xuất" chỉ hiện khi yêu cầu đã hoàn thành
-        $this->post(route('stock-out-requests.complete', $outRequest))->assertSessionMissing('error');
+        $this->post(route('stock-out-requests.complete', $outRequest), ['lock_version' => $outRequest->lock_version])->assertSessionMissing('error');
         $createUrl = route('issues.create', ['stock_out_request_id' => $outRequest->id]);
         $this->get(route('stock-out-requests.show', $outRequest))->assertOk()->assertSee($createUrl);
         $this->get($createUrl)->assertOk()
@@ -82,7 +82,7 @@ class WarehouseFlowTest extends TestCase
 
         $issue = $this->issue(3, $outRequest->id);
         $this->assertStock(10, 3);
-        $this->post(route('issues.complete', $issue))->assertSessionMissing('error');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])->assertSessionMissing('error');
         $this->assertStock(7, 0);
 
         // Ledger và tổng hợp theo kỳ khớp tồn
@@ -101,11 +101,12 @@ class WarehouseFlowTest extends TestCase
 
     public function test_cancel_draft_issue_releases_reservation_and_writes_no_ledger(): void
     {
-        $this->post(route('receipts.approve', $this->receive(5)));
+        $r = $this->receive(5);
+        $this->post(route('receipts.approve', $r), ['lock_version' => $r->lock_version]);
         $issue = $this->issue(5);
         $this->assertStock(5, 5);
 
-        $this->post(route('issues.cancel', $issue))->assertSessionMissing('error');
+        $this->post(route('issues.cancel', $issue), ['lock_version' => $issue->lock_version])->assertSessionMissing('error');
 
         $this->assertStock(5, 0);
         $this->assertSame(1, StockLedger::count());
@@ -113,11 +114,12 @@ class WarehouseFlowTest extends TestCase
 
     public function test_stocktake_adjustment_updates_stock_and_ledger(): void
     {
-        $this->post(route('receipts.approve', $this->receive(10)));
+        $r = $this->receive(10);
+        $this->post(route('receipts.approve', $r), ['lock_version' => $r->lock_version]);
         [$check, $detail] = $this->countedCheck(8);
 
         $adjustment = $this->adjust($check, $detail->id);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionMissing('error');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionMissing('error');
 
         $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
         $this->assertStock(8, 0);
@@ -127,12 +129,13 @@ class WarehouseFlowTest extends TestCase
     /** Phiếu xuất nháp đang giữ 8, đếm chỉ còn 5: điều chỉnh không được để tồn < đang giữ. */
     public function test_adjustment_never_leaves_reserved_above_quantity(): void
     {
-        $this->post(route('receipts.approve', $this->receive(10)));
+        $r = $this->receive(10);
+        $this->post(route('receipts.approve', $r), ['lock_version' => $r->lock_version]);
         $this->issue(8);
         [$check, $detail] = $this->countedCheck(5);
 
         $adjustment = $this->adjust($check, $detail->id);
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]));
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version]);
 
         // Bị chặn: tồn giữ nguyên, phiếu điều chỉnh vẫn là Nháp
         $this->assertStringContainsString('giữ chỗ', (string) session('error'));
@@ -140,8 +143,9 @@ class WarehouseFlowTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $adjustment->fresh()->status);
 
         // Hủy phiếu xuất nháp rồi xác nhận lại thì được
-        $this->post(route('issues.cancel', StockIssue::firstOrFail()))->assertSessionMissing('error');
-        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]))->assertSessionMissing('error');
+        $draftIssue = StockIssue::firstOrFail();
+        $this->post(route('issues.cancel', $draftIssue), ['lock_version' => $draftIssue->lock_version])->assertSessionMissing('error');
+        $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->fresh()->lock_version])->assertSessionMissing('error');
         $this->assertStock(5, 0);
     }
 
@@ -172,7 +176,8 @@ class WarehouseFlowTest extends TestCase
     /** Chuyển vị trí lô đang giữ chỗ làm phiếu xuất nháp bị kẹt, nên phải chặn. */
     public function test_relocate_is_blocked_while_stock_is_reserved(): void
     {
-        $this->post(route('receipts.approve', $this->receive(10)));
+        $r = $this->receive(10);
+        $this->post(route('receipts.approve', $r), ['lock_version' => $r->lock_version]);
         $issue = $this->issue(8);
         $to = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
 
@@ -201,7 +206,7 @@ class WarehouseFlowTest extends TestCase
             ->assertOk()
             ->assertSee('đang được giữ chỗ tại vị trí này');
 
-        $this->post(route('issues.complete', $issue))->assertSessionMissing('error');
+        $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])->assertSessionMissing('error');
         $this->assertStock(2, 0);
     }
 
@@ -272,12 +277,12 @@ class WarehouseFlowTest extends TestCase
         $counter = \App\Models\Master\Employee::factory()->create();
         $check->details()->update(['assignment_id' => $counter->id]);
 
-        $this->post(route('stocktakes.start', $check))->assertSessionMissing('error');
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->lock_version])->assertSessionMissing('error');
         $detail = $check->details()->firstOrFail();
         $this->put(route('stocktakes.details.update', $check), [
-            'details' => [['id' => $detail->id, 'actual_qty' => $actual]],
+            'details' => [['id' => $detail->id, 'actual_qty' => $actual, 'lock_version' => $detail->lock_version]],
         ])->assertSessionMissing('error');
-        $this->post(route('stocktakes.complete', $check))->assertSessionMissing('error');
+        $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionMissing('error');
         $this->assertSame(InventoryCheckStatus::Adjusting, $check->fresh()->status);
 
         return [$check, $detail];

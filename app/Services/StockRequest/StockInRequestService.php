@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 class StockInRequestService
 {
     use \App\Services\Concerns\AuditsDocumentChanges;
+    use \App\Services\Concerns\HandlesDocumentConcurrency;
     use \App\Services\Concerns\NotifiesStockChanges;
 
     public function __construct(
@@ -24,10 +25,11 @@ class StockInRequestService
      */
     public function create(array $headerData, array $detailRows): StockInRequest
     {
-        $saved = DB::transaction(function () use ($headerData, $detailRows) {
-            $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
-            $headerData['status']     = DocumentStatus::Draft;
-            $headerData['code']       = $headerData['code'] ?? $this->repository->generateCode();
+        $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
+            $headerData['created_by']   = $headerData['created_by'] ?? Auth::id();
+            $headerData['status']       = DocumentStatus::Draft;
+            $headerData['code']         = $headerData['code'] ?? $this->repository->generateCode();
+            $headerData['lock_version'] = 1;
 
             $stockInRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
                 $stockInRequest = $this->repository->create($headerData);
@@ -48,21 +50,36 @@ class StockInRequestService
     /**
      * Cập nhật phiếu (chỉ cho phép khi đang ở trạng thái Draft).
      */
-    public function update(StockInRequest $stockInRequest, array $headerData, array $detailRows): StockInRequest
-    {
-        if ($stockInRequest->status !== DocumentStatus::Draft) {
-            throw new \DomainException('Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
-        }
+    public function update(
+        StockInRequest $stockInRequest,
+        array $headerData,
+        array $detailRows,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockInRequest {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockInRequest->lock_version ?? 1));
 
-        $saved = DB::transaction(function () use ($stockInRequest, $headerData, $detailRows) {
-            $this->auditedUpdate($stockInRequest, 'details', function () use ($stockInRequest, $headerData, $detailRows) {
-                $this->repository->update($stockInRequest, $headerData);
-                $this->repository->replaceDetails($stockInRequest, $detailRows);
+        $saved = $this->runInTransaction(function () use ($stockInRequest, $headerData, $detailRows, $version, $enforcePolicy) {
+            $locked = $this->repository->lockForUpdate((int) $stockInRequest->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('update', $locked, $enforcePolicy);
+
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new \DomainException('Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
+            }
+
+            $headerData['lock_version'] = $this->nextLockVersion($locked);
+
+            $this->auditedUpdate($locked, 'details', function () use ($locked, $headerData, $detailRows) {
+                $this->repository->update($locked, $headerData);
+                $this->repository->replaceDetails($locked, $detailRows);
             });
 
-            return $this->repository->findWithDetails($stockInRequest->id);
+            return $this->repository->findWithDetails($locked->id);
         });
 
+        $stockInRequest->refresh();
         $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Updated, $saved);
 
         return $saved;
@@ -71,52 +88,99 @@ class StockInRequestService
     /**
      * Đánh dấu phiếu hoàn thành. Chỉ phiếu Draft mới được hoàn thành.
      */
-    public function complete(StockInRequest $stockInRequest): StockInRequest
-    {
-        if ($stockInRequest->status !== DocumentStatus::Draft) {
-            throw new \DomainException('Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
-        }
+    public function complete(
+        StockInRequest $stockInRequest,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockInRequest {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockInRequest->lock_version ?? 1));
 
-        $this->repository->update($stockInRequest, ['status' => DocumentStatus::Completed]);
+        $completed = $this->runInTransaction(function () use ($stockInRequest, $version, $enforcePolicy) {
+            $locked = $this->repository->lockForUpdate((int) $stockInRequest->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('complete', $locked, $enforcePolicy);
 
-        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Completed, $stockInRequest);
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new \DomainException('Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
+            }
 
-        return $stockInRequest->fresh();
+            return $this->repository->update($locked, [
+                'status'       => DocumentStatus::Completed,
+                'lock_version' => $this->nextLockVersion($locked),
+            ]);
+        });
+
+        $stockInRequest->refresh();
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Completed, $completed);
+
+        return $completed;
     }
 
     /**
      * Hủy phiếu. Không cho hủy phiếu đã hoàn thành hoặc đã hủy.
      */
-    public function cancel(StockInRequest $stockInRequest): StockInRequest
-    {
-        if ($stockInRequest->status === DocumentStatus::Cancelled) {
-            throw new \DomainException('Phiếu đã được hủy trước đó.');
-        }
+    public function cancel(
+        StockInRequest $stockInRequest,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): StockInRequest {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockInRequest->lock_version ?? 1));
 
-        if ($stockInRequest->status === DocumentStatus::Completed) {
-            throw new \DomainException('Không thể hủy phiếu đã hoàn thành.');
-        }
+        $cancelled = $this->runInTransaction(function () use ($stockInRequest, $version, $enforcePolicy) {
+            $locked = $this->repository->lockForUpdate((int) $stockInRequest->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('cancel', $locked, $enforcePolicy);
 
-        $this->repository->update($stockInRequest, ['status' => DocumentStatus::Cancelled]);
+            if ($locked->status === DocumentStatus::Cancelled) {
+                throw new \DomainException('Phiếu đã được hủy trước đó.');
+            }
 
-        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Cancelled, $stockInRequest);
+            if ($locked->status === DocumentStatus::Completed) {
+                throw new \DomainException('Không thể hủy phiếu đã hoàn thành.');
+            }
 
-        return $stockInRequest->fresh();
+            return $this->repository->update($locked, [
+                'status'       => DocumentStatus::Cancelled,
+                'lock_version' => $this->nextLockVersion($locked),
+            ]);
+        });
+
+        $stockInRequest->refresh();
+        $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Cancelled, $cancelled);
+
+        return $cancelled;
     }
 
     /**
      * Xóa phiếu. Chỉ cho phép xóa phiếu ở trạng thái Nháp.
      */
-    public function delete(StockInRequest $stockInRequest): bool
-    {
-        if ($stockInRequest->status !== DocumentStatus::Draft) {
-            throw new \DomainException('Chỉ có thể xóa phiếu ở trạng thái Nháp.');
-        }
+    public function delete(
+        StockInRequest $stockInRequest,
+        ?int $expectedVersion = null,
+        bool $requireVersion = false,
+        bool $enforcePolicy = false
+    ): bool {
+        $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockInRequest->lock_version ?? 1));
 
-        $deleted = $this->repository->delete($stockInRequest);
+        $snapshot = null;
+        $deleted  = $this->runInTransaction(function () use ($stockInRequest, $version, $enforcePolicy, &$snapshot) {
+            $locked = $this->repository->lockForUpdate((int) $stockInRequest->id);
+            $this->assertLockVersion($locked, $version);
+            $this->authorizeLocked('delete', $locked, $enforcePolicy);
 
-        if ($deleted) {
-            $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Deleted, $stockInRequest);
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new \DomainException('Chỉ có thể xóa phiếu ở trạng thái Nháp.');
+            }
+
+            $snapshot = $locked;
+
+            return $this->repository->delete($locked);
+        });
+
+        if ($deleted && $snapshot) {
+            $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Deleted, $snapshot);
         }
 
         return $deleted;

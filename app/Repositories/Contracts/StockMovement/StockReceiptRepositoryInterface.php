@@ -18,6 +18,9 @@ interface StockReceiptRepositoryInterface
 
     public function findWithDetails(int $id): ?StockReceipt;
 
+    /** Khóa dòng phiếu nhập (lockForUpdate) và trả về bản đọc mới nhất. */
+    public function lockForUpdate(int $id): ?StockReceipt;
+
     public function create(array $headerData): StockReceipt;
 
     public function update(StockReceipt $receipt, array $headerData): StockReceipt;

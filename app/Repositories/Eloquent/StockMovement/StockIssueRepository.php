@@ -35,6 +35,11 @@ class StockIssueRepository implements StockIssueRepositoryInterface
         ])->find($id);
     }
 
+    public function lockForUpdate(int $id): ?StockIssue
+    {
+        return StockIssue::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
     public function create(array $headerData): StockIssue
     {
         return StockIssue::create($headerData);

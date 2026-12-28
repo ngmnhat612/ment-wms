@@ -143,7 +143,8 @@
     confirm-label="Hoàn thành"
     cancel-label="Đóng"
     variant="success"
-    :action="route('stock-out-requests.complete', $stockOutRequest)">
+    :action="route('stock-out-requests.complete', $stockOutRequest)"
+    :lock-version="$stockOutRequest->lock_version">
     <div class="text-center">
         <p class="text-body-secondary mb-1">
             Xác nhận hoàn thành phiếu yêu cầu xuất kho<br>
@@ -159,7 +160,8 @@
     confirm-label="Hủy"
     cancel-label="Đóng"
     variant="danger"
-    :action="route('stock-out-requests.cancel', $stockOutRequest)">
+    :action="route('stock-out-requests.cancel', $stockOutRequest)"
+    :lock-version="$stockOutRequest->lock_version">
     <div class="text-center">
         <p class="text-body-secondary mb-1">
             Bạn có chắc muốn hủy phiếu<br>

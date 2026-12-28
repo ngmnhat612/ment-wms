@@ -32,7 +32,12 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 <form method="POST" action="{{ $action }}" id="issueForm">
     <x-ui.form-errors class="mb-3" />
     @csrf
-    @if($isEdit) @method('PUT') @endif
+    @if($isEdit)
+        @method('PUT')
+        <input type="hidden" name="lock_version" value="{{ old('lock_version', $issue->lock_version) }}">
+    @else
+        <x-ui.submission-token />
+    @endif
 
     {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\StockMovement;
 
+use App\Exceptions\DocumentConflictException;
+use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockMovement\StockIssueRequest;
 use App\Enums\DocumentStatus;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 
 class StockIssueController extends Controller
 {
+    use HandlesDocumentConflicts;
     public function __construct(
         private StockIssueService $issueService,
         private StockIssueRepositoryInterface $issueRepository,
@@ -87,6 +90,10 @@ class StockIssueController extends Controller
     {
         Gate::authorize('create', StockIssue::class);
 
+        if ($duplicate = $this->rejectDuplicateSubmission($request, route('stock-movements.index'))) {
+            return $duplicate;
+        }
+
         try {
             $issue = $this->issueService->create(
                 $request->only(['warehouse_id', 'stock_out_request_id', 'code', 'note', 'issue_date']),
@@ -142,13 +149,24 @@ class StockIssueController extends Controller
 
     public function update(StockIssueRequest $request, StockIssue $issue)
     {
-        Gate::authorize('update', $issue);
+        abort_unless($request->user()->can('issue.edit'), 403);
 
         try {
             $this->issueService->update(
                 $issue,
                 $request->only(['stock_out_request_id', 'note', 'issue_date']),
-                $request->input('lines', [])
+                $request->input('lines', []),
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('issues.edit', $issue),
+                route('issues.show', $issue),
+                withInput: true
             );
         } catch (\DomainException $e) {
             return redirect()->route('issues.edit', $issue)
@@ -161,26 +179,50 @@ class StockIssueController extends Controller
             ->with('warning', $this->shortageWarning($request->input('lines', [])));
     }
 
-    public function complete(StockIssue $issue)
+    public function complete(Request $request, StockIssue $issue)
     {
         Gate::authorize('complete', $issue);
 
         try {
-            $this->issueService->complete($issue);
+            $this->issueService->complete(
+                $issue,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('issues.show', $issue),
+                route('issues.show', $issue),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('issues.show', $issue)->with('error', $e->getMessage());
         }
 
         return redirect()->route('issues.show', $issue)
-            ->with('success', "Phiếu {$issue->code} hoàn tất. Tồn kho đã được trừ.");
+            ->with('success', "Phiếu {$issue->code} đã được duyệt. Tồn kho đã được trừ.");
     }
 
-    public function cancel(StockIssue $issue)
+    public function cancel(Request $request, StockIssue $issue)
     {
-        Gate::authorize('cancel', $issue);
+        abort_unless($request->user()->can('issue.cancel'), 403);
 
         try {
-            $this->issueService->cancel($issue);
+            $this->issueService->cancel(
+                $issue,
+                expectedVersion: $this->extractLockVersion($request),
+                requireVersion: true,
+                enforcePolicy: true,
+            );
+        } catch (DocumentConflictException $e) {
+            return $this->conflictResponse(
+                $request,
+                $e,
+                route('issues.show', $issue),
+                route('issues.show', $issue),
+            );
         } catch (\DomainException $e) {
             return redirect()->route('issues.show', $issue)->with('error', $e->getMessage());
         }
