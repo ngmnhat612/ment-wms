@@ -19,7 +19,7 @@
                             <p class="text-body-secondary small mb-4">Đăng nhập Hệ thống Quản lý Kho MenT WMS</p>
 
                             @if (session('status'))
-                                <div class="alert alert-success mb-3">{{ session('status') }}</div>
+                                <x-ui.alert type="success" class="mb-3">{{ session('status') }}</x-ui.alert>
                             @endif
 
                             <form method="POST" action="{{ route('login') }}">
@@ -27,9 +27,7 @@
 
                                 <div class="input-group mb-3">
                                     <span class="input-group-text">
-                                        <svg class="icon">
-                                            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-user') }}"></use>
-                                        </svg>
+                                        <x-ui.icon name="cil-user" />
                                     </span>
                                     <input class="form-control @error('username') is-invalid @enderror"
                                            type="text"
@@ -45,9 +43,7 @@
 
                                 <div class="input-group mb-4">
                                     <span class="input-group-text">
-                                        <svg class="icon">
-                                            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-lock-locked') }}"></use>
-                                        </svg>
+                                        <x-ui.icon name="cil-lock-locked" />
                                     </span>
                                     <input class="form-control @error('password') is-invalid @enderror"
                                            type="password"

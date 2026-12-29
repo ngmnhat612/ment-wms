@@ -35,9 +35,7 @@
             <x-ui.form-field name="department" label="Bộ phận" :value="$employee->department?->name ?? '-'" disabled />
           </div>
 
-          <button type="submit" class="btn btn-primary">
-            Lưu
-          </button>
+          <x-ui.button variant="save" />
         </form>
       </x-ui.section-card>
     </div>
@@ -64,15 +62,10 @@
           </div>
 
           @if (session('status') === 'password-updated')
-            <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
-              Mật khẩu đã được cập nhật.
-              <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
-            </div>
+            <x-ui.alert type="success" dismissible class="mb-3">Mật khẩu đã được cập nhật.</x-ui.alert>
           @endif
 
-          <button type="submit" class="btn btn-primary">
-            Đổi mật khẩu
-          </button>
+          <x-ui.button variant="save" label="Đổi mật khẩu" />
         </form>
       </x-ui.section-card>
     </div>

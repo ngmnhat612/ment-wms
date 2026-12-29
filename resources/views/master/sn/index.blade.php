@@ -12,25 +12,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('project.create')
-      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('snForm'); openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="clearValidationErrors('snForm'); openModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.sn.index')" :fields="['search', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo mã hoặc tên dự án"
-               aria-label="Tìm kiếm theo mã hoặc tên dự án">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo mã hoặc tên dự án" />
 
       <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
@@ -42,154 +31,99 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã" class="col-md" />
-              <x-ui.sort-th col="name" label="Tên" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions-lg">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($sns as $index => $sn)
-              @php
-                $snPayload = [
-                    'id' => $sn->id,
-                    'code' => $sn->code,
-                    'name' => $sn->name,
-                    'note' => $sn->note ?? '',
-                    'status' => $sn->status->value,
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($sns->currentPage() - 1) * $sns->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$sn->code" :href="route('master.sn.show', $sn)" /></td>
-                <td class="fw-medium">{{ $sn->name ?? '-' }}</td>
-                <td class="small" title="{{ $sn->note }}">
-                  {{ truncate_text($sn->note) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$sn->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    @can('project.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-sn='@json($snPayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endcan
-                    <a href="{{ route('master.sn.show', $sn) }}"
-                       class="btn btn-sm btn-outline-primary"
-                       title="Xem chi tiết" aria-label="Xem chi tiết">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
-                    </a>
-                    @can('project.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $sn->id }}"
-                            data-delete-name="{{ $sn->name }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="6" icon="cil-storage" text="Chưa có dự án nào" />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <x-ui.data-table :paginator="$sns" label="dự án" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã" class="col-md" />
+          <x-ui.sort-th col="name" label="Tên" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions-lg">Thao tác</th>
+        </tr>
+      </x-slot:head>
 
-    <x-ui.pagination :paginator="$sns" label="dự án" />
+      @forelse ($sns as $index => $sn)
+        @php
+          $snPayload = [
+              'id' => $sn->id,
+              'code' => $sn->code,
+              'name' => $sn->name,
+              'note' => $sn->note ?? '',
+              'status' => $sn->status->value,
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($sns->currentPage() - 1) * $sns->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$sn->code" :href="route('master.sn.show', $sn)" /></td>
+          <td class="fw-medium">{{ $sn->name ?? '-' }}</td>
+          <td class="small" title="{{ $sn->note }}">
+            {{ truncate_text($sn->note) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$sn->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              @can('project.edit')
+                <x-ui.row-action type="edit" :data-edit-sn="json_encode($snPayload)" />
+              @endcan
+              <x-ui.row-action type="detail" :href="route('master.sn.show', $sn)" />
+              @can('project.delete')
+                <x-ui.row-action type="delete" :delete-id="$sn->id" :delete-name="$sn->name" />
+              @endcan
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="6" icon="cil-storage" text="Chưa có dự án nào" />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="snModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="snForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="id" id="snFormId" value="{{ old('id') }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="snModalLabel">Thêm dự án</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-            <div class="mb-3">
-              <label class="form-label fw-medium">
-                Mã
-              </label>
-              <input type="text"
-                    class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                    id="sCode" name="code"
-                    value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20"
-                    onblur="checkSnCodeUnique(this, 'sCodeError')">
-              <div class="invalid-feedback" id="sCodeError">@error('code'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">
-                Tên <span class="text-danger">*</span>
-              </label>
-              <input type="text"
-                    class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                    id="sName" name="name"
-                    value="{{ old('name') }}"
-                    placeholder="Tên dự án" required maxlength="200"
-                    oninput="this.classList.remove('is-invalid')">
-              <div class="invalid-feedback" id="sNameError">@error('name'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3 mt-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control" id="sNote" name="note"
-                        rows="2" maxlength="500">{{ old('note') }}</textarea>
-            </div>
-
-            <div>
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="sStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="sStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="sStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="sStatusInactive">Ngưng hoạt động</label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="sSubmitBtn" class="btn btn-primary">
-              <span id="sSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <span id="sSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
-      </div>
+  <x-ui.form-modal id="snModal" form-id="snForm" title="Thêm dự án" record-id-field="snFormId">
+    <div class="mb-3">
+      <label class="form-label fw-medium">Mã</label>
+      <input type="text"
+            class="form-control {{ $errors->has('code') ? 'is-invalid' : '' }}"
+            id="sCode" name="code"
+            value="{{ old('code') }}"
+            placeholder="Tự động" maxlength="20"
+            onblur="checkSnCodeUnique(this, 'sCodeError')">
+      <div class="invalid-feedback" id="sCodeError">@error('code'){{ $message }}@enderror</div>
     </div>
-  </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">
+        Tên <span class="text-danger">*</span>
+      </label>
+      <input type="text"
+            class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
+            id="sName" name="name"
+            value="{{ old('name') }}"
+            placeholder="Tên dự án" required maxlength="200"
+            oninput="this.classList.remove('is-invalid')">
+      <div class="invalid-feedback" id="sNameError">@error('name'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3 mt-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control" id="sNote" name="note"
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="sStatus" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="sSubmitBtn" class="btn btn-primary">
+        <span id="sSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span id="sSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="dự án" :base="url('master/sn')" />
 

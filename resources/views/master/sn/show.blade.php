@@ -16,7 +16,7 @@
       <x-ui.status-badge :status="$sn->status" />
     </x-slot:badge>
     <x-slot:actions>
-      <a href="{{ route('master.sn.index') }}" class="btn btn-outline-secondary">Quay lại</a>
+      <x-ui.button variant="back" :href="route('master.sn.index')" />
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -27,15 +27,7 @@
         :reset-url="route('master.sn.show', $sn)"
         :active="(bool) ($direction || $search || $dateFrom || $dateTo)">
         <div class="col-md-6 col-xl-4">
-          <div class="input-group">
-            <span class="input-group-text">
-              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-            </span>
-            <input type="text" class="form-control" name="search" maxlength="200"
-                   value="{{ $search }}"
-                   placeholder="Tìm kiếm theo mã phiếu, mã MenT, tên vật tư hoặc sê-ri"
-                   aria-label="Tìm kiếm theo mã phiếu, mã MenT, tên vật tư hoặc sê-ri">
-          </div>
+          <x-ui.search-input name="search" :value="$search" placeholder="Tìm kiếm theo mã phiếu, mã MenT, tên vật tư hoặc sê-ri" />
         </div>
         <div class="col-md-6 col-xl-2">
           <select class="form-select" name="direction" aria-label="Loại">
@@ -45,109 +37,83 @@
           </select>
         </div>
         <div class="col-md-6 col-xl-3">
-          <div class="input-group">
-            <span class="input-group-text">Từ</span>
-            <input type="date" class="form-control" name="date_from" value="{{ $dateFrom }}" title="Từ ngày" aria-label="Từ ngày">
-          </div>
+          <x-ui.date-input prefix="Từ" name="date_from" :value="$dateFrom" />
         </div>
         <div class="col-md-6 col-xl-3">
-          <div class="input-group">
-            <span class="input-group-text">Đến</span>
-            <input type="date" class="form-control" name="date_to" value="{{ $dateTo }}" title="Đến ngày" aria-label="Đến ngày">
-          </div>
+          <x-ui.date-input prefix="Đến" name="date_to" :value="$dateTo" />
         </div>
       </x-ui.filter-bar>
     </div>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light text-nowrap">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="transaction_date" label="Ngày" class="text-nowrap col-md" />
-              <th class="text-center col-status">Loại</th>
-              <x-ui.sort-th col="reference_code" label="Mã phiếu" class="col-md" />
-              <x-ui.sort-th col="product_name" label="Vật tư" class="col-min-180" />
-              <x-ui.sort-th col="specification" label="TSKT" class="col-lg" />
-              <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
-              <x-ui.sort-th col="quantity" label="Số lượng" align="end" class="col-sm" />
-              <x-ui.sort-th col="receiver_name" label="Người nhận" class="col-md" />
-              <x-ui.sort-th col="lot_number" label="Lô" align="center" class="col-sm" />
-              <x-ui.sort-th col="purpose" label="Mục đích sử dụng" class="col-lg" />
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($ledgers as $row)
-              @php
-                $isIn = $row->direction === 'in';
-                $docUrl = $isIn
-                  ? route('receipts.show', $row->document_id)
-                  : route('issues.show', $row->document_id);
-                $hasSerials = (int) ($row->serial_count ?? 0) > 0;
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ $ledgers->firstItem() + $loop->index }}
-                </th>
-                <td class="small text-body-secondary text-nowrap">
-                  {{ format_date($row->transaction_date) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :label="$isIn ? 'Nhập' : 'Xuất'" :color="$isIn ? 'success' : 'warning'" />
-                </td>
-                <td>
-                  <x-ui.code :value="$row->reference_code" :href="$docUrl" />
-                </td>
-                <td>
-                  <div class="fw-medium">{{ $row->product_name }}</div>
-                  <div><x-ui.code :value="$row->product_code" empty="" /></div>
-                </td>
-                <td class="small text-body-secondary">{{ filled($row->specification) ? $row->specification : '-' }}</td>
-                <td class="small text-body-secondary">{{ $row->uom_name }}</td>
-                <td class="text-end fw-semibold {{ $isIn ? 'text-success' : 'text-warning' }}">
-                  {{ $isIn ? '+' : '-' }}{{ format_qty($row->quantity) }}
-                </td>
-                <td>
-                  @if ($row->receiver_name || $row->receiver_code)
-                    <div class="fw-medium">{{ $row->receiver_name ?? '-' }}</div>
-                    <div><x-ui.code :value="$row->receiver_code" empty="" /></div>
-                  @else
-                    <span class="text-body-secondary">-</span>
-                  @endif
-                </td>
-                <td class="text-center">
-                  @if (filled($row->lot_number))
-                    <span class="fw-medium">{{ $row->lot_number }}</span>
-                  @else
-                    <span class="text-body-secondary">-</span>
-                  @endif
-                </td>
-                <td class="small text-body-secondary">{{ filled($row->purpose) ? $row->purpose : '-' }}</td>
-                <td class="text-center">
-                  @if ($hasSerials)
-                    <x-ui.row-actions>
-                      <button type="button" class="btn btn-sm btn-outline-primary"
-                              title="Xem chi tiết Sê-ri" aria-label="Xem chi tiết Sê-ri"
-                              data-sn-serials-url="{{ route('master.sn.serials', ['sn' => $sn, 'direction' => $row->direction, 'line_id' => $row->line_id]) }}">
-                        <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
-                      </button>
-                    </x-ui.row-actions>
-                  @else
-                    <span class="text-body-secondary">-</span>
-                  @endif
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="12" icon="cil-list" text="Chưa có vật tư Nhập/Xuất nào cho dự án này." />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <x-ui.data-table :paginator="$ledgers" label="dòng">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="transaction_date" label="Ngày" class="text-nowrap col-md" />
+          <th class="text-center col-status">Loại</th>
+          <x-ui.sort-th col="reference_code" label="Mã phiếu" class="col-md" />
+          <x-ui.sort-th col="product_name" label="Vật tư" class="col-min-180" />
+          <x-ui.sort-th col="specification" label="TSKT" class="col-lg" />
+          <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
+          <x-ui.sort-th col="quantity" label="Số lượng" align="end" class="col-sm" />
+          <x-ui.sort-th col="receiver_name" label="Người nhận" class="col-md" />
+          <x-ui.sort-th col="lot_number" label="Lô" align="center" class="col-sm" />
+          <x-ui.sort-th col="purpose" label="Mục đích sử dụng" class="col-lg" />
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
 
-    <x-ui.pagination :paginator="$ledgers" label="dòng" />
+      @forelse ($ledgers as $row)
+        @php
+          $isIn = $row->direction === 'in';
+          $docUrl = $isIn
+            ? route('receipts.show', $row->document_id)
+            : route('issues.show', $row->document_id);
+          $hasSerials = (int) ($row->serial_count ?? 0) > 0;
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ $ledgers->firstItem() + $loop->index }}
+          </th>
+          <td class="small text-body-secondary text-nowrap">
+            {{ format_date($row->transaction_date) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :label="$isIn ? 'Nhập' : 'Xuất'" :color="$isIn ? 'success' : 'warning'" />
+          </td>
+          <td>
+            <x-ui.code :value="$row->reference_code" :href="$docUrl" />
+          </td>
+          <td>
+            <x-ui.entity-cell :name="$row->product_name" :code="$row->product_code" />
+          </td>
+          <td class="small text-body-secondary">{{ filled($row->specification) ? $row->specification : '-' }}</td>
+          <td class="small text-body-secondary">{{ $row->uom_name }}</td>
+          <td class="text-end">
+            <x-ui.qty :value="$row->quantity" :type="$isIn ? 'in' : 'out'" sign />
+          </td>
+          <td>
+            <x-ui.entity-cell :name="$row->receiver_name" :code="$row->receiver_code" />
+          </td>
+          <td class="text-center">
+            <x-ui.lot :value="$row->lot_number" />
+          </td>
+          <td class="small text-body-secondary">{{ filled($row->purpose) ? $row->purpose : '-' }}</td>
+          <td class="text-center">
+            @if ($hasSerials)
+              <x-ui.row-actions>
+                <x-ui.row-action type="detail" title="Xem chi tiết Sê-ri"
+                  :data-sn-serials-url="route('master.sn.serials', ['sn' => $sn, 'direction' => $row->direction, 'line_id' => $row->line_id])" />
+              </x-ui.row-actions>
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="12" icon="cil-list" text="Chưa có vật tư Nhập/Xuất nào cho dự án này." />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
   <div class="modal fade" id="snSerialsModal" tabindex="-1" aria-labelledby="snSerialsModalLabel" aria-hidden="true">
@@ -158,10 +124,7 @@
           <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
         </div>
         <div class="modal-body">
-          <div class="alert alert-info py-2 mb-3">
-            <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-            <strong id="snSerialsMeta"></strong>
-          </div>
+          <x-ui.alert type="info" class="mb-3"><strong id="snSerialsMeta"></strong></x-ui.alert>
           <div id="snSerialsLoading" class="text-center py-4 text-body-secondary">
             <div class="spinner-border spinner-border-sm me-2"></div> Đang tải...
           </div>

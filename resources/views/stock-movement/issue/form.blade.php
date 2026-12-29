@@ -22,9 +22,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu xuất'">
     <x-slot:actions>
-        <a href="{{ $isEdit ? route('issues.show', $issue->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
-            Quay lại
-        </a>
+        <x-ui.button variant="back" :href="$isEdit ? route('issues.show', $issue->id) : route('stock-movements.index')" />
     </x-slot:actions>
 </x-ui.page-header>
 
@@ -97,9 +95,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 
     <x-ui.section-card title="Chi tiết phiếu" flush>
         <x-slot:actions>
-            <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-            </button>
+            <x-ui.button variant="add" size="sm" icon-only label="Thêm dòng" onclick="addRow()" />
         </x-slot:actions>
 
         <div id="lotSerialAlertContainer"></div>
@@ -291,10 +287,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                                     placeholder="Ghi chú" maxlength="500">
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                    onclick="removeRow(this)" title="Xóa dòng" aria-label="Xóa dòng">
-                                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                                </button>
+                                <x-ui.row-action type="delete" title="Xóa dòng" onclick="removeRow(this)" />
                             </td>
                         </tr>
                         @endforeach
@@ -304,9 +297,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
             </div>
 
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
-                <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
-                </svg>
+                <x-ui.icon name="cil-list-rich" size="3xl" class="d-block mx-auto mb-2 opacity-25" />
                 Chưa có vật tư nào.
             </div>
 

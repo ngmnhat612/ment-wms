@@ -16,10 +16,9 @@
       </p>
 
       @if(! $hasAnyMenu)
-        <div class="alert alert-info py-2 mt-4 mb-0 d-inline-flex align-items-center gap-2 small">
-          <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-          <span>Tài khoản của bạn chưa được phân quyền chức năng. Vui lòng liên hệ Quản trị viên để được cấp quyền.</span>
-        </div>
+        <x-ui.alert type="info" class="mt-4 mb-0 d-inline-flex small">
+          Tài khoản của bạn chưa được phân quyền chức năng. Vui lòng liên hệ Quản trị viên để được cấp quyền.
+        </x-ui.alert>
       @endif
     </div>
   </div>

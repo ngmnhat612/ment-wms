@@ -33,9 +33,7 @@
           data-read-all="{{ route('notifications.read-all') }}">
         <a class="nav-link position-relative" href="#" role="button" aria-label="Thông báo"
            data-coreui-toggle="dropdown" data-coreui-auto-close="outside" data-coreui-display="static">
-          <svg class="icon icon-lg">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-bell') }}"></use>
-          </svg>
+          <x-ui.icon name="cil-bell" size="lg" />
           <span class="badge rounded-pill bg-danger notification-badge d-none" data-role="badge"></span>
         </a>
         <div class="dropdown-menu dropdown-menu-end pt-0 notification-menu">
@@ -69,9 +67,7 @@
           </li>
           <li>
             <a class="dropdown-item" href="{{ route('profile.edit') }}">
-              <svg class="icon me-2">
-                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-settings') }}"></use>
-              </svg>
+              <x-ui.icon name="cil-settings" class="me-2" />
               Cài đặt tài khoản
             </a>
           </li>
@@ -80,9 +76,7 @@
           </li>
           <li>
             <button type="submit" form="logoutForm" class="dropdown-item">
-              <svg class="icon me-2">
-                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-account-logout') }}"></use>
-              </svg>
+              <x-ui.icon name="cil-account-logout" class="me-2" />
               Đăng xuất
             </button>
           </li>

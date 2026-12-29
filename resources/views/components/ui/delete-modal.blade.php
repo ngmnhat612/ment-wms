@@ -8,9 +8,7 @@
                 <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body text-center px-4 pb-2">
-                <svg class="icon icon-3xl text-danger mb-3">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-                </svg>
+                <x-ui.icon name="cil-warning" size="3xl" class="text-danger mb-3" />
                 <h6 class="fw-semibold mb-1">Xác nhận xóa</h6>
                 <p class="text-body-secondary small {{ $slot->isEmpty() ? 'mb-3' : 'mb-0' }}">
                     Bạn có chắc muốn xóa {{ $noun }}<br>

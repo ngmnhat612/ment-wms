@@ -5,8 +5,11 @@ namespace Tests\Feature\Ui;
 use App\Enums\ActiveStatus;
 use App\Enums\LedgerDirection;
 use App\Enums\LedgerTransactionType;
+use App\Models\Master\Account;
+use App\Models\Master\Employee;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class SharedComponentsTest extends TestCase
@@ -168,6 +171,156 @@ class SharedComponentsTest extends TestCase
             ->assertSee('action="/receipts/1/approve"', false)
             ->assertSee('btn-success', false)
             ->assertSee('Duyệt');
+    }
+
+    public function test_icon_and_alert_components(): void
+    {
+        $this->blade('<x-ui.icon name="cil-plus" size="sm" class="me-1" />')
+            ->assertSee('icon icon-sm me-1', false)
+            ->assertSee('free.svg#cil-plus', false);
+
+        $this->blade('<x-ui.alert type="info">Admin toàn quyền</x-ui.alert>')
+            ->assertSee('alert alert-info py-2 d-flex align-items-center gap-2', false)
+            ->assertSee('free.svg#cil-info', false)
+            ->assertSee('Admin toàn quyền');
+
+        $this->blade('<x-ui.alert type="danger" dismissible action-label="Tải bản mới" action-url="/reload">Xung đột</x-ui.alert>')
+            ->assertSee('alert alert-danger alert-dismissible fade show', false)
+            ->assertSee('href="/reload"', false)
+            ->assertSee('Tải bản mới')
+            ->assertSee('Xung đột');
+    }
+
+    public function test_data_display_components_meta_entity_lot_qty(): void
+    {
+        $this->blade('<x-ui.meta-item label="Mã phiếu"><x-ui.code value="PN-001" /></x-ui.meta-item>')
+            ->assertSee('wms-meta-label', false)
+            ->assertSee('Mã phiếu')
+            ->assertSee('PN-001');
+
+        $this->blade('<x-ui.meta-item label="Ghi chú" :value="null" />')
+            ->assertSee('Ghi chú')
+            ->assertSee('-');
+
+        $this->blade('<x-ui.entity-cell name="Cáp RS485" code="VT-001" />')
+            ->assertSee('Cáp RS485')
+            ->assertSee('VT-001')
+            ->assertSee('text-primary fw-medium', false);
+
+        $this->blade('<x-ui.entity-cell :name="null" :code="null" />')
+            ->assertSee('-')
+            ->assertDontSee('<code', false);
+
+        $this->blade('<x-ui.lot :value="5" />')
+            ->assertSee('fw-medium', false)
+            ->assertSee('5');
+
+        $this->blade('<x-ui.lot :value="null" />')
+            ->assertSee('text-body-secondary', false)
+            ->assertSee('-');
+
+        $this->blade('<x-ui.qty :value="12.5" type="in" sign />')
+            ->assertSee('fw-semibold wms-tabular text-success', false)
+            ->assertSee('+12.5');
+
+        $this->blade('<x-ui.qty :value="4" type="out" sign />')
+            ->assertSee('fw-semibold wms-tabular text-warning', false)
+            ->assertSee('-4');
+    }
+
+    public function test_filter_and_form_input_components(): void
+    {
+        $this->blade('<x-ui.search-input name="q" value="ABC" placeholder="Tìm vật tư" />')
+            ->assertSee('input-group', false)
+            ->assertSee('cil-search', false)
+            ->assertSee('name="q"', false)
+            ->assertSee('value="ABC"', false);
+
+        $this->blade('<x-ui.date-input prefix="Từ" name="date_from" value="2026-12-01" />')
+            ->assertSee('input-group-text', false)
+            ->assertSee('Từ')
+            ->assertSee('name="date_from"', false)
+            ->assertSee('value="2026-12-01"', false);
+
+        $options = [
+            (object) ['id' => 1, 'code' => 'VT01', 'name' => 'Khu A'],
+            (object) ['id' => 2, 'code' => 'VT02', 'name' => 'Khu B'],
+        ];
+
+        $this->blade('<x-ui.autocomplete name="location_id" :options="$opts" :value="2" option-code="code" placeholder="Vị trí" />', ['opts' => $options])
+            ->assertSee('data-wms-autocomplete', false)
+            ->assertSee('data-wms-cleaner="true"', false)
+            ->assertSee('VT01 - Khu A')
+            ->assertSee('VT02 - Khu B');
+
+        $this->blade('<x-ui.multi-select name="serials[]" :options="[\'S1\', \'S2\']" :values="[\'S1\']" />')
+            ->assertSee('data-wms-multi-select', false)
+            ->assertSee('multiple', false)
+            ->assertSee('S1');
+
+        $this->blade('<x-ui.multi-select name="new_serials" allow-create :values="[\'NEW1\']" />')
+            ->assertSee('data-wms-allow-create="true"', false)
+            ->assertSee('NEW1');
+
+        $this->blade('<x-ui.status-radio name="status" id-prefix="testStatus" :value="0" />')
+            ->assertSee('id="testStatusActive"', false)
+            ->assertSee('id="testStatusInactive"', false)
+            ->assertSee('Hoạt động')
+            ->assertSee('Ngưng hoạt động');
+    }
+
+    public function test_button_row_action_modal_offcanvas_and_data_table_components(): void
+    {
+        $this->blade('<x-ui.button variant="add" href="/items/create" />')
+            ->assertSee('href="/items/create"', false)
+            ->assertSee('btn btn-primary', false)
+            ->assertSee('cil-plus', false)
+            ->assertSee('Thêm mới');
+
+        $this->blade('<x-ui.button variant="pdf" href="/export/pdf" />')
+            ->assertSee('btn btn-danger', false)
+            ->assertSee('cil-cloud-download', false)
+            ->assertSee('PDF');
+
+        $this->blade('<x-ui.row-actions><x-ui.row-action type="detail" href="/items/1" /><x-ui.row-action type="delete" :delete-id="1" delete-name="Mục 1" /></x-ui.row-actions>')
+            ->assertSee('btn-group btn-group-sm', false)
+            ->assertSee('cil-list', false)
+            ->assertSee('data-delete-trigger', false)
+            ->assertSee('data-delete-id="1"', false);
+
+        $this->blade('<x-ui.form-modal id="m1" form-id="f1" title="Thêm mục" record-id-field="f1Id">Nội dung</x-ui.form-modal>')
+            ->assertSee('id="m1"', false)
+            ->assertSee('id="f1"', false)
+            ->assertSee('id="f1Id"', false)
+            ->assertSee('data-submit-loading="Đang lưu..."', false)
+            ->assertSee('Thêm mục');
+
+        $this->blade('<x-ui.offcanvas id="oc1" title="Chi tiết">Thân<x-slot:footer>Nút</x-slot:footer></x-ui.offcanvas>')
+            ->assertSee('id="oc1"', false)
+            ->assertSee('wms-offcanvas-wide', false)
+            ->assertSee('offcanvas-footer', false);
+
+        $this->blade('<x-ui.data-table table-id="detailTable" autofill :datagrid="false"><x-slot:head><tr><th>#</th></tr></x-slot:head><tr><td>1</td></tr></x-ui.data-table>')
+            ->assertSee('data-wms-datagrid="false"', false)
+            ->assertSee('id="detailTable"', false)
+            ->assertSee('data-wms-autofill', false);
+    }
+
+    public function test_design_system_showcase_view_renders_cleanly(): void
+    {
+        $account = new Account(['username' => 'dev_tester', 'status' => ActiveStatus::Active]);
+        $account->id = 1;
+        $account->setRelation('employee', new Employee(['name' => 'Dev Tester']));
+        $account->setRelation('roles', collect([new Role(['name' => 'Admin', 'guard_name' => 'web'])]));
+
+        $this->actingAs($account);
+
+        $html = view('dev.design-system')->render();
+
+        $this->assertStringContainsString('Design System (33 Component x-ui.*)', $html);
+        $this->assertStringContainsString('data-wms-autofill', $html);
+        $this->assertStringContainsString('demoFormModal', $html);
+        $this->assertStringContainsString('demoOffcanvas', $html);
     }
 
     public function test_ui_guardrail_all_enum_badges_use_subtle_style(): void

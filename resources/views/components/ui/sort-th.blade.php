@@ -32,7 +32,7 @@
     <a href="{{ $url }}" class="text-decoration-none text-body d-inline-flex align-items-center">
         {{ $label }}
         @if ($icon)
-            <svg class="icon icon-sm ms-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $icon) }}"></use></svg>
+            <x-ui.icon :name="$icon" size="sm" class="ms-1" />
         @endif
     </a>
 </th>

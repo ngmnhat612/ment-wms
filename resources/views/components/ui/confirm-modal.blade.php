@@ -31,9 +31,7 @@
                 <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body text-center px-4 pb-2">
-                <svg class="icon icon-3xl text-{{ $variant }} mb-3" data-confirm-icon>
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $iconName) }}"></use>
-                </svg>
+                <x-ui.icon :name="$iconName" size="3xl" class="text-{{ $variant }} mb-3" data-confirm-icon />
                 <h6 class="fw-semibold mb-1" data-confirm-title>{{ $title }}</h6>
                 @if (filled($message))
                     <p class="text-body-secondary small mb-3 text-wrap-pre" data-confirm-message>{{ $message }}</p>

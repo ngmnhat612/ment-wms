@@ -5,11 +5,11 @@
       <div class="modal-header border-0 py-2">
         <div class="btn-group">
           <button type="button" class="btn btn-sm btn-outline-light" id="imgZoomOutBtn" title="Thu nhỏ">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-minus') }}"></use></svg>
+            <x-ui.icon name="cil-minus" />
           </button>
           <button type="button" class="btn btn-sm btn-outline-light" id="imgZoomResetBtn" title="Đặt lại">100%</button>
           <button type="button" class="btn btn-sm btn-outline-light" id="imgZoomInBtn" title="Phóng to">
-            <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
+            <x-ui.icon name="cil-plus" />
           </button>
         </div>
         <button type="button" class="btn-close btn-close-white ms-auto" data-coreui-dismiss="modal" aria-label="Close"></button>

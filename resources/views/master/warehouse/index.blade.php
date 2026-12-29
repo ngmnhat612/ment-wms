@@ -11,22 +11,13 @@
 
   <x-ui.page-header>
     <x-slot:actions>
-      <button type="button" class="btn btn-primary" onclick="openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+      <x-ui.button variant="add" onclick="openModal()" />
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter title="Kho hàng" :action="route('master.warehouse.index')" :fields="['search', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}" placeholder="Tìm theo mã hoặc tên kho hàng">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm theo mã hoặc tên kho hàng" />
 
       <select class="form-select wms-filter-select" name="status" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
@@ -38,220 +29,163 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã" class="col-md" />
-              <x-ui.sort-th col="name" label="Tên" />
-              <th class="col-lg">Quản lý</th>
-              <th class="col-md">Số điện thoại</th>
-              <th class="col-xl">Địa chỉ</th>
-              <th class="col-lg">Ghi chú</th>
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($warehouses as $index => $wh)
-              @php
-                $whPayload = [
-                    'id' => $wh->id,
-                    'code' => $wh->code,
-                    'name' => $wh->name,
-                    'manager_id' => $wh->manager_id,
-                    'phone' => $wh->phone ?? '',
-                    'address' => $wh->address ?? '',
-                    'note' => $wh->note ?? '',
-                    'status' => $wh->status->value,
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($warehouses->currentPage() - 1) * $warehouses->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$wh->code" /></td>
-                <td class="fw-medium">{{ $wh->name ?? '-' }}</td>
-                <td>
-                  @if ($wh->manager)
-                    <div class="fw-medium">{{ $wh->manager->name }}</div>
-                    <div><x-ui.code :value="$wh->manager->code" empty="" /></div>
-                  @else
-                    <span class="text-body-secondary small">-</span>
-                  @endif
-                </td>
-                <td class="small">
-                  @if ($wh->phone)
-                    <a href="tel:{{ $wh->phone }}" class="text-body text-decoration-none">
-                      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-phone') }}"></use></svg>
-                      {{ $wh->phone }}
-                    </a>
-                  @else
-                    -
-                  @endif
-                </td>
-                <td class="small text-truncate cell-truncate" title="{{ $wh->address }}">
-                  {{ $wh->address ?: '-' }}
-                </td>
-                <td class="small" title="{{ $wh->note }}">{{ truncate_text($wh->note) }}</td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$wh->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-warehouse='@json($whPayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $wh->id }}"
-                            data-delete-name="{{ $wh->name }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có kho nào" />
-            @endforelse
-          </tbody>
-        </table>
+    <x-ui.data-table :paginator="$warehouses" label="kho" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã" class="col-md" />
+          <x-ui.sort-th col="name" label="Tên" />
+          <th class="col-lg">Quản lý</th>
+          <th class="col-md">Số điện thoại</th>
+          <th class="col-xl">Địa chỉ</th>
+          <th class="col-lg">Ghi chú</th>
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
+
+      @forelse ($warehouses as $index => $wh)
+        @php
+          $whPayload = [
+              'id' => $wh->id,
+              'code' => $wh->code,
+              'name' => $wh->name,
+              'manager_id' => $wh->manager_id,
+              'phone' => $wh->phone ?? '',
+              'address' => $wh->address ?? '',
+              'note' => $wh->note ?? '',
+              'status' => $wh->status->value,
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($warehouses->currentPage() - 1) * $warehouses->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$wh->code" /></td>
+          <td class="fw-medium">{{ $wh->name ?? '-' }}</td>
+          <td><x-ui.entity-cell :name="$wh->manager?->name" :code="$wh->manager?->code" /></td>
+          <td class="small">
+            @if ($wh->phone)
+              <a href="tel:{{ $wh->phone }}" class="text-body text-decoration-none">
+                <x-ui.icon name="cil-phone" size="sm" class="me-1" />
+                {{ $wh->phone }}
+              </a>
+            @else
+              -
+            @endif
+          </td>
+          <td class="small text-truncate cell-truncate" title="{{ $wh->address }}">
+            {{ $wh->address ?: '-' }}
+          </td>
+          <td class="small" title="{{ $wh->note }}">{{ truncate_text($wh->note) }}</td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$wh->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              <x-ui.row-action type="edit" :data-edit-warehouse="json_encode($whPayload)" />
+              <x-ui.row-action type="delete" :delete-id="$wh->id" :delete-name="$wh->name" />
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có kho nào" />
+      @endforelse
+    </x-ui.data-table>
+  </div>
+
+  <x-ui.form-modal id="warehouseModal" form-id="warehouseForm" title="Thêm kho hàng" record-id-field="whFormId">
+    <div class="mb-3">
+      <label class="form-label fw-medium">Mã</label>
+      <input type="text"
+            class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
+            id="wCode" name="code"
+            value="{{ old('code') }}"
+            placeholder="Tự động" maxlength="50"
+          onblur="checkWarehouseCodeUnique(this, 'wCodeError')">
+      <div class="invalid-feedback" id="wCodeError">@error('code'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
+      <input type="text"
+            class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
+            id="wName" name="name"
+            value="{{ old('name') }}"
+            placeholder="Tên kho" required maxlength="200"
+            oninput="this.classList.remove('is-invalid')">
+      <div class="invalid-feedback" id="wNameError">@error('name'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Quản lý kho <span class="text-danger">*</span></label>
+      <select class="form-select {{ $errors->has('manager_id') ? 'is-invalid' : '' }}"
+              id="wManager" name="manager_id">
+        <option value="">- Chưa phân công -</option>
+        @foreach ($employees as $emp)
+          <option value="{{ $emp->id }}" {{ old('manager_id') == $emp->id ? 'selected' : '' }}>
+            {{ $emp->name }} ({{ $emp->code }})
+          </option>
+        @endforeach
+      </select>
+      @error('manager_id')
+        <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Số điện thoại</label>
+      <div class="input-group">
+        <span class="input-group-text">
+          <x-ui.icon name="cil-phone" />
+        </span>
+        <input type="text"
+               class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}"
+               id="wPhone" name="phone"
+               value="{{ old('phone') }}"
+               placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -.">
+        @error('phone')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
       </div>
     </div>
 
-    <x-ui.pagination :paginator="$warehouses" label="kho" />
-  </div>
-
-  <div class="modal fade" id="warehouseModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="warehouseForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="id" id="whFormId" value="{{ old('id') }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="warehouseModalLabel">Thêm kho hàng</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-            <div class="mb-3">
-                <label class="form-label fw-medium">Mã</label>
-                <input type="text"
-                      class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                      id="wCode" name="code"
-                      value="{{ old('code') }}"
-                      placeholder="Tự động" maxlength="50"
-                    onblur="checkWarehouseCodeUnique(this, 'wCodeError')">
-              <div class="invalid-feedback" id="wCodeError">@error('code'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
-                <input type="text"
-                      class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                      id="wName" name="name"
-                      value="{{ old('name') }}"
-                      placeholder="Tên kho" required maxlength="200"
-                      oninput="this.classList.remove('is-invalid')">
-                <div class="invalid-feedback" id="wNameError">@error('name'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Quản lý kho <span class="text-danger">*</span></label>
-              <select class="form-select {{ $errors->has('manager_id') ? 'is-invalid' : '' }}"
-                      id="wManager" name="manager_id">
-                <option value="">- Chưa phân công -</option>
-                @foreach ($employees as $emp)
-                  <option value="{{ $emp->id }}" {{ old('manager_id') == $emp->id ? 'selected' : '' }}>
-                    {{ $emp->name }} ({{ $emp->code }})
-                  </option>
-                @endforeach
-              </select>
-              @error('manager_id')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Số điện thoại</label>
-              <div class="input-group">
-                <span class="input-group-text">
-                  <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-phone') }}"></use></svg>
-                </span>
-                <input type="text"
-                       class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}"
-                       id="wPhone" name="phone"
-                       value="{{ old('phone') }}"
-                       placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -.">
-                @error('phone')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Địa chỉ</label>
-              <div class="input-group">
-                <span class="input-group-text">
-                  <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-location-pin') }}"></use></svg>
-                </span>
-                <textarea class="form-control {{ $errors->has('address') ? 'is-invalid' : '' }}"
-                          id="wAddress" name="address"
-                          rows="1" maxlength="500"
-                          placeholder="Nhập địa chỉ">{{ old('address') }}</textarea>
-                @error('address')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
-                        id="wNote" name="note"
-                        rows="2" maxlength="500"></textarea>
-              @error('note')
-                  <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-          </div>
-
-            <div>
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="wStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="wStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="wStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="wStatusInactive">Ngưng hoạt động</label> 
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="wSubmitBtn" class="btn btn-primary">
-              <span id="wSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <span id="wSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
+    <div class="mb-3">
+      <label class="form-label fw-medium">Địa chỉ</label>
+      <div class="input-group">
+        <span class="input-group-text">
+          <x-ui.icon name="cil-location-pin" />
+        </span>
+        <textarea class="form-control {{ $errors->has('address') ? 'is-invalid' : '' }}"
+                  id="wAddress" name="address"
+                  rows="1" maxlength="500"
+                  placeholder="Nhập địa chỉ">{{ old('address') }}</textarea>
+        @error('address')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
       </div>
     </div>
-  </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
+                id="wNote" name="note"
+                rows="2" maxlength="500"></textarea>
+      @error('note')
+          <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="wStatus" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="wSubmitBtn" class="btn btn-primary">
+        <span id="wSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span id="wSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="kho" :base="url('master/warehouse')" />
 

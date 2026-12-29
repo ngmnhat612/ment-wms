@@ -12,16 +12,10 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('report.export')
-      <a href="{{ route($exportRoute, request()->except('page')) }}" class="btn btn-success">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
-        Excel
-      </a>
-      @if(! empty($pdfRoute))
-      <a href="{{ route($pdfRoute, request()->except('page')) }}" class="btn btn-danger">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
-        PDF
-      </a>
-      @endif
+        <x-ui.button variant="excel" :href="route($exportRoute, request()->except('page'))" />
+        @if(! empty($pdfRoute))
+          <x-ui.button variant="pdf" :href="route($pdfRoute, request()->except('page'))" />
+        @endif
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
@@ -31,50 +25,36 @@
     <div class="card-header">
       <x-ui.filter-bar>
         <div class="col-md-4">
-          <select class="form-select" name="category_id" id="category_id"
-                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Danh mục"
-                  aria-label="Danh mục">
-            <option value="">Danh mục</option>
-            @foreach ($categories as $category)
-              <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->name }}</option>
-            @endforeach
-          </select>
+          <x-ui.autocomplete name="category_id" id="category_id" :options="$categories" :value="request('category_id')" placeholder="Danh mục" />
         </div>
         @yield('days-filter')
       </x-ui.filter-bar>
     </div>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light text-nowrap">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="product_code" label="Mã MenT" class="col-md" />
-              <x-ui.sort-th col="product_name" label="Tên vật tư" />
-              <th class="col-sm">Danh mục</th>
-              <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
-              @yield('columns')
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($rows as $row)
-              <tr>
-                <th scope="row" class="text-center">{{ $rows->firstItem() + $loop->index }}</th>
-                <td><x-ui.code :value="$row->product_code" /></td>
-                <td class="fw-medium">{{ $row->product_name }}</td>
-                <td class="small" title="{{ $row->category_name ?? '' }}">{{ $row->category_code ?? '-' }}</td>
-                <td class="small text-body-secondary">{{ $row->uom_name ?? '-' }}</td>
-                @include($cells, ['row' => $row])
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="$emptyColspan ?? 10" icon="cil-check-circle" text="Không có vật tư nào cần cảnh báo" />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <x-ui.data-table :paginator="$rows" label="dòng">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="product_code" label="Mã MenT" class="col-md" />
+          <x-ui.sort-th col="product_name" label="Tên vật tư" />
+          <th class="col-sm">Danh mục</th>
+          <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
+          @yield('columns')
+        </tr>
+      </x-slot:head>
 
-    <x-ui.pagination :paginator="$rows" label="dòng" />
+      @forelse ($rows as $row)
+        <tr>
+          <th scope="row" class="text-center">{{ $rows->firstItem() + $loop->index }}</th>
+          <td><x-ui.code :value="$row->product_code" /></td>
+          <td class="fw-medium">{{ $row->product_name }}</td>
+          <td class="small" title="{{ $row->category_name ?? '' }}">{{ $row->category_code ?? '-' }}</td>
+          <td class="small text-body-secondary">{{ $row->uom_name ?? '-' }}</td>
+          @include($cells, ['row' => $row])
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="$emptyColspan ?? 10" icon="cil-check-circle" text="Không có vật tư nào cần cảnh báo" />
+      @endforelse
+    </x-ui.data-table>
   </div>
 @endsection
