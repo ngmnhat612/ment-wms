@@ -185,7 +185,7 @@ class InventoryCheckController extends Controller
 
     public function updateDetails(Request $request, InventoryCheck $stocktake)
     {
-        Gate::authorize('manage', $stocktake);
+        Gate::authorize('recordCount', $stocktake);
 
         try {
             $this->checkService->updateDetails(
@@ -244,7 +244,8 @@ class InventoryCheckController extends Controller
 
     public function printSheet(Request $request, InventoryCheck $stocktake): View
     {
-        Gate::authorize('view', $stocktake);
+        Gate::authorize('print', $stocktake);
+        abort_if($stocktake->status === InventoryCheckStatus::Cancelled, 403);
 
         $inventoryCheck = $this->checkRepository->findWithDetails($stocktake->id);
         $assignee = (string) $request->query('assignee', '');

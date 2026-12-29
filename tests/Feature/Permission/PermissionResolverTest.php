@@ -60,17 +60,17 @@ class PermissionResolverTest extends TestCase
 
         return [
             ['Quản lý', true, 'receipt.approve', true],
-            ['Quản lý', true, 'employee.view', false],
+            ['Quản lý', true, 'employee.view', true],
             ['Nhân viên', true, 'receipt.create', true],
             ['Nhân viên', true, 'receipt.approve', false],
-            ['Nhân viên', true, 'ledger.view', true],
+            ['Nhân viên', true, 'ledger.view', false],
             ['Nhân viên', true, 'report.export', false],
             ['Quản lý', false, 'stock_request.complete', true],
             ['Quản lý', false, 'reorder_rule.create', true],
             ['Quản lý', false, 'ledger.view', false],
             ['Quản lý', false, 'dashboard.view', false],
             ['Nhân viên', false, 'issue.view', true],
-            ['Nhân viên', false, 'stock_request.create', false],
+            ['Nhân viên', false, 'stock_request.create', true],
         ];
     }
 

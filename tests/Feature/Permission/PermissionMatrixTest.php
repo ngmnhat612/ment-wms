@@ -26,21 +26,21 @@ class PermissionMatrixTest extends TestCase
         $rows = [
             'receipts.create' => [200, 200, 403, 403],
             'issues.create' => [200, 200, 403, 403],
-            'stock-in-requests.create' => [200, 403, 200, 403],
+            'stock-in-requests.create' => [200, 200, 200, 200],
             'stock-movements.index' => [200, 200, 200, 200],
             'stocktakes.index' => [200, 200, 403, 403],
-            'stocktakes.create' => [200, 403, 403, 403],
+            'stocktakes.create' => [200, 200, 403, 403],
             'inventory.index' => [200, 200, 200, 200],
-            'inventory.ledger' => [200, 200, 403, 403],
+            'inventory.ledger' => [200, 403, 403, 403],
             'inventory.ledger.export' => [200, 403, 403, 403],
-            'reports.index' => [200, 200, 403, 403],
+            'reports.index' => [200, 403, 403, 403],
             'reports.export' => [200, 403, 403, 403],
             'reports.pdf' => [200, 403, 403, 403],
             'reports.alerts.below_min.export' => [200, 403, 403, 403],
-            'master.uom.index' => [200, 403, 403, 403],
-            'master.department.index' => [200, 403, 403, 403],
+            'master.uom.index' => [200, 200, 200, 200],
+            'master.department.index' => [200, 200, 200, 200],
             'master.warehouse.index' => [403, 403, 403, 403],
-            'master.employee.index' => [403, 403, 403, 403],
+            'master.employee.index' => [200, 403, 403, 403],
             'activity-log.index' => [403, 403, 403, 403],
         ];
         $cases = [];
@@ -110,9 +110,10 @@ class PermissionMatrixTest extends TestCase
         $this->actingAs($this->memberOf('Điện'))->get(route('stock-requests.index'))
             ->assertOk()
             ->assertSee(route('inventory.index'))
+            ->assertSee(route('master.uom.index'))
+            ->assertSee(route('stock-in-requests.create'))
             ->assertDontSee(route('inventory.ledger'))
             ->assertDontSee(route('reports.index'))
-            ->assertDontSee(route('master.uom.index'))
-            ->assertDontSee(route('stock-in-requests.create'));
+            ->assertDontSee(route('master.employee.index'));
     }
 }

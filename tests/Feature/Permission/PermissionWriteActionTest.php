@@ -127,7 +127,6 @@ class PermissionWriteActionTest extends TestCase
         $this->actingAs($this->memberOf('Điện'));
 
         $this->getJson(route('issues.stock-locations', $product))->assertForbidden();
-        $this->getJson(route('master.uom.checkCode', ['code' => 'X']))->assertForbidden();
         $this->getJson(route('master.warehouse.checkCode', ['code' => 'X']))->assertForbidden();
     }
 

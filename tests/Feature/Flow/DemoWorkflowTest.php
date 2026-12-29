@@ -140,6 +140,17 @@ class DemoWorkflowTest extends TestCase
         $this->assertTrue(InventoryCheck::where('status', InventoryCheckStatus::Adjusting)->exists());
         $this->assertTrue(InventoryCheck::where('status', InventoryCheckStatus::Completed)->exists());
         $this->assertTrue(StockAdjustment::where('status', DocumentStatus::Completed)->exists());
+
+        // NV Kho được in phiếu kiểm kê; NV bộ phận khác bị chặn 403
+        $check = InventoryCheck::firstOrFail();
+        $khoStaff = Account::where('username', 'employee@warehouse.local')->firstOrFail();
+        $electricStaff = Account::where('username', 'electricemployee@warehouse.local')->firstOrFail();
+
+        $this->actingAs($khoStaff)->get(route('stocktakes.print', $check))
+            ->assertOk()
+            ->assertSee('Phiếu kiểm kê')
+            ->assertSee($check->code);
+        $this->actingAs($electricStaff)->get(route('stocktakes.print', $check))->assertForbidden();
     }
 
     public function test_non_warehouse_staff_can_view_inventory_and_admin_can_export_all_reports(): void

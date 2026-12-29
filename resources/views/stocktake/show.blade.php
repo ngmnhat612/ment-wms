@@ -84,7 +84,8 @@
       @endcan
     @endif
 
-    @if($details->isNotEmpty())
+    @if($details->isNotEmpty() && $status !== \App\Enums\InventoryCheckStatus::Cancelled)
+      @can('print', $inventoryCheck)
       <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
          target="_blank" rel="noopener" class="btn btn-secondary">
         <svg class="icon me-1">
@@ -92,6 +93,7 @@
         </svg>
         In phiếu
       </a>
+      @endcan
     @endif
 
     <a href="{{ route('stocktakes.index') }}" class="btn btn-outline-secondary">
@@ -303,14 +305,14 @@
 
     @include('stocktake.partials.lines-table', [
       'details'         => $visibleDetails,
-      'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck),
+      'canEdit'         => $status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('recordCount', $inventoryCheck),
       'highlightDiff'   => in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Adjusting, \App\Enums\InventoryCheckStatus::Completed], true),
       'checkType'       => $type,
       'locationOptions' => $locationOptions ?? [],
       'canAssign'       => $canAssign,
     ])
 
-    @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('manage', $inventoryCheck))
+    @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('recordCount', $inventoryCheck))
     <div class="card-footer d-flex justify-content-end">
       <button type="submit" class="btn btn-primary">
         Lưu

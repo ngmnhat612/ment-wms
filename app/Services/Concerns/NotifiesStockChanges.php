@@ -10,9 +10,12 @@ use Illuminate\Support\Facades\Auth;
 
 trait NotifiesStockChanges
 {
-    private function notifyStockChange(StockDocumentKind $kind, StockDocumentAction $action, Model $document): void
-    {
-
+    private function notifyStockChange(
+        StockDocumentKind $kind,
+        StockDocumentAction $action,
+        Model $document,
+        ?int $parentId = null,
+    ): void {
         if (! $actor = Auth::user()) {
             return;
         }
@@ -24,6 +27,7 @@ trait NotifiesStockChanges
             (string) $document->code,
             (int) $actor->getKey(),
             $actor->display_name,
+            $parentId,
         ));
     }
 }
