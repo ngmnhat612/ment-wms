@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Stocktake;
 
+use App\Enums\InventoryCheckStatus;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
@@ -10,7 +11,6 @@ use App\Models\Master\Product;
 use App\Models\Master\ReorderRule;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
-use App\Enums\InventoryCheckStatus;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -52,19 +52,16 @@ class DemoSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        // Dưới Min (kể cả hết hàng) và một vật tư đủ hàng
         foreach (['DEMO-DUOIMIN' => true, 'DEMO-HETHANG' => true, 'DEMO-DUHANG' => false] as $code => $below) {
             $min = (float) ReorderRule::where('product_id', $this->productId($code))->value('min_qty');
             $this->assertSame($below, $this->stockOf($code) < $min, $code);
         }
 
-        // Cận date: 2 lô sắp hết hạn trong 30 ngày, 1 lô đã quá hạn
         $lots = Lot::where('product_id', $this->productId('DEMO-CANDATE'))->get();
         $this->assertCount(4, $lots);
         $this->assertSame(2, $lots->filter(fn ($l) => $l->expiry_date->between(today(), today()->addDays(30)))->count());
         $this->assertSame(1, $lots->filter(fn ($l) => $l->expiry_date->lt(today()))->count());
 
-        // Đọng kho: không có giao dịch xuất, nhập từ hơn 90 ngày trước
         $ledger = StockLedger::where('product_id', $this->productId('DEMO-DONG'))->get();
         $this->assertCount(1, $ledger);
         $this->assertTrue($ledger->first()->transaction_date->lt(now()->subDays(90)));
@@ -72,7 +69,6 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(3, Serial::where('product_id', $this->productId('DEMO-SERIAL'))->count());
 
-        // Kiểm kê đã chốt số liệu, đếm đủ, có chênh lệch (chờ Điều chỉnh), không còn đóng băng kho
         $check = InventoryCheck::firstOrFail();
         $this->assertSame(InventoryCheckStatus::Adjusting, $check->status);
         $details = InventoryCheckDetail::where('inventory_check_id', $check->id)->get();

@@ -1,5 +1,4 @@
-{{-- Modal xem ảnh + zoom in/out. Markup thuần, logic pan/zoom nằm ở
-     resources/js/product/image-zoom-modal.js (dùng panzoom-core). --}}
+
 <div class="modal fade" id="imageZoomModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-xl">
     <div class="modal-content bg-dark border-0">

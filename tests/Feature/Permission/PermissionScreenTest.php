@@ -17,6 +17,7 @@ class PermissionScreenTest extends TestCase
     use RefreshDatabase, SeedsPermissionCatalog;
 
     private Account $admin;
+
     private Account $staff;
 
     protected function setUp(): void

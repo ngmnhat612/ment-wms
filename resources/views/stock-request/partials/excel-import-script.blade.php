@@ -20,11 +20,17 @@
     }
 
     function markError(el, message) {
+        if (!el) return;
         el.classList.add('is-invalid');
+        const acWrap = el.closest('.wms-ac, .wms-ms');
+        if (acWrap) acWrap.classList.add('is-invalid');
         el.title = message;
         el.addEventListener('input', () => {
-            // Ô nhân viên tự kiểm tra lại trong handler riêng của form.
-            if (!el.matches('.qc-employee-input, .requester-input, .receiver-input')) el.classList.remove('is-invalid');
+
+            if (!el.matches('.qc-employee-input, .requester-input, .receiver-input')) {
+                el.classList.remove('is-invalid');
+                if (acWrap) acWrap.classList.remove('is-invalid');
+            }
             el.removeAttribute('title');
         });
     }
@@ -35,17 +41,20 @@
         rows.forEach(({ values, errors }) => {
             addRow();
             const tr = body.lastElementChild;
-            const field = key => employeeInputs[key]
-                ? tr.querySelector(employeeInputs[key])
-                : tr.querySelector(`[name$="[${key}]"]`);
+            const field = key => {
+                if (employeeInputs[key]) return tr.querySelector(employeeInputs[key]);
+                if (key === 'product_code' && tr.querySelector('.product-input')) return tr.querySelector('.product-input');
+                if (key === 'serial_number' && tr.querySelector('.serial-multi-select')) return tr.querySelector('.serial-multi-select');
+                return tr.querySelector(`[name$="[${key}]"]`);
+            };
 
             Object.entries(values).forEach(([key, value]) => {
                 if (key.endsWith('_label')) return;
                 if (employeeInputs[key]) {
                     tr.querySelector(`[name$="[${key}]"]`).value = value;
                     field(key).value = values[`${key}_label`] ?? '';
-                } else if (field(key)) {
-                    field(key).value = value;
+                } else if (tr.querySelector(`[name$="[${key}]"]`)) {
+                    tr.querySelector(`[name$="[${key}]"]`).value = value;
                 }
             });
 
@@ -53,6 +62,8 @@
             if (product) {
                 setProductFieldsFromProduct(tr, product);
                 tr.querySelector('.new-product-code-input')?.setAttribute('readonly', 'readonly');
+            } else if (tr.querySelector('.product-input') && values.product_code) {
+                tr.querySelector('.product-input').value = values.product_code;
             }
 
             Object.entries(errors).forEach(([key, message]) => markError(field(key), message));

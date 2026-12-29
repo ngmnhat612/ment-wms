@@ -140,7 +140,7 @@ tr:last-child td{border-bottom:none}
   <li><b>Dùng nguyên bản CoreUI 5.5.0:</b> Không tự ghi đè màu palette, bo góc card, đổ bóng card hay màu sidebar. Mọi class bổ sung trong <code>resources/css/components.css</code> chỉ dùng biến <code>var(--cui-*)</code>.</li>
   <li><b>Cấm CSS inline:</b> Không dùng <code>style=""</code>, <code>&lt;style&gt;</code> hay mã hex trong Blade view (trừ mẫu in ấn <code>print.blade.php</code> / <code>pdf.blade.php</code>).</li>
   <li><b>Light Mode thuần, sẵn sàng biến <code>--cui-*</code>:</b> Khai báo <code>&lt;html lang="vi" data-coreui-theme="light"&gt;</code>, nền trang <code>bg-body-tertiary</code> (<code>#f3f4f7</code>), card <code>bg-body</code> (<code>#fff</code>).</li>
-  <li><b>Một việc, một component <code>x-ui.*</code>:</b> Mọi header, lọc, sắp xếp, phân trang, trạng thái rỗng, badge, thẻ KPI và modal xác nhận đều đi qua 16 component dùng chung.</li>
+  <li><b>Một việc, một component <code>x-ui.*</code>:</b> Mọi header, lọc, sắp xếp, phân trang, trạng thái rỗng, badge, thẻ KPI, token chống gửi trùng và modal xác nhận đều đi qua 17 component dùng chung.</li>
   <li><b>Không dùng <code>window.confirm()</code>:</b> Luôn dùng <code>&lt;x-ui.delete-modal&gt;</code> và <code>&lt;x-ui.confirm-modal&gt;</code>.</li>
 </ul>
 
@@ -162,13 +162,15 @@ tr:last-child td{border-bottom:none}
     <div class="card-b">
       <div class="sw"><i style="background:#f3f4f7"></i><span><b>Canvas</b> <code>#f3f4f7</code> (<code>bg-body-tertiary</code>) · nền chính</span></div>
       <div class="sw"><i style="background:#ffffff"></i><span><b>Card</b> <code>#ffffff</code> · phẳng, không đổ bóng, bo góc <code>0.375rem</code></span></div>
-      <div class="sw"><i style="background:#212631"></i><span><b>Sidebar Dark</b> <code>#212631</code> · rộng <code>256px</code>, thu hẹp <code>64px</code> (ẩn chữ <code>MenT WMS</code>, chỉ căn giữa logo; ẩn thanh cuộn ở cả 2 trạng thái nhưng vẫn cuộn được bằng chuột)</span></div>
+      <div class="sw"><i style="background:#285658"></i><span><b>Sidebar Dark</b> dùng màu <b>Primary</b> <code>#285658</code> (<code>var(--cui-primary)</code>), hover/active pha đen <code>rgba(0, 0, 0, 0.18)</code>, viền <code>rgba(0, 0, 0, 0.16)</code> · rộng <code>256px</code>, thu hẹp <code>64px</code> (ẩn chữ <code>MenT WMS</code>, chỉ căn giữa logo; ẩn thanh cuộn ở cả 2 trạng thái nhưng vẫn cuộn được bằng chuột)</span></div>
       <div class="sw"><i style="background:#dbdfe6"></i><span><b>Border</b> <code>#dbdfe6</code> (<code>--cui-border-color</code>)</span></div>
       <ul>
         <li>Font: <code>system-ui</code> thuần (100% offline), <code>--cui-body-font-size: 0.875rem</code> (14px).</li>
         <li>Cột số lượng và cột số thứ tự (<code>#</code>) căn thẳng bằng <code>font-variant-numeric: tabular-nums</code>; ô số thứ tự dùng chuẩn CoreUI <code>&lt;th scope="row" class="text-center"&gt;</code> để in đậm.</li>
         <li>Tỷ lệ cột bảng co giãn theo <code>%</code> kết hợp <code>min-width</code> (<code>rem</code>) cho cột dữ liệu (<code>.col-sm</code>/<code>md</code>/<code>lg</code>/<code>xl</code>), còn cột tiện ích (<code>#</code>, <code>Ảnh</code>, <code>Trạng thái</code>, <code>Thao tác</code>) ôm gọn nội dung (<code>width: 1%; white-space: nowrap</code>).</li>
         <li>Cột <b>Danh mục</b> ở mọi trang khác (Vật tư, Tồn kho, Báo cáo) đều hiển thị <b>mã danh mục</b> (<code>category_code</code>, kèm tooltip tên đầy đủ).</li>
+        <li>Cột <b>Lô</b> ở toàn bộ bảng hiển thị đều căn giữa (<code>text-center</code>), in đậm số lô bằng <code>&lt;span class="fw-medium"&gt;</code> (không dùng <code>&lt;x-ui.code&gt;</code>; khi rỗng hiển thị <code>&lt;span class="text-body-secondary"&gt;-&lt;/span&gt;</code>), thống nhất theo trang <b>Tồn kho hiện tại</b>.</li>
+        <li>Cột <b>Nhập / Thực nhập</b>, <b>Xuất / Thực xuất</b> và các cột số trên toàn bộ trang <b>Báo cáo</b> (web, Excel, PDF) luôn căn phải và in đậm (<code>text-end fw-semibold</code>): <b>Nhập / Thực nhập</b> dùng màu xanh (<code>text-success</code>), <b>Xuất / Thực xuất</b> dùng màu vàng (<code>text-warning</code>).</li>
         <li><b>Ô dữ liệu 2 hàng (Tên + Mã):</b> dòng 1 hiển thị tên (<code>&lt;div class="fw-medium"&gt;</code>), dòng 2 hiển thị mã bằng <code>&lt;div&gt;&lt;x-ui.code :value="..." empty="" /&gt;&lt;/div&gt;</code> — cùng màu primary và font monospace giống cột mã độc lập (vd. Người phụ trách, Vị trí, Vật tư, Người tạo/duyệt).</li>
         <li><b>Quy tắc Filter ↔ Sort:</b> Mọi cột dữ liệu trong bảng nếu <b>không có bộ lọc tương ứng</b> thì <b>bắt buộc phải có sắp xếp</b> (<code>&lt;x-ui.sort-th&gt;</code>), ngoại trừ các cột tiện ích (<code>#</code>, <code>Ảnh</code>, <code>Thao tác</code>).</li>
         <li>Header <code>card-header</code> dùng tint gốc 3% của CoreUI, không tự tô lại.</li>
@@ -265,7 +267,7 @@ tr:last-child td{border-bottom:none}
   </div>
 </div>
 
-<h2 id="s5">5. Thư viện 16 Component <code>x-ui.*</code></h2>
+<h2 id="s5">5. Thư viện 17 Component <code>x-ui.*</code></h2>
 <div class="tw">
   <table>
     <thead><tr><th>Component</th><th>Vai trò</th><th>Quy chuẩn</th></tr></thead>
@@ -285,7 +287,8 @@ tr:last-child td{border-bottom:none}
       <tr><td><code>x-ui.form-field</code></td><td>Nhãn + input + lỗi</td><td>Hỗ trợ <code>error-bag</code> và <code>readonly</code>.</td></tr>
       <tr><td><code>x-ui.form-errors</code></td><td>Banner lỗi form</td><td>Alert dismissible tự dọn khi đóng modal.</td></tr>
       <tr><td><code>x-ui.delete-modal</code></td><td>Modal xóa</td><td>Mở bằng <code>data-delete-trigger</code> + spinner tự động.</td></tr>
-      <tr><td><code>x-ui.confirm-modal</code></td><td>Modal xác nhận</td><td>Thay hoàn toàn hộp thoại xác nhận trình duyệt.</td></tr>
+      <tr><td><code>x-ui.confirm-modal</code></td><td>Modal xác nhận</td><td>Thay hoàn toàn hộp thoại xác nhận trình duyệt; hỗ trợ prop <code>:lock-version</code> gửi kèm phiên bản chống thao tác đúp/tranh chấp.</td></tr>
+      <tr><td><code>x-ui.submission-token</code></td><td>Token tạo phiếu</td><td>Sinh input ẩn <code>_submission_token</code> dùng một lần cho form tạo chứng từ, chống bấm đúp tạo trùng phiếu (kết hợp khóa nút submit tự động ở <code>crud-modal-helpers.js</code>).</td></tr>
     </tbody>
   </table>
 </div>
@@ -418,7 +421,8 @@ tr:last-child td{border-bottom:none}
 
 <h2 id="s7">7. Form, Chứng từ, Offcanvas &amp; Modal</h2>
 <ul>
-  <li><b>Nút Lưu không dùng icon:</b> Mọi nút lưu (<code>Lưu</code>, <code>Lưu &amp; Thêm mới</code>, <code>Lưu số liệu</code>...) chỉ hiển thị chữ (kèm spinner khi đang gửi), không gắn icon <code>cil-save</code> hay <code>cil-plus</code>. Các nút chữ ở header chứng từ (<code>Nhập</code>, <code>Xuất</code>, <code>Chỉnh sửa</code>, <code>Quay lại</code>) cũng không gắn icon thừa.</li>
+  <li><b>Nút Lưu &amp; nút header chứng từ:</b> Mọi nút lưu (<code>Lưu</code>, <code>Lưu &amp; Thêm mới</code>, <code>Lưu số liệu</code>...) chỉ hiển thị chữ (kèm spinner khi đang gửi), không gắn icon. Nút <code>Chỉnh sửa</code>, <code>Quay lại</code> không gắn icon; riêng nút tạo phiếu từ Yêu cầu (<code>+ Nhập</code>, <code>+ Xuất</code>) dùng icon <code>cil-plus</code> giống nút <code>Thêm mới</code>.</li>
+  <li><b>Form Validation chuẩn CoreUI 5 (áp dụng cho toàn bộ ô nhập):</b> Mọi ô nhập (<code>.form-control</code>, <code>.form-select</code>, <code>.wms-ac</code> Autocomplete, <code>.wms-ms</code> Multi Select, <code>.input-group</code>) khi có lỗi đều hiển thị thống nhất: viền đỏ (<code>--cui-form-invalid-border-color</code>), icon chấm than tròn đỏ <code>(!)</code> ở mép phải bên trong ô, và dòng thông báo <code>&lt;div class="invalid-feedback"&gt;</code> đặt <b>ngay bên dưới ngoài ô</b> (tuyệt đối không chèn thông báo vào bên trong <code>.wms-ac</code>, <code>.wms-ms</code> hay <code>.input-group</code>). Xử lý tập trung tại <code>resources/js/crud-modal-helpers.js</code> (<code>feedbackAnchor()</code>) và <code>autocomplete.css</code> / <code>multi-select.css</code>.</li>
   <li><b>Chọn tệp chuẩn CoreUI:</b> Dùng kiểu <b>Small file input</b> (<code>&lt;input type="file" class="form-control form-control-sm"&gt;</code>, hoặc <code>label.input-group.input-group-sm.wms-file-input</code> kèm <code>.text-truncate</code> khi cần hiển thị tên tệp cũ lúc chỉnh sửa và tự cắt <code>...</code> nếu tên dài).</li>
   <li><b>Autocomplete + Combobox chuẩn CoreUI 5 (thay thế hoàn toàn <code>&lt;datalist&gt;</code> native):</b> Vì CoreUI Autocomplete là bản Pro, hệ thống cung cấp bộ nâng cấp thuần JS/CSS dùng biến <code>--cui-*</code> (<code>resources/css/autocomplete.css</code> + <code>resources/js/autocomplete.js</code>) hoạt động cho cả 2 dạng:
     <ul>
@@ -439,7 +443,7 @@ tr:last-child td{border-bottom:none}
   <li><b>Chuẩn bộ 3 trang Chứng từ (Yêu cầu Nhập/Xuất, Phiếu Nhập/Xuất, Kiểm kê &amp; Điều chỉnh):</b>
     <ul>
       <li><b>Index:</b> bộ lọc <code>x-ui.filter-bar</code> tinh gọn không tiêu đề/không label; ô ngày bọc <code>input-group</code> với tiền tố <code>Từ</code> / <code>Đến</code>; cột ngày ở mọi trang danh sách phiếu thống nhất là <b>Ngày tạo</b> (<code>created_at</code>, có sắp xếp); cột người 2 dòng dùng <code>employee-&gt;name</code> ở dòng 1 (không dùng <code>display_name</code>/<code>unique_name</code> để tránh lặp mã) và <code>employee-&gt;code</code> ở dòng 2; nút <b>Xem chi tiết</b> trong <code>x-ui.row-actions</code> (<code>btn-group</code>) dùng icon <code>cil-list</code> (dành <code>cil-list-rich</code> cho Nhật ký trên sidebar).</li>
-      <li><b>Show:</b> khối <b>Thông tin phiếu</b> dùng <code>.wms-meta-label</code> (đồng bộ 14px, <code>font-weight: 500</code>, màu chữ chính như <code>.form-label</code> khi Chỉnh sửa) + <code>.wms-meta-value</code>; hiển thị đúng <b>ngày nghiệp vụ tương ứng</b> (<b>Ngày yêu cầu</b>, <b>Ngày nhập</b>, <b>Ngày xuất</b>, <b>Ngày kiểm kê</b>, <b>Ngày điều chỉnh</b>); giá trị <b>Mã phiếu</b> dùng font chữ thường khớp ô chỉnh sửa. Các nút in và tập tin đều dùng kiểu <b>không outline</b> kèm icon chuẩn: <b>In phiếu</b> (<code>btn-secondary</code> + <code>cil-print</code>), <b>Mẫu</b> (<code>btn-secondary</code> + <code>cil-cloud-download</code>), nhập <b>Excel</b> (<code>btn-success</code> + <code>cil-cloud-upload</code>), xuất <b>Excel</b> (<code>btn-success</code> + <code>cil-cloud-download</code>), xuất <b>PDF</b> (<code>btn-danger</code> + <code>cil-cloud-download</code>). Bảng <b>Chi tiết phiếu</b> dùng <code>&lt;x-ui.section-card flush&gt;</code>, tên vật tư <code>fw-medium</code>, tên cột chuẩn <code>Mã MenT</code> / <code>Lô</code> (hiển thị <b>số lô</b> <code>lot_number</code> căn giữa in đậm thay vì mã lô), mọi cột mã (<code>Mã MenT</code>, <code>Mã mới</code>, <code>Mã dự án</code>, <code>Sê-ri</code>) dùng <code>&lt;x-ui.code&gt;</code>.</li>
+      <li><b>Show:</b> khối <b>Thông tin phiếu</b> dùng <code>.wms-meta-label</code> (đồng bộ 14px, <code>font-weight: 500</code>, màu chữ chính như <code>.form-label</code> khi Chỉnh sửa) + <code>.wms-meta-value</code>; hiển thị đúng <b>ngày nghiệp vụ tương ứng</b> (<b>Ngày yêu cầu</b>, <b>Ngày nhập</b>, <b>Ngày xuất</b>, <b>Ngày kiểm kê</b>, <b>Ngày điều chỉnh</b>); giá trị <b>Mã phiếu</b> dùng <code>&lt;x-ui.code&gt;</code> (font monospace màu primary) thống nhất với toàn bộ cột mã trong hệ thống. Các nút in và tập tin đều dùng kiểu <b>không outline</b> kèm icon chuẩn: <b>In phiếu</b> (<code>btn-secondary</code> + <code>cil-print</code>), <b>Mẫu</b> (<code>btn-secondary</code> + <code>cil-cloud-download</code>), nhập <b>Excel</b> (<code>btn-success</code> + <code>cil-cloud-upload</code>), xuất <b>Excel</b> (<code>btn-success</code> + <code>cil-cloud-download</code>), xuất <b>PDF</b> (<code>btn-danger</code> + <code>cil-cloud-download</code>). Bảng <b>Chi tiết phiếu</b> dùng <code>&lt;x-ui.section-card flush&gt;</code>, tên vật tư <code>fw-medium</code>, tên cột chuẩn <code>Mã MenT</code> / <code>Lô</code> (hiển thị <b>số lô</b> <code>lot_number</code> căn giữa in đậm thay vì mã lô), mọi cột mã (<code>Mã MenT</code>, <code>Mã mới</code>, <code>Mã dự án</code>, <code>Sê-ri</code>) dùng <code>&lt;x-ui.code&gt;</code>.</li>
       <li><b>Create / Edit:</b> Breadcrumb khi sửa có dạng <code>... / Danh sách / {mã phiếu} / Chỉnh sửa</code>; tiêu đề <code>x-ui.page-header</code> khi sửa gọn là <code>Chỉnh sửa</code> (không lặp mã phiếu vì đã có ở Breadcrumb); khối <b>Chi tiết phiếu</b> dùng <code>&lt;x-ui.section-card title="Chi tiết phiếu" flush&gt;</code> kèm slot <code>actions</code> và <code>footer</code>; <code>&lt;thead class="table-light text-nowrap"&gt;</code>, cột <code>#</code> dùng <code>col-idx</code> + <code>&lt;th scope="row"&gt;</code>, cột xóa dòng căn giữa (<code>text-center</code>).</li>
       <li><b>Kiểm kê &amp; Điều chỉnh tồn kho:</b>
         <ul>
@@ -452,6 +456,7 @@ tr:last-child td{border-bottom:none}
       </li>
     </ul>
   </li>
+  <li><b>Table Auto-Fill kiểu Excel (<code>#detailTable</code>):</b> <code>resources/js/table-autofill.js</code> + <code>resources/css/table-autofill.css</code> bổ sung nút kéo góc dưới-phải (fill handle) cho các ô nhập liệu trong bảng chi tiết chứng từ (ngày, số, text, select, autocomplete): kéo xuống hoặc double-click để điền nhanh giá trị xuống các dòng bên dưới mà không tự mở popup autocomplete.</li>
   <li><b>Truyền dữ liệu modal an toàn:</b> Dùng <code>data-*</code> (<code>@json</code>) và <code>focusOnShown()</code>; gắn <code>data-submit-loading="Đang lưu..."</code> để tự khóa nút khi gửi.</li>
   <li><b>Xác nhận hành động:</b> Dùng <code>&lt;x-ui.confirm-modal&gt;</code> cho Duyệt, Hoàn thành, Hủy, Lưu/Khôi phục phân quyền.</li>
 </ul>
@@ -461,7 +466,8 @@ tr:last-child td{border-bottom:none}
   <table>
     <thead><tr><th>Chuẩn dùng</th><th>Tránh dùng</th><th>Ghi chú</th></tr></thead>
     <tbody>
-      <tr><td>Vật tư</td><td>Sản phẩm, hàng hóa</td><td>Thống nhất toàn hệ thống (báo cáo dùng: "Dưới định mức", "Sắp hết hạn", "Tồn đọng")</td></tr>
+      <tr><td>Vật tư</td><td>Sản phẩm, hàng hóa</td><td>Thống nhất toàn hệ thống (báo cáo dùng: "Nhập - Xuất - Tồn", "Dưới định mức", "Sắp hết hạn", "Tồn đọng")</td></tr>
+      <tr><td>Gợi ý vị trí nhập / Gán gợi ý vị trí nhập</td><td>Gợi ý vị trí / Gán gợi ý vị trí</td><td>Ưu tiên quy tắc <b>Theo vật tư &gt; Theo danh mục</b> khi tạo Phiếu nhập</td></tr>
       <tr><td>Duyệt (Phiếu nhập, xuất, điều chỉnh)</td><td>Trộn lẫn nhãn</td><td>Giữ nguyên route/permission backend</td></tr>
       <tr><td>Hoàn thành (Yêu cầu Nhập/Xuất, Kiểm kê)</td><td>Xác nhận, Xong</td><td>Khớp trạng thái sau khi chốt</td></tr>
       <tr><td><code>format_qty()</code> · <code>format_date()</code> · <code>truncate_text()</code></td><td><code>number_format(..., 0)</code> · <code>Carbon::parse()</code> · dấu <code>—</code></td><td>Mọi ô dữ liệu rỗng thống nhất dùng dấu <code>-</code> (không dùng <code>—</code>).</td></tr>

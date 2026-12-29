@@ -10,12 +10,6 @@ use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Nhật ký giao dịch kho (sổ cái tồn kho) — bản ghi CHỈ THÊM (append-only),
- * không bao giờ update/delete. Được ghi tự động bởi StockService mỗi khi
- * tồn kho thật thay đổi (increase()/decrease()), dùng để tra cứu lịch sử
- * Nhập/Xuất/Điều chỉnh cho màn "Nhật ký giao dịch".
- */
 class StockLedger extends Model
 {
     protected $table = 'stock_ledger';
@@ -43,21 +37,18 @@ class StockLedger extends Model
     protected function casts(): array
     {
         return [
-            'quantity'         => 'decimal:3',
-            'balance_after'    => 'decimal:3',
+            'quantity' => 'decimal:3',
+            'balance_after' => 'decimal:3',
             'transaction_date' => 'datetime',
             'transaction_type' => LedgerTransactionType::class,
-            'direction'        => LedgerDirection::class,
+            'direction' => LedgerDirection::class,
         ];
     }
 
-    /** Tồn trước giao dịch (theo dòng tồn), suy ra từ tồn sau và chiều. */
     public static function balanceBefore(float $after, float $quantity, LedgerDirection $direction): float
     {
         return round($direction === LedgerDirection::In ? $after - $quantity : $after + $quantity, 3);
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {

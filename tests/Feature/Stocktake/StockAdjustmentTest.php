@@ -3,36 +3,33 @@
 namespace Tests\Feature\Stocktake;
 
 use App\Enums\DocumentStatus;
+use App\Enums\InventoryCheckStatus;
 use App\Enums\InventoryCheckType;
 use App\Enums\LedgerDirection;
 use App\Enums\LedgerTransactionType;
+use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Inventory\StockLedger;
 use App\Models\Master\Account;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Models\Master\Product;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
 use App\Services\Inventory\StockService;
 use App\Services\Stocktake\InventoryCheckService;
+use App\Services\Stocktake\StockAdjustmentService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * B8 — Phiếu điều chỉnh tồn qua HTTP: tạo/duyệt/hủy, bút toán ledger do
- * StockService ghi, điều chỉnh vị trí, chặn điều chỉnh trùng, phân quyền và
- * validation. Kiểm tra cả bảng `stocks`, `stock_ledger` lẫn phản hồi (session).
- *
- * Phần logic service chi tiết (khóa dòng, relocate Lô+Sê-ri, chiếm dòng có
- * điều kiện) đã có ở StockAdjustmentDuplicateTest (B10) — không lặp lại.
- */
 class StockAdjustmentTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Account $admin;
 
@@ -48,13 +45,10 @@ class StockAdjustmentTest extends TestCase
         $this->actingAs($this->admin);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
-
-    /** Phiếu kiểm kê Hoàn thành (1 dòng: vật tư theo Lô, tồn hệ thống 10 ở vị trí A). */
     private function completedCheck(InventoryCheckType $type, ?float $qty, ?int $locationId = null): InventoryCheck
     {
         $service = app(InventoryCheckService::class);
-        $check   = $this->makeStartedCheck($type);
+        $check = $this->makeStartedCheck($type);
 
         $row = ['id' => $check->details()->firstOrFail()->id];
         if ($qty !== null) {
@@ -73,8 +67,8 @@ class StockAdjustmentTest extends TestCase
     {
         return array_replace([
             'adjustment_date' => now()->toDateString(),
-            'note'            => 'Điều chỉnh test',
-            'detail_ids'      => $check->details()->pluck('id')->all(),
+            'note' => 'Điều chỉnh test',
+            'detail_ids' => $check->details()->pluck('id')->all(),
         ], $override);
     }
 
@@ -98,16 +92,14 @@ class StockAdjustmentTest extends TestCase
 
     private function actingAsManager(string $department): Account
     {
-        $dept     = Department::create(['code' => 'D' . (Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
+        $dept = Department::create(['code' => 'D'.(Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
         $employee = Employee::factory()->create(['department_id' => $dept->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
         return $account;
     }
-
-    // ── Tạo phiếu: Nháp chưa đụng tồn ────────────────────────────────────
 
     public function test_store_creates_draft_that_neither_changes_stock_nor_writes_ledger(): void
     {
@@ -125,11 +117,9 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(0, StockLedger::query()->count());
     }
 
-    // ── Duyệt: tồn + ledger qua StockService ─────────────────────────────
-
     public function test_complete_decrease_updates_stock_and_writes_out_ledger_entry(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 7);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adjustment = $this->makeAdjustment($check);
 
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])
@@ -155,7 +145,7 @@ class StockAdjustmentTest extends TestCase
 
     public function test_complete_increase_updates_stock_and_writes_in_ledger_entry(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 13);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 13);
         $adjustment = $this->makeAdjustment($check);
 
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
@@ -171,7 +161,6 @@ class StockAdjustmentTest extends TestCase
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 10);
 
-        // Không có chênh lệch thật sự: không có dòng hợp lệ để điều chỉnh.
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check))
             ->assertRedirect(route('stocktakes.adjustment.create', $check))
             ->assertSessionHas('error', 'Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
@@ -183,7 +172,7 @@ class StockAdjustmentTest extends TestCase
 
     public function test_complete_twice_does_not_apply_stock_or_ledger_twice(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 7);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
         $adjustment = $this->makeAdjustment($check);
 
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version]);
@@ -196,21 +185,20 @@ class StockAdjustmentTest extends TestCase
 
     public function test_complete_fails_atomically_when_stock_is_no_longer_enough(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 0);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 0);
         $adjustment = $this->makeAdjustment($check);
 
-        // Sau kiểm kê, hàng được xuất bớt 8 qua StockService (kho đã mở băng).
         app(StockService::class)->decrease([
-            'warehouse_id'     => $this->warehouse->id,
-            'product_id'       => $this->product->id,
-            'location_id'      => $this->locA->id,
-            'lot_id'           => $this->lot->id,
-            'quantity'         => 8,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $this->product->id,
+            'location_id' => $this->locA->id,
+            'lot_id' => $this->lot->id,
+            'quantity' => 8,
             'transaction_type' => StockService::TYPE_ISSUE,
-            'reference_id'     => 1,
-            'reference_type'   => 'stock_issue',
-            'reference_code'   => 'PX-TEST',
-            'created_by'       => $this->admin->id,
+            'reference_id' => 1,
+            'reference_type' => 'stock_issue',
+            'reference_code' => 'PX-TEST',
+            'created_by' => $this->admin->id,
         ]);
         $ledgerBefore = StockLedger::query()->count();
 
@@ -221,11 +209,9 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame($ledgerBefore, StockLedger::query()->count(), 'Không được ghi ledger một phần.');
     }
 
-    // ── Điều chỉnh vị trí ────────────────────────────────────────────────
-
     public function test_location_check_moves_stock_to_actual_location_without_ledger_or_quantity_change(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
+        $check = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
         $adjustment = $this->makeAdjustment($check);
 
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
@@ -233,7 +219,7 @@ class StockAdjustmentTest extends TestCase
         $stock = Stock::query()->where('product_id', $this->product->id)->sole();
         $this->assertSame($this->locB->id, (int) $stock->current_location_id);
         $this->assertEquals(10, $stock->quantity);
-        $legs = StockLedger::query()->where('transaction_type', \App\Enums\LedgerTransactionType::Transfer->value)->get();
+        $legs = StockLedger::query()->where('transaction_type', LedgerTransactionType::Transfer->value)->get();
         $this->assertSame(2, $legs->count(), 'Chuyển vị trí ghi một cặp Ra/Vào.');
         $this->assertSame([$adjustment->code], $legs->pluck('reference_code')->unique()->values()->all());
         $this->assertSame(2, StockLedger::query()->count());
@@ -241,7 +227,7 @@ class StockAdjustmentTest extends TestCase
 
     public function test_both_check_applies_location_then_quantity_at_actual_location(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Both, 12, $this->locC->id);
+        $check = $this->completedCheck(InventoryCheckType::Both, 12, $this->locC->id);
         $adjustment = $this->makeAdjustment($check);
 
         $this->post(route('stocktakes.adjustment.complete', [$check, $adjustment]), ['lock_version' => $adjustment->lock_version])->assertSessionHas('success');
@@ -250,7 +236,7 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame($this->locC->id, (int) $stock->current_location_id);
         $this->assertEquals(12, $stock->quantity);
         $row = $this->ledgerRows()
-            ->reject(fn ($l) => $l->transaction_type === \App\Enums\LedgerTransactionType::Transfer)
+            ->reject(fn ($l) => $l->transaction_type === LedgerTransactionType::Transfer)
             ->sole();
         $this->assertSame($this->locC->id, (int) $row->location_id);
         $this->assertSame(LedgerDirection::In, $row->direction);
@@ -260,7 +246,7 @@ class StockAdjustmentTest extends TestCase
     public function test_actual_location_override_in_another_warehouse_is_rejected_and_nothing_is_created(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Both, 10, $this->locB->id);
-        $line  = $check->details()->firstOrFail();
+        $line = $check->details()->firstOrFail();
 
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check, [
             'actual_location_id' => [$line->id => $this->locOtherWarehouse->id],
@@ -269,8 +255,6 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(0, StockAdjustment::query()->count());
         $this->assertNull($line->fresh()->locked_by_adjustment_id);
     }
-
-    // ── Chặn trùng / hủy → tạo lại ───────────────────────────────────────
 
     public function test_second_adjustment_for_same_line_is_rejected_with_existing_code_in_message(): void
     {
@@ -307,7 +291,7 @@ class StockAdjustmentTest extends TestCase
     public function test_completed_adjustment_cannot_be_cancelled_and_still_blocks_new_one(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
-        $adj   = $this->makeAdjustment($check);
+        $adj = $this->makeAdjustment($check);
         $this->post(route('stocktakes.adjustment.complete', [$check, $adj]), ['lock_version' => $adj->lock_version]);
 
         $this->post(route('stocktakes.adjustment.cancel', [$check, $adj]), ['lock_version' => $adj->fresh()->lock_version])
@@ -318,8 +302,6 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(1, StockAdjustment::query()->count());
         $this->assertEquals(7, $this->stockQty());
     }
-
-    // ── Điều kiện phiếu kiểm kê gốc ──────────────────────────────────────
 
     public function test_cannot_adjust_a_check_that_is_not_completed(): void
     {
@@ -334,15 +316,15 @@ class StockAdjustmentTest extends TestCase
 
     public function test_check_moves_from_adjusting_to_completed_only_when_all_discrepancies_adjusted(): void
     {
-        $product2 = \App\Models\Master\Product::factory()->create();
-        $lot2     = \App\Models\Inventory\Lot::create(['product_id' => $product2->id, 'lot_code' => 'L2', 'lot_number' => 2]);
+        $product2 = Product::factory()->create();
+        $lot2 = Lot::create(['product_id' => $product2->id, 'lot_code' => 'L2', 'lot_number' => 2]);
         Stock::create([
-            'warehouse_id'        => $this->warehouse->id,
-            'product_id'          => $product2->id,
-            'lot_id'              => $lot2->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $product2->id,
+            'lot_id' => $lot2->id,
             'current_location_id' => $this->locB->id,
-            'quantity'            => 5,
-            'reserved_qty'        => 0,
+            'quantity' => 5,
+            'reserved_qty' => 0,
         ]);
 
         $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
@@ -354,17 +336,15 @@ class StockAdjustmentTest extends TestCase
             ['id' => $lines[1]->id, 'actual_qty' => 3],
         ]);
         $check = app(InventoryCheckService::class)->complete($check);
-        $this->assertSame(\App\Enums\InventoryCheckStatus::Adjusting, $check->status);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $check->status);
 
-        // Điều chỉnh dòng 1 và duyệt -> còn dòng 2 chưa điều chỉnh nên phiếu kiểm kê vẫn là Adjusting
-        $adj1 = app(\App\Services\Stocktake\StockAdjustmentService::class)->create($check, ['adjustment_date' => now()->toDateString()], [$lines[0]->id]);
-        app(\App\Services\Stocktake\StockAdjustmentService::class)->complete($adj1);
-        $this->assertSame(\App\Enums\InventoryCheckStatus::Adjusting, $check->fresh()->status);
+        $adj1 = app(StockAdjustmentService::class)->create($check, ['adjustment_date' => now()->toDateString()], [$lines[0]->id]);
+        app(StockAdjustmentService::class)->complete($adj1);
+        $this->assertSame(InventoryCheckStatus::Adjusting, $check->fresh()->status);
 
-        // Điều chỉnh dòng 2 và duyệt -> hết dòng lệch, phiếu kiểm kê tự chuyển sang Completed
-        $adj2 = app(\App\Services\Stocktake\StockAdjustmentService::class)->create($check->fresh(), ['adjustment_date' => now()->toDateString()], [$lines[1]->id]);
-        app(\App\Services\Stocktake\StockAdjustmentService::class)->complete($adj2);
-        $this->assertSame(\App\Enums\InventoryCheckStatus::Completed, $check->fresh()->status);
+        $adj2 = app(StockAdjustmentService::class)->create($check->fresh(), ['adjustment_date' => now()->toDateString()], [$lines[1]->id]);
+        app(StockAdjustmentService::class)->complete($adj2);
+        $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
     }
 
     public function test_adjustment_must_belong_to_the_stocktake_in_the_url(): void
@@ -384,12 +364,10 @@ class StockAdjustmentTest extends TestCase
         $this->get(route('stocktakes.adjustment.show', [$check, $adjustment]))->assertOk();
     }
 
-    // ── Validation ───────────────────────────────────────────────────────
-
     public function test_store_validation_errors(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
-        $line  = $check->details()->firstOrFail();
+        $line = $check->details()->firstOrFail();
 
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check, ['detail_ids' => []]))
             ->assertSessionHasErrors('detail_ids');
@@ -398,14 +376,12 @@ class StockAdjustmentTest extends TestCase
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check, ['detail_ids' => [999999]]))
             ->assertSessionHasErrors('detail_ids.0');
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check, ['actual_qty' => [$line->id => -1]]))
-            ->assertSessionHasErrors('actual_qty.' . $line->id);
+            ->assertSessionHasErrors('actual_qty.'.$line->id);
         $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check, ['actual_location_id' => [$line->id => 999999]]))
-            ->assertSessionHasErrors('actual_location_id.' . $line->id);
+            ->assertSessionHasErrors('actual_location_id.'.$line->id);
 
         $this->assertSame(0, StockAdjustment::query()->count());
     }
-
-    // ── Phân quyền ───────────────────────────────────────────────────────
 
     public function test_guest_is_redirected_to_login(): void
     {
@@ -419,7 +395,7 @@ class StockAdjustmentTest extends TestCase
     public function test_staff_can_view_but_cannot_create_complete_or_cancel(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
-        $adj   = $this->makeAdjustment($check);
+        $adj = $this->makeAdjustment($check);
 
         $staff = $this->memberOf('Kho');
         $this->actingAs($staff);
@@ -439,7 +415,7 @@ class StockAdjustmentTest extends TestCase
     public function test_warehouse_manager_can_complete_but_other_department_manager_cannot(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
-        $adj   = $this->makeAdjustment($check);
+        $adj = $this->makeAdjustment($check);
 
         $this->actingAsManager('Kế toán');
         $this->post(route('stocktakes.adjustment.complete', [$check, $adj]))->assertForbidden();
@@ -454,12 +430,12 @@ class StockAdjustmentTest extends TestCase
     public function test_completed_adjustment_cannot_be_edited(): void
     {
         $check = $this->completedCheck(InventoryCheckType::Quantity, 7);
-        $adj   = $this->makeAdjustment($check);
+        $adj = $this->makeAdjustment($check);
         $this->post(route('stocktakes.adjustment.complete', [$check, $adj]), ['lock_version' => $adj->lock_version]);
 
         $this->put(route('stocktakes.adjustment.update', [$check, $adj]), $this->storePayload($check, [
             'lock_version' => $adj->fresh()->lock_version,
-            'note'         => 'Sửa lén',
+            'note' => 'Sửa lén',
         ]))
             ->assertForbidden();
 

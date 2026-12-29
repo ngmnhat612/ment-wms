@@ -4,8 +4,8 @@ namespace App\Policies\StockMovement;
 
 use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
-use App\Rules\ReservedWarehouseDepartmentName;
 use App\Models\StockMovement\StockIssue;
+use App\Rules\ReservedWarehouseDepartmentName;
 
 class StockIssuePolicy
 {
@@ -19,7 +19,6 @@ class StockIssuePolicy
         return $account->can('issue.view');
     }
 
-    /** Chỉ người xem được phiếu và thuộc bộ phận Kho (hoặc Admin) mới được in. */
     public function print(Account $account, StockIssue $stockIssue): bool
     {
         return $this->view($account, $stockIssue)

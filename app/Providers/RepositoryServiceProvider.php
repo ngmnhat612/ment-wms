@@ -2,78 +2,79 @@
 
 namespace App\Providers;
 
-use App\Repositories\Contracts\Master\CategoryRepositoryInterface;
-use App\Repositories\Contracts\Master\ProductRepositoryInterface;
-use App\Repositories\Contracts\Master\UomRepositoryInterface;
-use App\Repositories\Contracts\Master\BrandRepositoryInterface;
-use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
-use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
-use App\Repositories\Contracts\Master\PutawayRuleRepositoryInterface;
-use App\Repositories\Contracts\Master\LocationRepositoryInterface;
-use App\Repositories\Contracts\Master\SupplierRepositoryInterface;
-use App\Repositories\Contracts\Master\DepartmentRepositoryInterface;
-use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
-use App\Repositories\Contracts\Master\AccountRepositoryInterface;
-use App\Repositories\Contracts\Master\SnRepositoryInterface;
-use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
-use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
-use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\ActivityLogRepositoryInterface;
 use App\Repositories\Contracts\Inventory\LotRepositoryInterface;
 use App\Repositories\Contracts\Inventory\SerialRepositoryInterface;
+use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use App\Repositories\Contracts\Inventory\StockRepositoryInterface;
+use App\Repositories\Contracts\Master\AccountRepositoryInterface;
+use App\Repositories\Contracts\Master\BrandRepositoryInterface;
+use App\Repositories\Contracts\Master\CategoryRepositoryInterface;
+use App\Repositories\Contracts\Master\DepartmentRepositoryInterface;
+use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
+use App\Repositories\Contracts\Master\LocationRepositoryInterface;
+use App\Repositories\Contracts\Master\ProductRepositoryInterface;
+use App\Repositories\Contracts\Master\PutawayRuleFormDataRepositoryInterface;
+use App\Repositories\Contracts\Master\PutawayRuleRepositoryInterface;
+use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
+use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
+use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
+use App\Repositories\Contracts\Master\SnRepositoryInterface;
+use App\Repositories\Contracts\Master\SupplierRepositoryInterface;
+use App\Repositories\Contracts\Master\UomRepositoryInterface;
+use App\Repositories\Contracts\Master\WarehouseEmployeeRepositoryInterface;
+use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
+use App\Repositories\Contracts\Report\AlertReportRepositoryInterface;
+use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
+use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
-use App\Repositories\Contracts\Master\WarehouseEmployeeRepositoryInterface;
-use App\Repositories\Contracts\Master\PutawayRuleFormDataRepositoryInterface;
-use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
-use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
-use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
-
-use App\Repositories\Eloquent\Master\CategoryRepository;
-use App\Repositories\Eloquent\Master\ProductRepository;
-use App\Repositories\Eloquent\Master\UomRepository;
-use App\Repositories\Eloquent\Master\BrandRepository;
-use App\Repositories\Eloquent\Master\WarehouseRepository;
-use App\Repositories\Eloquent\Master\ReorderRuleRepository;
-use App\Repositories\Eloquent\Master\PutawayRuleRepository;
-use App\Repositories\Eloquent\Master\LocationRepository;
-use App\Repositories\Eloquent\Master\SupplierRepository;
-use App\Repositories\Eloquent\Master\DepartmentRepository;
-use App\Repositories\Eloquent\Master\EmployeeRepository;
-use App\Repositories\Eloquent\Master\AccountRepository;
-use App\Repositories\Eloquent\Master\SnRepository;
-use App\Repositories\Eloquent\StockMovement\StockReceiptRepository;
-use App\Repositories\Eloquent\StockMovement\StockIssueRepository;
-use App\Repositories\Eloquent\StockMovement\StockMovementFormDataRepository;
+use App\Repositories\Eloquent\ActivityLogRepository;
 use App\Repositories\Eloquent\Inventory\LotRepository;
 use App\Repositories\Eloquent\Inventory\SerialRepository;
+use App\Repositories\Eloquent\Inventory\StockLedgerRepository;
 use App\Repositories\Eloquent\Inventory\StockRepository;
+use App\Repositories\Eloquent\Master\AccountRepository;
+use App\Repositories\Eloquent\Master\BrandRepository;
+use App\Repositories\Eloquent\Master\CategoryRepository;
+use App\Repositories\Eloquent\Master\DepartmentRepository;
+use App\Repositories\Eloquent\Master\EmployeeRepository;
+use App\Repositories\Eloquent\Master\LocationRepository;
+use App\Repositories\Eloquent\Master\ProductRepository;
+use App\Repositories\Eloquent\Master\PutawayRuleFormDataRepository;
+use App\Repositories\Eloquent\Master\PutawayRuleRepository;
+use App\Repositories\Eloquent\Master\ReorderRuleFormDataRepository;
+use App\Repositories\Eloquent\Master\ReorderRuleRepository;
+use App\Repositories\Eloquent\Master\SnLedgerRepository;
+use App\Repositories\Eloquent\Master\SnRepository;
+use App\Repositories\Eloquent\Master\SupplierRepository;
+use App\Repositories\Eloquent\Master\UomRepository;
+use App\Repositories\Eloquent\Master\WarehouseEmployeeRepository;
+use App\Repositories\Eloquent\Master\WarehouseRepository;
+use App\Repositories\Eloquent\Report\AlertReportRepository;
+use App\Repositories\Eloquent\StockMovement\StockIssueRepository;
+use App\Repositories\Eloquent\StockMovement\StockMovementFormDataRepository;
+use App\Repositories\Eloquent\StockMovement\StockReceiptRepository;
 use App\Repositories\Eloquent\StockRequest\StockInRequestRepository;
 use App\Repositories\Eloquent\StockRequest\StockOutRequestRepository;
 use App\Repositories\Eloquent\Stocktake\InventoryCheckRepository;
 use App\Repositories\Eloquent\Stocktake\InventoryFreezeRepository;
 use App\Repositories\Eloquent\Stocktake\StockAdjustmentRepository;
-use App\Repositories\Eloquent\Master\WarehouseEmployeeRepository;
-use App\Repositories\Eloquent\Master\PutawayRuleFormDataRepository;
-use App\Repositories\Eloquent\Master\ReorderRuleFormDataRepository;
-use App\Repositories\Eloquent\Inventory\StockLedgerRepository;
-use App\Repositories\Eloquent\Master\SnLedgerRepository;
-
 use Illuminate\Support\ServiceProvider;
 
 class RepositoryServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // ── A: Nhật ký hệ thống ──
+
         $this->app->bind(
-            \App\Repositories\Contracts\ActivityLogRepositoryInterface::class,
-            \App\Repositories\Eloquent\ActivityLogRepository::class
+            ActivityLogRepositoryInterface::class,
+            ActivityLogRepository::class
         );
-        // ── /A ──
 
         $this->app->bind(
             ProductRepositoryInterface::class,
@@ -124,7 +125,7 @@ class RepositoryServiceProvider extends ServiceProvider
             DepartmentRepositoryInterface::class,
             DepartmentRepository::class,
         );
-        
+
         $this->app->bind(
             EmployeeRepositoryInterface::class,
             EmployeeRepository::class,
@@ -139,7 +140,7 @@ class RepositoryServiceProvider extends ServiceProvider
             SnRepositoryInterface::class,
             SnRepository::class,
         );
-        
+
         $this->app->bind(
             StockReceiptRepositoryInterface::class,
             StockReceiptRepository::class,
@@ -156,12 +157,12 @@ class RepositoryServiceProvider extends ServiceProvider
         );
 
         $this->app->bind(
-            LotRepositoryInterface::class, 
+            LotRepositoryInterface::class,
             LotRepository::class
         );
 
         $this->app->bind(
-            SerialRepositoryInterface::class, 
+            SerialRepositoryInterface::class,
             SerialRepository::class
         );
 
@@ -174,7 +175,7 @@ class RepositoryServiceProvider extends ServiceProvider
             StockInRequestRepositoryInterface::class,
             StockInRequestRepository::class,
         );
- 
+
         $this->app->bind(
             StockOutRequestRepositoryInterface::class,
             StockOutRequestRepository::class,
@@ -184,12 +185,12 @@ class RepositoryServiceProvider extends ServiceProvider
             InventoryCheckRepositoryInterface::class,
             InventoryCheckRepository::class,
         );
-    
+
         $this->app->bind(
             InventoryFreezeRepositoryInterface::class,
             InventoryFreezeRepository::class,
         );
-    
+
         $this->app->bind(
             StockAdjustmentRepositoryInterface::class,
             StockAdjustmentRepository::class,
@@ -220,11 +221,10 @@ class RepositoryServiceProvider extends ServiceProvider
             SnLedgerRepository::class,
         );
 
-        // ── B: báo cáo cảnh báo ──
         $this->app->bind(
-            \App\Repositories\Contracts\Report\AlertReportRepositoryInterface::class,
-            \App\Repositories\Eloquent\Report\AlertReportRepository::class,
+            AlertReportRepositoryInterface::class,
+            AlertReportRepository::class,
         );
-        // ── /B ──
+
     }
 }

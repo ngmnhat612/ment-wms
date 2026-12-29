@@ -14,12 +14,9 @@ class ProfileController extends Controller
         private readonly EmployeeService $employeeService,
     ) {}
 
-    /**
-     * Trang Cài đặt tài khoản của người đang đăng nhập.
-     */
     public function edit(Request $request): View
     {
-        $account  = $request->user();
+        $account = $request->user();
         $employee = $account->employee;
 
         abort_if($employee === null, 404);
@@ -27,15 +24,11 @@ class ProfileController extends Controller
         $employee->loadMissing('department');
 
         return view('profile.edit', [
-            'account'  => $account,
+            'account' => $account,
             'employee' => $employee,
         ]);
     }
 
-    /**
-     * Cập nhật họ tên, số điện thoại của chính tài khoản đang đăng nhập.
-     * Không nhận ID từ request: đối tượng luôn lấy từ phiên đăng nhập.
-     */
     public function update(UpdateProfileRequest $request): RedirectResponse
     {
         $employee = $request->user()->employee;

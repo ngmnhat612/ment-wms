@@ -26,7 +26,6 @@
       : \App\Enums\InventoryCheckStatus::Draft->value;
 @endphp
 
-  {{-- 1. VIỆC CẦN LÀM (ĐẶT TRÊN CÙNG) --}}
   <div class="fw-semibold text-body-secondary small text-uppercase mb-2">Việc cần làm hôm nay</div>
   <div class="row g-3 mb-4">
     @if($canMovements)
@@ -75,7 +74,6 @@
     @endif
   </div>
 
-  {{-- BẢNG VIỆC CẦN LÀM TƯƠNG ỨNG (CHỈ HIỂN THỊ PHIẾU NHÁP HOẶC ĐIỀU CHỈNH) --}}
   @if($canMovements || $canRequests || $canStocktake)
     <div class="row g-3 mb-4">
       @if($canMovements)
@@ -150,7 +148,7 @@
                   @forelse ($tasks['request_items'] as $doc)
                     @php
                       $reqRoute = $doc->req_type === 'in' ? 'stock-in-requests.show' : 'stock-out-requests.show';
-                    @endphp
+@endphp
                     <tr>
                       <th scope="row" class="text-center">{{ $loop->iteration }}</th>
                       <td><x-ui.code :value="$doc->code" :href="route($reqRoute, $doc->id)" /></td>
@@ -182,7 +180,7 @@
                   @forelse ($tasks['stocktake_items'] as $doc)
                     @php
                       $stStatus = \App\Enums\InventoryCheckStatus::tryFrom((int) $doc->status);
-                    @endphp
+@endphp
                     <tr>
                       <th scope="row" class="text-center">{{ $loop->iteration }}</th>
                       <td><x-ui.code :value="$doc->code" :href="route('stocktakes.show', $doc->id)" /></td>
@@ -206,7 +204,6 @@
     </div>
   @endif
 
-  {{-- 2. CẢNH BÁO TỒN KHO (BẤT THƯỜNG) --}}
   @if($canReport || $canInventory)
     <div class="fw-semibold text-body-secondary small text-uppercase mb-2">Cảnh báo tồn kho</div>
     <div class="row g-3 mb-3">
@@ -240,7 +237,7 @@
     </div>
 
     <div class="row g-3 mb-4">
-      {{-- TOP HÀNG DƯỚI MIN (HẾT HÀNG XẾP TRƯỚC) --}}
+
       <div class="col-xl-4">
         <x-ui.section-card title="Vật tư dưới mức Min" flush class="h-100">
           <div class="table-responsive" data-wms-datagrid="false">
@@ -281,7 +278,6 @@
         </x-ui.section-card>
       </div>
 
-      {{-- TOP LÔ SẮP / HẾT HẠN --}}
       <div class="col-xl-4">
         <x-ui.section-card title="Lô sắp / hết hạn" flush class="h-100">
           <div class="table-responsive" data-wms-datagrid="false">
@@ -301,7 +297,7 @@
                     $daysLeft = (int) $item->days_left;
                     $expColor = $daysLeft <= 0 ? 'danger' : 'warning';
                     $expLabel = $daysLeft <= 0 ? 'Hết hạn' : 'Còn ' . $daysLeft . ' ngày';
-                  @endphp
+@endphp
                   <tr>
                     <th scope="row" class="text-center">{{ $loop->iteration }}</th>
                     <td>
@@ -313,7 +309,13 @@
                         @endif
                       </div>
                     </td>
-                    <td class="text-center fw-medium">{{ $item->lot_number ?? '-' }}</td>
+                    <td class="text-center">
+                      @if(filled($item->lot_number))
+                        <span class="fw-medium">{{ $item->lot_number }}</span>
+                      @else
+                        <span class="text-body-secondary">-</span>
+                      @endif
+                    </td>
                     <td class="small text-nowrap">{{ format_date($item->expiry_date) }}</td>
                     <td class="text-center">
                       <x-ui.status-badge :label="$expLabel" :color="$expColor" />
@@ -328,7 +330,6 @@
         </x-ui.section-card>
       </div>
 
-      {{-- TOP HÀNG TỒN ĐỌNG --}}
       <div class="col-xl-4">
         <x-ui.section-card title="Hàng tồn đọng" flush class="h-100">
           <div class="table-responsive" data-wms-datagrid="false">
@@ -368,7 +369,6 @@
     </div>
   @endif
 
-  {{-- 3. BIỂU ĐỒ XU HƯỚNG NHẬP / XUẤT --}}
   @if($canReport || $canInventory)
     <div class="mb-4">
       <x-ui.section-card title="Xu hướng Nhập / Xuất">
@@ -380,7 +380,6 @@
     </div>
   @endif
 
-  {{-- 4. GIAO DỊCH GẦN ĐÂY --}}
   <x-ui.section-card title="Giao dịch gần đây" flush>
     <div class="table-responsive" data-wms-datagrid="false">
       <table class="table table-hover align-middle mb-0">
@@ -401,7 +400,7 @@
               $txType    = \App\Enums\LedgerTransactionType::tryFrom((int) $row->transaction_type);
               $rowIsIn   = (int) $row->direction === $isIn;
               $actorName = $row->created_by_name ?? $row->created_by_username;
-            @endphp
+@endphp
             <tr>
               <th scope="row" class="text-center">{{ $loop->iteration }}</th>
               <td class="small text-body-secondary text-nowrap">

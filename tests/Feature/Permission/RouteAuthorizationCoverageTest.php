@@ -8,16 +8,11 @@ use ReflectionClass;
 use ReflectionMethod;
 use Tests\TestCase;
 
-/**
- * Chặn việc thêm route mới mà quên kiểm quyền: mọi route sau đăng nhập phải có
- * authorize/Gate/can trong method, hoặc FormRequest::authorize() thật sự kiểm tra.
- */
 class RouteAuthorizationCoverageTest extends TestCase
 {
-    /** Chỉ thao tác trên tài khoản của chính mình hoặc trang dành cho mọi người đã đăng nhập. */
     private const SELF_SERVICE = [
         'confirm-password', 'password', 'logout', 'under-construction',
-        // Thông báo: controller chỉ truy vấn notifications() của người đăng nhập (người khác nhận 404).
+
         'notifications', 'notifications/{id}/read', 'notifications/read-all',
     ];
 
@@ -44,7 +39,7 @@ class RouteAuthorizationCoverageTest extends TestCase
             }
         }
 
-        $this->assertSame([], $unprotected, "Route chưa kiểm quyền:\n" . implode("\n", $unprotected));
+        $this->assertSame([], $unprotected, "Route chưa kiểm quyền:\n".implode("\n", $unprotected));
     }
 
     private function controllerChecks(string $class, string $method): bool

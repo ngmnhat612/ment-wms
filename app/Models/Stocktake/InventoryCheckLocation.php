@@ -5,10 +5,6 @@ namespace App\Models\Stocktake;
 use App\Models\Master\Location;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Vị trí người dùng chọn khi tạo phiếu kiểm kê "Theo khu vực" — lưu cả vị trí
- * đang trống (inventory_check_detail chỉ có vị trí có tồn).
- */
 class InventoryCheckLocation extends Model
 {
     protected $table = 'inventory_check_location';
@@ -19,7 +15,7 @@ class InventoryCheckLocation extends Model
     {
         return [
             'inventory_check_id' => 'integer',
-            'location_id'        => 'integer',
+            'location_id' => 'integer',
         ];
     }
 

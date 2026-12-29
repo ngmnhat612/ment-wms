@@ -10,13 +10,13 @@ class UomSeeder extends Seeder
     public function run(): void
     {
         $uoms = [
-            'PCS'   => 'pcs',
-            'HOP'   => 'Hộp',
+            'PCS' => 'pcs',
+            'HOP' => 'Hộp',
             'THUNG' => 'Thùng',
-            'M'     => 'Mét',
-            'CM'    => 'Centimét',
-            'KG'    => 'Kilôgam',
-            'G'     => 'Gam',
+            'M' => 'Mét',
+            'CM' => 'Centimét',
+            'KG' => 'Kilôgam',
+            'G' => 'Gam',
         ];
 
         foreach ($uoms as $code => $name) {

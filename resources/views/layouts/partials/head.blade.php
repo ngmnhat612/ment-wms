@@ -4,21 +4,15 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>@yield('title', 'MenT WMS')</title>
 
-{{-- Favicon --}}
 <link rel="icon" type="image/png" href="{{ asset('images/MENT.ico') }}">
 
-{{-- Vendors --}}
 <link rel="stylesheet" href="{{ asset('vendor/coreui/simplebar/simplebar.min.css') }}">
 
-{{-- CoreUI CSS --}}
 <link rel="stylesheet" href="{{ asset('vendor/coreui/css/style.min.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/coreui/css/chip-component.css') }}">
 
-{{-- CoreUI Charts --}}
 <link rel="stylesheet" href="{{ asset('vendor/coreui/chartjs/coreui-chartjs.css') }}">
 
-{{-- Custom CSS của project (tokens + breadcrumb + components, build qua Vite) --}}
 @vite('resources/css/app.css')
 
-{{-- Stack CSS riêng từng trang --}}
 @stack('styles')

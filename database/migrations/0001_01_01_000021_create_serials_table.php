@@ -26,8 +26,6 @@ return new class extends Migration
                 ->references('id')->on('lots')
                 ->onDelete('no action');
 
-            // Sê-ri unique theo TỪNG Vật tư — 2 sản phẩm khác nhau được phép
-            // trùng số Sê-ri, nhưng cùng 1 sản phẩm thì không.
             $table->unique(['product_id', 'serial_number']);
         });
     }

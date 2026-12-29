@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Enums\LedgerTransactionType;
 use App\Http\Controllers\Controller;
 use App\Services\Inventory\StockLedgerService;
 use Illuminate\Http\Request;
@@ -14,26 +15,18 @@ class StockLedgerController extends Controller
         private readonly StockLedgerService $ledgerService,
     ) {}
 
-    /**
-     * Danh sách nhật ký giao dịch kho (Nhập/Xuất/Điều chỉnh), có bộ lọc
-     * theo kỳ, hàng hóa, vị trí, loại giao dịch, người thực hiện,
-     * và tìm kiếm tự do (mã phiếu / tên hàng / Lô / Serial).
-     *
-     * Dùng chung quyền xem với màn Tồn kho (Gate 'viewAny' trên Stock) —
-     * không cần Policy riêng cho model chưa có (StockLedger chỉ đọc).
-     */
     public function index(Request $request)
     {
         Gate::authorize('ledger.view');
 
         $filters = $this->filters($request);
-        $data    = $this->ledgerService->getLedgerList($filters);
+        $data = $this->ledgerService->getLedgerList($filters);
         $options = $this->ledgerService->getFilterOptions();
 
         return view('inventory.ledger', array_merge($data, $options, [
-            'dateFrom'         => $filters['date_from'],
-            'dateTo'           => $filters['date_to'],
-            'transactionTypes' => \App\Enums\LedgerTransactionType::options(),
+            'dateFrom' => $filters['date_from'],
+            'dateTo' => $filters['date_to'],
+            'transactionTypes' => LedgerTransactionType::options(),
         ]));
     }
 
@@ -43,7 +36,7 @@ class StockLedgerController extends Controller
 
         return Excel::download(
             $this->ledgerService->makeExport($this->filters($request)),
-            'nhat-ky-giao-dich-' . now()->format('Ymd-His') . '.xlsx',
+            'nhat-ky-giao-dich-'.now()->format('Ymd-His').'.xlsx',
         );
     }
 
@@ -63,7 +56,7 @@ class StockLedgerController extends Controller
             ]),
             [
                 'date_from' => $request->input('date_from') ?: now()->startOfMonth()->toDateString(),
-                'date_to'   => $request->input('date_to') ?: now()->toDateString(),
+                'date_to' => $request->input('date_to') ?: now()->toDateString(),
             ],
         );
     }

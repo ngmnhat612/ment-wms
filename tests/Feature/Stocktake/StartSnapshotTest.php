@@ -10,15 +10,15 @@ use App\Models\Master\Employee;
 use App\Services\Stocktake\InventoryCheckService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/** Bắt đầu kiểm kê phải chụp lại tồn hệ thống tại thời điểm đó. */
 class StartSnapshotTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -30,7 +30,7 @@ class StartSnapshotTest extends TestCase
     public function test_start_refreshes_quantities_and_keeps_line_id_counter_and_note(): void
     {
         $check = $this->draft();
-        $line  = $check->details()->firstOrFail();
+        $line = $check->details()->firstOrFail();
         $employee = Employee::factory()->create();
         $line->update(['assignment_id' => $employee->id, 'note' => 'Kệ trên cùng']);
 
@@ -68,9 +68,9 @@ class StartSnapshotTest extends TestCase
     {
         return app(InventoryCheckService::class)->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
         ], []);
     }
 }

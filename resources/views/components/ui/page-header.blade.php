@@ -1,8 +1,4 @@
-{{--
-    Hàng đầu trang.
-    Index (không title):  chỉ nhóm nút, căn phải.
-    Chi tiết / form:      h4 + badge (+ subtitle tùy chọn) bên trái, nhóm nút bên phải.
---}}
+
 @props(['title' => null, 'subtitle' => null])
 
 <div {{ $attributes->class([

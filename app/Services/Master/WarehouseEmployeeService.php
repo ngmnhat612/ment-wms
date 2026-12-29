@@ -12,13 +12,9 @@ class WarehouseEmployeeService
         private readonly WarehouseEmployeeRepositoryInterface $warehouseEmployeeRepository,
     ) {}
 
-    /**
-     * Gán nhân viên vào kho.
-     * Nếu is_primary = true → bỏ is_primary của người cũ trong kho đó.
-     */
     public function assign(array $data): WarehouseEmployee
     {
-        // Đảm bảo warehouse tồn tại trước khi gán.
+
         $this->warehouseEmployeeRepository->findWarehouseOrFail($data['warehouse_id']);
 
         return DB::transaction(function () use ($data) {
@@ -28,15 +24,12 @@ class WarehouseEmployeeService
 
             return $this->warehouseEmployeeRepository->create([
                 'warehouse_id' => $data['warehouse_id'],
-                'employee_id'  => $data['employee_id'],
-                'is_primary'   => (bool) ($data['is_primary'] ?? false),
+                'employee_id' => $data['employee_id'],
+                'is_primary' => (bool) ($data['is_primary'] ?? false),
             ]);
         });
     }
 
-    /**
-     * Cập nhật is_primary cho một phân công kho.
-     */
     public function updatePrimary(WarehouseEmployee $warehouseEmployee, array $data): WarehouseEmployee
     {
         $isPrimary = (bool) ($data['is_primary'] ?? false);
@@ -55,9 +48,6 @@ class WarehouseEmployeeService
         });
     }
 
-    /**
-     * Hủy gán nhân viên khỏi kho.
-     */
     public function unassign(WarehouseEmployee $warehouseEmployee): bool
     {
         return $this->warehouseEmployeeRepository->delete($warehouseEmployee);

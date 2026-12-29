@@ -10,24 +10,22 @@ use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
-
-
 class LocationRepository implements LocationRepositoryInterface
 {
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = Location::with(['parent', 'warehouse'])
-                 ->where('type', LocationType::Internal->value);
+            ->where('type', LocationType::Internal->value);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
-        if (!empty($filters['warehouse_id'])) {
+        if (! empty($filters['warehouse_id'])) {
             $query->where('warehouse_id', $filters['warehouse_id']);
         }
 
@@ -55,7 +53,7 @@ class LocationRepository implements LocationRepositoryInterface
                 $sortDir
             );
         } elseif (in_array($sortReq, ['code', 'name', 'note'], true)) {
-            $query->orderBy('locations.' . $sortReq, $sortDir);
+            $query->orderBy('locations.'.$sortReq, $sortDir);
         } else {
             $query->orderByDesc('locations.created_at');
         }
@@ -101,7 +99,6 @@ class LocationRepository implements LocationRepositoryInterface
             }
         };
 
-        // Bắt đầu đệ quy từ id của vị trí ảo gốc (nếu có), thay vì null
         $visit($virtualRoot?->id, 0);
 
         if ($virtualRoot) {
@@ -174,7 +171,7 @@ class LocationRepository implements LocationRepositoryInterface
 
     public function getDescendantIds(Location $location): array
     {
-        $ids      = [];
+        $ids = [];
         $children = $location->children()->select('id')->get();
 
         foreach ($children as $child) {
@@ -191,7 +188,7 @@ class LocationRepository implements LocationRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Location::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 }

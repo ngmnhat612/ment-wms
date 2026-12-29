@@ -11,20 +11,20 @@ class InventoryCheckRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // Gate::authorize() đã xử lý ở Controller, không lặp lại ở đây.
+        return true;
     }
 
     public function rules(): array
     {
         return [
-            'warehouse_id'     => ['required', 'integer', 'exists:warehouses,id'],
-            'check_scope'      => ['required', Rule::enum(InventoryCheckScope::class)],
-            'check_type'       => ['required', Rule::enum(InventoryCheckType::class)],
-            'check_date'       => ['required', 'date'],
-            'purpose'          => ['nullable', 'string', 'max:200'],
-            'note'             => ['nullable', 'string', 'max:500'],
-            'location_ids'     => ['required_if:check_scope,' . InventoryCheckScope::ByArea->value, 'array'],
-            'location_ids.*'   => ['integer', 'exists:locations,id'],
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'check_scope' => ['required', Rule::enum(InventoryCheckScope::class)],
+            'check_type' => ['required', Rule::enum(InventoryCheckType::class)],
+            'check_date' => ['required', 'date'],
+            'purpose' => ['nullable', 'string', 'max:200'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'location_ids' => ['required_if:check_scope,'.InventoryCheckScope::ByArea->value, 'array'],
+            'location_ids.*' => ['integer', 'exists:locations,id'],
         ];
     }
 
@@ -32,9 +32,9 @@ class InventoryCheckRequest extends FormRequest
     {
         return [
             'warehouse_id' => 'kho',
-            'check_scope'  => 'phạm vi kiểm kê',
-            'check_type'   => 'loại kiểm kê',
-            'check_date'   => 'ngày kiểm kê',
+            'check_scope' => 'phạm vi kiểm kê',
+            'check_type' => 'loại kiểm kê',
+            'check_date' => 'ngày kiểm kê',
             'location_ids' => 'khu vực / vị trí',
         ];
     }

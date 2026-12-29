@@ -6,20 +6,27 @@ use App\Enums\LedgerDirection;
 use App\Models\Inventory\StockLedger;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithCustomChunkSize;
-use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
-use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
-/** Xuất Nhật ký giao dịch: đọc theo chunk, không nạp cả bảng một lần. */
-class StockLedgerExport extends DefaultValueBinder implements FromQuery, ShouldAutoSize, WithCustomChunkSize, WithCustomValueBinder, WithHeadings, WithMapping, WithStrictNullComparison
+class StockLedgerExport extends BaseReportExport implements FromQuery, WithColumnFormatting, WithCustomChunkSize, WithCustomStartCell, WithEvents, WithMapping
 {
-    public function __construct(private readonly Builder $query) {}
+    private int $rowNumber = 0;
+
+    public function __construct(
+        private readonly Builder $query,
+        private readonly ?string $dateFrom = null,
+        private readonly ?string $dateTo = null,
+        private readonly float $totalIn = 0.0,
+        private readonly float $totalOut = 0.0,
+        private readonly bool $showWarehouse = false,
+    ) {}
 
     public function query(): Builder
     {
@@ -31,48 +38,150 @@ class StockLedgerExport extends DefaultValueBinder implements FromQuery, ShouldA
         return 1000;
     }
 
-    public function headings(): array
+    public function title(): string
     {
-        return ['Mã GD', 'Thời gian', 'Loại GD', 'Mã phiếu', 'Mã hàng', 'Tên hàng', 'Kho', 'Vị trí',
-            'Lô', 'Serial', 'ĐVT', 'Chiều', 'Số lượng', 'Tồn trước', 'Tồn sau', 'Người thực hiện', 'Lý do / ghi chú'];
+        return 'Nhật ký giao dịch';
     }
 
-    /** @param  StockLedger  $row */
+    public function startCell(): string
+    {
+        return 'A5';
+    }
+
+    public function headings(): array
+    {
+        $cols = [
+            'STT',
+            'Thời gian',
+            'Loại giao dịch',
+            'Mã phiếu',
+            'Mã MenT',
+            'Tên vật tư',
+        ];
+
+        if ($this->showWarehouse) {
+            $cols[] = 'Kho';
+        }
+
+        return array_merge($cols, [
+            'Vị trí',
+            'Lô',
+            'Sê-ri',
+            'ĐVT',
+            'Số lượng',
+            'Tồn trước',
+            'Tồn sau',
+            'Người thực hiện',
+            'Ghi chú',
+        ]);
+    }
+
     public function map($row): array
     {
         $quantity = (float) $row->quantity;
-        $after    = (float) $row->balance_after;
+        $after = (float) $row->balance_after;
+        $before = StockLedger::balanceBefore($after, $quantity, $row->direction);
+        $signed = $row->direction === LedgerDirection::In ? $quantity : -$quantity;
+
+        $causerName = $row->created_by_full_name
+            ?? $row->created_by_name
+            ?? $row->created_by_username
+            ?? '';
+        $causer = $causerName !== '' && ! empty($row->created_by_code)
+            ? "{$causerName} ({$row->created_by_code})"
+            : $causerName;
+
+        $serials = $row->serial_numbers ?? $row->serial_number ?? '';
+
+        $cols = [
+            ++$this->rowNumber,
+            $row->transaction_date ? $row->transaction_date->format('d/m/Y H:i') : '',
+            $row->transaction_type->label(),
+            $row->reference_code ?? '',
+            $row->product_code ?? '',
+            $row->product_name ?? '',
+        ];
+
+        if ($this->showWarehouse) {
+            $cols[] = $row->warehouse_name ?? '';
+        }
+
+        return array_merge($cols, [
+            $row->location_name ?: ($row->location_code ?? ''),
+            $row->lot_number !== null ? (string) $row->lot_number : '',
+            $serials,
+            $row->uom_name ?? '',
+            $signed,
+            $before,
+            $after,
+            $causer,
+            $row->note ?? '',
+        ]);
+    }
+
+    public function columnFormats(): array
+    {
+        $offset = $this->showWarehouse ? 1 : 0;
+        $qtyCol = Coordinate::stringFromColumnIndex(11 + $offset);
+        $befCol = Coordinate::stringFromColumnIndex(12 + $offset);
+        $aftCol = Coordinate::stringFromColumnIndex(13 + $offset);
 
         return [
-            (int) $row->id,
-            $row->transaction_date->format('d/m/Y H:i'),
-            $row->transaction_type->label(),
-            $row->reference_code,
-            $row->product_code,
-            $row->product_name,
-            $row->warehouse_name,
-            $row->location_code,
-            $row->lot_number,
-            $row->serial_number,
-            $row->uom_name,
-            $row->direction->label(),
-            $row->direction === LedgerDirection::In ? $quantity : -$quantity,
-            StockLedger::balanceBefore($after, $quantity, $row->direction),
-            $after,
-            $row->created_by_name,
-            $row->note,
+            $qtyCol => '+#,##0.###;-#,##0.###;0',
+            $befCol => '#,##0.###',
+            $aftCol => '#,##0.###',
         ];
     }
 
-    /** Chuỗi luôn ghi dạng text để Excel không chạy như công thức. */
-    public function bindValue(Cell $cell, mixed $value): bool
+    public function registerEvents(): array
     {
-        if (is_string($value)) {
-            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+                $lastCol = Coordinate::stringFromColumnIndex(count($this->headings()));
+                $lastRow = max(5, $sheet->getHighestRow());
 
-            return true;
-        }
+                $offset = $this->showWarehouse ? 1 : 0;
+                $lotCol = Coordinate::stringFromColumnIndex(8 + $offset);
+                $serCol = Coordinate::stringFromColumnIndex(9 + $offset);
+                $uomCol = Coordinate::stringFromColumnIndex(10 + $offset);
+                $qtyCol = Coordinate::stringFromColumnIndex(11 + $offset);
+                $aftCol = Coordinate::stringFromColumnIndex(13 + $offset);
+                $noteCol = Coordinate::stringFromColumnIndex(15 + $offset);
 
-        return parent::bindValue($cell, $value);
+                $periodLabel = ($this->dateFrom || $this->dateTo)
+                    ? 'Kỳ báo cáo: '.($this->dateFrom ? format_date($this->dateFrom) : '...').' - '.($this->dateTo ? format_date($this->dateTo) : '...')
+                    : 'Kỳ báo cáo: Toàn bộ';
+
+                $this->applyReportSheetChrome(
+                    $sheet,
+                    $lastCol,
+                    $lastRow,
+                    'NHẬT KÝ GIAO DỊCH KHO',
+                    $periodLabel.'   |   Thời gian xuất: '.now()->format('d/m/Y H:i'),
+                    'Tổng nhập trong kỳ: +'.format_qty($this->totalIn, 3, '0')
+                    .'   |   Tổng xuất trong kỳ: -'.format_qty($this->totalOut, 3, '0'),
+                );
+
+                if ($lastRow > 5) {
+                    $sheet->getStyle("A6:{$lastCol}{$lastRow}")
+                        ->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+
+                    foreach (['A', 'B', 'C', $lotCol, $uomCol] as $centerCol) {
+                        $sheet->getStyle("{$centerCol}6:{$centerCol}{$lastRow}")
+                            ->getAlignment()
+                            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    }
+
+                    $sheet->getStyle("{$qtyCol}6:{$aftCol}{$lastRow}")
+                        ->getAlignment()
+                        ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+
+                    $sheet->getStyle("{$serCol}6:{$serCol}{$lastRow}")->getAlignment()->setWrapText(true);
+                    $sheet->getStyle("{$noteCol}6:{$noteCol}{$lastRow}")->getAlignment()->setWrapText(true);
+                }
+            },
+        ];
     }
 }

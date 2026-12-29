@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Stocktake;
 
+use App\Enums\InventoryCheckScope;
 use App\Http\Controllers\Controller;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryFreeze;
 use App\Services\Stocktake\InventoryFreezeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class InventoryFreezeController extends Controller
 {
@@ -20,7 +22,7 @@ class InventoryFreezeController extends Controller
         Gate::authorize('manage', $stocktake);
 
         $request->validate([
-            'freeze_scope' => ['required', 'integer', \Illuminate\Validation\Rule::enum(\App\Enums\InventoryCheckScope::class)],
+            'freeze_scope' => ['required', 'integer', Rule::enum(InventoryCheckScope::class)],
         ]);
 
         try {

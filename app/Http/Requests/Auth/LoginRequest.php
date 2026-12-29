@@ -25,10 +25,6 @@ class LoginRequest extends FormRequest
         ];
     }
 
-    /**
-     * Message tiếng Việt ghi đè cho lỗi validate mặc định (thay vì message
-     * tiếng Anh mặc định của Laravel khi bỏ trống ô nhập liệu).
-     */
     public function messages(): array
     {
         return [
@@ -41,14 +37,13 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        // attemptWhen: tài khoản bị khóa phát sự kiện Failed, không phát Login/Logout.
         $active = fn ($account) => $account->isActive();
 
         if (! Auth::attemptWhen($this->only('username', 'password'), $active, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             $account = Auth::getLastAttempted();
-            $locked  = $account && ! $account->isActive()
+            $locked = $account && ! $account->isActive()
                 && Hash::check($this->input('password'), $account->password);
 
             throw ValidationException::withMessages([
@@ -81,6 +76,6 @@ class LoginRequest extends FormRequest
 
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('username')) . '|' . $this->ip());
+        return Str::transliterate(Str::lower($this->string('username')).'|'.$this->ip());
     }
 }

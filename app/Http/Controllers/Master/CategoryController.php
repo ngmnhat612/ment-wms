@@ -19,30 +19,24 @@ class CategoryController extends Controller
         private readonly CategoryService $categoryService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Category::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
             }
         }
 
-        $categories    = $this->categoryService->search($filters);
+        $categories = $this->categoryService->search($filters);
         $parentOptions = $this->categoryService->getParentOptions();
-        $locations     = $this->categoryService->activeInternalLocations();
+        $locations = $this->categoryService->activeInternalLocations();
 
         return view('master.category.index', compact('categories', 'parentOptions', 'locations'));
     }
-
-    // ===== STORE =====
 
     public function store(StoreCategoryRequest $request): RedirectResponse
     {
@@ -63,8 +57,6 @@ class CategoryController extends Controller
             ->with('success', "Đã thêm danh mục \"{$request->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateCategoryRequest $request, Category $category): RedirectResponse
     {
         Gate::authorize('update', $category);
@@ -83,8 +75,6 @@ class CategoryController extends Controller
             ->route('master.category.index')
             ->with('success', "Đã cập nhật danh mục \"{$category->name}\" thành công.");
     }
-
-    // ===== DESTROY =====
 
     public function destroy(Category $category): RedirectResponse
     {
@@ -105,14 +95,12 @@ class CategoryController extends Controller
             ->with('success', "Đã xóa danh mục \"{$name}\" thành công.");
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa danh mục) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Category::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 

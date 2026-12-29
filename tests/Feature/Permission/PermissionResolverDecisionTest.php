@@ -10,8 +10,8 @@ use App\Models\Master\Employee;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
-use App\Models\Stocktake\StockAdjustment;
 use App\Models\StockMovement\StockReceipt;
+use App\Models\Stocktake\StockAdjustment;
 use App\Services\Permission\PermissionResolver;
 use Database\Seeders\AccountSeeder;
 use Database\Seeders\DepartmentSeeder;
@@ -26,7 +26,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
-/** TC-PERM-001..010, TC-PERM-046 và bảng quyết định của PermissionResolver (PQ dòng 27-38). */
 class PermissionResolverDecisionTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,7 +39,6 @@ class PermissionResolverDecisionTest extends TestCase
             WarehouseSeeder::class, EmployeeSeeder::class, AccountSeeder::class,
         ]);
 
-        // EmployeeFactory sinh mã NV#### ngẫu nhiên nên có thể trùng NV0001..NV0007 của seeder.
         Employee::query()->get()->each(fn (Employee $e) => $e->update(['code' => 'SEED-'.$e->id]));
     }
 
@@ -195,7 +193,6 @@ class PermissionResolverDecisionTest extends TestCase
         ];
     }
 
-    /** PQ dòng 38: ràng buộc trong Policy áp dụng cả với Admin. */
     public function test_admin_is_still_bound_by_policy_rules(): void
     {
         $admin = $this->user('admin');
@@ -223,7 +220,6 @@ class PermissionResolverDecisionTest extends TestCase
         $this->assertSame($code, $db);
     }
 
-    /** Mọi tổ hợp của 5 điều kiện quyết định: 2 × 2 × 2 × 3 × 2 = 48 ca. */
     public static function decisions(): array
     {
         $cases = [];
@@ -233,7 +229,7 @@ class PermissionResolverDecisionTest extends TestCase
                 foreach ([false, true] as $adminOnly) {
                     foreach ([null, 'allow', 'deny'] as $override) {
                         foreach ([false, true] as $hasDefault) {
-                            // Thứ tự theo PQ dòng 31-37, dừng ở dòng đầu khớp.
+
                             $expected = match (true) {
                                 $locked => false,
                                 $isAdmin => true,
@@ -263,7 +259,6 @@ class PermissionResolverDecisionTest extends TestCase
         $permission = $adminOnly ? 'warehouse.view' : 'project.create';
         $account = $this->user($isAdmin ? 'admin' : 'manager');
 
-        // Admin seed không có bộ phận; gán Kho để điều kiện "default" có ý nghĩa.
         $departmentId = $this->user('manager')->employee->department_id;
         $account->employee->update(['department_id' => $departmentId]);
 

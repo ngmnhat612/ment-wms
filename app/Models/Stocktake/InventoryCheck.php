@@ -3,25 +3,25 @@
 namespace App\Models\Stocktake;
 
 use App\Enums\InventoryCheckScope;
-use App\Enums\InventoryCheckType;
 use App\Enums\InventoryCheckStatus;
+use App\Enums\InventoryCheckType;
+use App\Models\Concerns\LogsDocumentActivity;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Concerns\LogsDocumentActivity;
 
 class InventoryCheck extends Model
 {
     use LogsDocumentActivity;
 
     protected string $activityNoun = 'phiếu kiểm kê';
+
     protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'check_scope', 'check_type', 'check_date', 'purpose', 'note'];
 
     protected function activityLogName(): string
     {
         return 'stocktake';
     }
-
 
     protected $table = 'inventory_check';
 
@@ -38,16 +38,14 @@ class InventoryCheck extends Model
     {
         return [
             'warehouse_id' => 'integer',
-            'created_by'   => 'integer',
-            'check_scope'  => InventoryCheckScope::class,
-            'check_type'   => InventoryCheckType::class,
-            'status'       => InventoryCheckStatus::class,
-            'check_date'   => 'date',
+            'created_by' => 'integer',
+            'check_scope' => InventoryCheckScope::class,
+            'check_type' => InventoryCheckType::class,
+            'status' => InventoryCheckStatus::class,
+            'check_date' => 'date',
             'lock_version' => 'integer',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {
@@ -86,8 +84,6 @@ class InventoryCheck extends Model
         return $this->hasMany(StockAdjustment::class, 'check_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeDraft($query)
     {
         return $query->where('status', InventoryCheckStatus::Draft);
@@ -122,5 +118,4 @@ class InventoryCheck extends Model
     {
         return $query->where('check_scope', InventoryCheckScope::ByArea);
     }
-
 }

@@ -15,11 +15,11 @@ class CategoryRepository implements CategoryRepositoryInterface
     {
         $query = Category::with(['parent', 'putawayRule.destinationLocation']);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -28,8 +28,8 @@ class CategoryRepository implements CategoryRepositoryInterface
         }
 
         $sortable = ['code', 'name', 'note'];
-        $sortReq  = $filters['sort'] ?? '';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
         if ($sortReq === 'location') {
             $query->orderBy(
@@ -96,12 +96,12 @@ class CategoryRepository implements CategoryRepositoryInterface
 
     public function getDescendantIds(Category $category): array
     {
-        $ids      = [];
+        $ids = [];
         $children = $category->children()->select('id')->get();
 
         foreach ($children as $child) {
             $ids[] = $child->id;
-            // Load đệ quy: eager-load children của child để tránh N+1
+
             $childFull = Category::with('children')->find($child->id);
             if ($childFull) {
                 $ids = array_merge($ids, $this->getDescendantIds($childFull));
@@ -114,7 +114,7 @@ class CategoryRepository implements CategoryRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Category::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 }

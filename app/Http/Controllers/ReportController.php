@@ -10,6 +10,7 @@ use Closure;
 use DomainException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -43,7 +44,7 @@ class ReportController extends Controller
         });
     }
 
-    private function applySort(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    private function applySort(Collection $rows): Collection
     {
         $sort = (string) request('sort', '');
         $dir = request('dir') === 'desc' ? 'desc' : 'asc';
@@ -62,24 +63,44 @@ class ReportController extends Controller
     public function exportExcel(StockSummaryRequest $request)
     {
         Gate::authorize('report.export');
-        return $this->summary($request, fn (array $report) => Excel::download(
-            new StockSummaryExport(ReportService::EXPORT_HEADINGS, $this->service->exportRows($report['rows'])),
-            $this->fileName($report['filters'], 'xlsx'),
-        ));
+
+        return $this->summary($request, function (array $report) {
+            $rows = $this->applySort($report['rows']);
+            $showWarehouse = $this->service->hasMultipleWarehouses();
+
+            return Excel::download(
+                new StockSummaryExport(
+                    headings: $this->service->exportHeadings($showWarehouse),
+                    rows: $this->service->exportRows($rows, $showWarehouse),
+                    filters: $report['filters'],
+                    labels: $this->service->filterLabels($report['filters']),
+                    totals: $this->service->exportTotals($rows),
+                    showWarehouse: $showWarehouse,
+                ),
+                $this->fileName($report['filters'], 'xlsx'),
+            );
+        });
     }
 
     public function exportPdf(StockSummaryRequest $request)
     {
         Gate::authorize('report.export');
-        return $this->summary($request, fn (array $report) => Pdf::loadView('reports.pdf', [
-            'rows' => $report['rows'],
-            'filters' => $report['filters'],
-            'labels' => $this->service->filterLabels($report['filters']),
-            'generatedAt' => Carbon::now(),
-        ])->setPaper('a4', 'landscape')->download($this->fileName($report['filters'], 'pdf')));
+
+        return $this->summary($request, function (array $report) {
+            $rows = $this->applySort($report['rows']);
+            $showWarehouse = $this->service->hasMultipleWarehouses();
+
+            return Pdf::loadView('reports.pdf', [
+                'rows' => $rows,
+                'filters' => $report['filters'],
+                'labels' => $this->service->filterLabels($report['filters']),
+                'totals' => $this->service->exportTotals($rows),
+                'showWarehouse' => $showWarehouse,
+                'generatedAt' => Carbon::now(),
+            ])->setPaper('a4', 'landscape')->download($this->fileName($report['filters'], 'pdf'));
+        });
     }
 
-    /** Phân quyền, dựng báo cáo, đổi lỗi nghiệp vụ (kỳ sai) thành lỗi trên form. */
     private function summary(StockSummaryRequest $request, Closure $respond)
     {
         Gate::authorize('alert-report.view');
@@ -96,6 +117,6 @@ class ReportController extends Controller
         $from = str_replace('-', '', $filters['date_from']);
         $to = str_replace('-', '', $filters['date_to']);
 
-        return "tong-hop-nxt-{$from}-{$to}.{$extension}";
+        return "nhap-xuat-ton-{$from}-{$to}.{$extension}";
     }
 }

@@ -23,38 +23,38 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/**
- * Task 6.6: thông báo tồn kho, ca phủ định và mốc biên (REQ-NOTI, TC-NOTI).
- * Chỉ kiểm HTTP và kênh database (queue sync, broadcast null): không kiểm toast,
- * badge, Reverb hay queue worker.
- */
 class StockNotificationNegativeTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private const MODELS = [
-        'stock-in-requests'  => StockInRequest::class,
+        'stock-in-requests' => StockInRequest::class,
         'stock-out-requests' => StockOutRequest::class,
-        'receipts'           => StockReceipt::class,
-        'issues'             => StockIssue::class,
+        'receipts' => StockReceipt::class,
+        'issues' => StockIssue::class,
     ];
 
-    /** prefix => [kind, nhãn] */
     private const KINDS = [
-        'stock-in-requests'  => ['stock_in_request', 'Yêu cầu Nhập'],
+        'stock-in-requests' => ['stock_in_request', 'Yêu cầu Nhập'],
         'stock-out-requests' => ['stock_out_request', 'Yêu cầu Xuất'],
-        'receipts'           => ['receipt', 'Phiếu nhập'],
-        'issues'             => ['issue', 'Phiếu xuất'],
+        'receipts' => ['receipt', 'Phiếu nhập'],
+        'issues' => ['issue', 'Phiếu xuất'],
     ];
 
-    private Account $manager;   // A: Quản lý Kho
-    private Account $staff;     // B: Nhân viên Kho, được cấp riêng quyền yêu cầu
+    private Account $manager;
+
+    private Account $staff;
+
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
+
     private Employee $receiver;
 
     protected function setUp(): void
@@ -65,16 +65,16 @@ class StockNotificationNegativeTest extends TestCase
 
         $this->manager = $this->memberOf('Kho', 'Quản lý');
         $this->staff = $this->memberOf('Kho');
-        (new PermissionCatalogSeeder())->run();
+        (new PermissionCatalogSeeder)->run();
         app(PermissionOverrideService::class)->apply($this->admin(), $this->staff, array_fill_keys([
             'stock_request.create', 'stock_request.edit', 'stock_request.cancel',
             'stock_request.complete',
         ], 'allow'), 'Task 6.6');
 
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create();
-        $this->receiver  = Employee::factory()->create();
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->receiver = Employee::factory()->create();
 
         $lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
         Stock::create([
@@ -82,8 +82,6 @@ class StockNotificationNegativeTest extends TestCase
             'current_location_id' => $this->location->id, 'quantity' => 100, 'reserved_qty' => 0,
         ]);
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────
 
     private function admin(): Account
     {
@@ -104,10 +102,10 @@ class StockNotificationNegativeTest extends TestCase
         $head = ['warehouse_id' => $this->warehouse->id, 'note' => 'Ghi chú'];
 
         return $head + match ($prefix) {
-            'stock-in-requests'  => ['details' => [$detail + ['received_date' => '2026-12-18']]],
+            'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
             'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
-            'receipts'           => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
-            'issues'             => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
+            'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
+            'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
         };
     }
 
@@ -124,10 +122,10 @@ class StockNotificationNegativeTest extends TestCase
     private function perform(string $prefix, string $action, object $doc)
     {
         return match ($action) {
-            'updated'   => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
+            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
             'cancelled' => $this->post(route("$prefix.cancel", $doc)),
-            'completed' => $this->post(route("$prefix." . ($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
-            'deleted'   => $this->delete(route("$prefix.destroy", $doc)),
+            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
+            'deleted' => $this->delete(route("$prefix.destroy", $doc)),
         };
     }
 
@@ -137,7 +135,6 @@ class StockNotificationNegativeTest extends TestCase
             ->assertRedirect()->assertSessionHasNoErrors()->assertSessionMissing('error');
     }
 
-    /** Toàn bộ dữ liệu các bảng kho/chứng từ, để khẳng định thao tác bị chặn không ghi gì. */
     private function stockData(): array
     {
         $tables = collect(Schema::getTables())->pluck('name')
@@ -169,8 +166,6 @@ class StockNotificationNegativeTest extends TestCase
         return $ids;
     }
 
-    // ── TC-NOTI-003..019, 024, 025: Nhân viên Kho thao tác ───────────────
-
     public static function staffActions(): array
     {
         $actions = [
@@ -197,7 +192,7 @@ class StockNotificationNegativeTest extends TestCase
     {
         $admin = $this->admin();
         $electric = $this->memberOf('Điện', 'Quản lý');
-        $colleague = $this->memberOf('Kho');   // Nhân viên Kho khác, không được nhận
+        $colleague = $this->memberOf('Kho');
         $this->actingAs($this->staff);
         $doc = $action === 'created' ? null : $this->create($prefix);
 
@@ -226,8 +221,6 @@ class StockNotificationNegativeTest extends TestCase
             $this->assertSame(0, $account->notifications()->count());
         }
     }
-
-    // ── TC-NOTI-020..023, 026: không phát sinh ──────────────────────────
 
     public static function prefixes(): array
     {
@@ -299,8 +292,6 @@ class StockNotificationNegativeTest extends TestCase
         $this->assertSame([$doc->id], $locked->notifications()->get()->pluck('data.document_id')->all());
     }
 
-    // ── TC-NOTI-030: mốc biên của danh sách ─────────────────────────────
-
     public static function boundaries(): array
     {
         return ['0' => [0], '1' => [1], '9' => [9], '10' => [10], '11' => [11]];
@@ -320,8 +311,6 @@ class StockNotificationNegativeTest extends TestCase
         );
     }
 
-    // ── TC-NOTI-037: đăng xuất, đăng nhập lại ───────────────────────────
-
     public function test_tc_noti_037_notifications_survive_logout_and_login(): void
     {
         [$old, $new] = $this->seedNotifications($this->manager, 2);
@@ -337,8 +326,6 @@ class StockNotificationNegativeTest extends TestCase
         $this->assertSame([$new, $old], array_column($response->json('items'), 'id'));
         $this->assertSame([false, true], array_column($response->json('items'), 'read'));
     }
-
-    // ── TC-NOTI-044: dữ liệu không hợp lệ ───────────────────────────────
 
     #[DataProvider('prefixes')]
     public function test_tc_noti_044_invalid_create_is_silent(string $prefix): void
@@ -369,22 +356,20 @@ class StockNotificationNegativeTest extends TestCase
         $this->assertDatabaseCount('notifications', 1);
     }
 
-    // ── TC-NOTI-045: bị từ chối quyền ───────────────────────────────────
-
     public static function forbidden(): array
     {
         return [
             'tạo Yêu cầu Nhập không có quyền' => ['stock-in-requests', 'created'],
             'tạo Yêu cầu Xuất không có quyền' => ['stock-out-requests', 'created'],
-            'Nhân viên Kho duyệt phiếu nhập'  => ['receipts', 'completed'],
-            'Nhân viên Kho hoàn thành xuất'   => ['issues', 'completed'],
+            'Nhân viên Kho duyệt phiếu nhập' => ['receipts', 'completed'],
+            'Nhân viên Kho hoàn thành xuất' => ['issues', 'completed'],
         ];
     }
 
     #[DataProvider('forbidden')]
     public function test_tc_noti_045_forbidden_action_is_silent(string $prefix, string $action): void
     {
-        $plain = $this->memberOf('Kho');   // Nhân viên Kho chỉ có quyền mặc định
+        $plain = $this->memberOf('Kho');
         $this->actingAs($plain);
         $doc = $action === 'created' ? null : $this->create($prefix);
         $before = $this->stockData();
@@ -412,8 +397,6 @@ class StockNotificationNegativeTest extends TestCase
         $this->assertDatabaseCount('notifications', 0);
     }
 
-    // ── TC-NOTI-047: request lặp ────────────────────────────────────────
-
     public static function repeats(): array
     {
         $cases = [];
@@ -433,23 +416,20 @@ class StockNotificationNegativeTest extends TestCase
         $this->actingAs($this->staff);
         $doc = $this->create($prefix);
         $this->succeed($prefix, $action, $doc);
-        $this->assertDatabaseCount('notifications', 2); // tạo + thao tác
+        $this->assertDatabaseCount('notifications', 2);
         $before = $this->stockData();
 
         $response = $this->perform($prefix, $action, $doc);
 
-        // Đã xóa: không còn tìm thấy. Phiếu không còn Nháp cần thêm quyền duyệt (PQ chú thích 1):
-        // Nhân viên Kho bị 403. Yêu cầu: chặn theo trạng thái.
         match (true) {
-            $action === 'deleted'                   => $response->assertNotFound(),
-            str_ends_with($prefix, 'requests')      => $response->assertSessionHas('error'),
-            default                                 => $response->assertForbidden(),
+            $action === 'deleted' => $response->assertNotFound(),
+            str_ends_with($prefix, 'requests') => $response->assertSessionHas('error'),
+            default => $response->assertForbidden(),
         };
         $this->assertSame($before, $this->stockData());
         $this->assertDatabaseCount('notifications', 2);
     }
 
-    /** Tài liệu không yêu cầu chống gửi trùng khi tạo: hai lần là hai chứng từ. */
     public function test_tc_noti_047_creating_twice_gives_one_notification_per_document(): void
     {
         $this->actingAs($this->staff);

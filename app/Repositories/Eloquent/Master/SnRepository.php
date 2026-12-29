@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Eloquent\Master;
 
-use App\Enums\ActiveStatus;
 use App\Models\Master\Sn;
 use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -14,11 +13,11 @@ class SnRepository implements SnRepositoryInterface
     {
         $query = Sn::query();
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -27,8 +26,8 @@ class SnRepository implements SnRepositoryInterface
         }
 
         $sortable = ['code', 'name', 'note'];
-        $sortBy   = in_array($filters['sort'] ?? '', $sortable, true) ? $filters['sort'] : 'created_at';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+        $sortBy = in_array($filters['sort'] ?? '', $sortable, true) ? $filters['sort'] : 'created_at';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
         return $query->orderBy($sortBy, $sortDir)->orderBy('id', $sortDir)->paginate($perPage)->withQueryString();
     }
@@ -56,7 +55,7 @@ class SnRepository implements SnRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Sn::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 }

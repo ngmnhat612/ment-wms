@@ -1,6 +1,7 @@
 @extends('reports.alerts._layout', [
     'heading' => 'Tồn đọng',
     'exportRoute' => 'reports.alerts.slow_moving.export',
+    'pdfRoute' => 'reports.alerts.slow_moving.pdf',
     'cells' => 'reports.alerts.cells.slow_moving',
     'emptyColspan' => 8,
 ])

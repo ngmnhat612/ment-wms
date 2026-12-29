@@ -9,12 +9,13 @@ use App\Enums\InventoryCheckType;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Employee;
-use App\Rules\ReservedWarehouseDepartmentName;
 use App\Models\Master\Location;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
+use App\Rules\ReservedWarehouseDepartmentName;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 class InventoryCheckRepository implements InventoryCheckRepositoryInterface
 {
@@ -27,12 +28,12 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         $this->applyFilters($query, $filters);
 
         $sort = $filters['sort'] ?? '';
-        $dir  = $filters['dir'] ?? '';
+        $dir = $filters['dir'] ?? '';
 
         $sortable = ['code', 'created_by', 'check_date', 'created_at', 'purpose', 'note', 'check_type'];
 
         if ($sort === 'created_by') {
-            // created_by hiển thị là tên nhân viên (quan hệ), không sort trực tiếp trên cột này.
+
             $query->orderByDesc('created_at');
         } elseif (in_array($sort, $sortable, true) && in_array($dir, ['asc', 'desc'], true)) {
             $query->orderBy($sort, $dir);
@@ -67,11 +68,6 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return $inventoryCheck->fresh();
     }
 
-    /**
-     * Sinh dòng InventoryCheckDetail từ tồn kho hiện có (bảng `stocks`), theo
-     * phạm vi đã chọn. actual_qty để NULL (chưa đếm) — khác default 0 của cột
-     * DB, vì view phân biệt "chưa kiểm" (NULL) với "đã đếm ra 0" (0).
-     */
     public function generateDetailsFromStock(InventoryCheck $inventoryCheck, array $locationIds = []): int
     {
         $query = Stock::query()
@@ -80,11 +76,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             ->where('quantity', '>', 0);
 
         if ($inventoryCheck->check_scope === InventoryCheckScope::ByArea && ! empty($locationIds)) {
-            // Người dùng chỉ chọn 1 vài vị trí CHA (ví dụ "Dãy A"), nhưng
-            // Chi tiết kiểm kê phải bao gồm TẤT CẢ vị trí CON của nó (ví dụ
-            // "Dãy A - Kệ 1", "Dãy A - Kệ 2"...) — không chỉ đúng vị trí đã
-            // tick. Bung mỗi location_id thành {chính nó} ∪ {toàn bộ con
-            // cháu} rồi mới lọc theo current_location_id.
+
             $expandedLocationIds = $this->expandLocationIdsWithDescendants($locationIds);
             $query->whereIn('current_location_id', $expandedLocationIds);
         }
@@ -93,56 +85,48 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
 
         $now = now();
 
-        // Hàng theo Lô+Sê-ri: mỗi sê-ri là 1 dòng `stocks` riêng (quantity=1).
-        // Kiểm kê KHÔNG cần đếm từng sê-ri — mọi sê-ri cùng lô luôn nằm
-        // chung 1 vị trí — nên gộp lại thành 1 dòng InventoryCheckDetail
-        // duy nhất theo (product_id, lot_id, current_location_id), với
-        // system_qty = tổng số sê-ri của lô tại vị trí đó. serial_id để
-        // null vì dòng này đại diện cho CẢ LÔ, không phải 1 sê-ri cụ thể.
-        // Khi tạo phiếu điều chỉnh sau này, nếu phát hiện thiếu, người dùng
-        // sẽ tự chọn đúng sê-ri nào bị mất (xem StockAdjustmentService).
         [$lotAndSerialRows, $normalRows] = $rows->partition(
             fn (Stock $stock) => $stock->product?->tracking_type === TrackingType::LotAndSerial
         );
 
         $inserts = $normalRows->map(fn (Stock $stock) => [
             'inventory_check_id' => $inventoryCheck->id,
-            'product_id'         => $stock->product_id,
-            'lot_id'             => $stock->lot_id,
-            'serial_id'          => $stock->serial_id,
+            'product_id' => $stock->product_id,
+            'lot_id' => $stock->lot_id,
+            'serial_id' => $stock->serial_id,
             'system_location_id' => $stock->current_location_id,
             'actual_location_id' => null,
-            'uom_id'             => $stock->product->uom_id,
-            'system_qty'         => $stock->quantity,
-            'actual_qty'         => null,
-            'assignment_id'      => null,
-            'note'               => null,
-            'created_at'         => $now,
-            'updated_at'         => $now,
+            'uom_id' => $stock->product->uom_id,
+            'system_qty' => $stock->quantity,
+            'actual_qty' => null,
+            'assignment_id' => null,
+            'note' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
         ])->all();
 
         $grouped = $lotAndSerialRows->groupBy(
-            fn (Stock $stock) => $stock->product_id . ':' . $stock->lot_id . ':' . $stock->current_location_id
+            fn (Stock $stock) => $stock->product_id.':'.$stock->lot_id.':'.$stock->current_location_id
         );
 
         foreach ($grouped as $stocksInGroup) {
-            /** @var Stock $first */
+
             $first = $stocksInGroup->first();
 
             $inserts[] = [
                 'inventory_check_id' => $inventoryCheck->id,
-                'product_id'         => $first->product_id,
-                'lot_id'             => $first->lot_id,
-                'serial_id'          => null,
+                'product_id' => $first->product_id,
+                'lot_id' => $first->lot_id,
+                'serial_id' => null,
                 'system_location_id' => $first->current_location_id,
                 'actual_location_id' => null,
-                'uom_id'             => $first->product->uom_id,
-                'system_qty'         => $stocksInGroup->sum('quantity'),
-                'actual_qty'         => null,
-                'assignment_id'      => null,
-                'note'               => null,
-                'created_at'         => $now,
-                'updated_at'         => $now,
+                'uom_id' => $first->product->uom_id,
+                'system_qty' => $stocksInGroup->sum('quantity'),
+                'actual_qty' => null,
+                'assignment_id' => null,
+                'note' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
         }
 
@@ -189,14 +173,14 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'KK-' . now()->format('Ym') . '-';
-        $last = InventoryCheck::where('code', 'like', $prefix . '%')
+        $prefix = 'KK-'.now()->format('Ym').'-';
+        $last = InventoryCheck::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function countByStatus(int $status): int
@@ -204,19 +188,17 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return InventoryCheck::where('status', $status)->count();
     }
 
-    public function unresolvedShortages(array $lines): \Illuminate\Support\Collection
+    public function unresolvedShortages(array $lines): Collection
     {
-        $lines = collect($lines)->filter(fn ($l) => !empty($l['product_id']) && !empty($l['location_id']));
+        $lines = collect($lines)->filter(fn ($l) => ! empty($l['product_id']) && ! empty($l['location_id']));
 
         if ($lines->isEmpty()) {
             return collect();
         }
 
-        $productIds  = $lines->pluck('product_id')->unique()->all();
+        $productIds = $lines->pluck('product_id')->unique()->all();
         $locationIds = $lines->pluck('location_id')->unique()->all();
 
-        // "Đã xử lý" = tồn tại StockAdjustmentDetail (qua check_detail_id)
-        // thuộc phiếu điều chỉnh có status = Completed.
         $candidates = InventoryCheckDetail::query()
             ->select(['inventory_check_detail.id', 'inventory_check_detail.product_id',
                 'inventory_check_detail.system_location_id', 'inventory_check_detail.lot_id',
@@ -244,20 +226,26 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             $lotId = $line['lot_id'] ?? null;
 
             $match = $candidates->first(function ($c) use ($line, $lotId) {
-                if ((int) $c->product_id !== (int) $line['product_id']) return false;
-                if ((int) $c->system_location_id !== (int) $line['location_id']) return false;
-                if ($lotId && $c->lot_id && (int) $c->lot_id !== (int) $lotId) return false;
+                if ((int) $c->product_id !== (int) $line['product_id']) {
+                    return false;
+                }
+                if ((int) $c->system_location_id !== (int) $line['location_id']) {
+                    return false;
+                }
+                if ($lotId && $c->lot_id && (int) $c->lot_id !== (int) $lotId) {
+                    return false;
+                }
 
                 return true;
             });
 
             if ($match) {
                 $result->push([
-                    'product_id'  => (int) $line['product_id'],
+                    'product_id' => (int) $line['product_id'],
                     'location_id' => (int) $line['location_id'],
-                    'lot_id'      => $lotId,
-                    'check_code'  => $match->check_code,
-                    'diff_qty'    => (float) $match->diff_qty,
+                    'lot_id' => $lotId,
+                    'check_code' => $match->check_code,
+                    'diff_qty' => (float) $match->diff_qty,
                 ]);
             }
         }
@@ -282,9 +270,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
                     InventoryCheckStatus::Completed->value,
                 ]))
             ->where(function ($q) {
-                // Lệch SỐ LƯỢNG (diff_qty computed column != 0) HOẶC lệch
-                // VỊ TRÍ (actual_location_id khác system_location_id, cả
-                // 2 đều không null).
+
                 $q->whereRaw('diff_qty != 0')
                     ->orWhere(function ($q2) {
                         $q2->whereNotNull('actual_location_id')
@@ -292,8 +278,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
                             ->whereColumn('actual_location_id', '!=', 'system_location_id');
                     });
             })
-            // CHƯA được xử lý xong: không tồn tại StockAdjustmentDetail
-            // nào trỏ tới dòng này mà thuộc phiếu điều chỉnh đã Completed.
+
             ->whereDoesntHave('adjustmentDetail', fn ($q) => $q
                 ->whereHas('adjustment', fn ($q2) => $q2
                     ->where('status', DocumentStatus::Completed)));
@@ -323,8 +308,6 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             return null;
         }
 
-        // Case 1: đã có phiếu Toàn kho đang hoạt động -> xung đột với BẤT
-        // KỲ phiếu mới nào (Toàn kho hay Theo khu vực đều bị chặn).
         $entireWarehouseCheck = $activeChecks->first(
             fn (InventoryCheck $c) => $c->check_scope === InventoryCheckScope::EntireWarehouse
         );
@@ -332,15 +315,10 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             return $entireWarehouseCheck;
         }
 
-        // Case 2: phiếu SẮP tạo là Toàn kho -> xung đột với bất kỳ phiếu
-        // Theo khu vực nào đang hoạt động (đã loại trừ Case 1 ở trên, nên
-        // $activeChecks lúc này chỉ còn toàn phiếu Theo khu vực).
         if ($newScope === InventoryCheckScope::EntireWarehouse) {
             return $activeChecks->first();
         }
 
-        // Case 3: cả 2 đều Theo khu vực -> so sánh theo cây (tổ tiên +
-        // hậu duệ) của TỪNG location đã chọn.
         $newLocationIds = array_map('intval', $newLocationIds);
         $expandedNewIds = $this->expandLocationIdsWithFamily($newLocationIds);
 
@@ -356,10 +334,6 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
                 continue;
             }
 
-            // Trùng nếu: (a) 1 location đã chọn của phiếu mới nằm trong
-            // "gia đình" (chính nó/tổ tiên/hậu duệ) của 1 location đã có,
-            // HOẶC (b) ngược lại — nên mở rộng cây CẢ 2 phía rồi giao nhau
-            // là đủ, không cần build lại 2 lượt.
             $expandedExistingIds = $this->expandLocationIdsWithFamily($existingLocationIds);
 
             $overlap = array_intersect($expandedNewIds, $existingLocationIds)
@@ -373,31 +347,13 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return null;
     }
 
-    /**
-     * Mở rộng danh sách location_id thành tập hợp gồm: chính nó + toàn bộ
-     * tổ tiên + toàn bộ hậu duệ của từng location — dùng để kiểm tra 2 tập
-     * location có "cùng nhánh" hay không (xem findActiveOverlap()).
-     *
-     * @param array<int> $locationIds
-     * @return array<int>
-     */
-    /**
-     * Mở rộng danh sách location_id đã chọn thành tập hợp gồm: chính nó +
-     * toàn bộ vị trí CON CHÁU (không lấy tổ tiên, khác với
-     * expandLocationIdsWithFamily()) — dùng khi tạo phiếu kiểm kê Theo khu
-     * vực: chọn 1 vị trí cha thì Chi tiết kiểm kê phải bao gồm mọi vị trí
-     * con bên trong nó (xem generateDetailsFromStock()).
-     *
-     * @param array<int> $locationIds
-     * @return array<int>
-     */
     private function expandLocationIdsWithDescendants(array $locationIds): array
     {
         if (empty($locationIds)) {
             return [];
         }
 
-        $locations = \App\Models\Master\Location::whereIn('id', $locationIds)->get();
+        $locations = Location::whereIn('id', $locationIds)->get();
 
         $expanded = [];
 
@@ -415,7 +371,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             return [];
         }
 
-        $locations = \App\Models\Master\Location::with('parent')
+        $locations = Location::with('parent')
             ->whereIn('id', $locationIds)
             ->get();
 
@@ -429,14 +385,12 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return array_values(array_unique($expanded));
     }
 
-    // ===== B10 =====
-
     public function lockForUpdate(int $id): ?InventoryCheck
     {
         return InventoryCheck::query()->whereKey($id)->lockForUpdate()->first();
     }
 
-    public function uncountedDetails(InventoryCheck $inventoryCheck, ?int $limit = null): \Illuminate\Support\Collection
+    public function uncountedDetails(InventoryCheck $inventoryCheck, ?int $limit = null): Collection
     {
         $query = $this->uncountedQuery($inventoryCheck)->with('product')->orderBy('id');
 
@@ -452,9 +406,6 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return $this->uncountedQuery($inventoryCheck)->count();
     }
 
-    /**
-     * Cùng quy tắc "đã kiểm" với resources/views/stocktake/partials/lines-table.
-     */
     private function uncountedQuery(InventoryCheck $inventoryCheck)
     {
         $query = InventoryCheckDetail::query()->where('inventory_check_id', $inventoryCheck->id);
@@ -462,7 +413,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         return match ($inventoryCheck->check_type) {
             InventoryCheckType::Location => $query->whereNull('actual_location_id'),
             InventoryCheckType::Quantity => $query->whereNull('actual_qty'),
-            default                      => $query->where(fn ($q) => $q
+            default => $query->where(fn ($q) => $q
                 ->whereNull('actual_qty')
                 ->orWhereNull('actual_location_id')),
         };
@@ -482,7 +433,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             ->update(['assignment_id' => $employeeId, 'updated_at' => now()]);
     }
 
-    public function discrepancyDetails(InventoryCheck $inventoryCheck, string $type = 'all'): \Illuminate\Support\Collection
+    public function discrepancyDetails(InventoryCheck $inventoryCheck, string $type = 'all'): Collection
     {
         $quantity = fn ($q) => $q->whereNotNull('actual_qty')->whereRaw('diff_qty != 0');
         $location = fn ($q) => $q->whereNotNull('actual_location_id')
@@ -496,7 +447,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         match ($type) {
             'quantity' => $query->where($quantity),
             'location' => $query->where($location),
-            default    => $query->where(fn ($q) => $q
+            default => $query->where(fn ($q) => $q
                 ->where($quantity)
                 ->orWhere($location)),
         };
@@ -525,7 +476,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                  ->orWhere('purpose', 'like', "%{$search}%");
+                    ->orWhere('purpose', 'like', "%{$search}%");
             });
         }
 

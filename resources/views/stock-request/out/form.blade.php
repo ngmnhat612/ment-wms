@@ -20,7 +20,6 @@ $isEdit = isset($stockOutRequest);
 $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : route('stock-out-requests.store');
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu yêu cầu xuất'">
     <x-slot:actions>
         <a href="{{ $isEdit ? route('stock-out-requests.show', $stockOutRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
@@ -39,10 +38,9 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
         <x-ui.submission-token />
     @endif
 
-    {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">
         <div class="row g-3">
-            {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
+
             <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockOutRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
             <div class="col-md-3">
                 <x-ui.form-field name="code" label="Mã phiếu" class="input-code" :value="$stockOutRequest->code ?? ''"
@@ -61,7 +59,6 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
         </div>
     </x-ui.section-card>
 
-    {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="employeeDatalist">
         @foreach($employees as $e)
         <option value="{{ $e->code }} - {{ $e->name }}"></option>
@@ -70,11 +67,16 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
 
     <datalist id="productDatalist">
         @foreach($products as $p)
-        <option value="{{ $p->code }}">{{ $p->name }}</option>
+        <option value="{{ $p->code }} - {{ $p->name }}"></option>
         @endforeach
     </datalist>
 
-    {{-- ── CHI TIẾT PHIẾU ── --}}
+    <datalist id="snDatalist">
+        @foreach($sns ?? [] as $s)
+        <option value="{{ $s->code }}">{{ $s->name }}</option>
+        @endforeach
+    </datalist>
+
     <x-ui.section-card title="Chi tiết phiếu" flush>
         <x-slot:actions>
             <div class="d-flex gap-2">
@@ -94,15 +96,15 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                     <tr>
                         <th class="text-center col-idx">#</th>
                         <th class="col-md">Ngày xuất</th>
-                        <th class="col-min-100">Mã MenT</th>
-                        <th class="col-min-160">Tên vật tư <span class="text-danger">*</span></th>
-                        <th class="col-sm">ĐVT <span class="text-danger">*</span></th>
+                        <th class="col-min-180">Vật tư <span class="text-danger">*</span></th>
+                        <th class="col-sm">TSKT</th>
+                        <th class="col-xs">ĐVT</th>
                         <th class="col-sm">SL <span class="text-danger">*</span></th>
                         <th class="col-sm">Thực xuất</th>
                         <th class="col-min-120">Người nhận</th>
                         <th class="col-md">Mã dự án</th>
-                        <th class="col-sm">Lô</th>
-                        <th class="col-min-150">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
+                        <th class="col-sm">Lô <span class="text-danger">*</span></th>
+                        <th class="col-min-200">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
                         <th class="col-min-120">Ghi chú</th>
                         <th class="col-idx"></th>
                     </tr>
@@ -118,7 +120,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                         } else {
                             $rows = collect();
                         }
-                        @endphp
+@endphp
 
                         @foreach($rows as $i => $row)
                         @php
@@ -149,8 +151,15 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                         }
                         $selReceiver = $employees->firstWhere('id', (int) $receiverId);
                         $productForRow = $products->firstWhere('code', $productCode);
+                        $productLabel = $productForRow
+                            ? $productForRow->code . ' - ' . $productForRow->name
+                            : ($productCode && $productName ? $productCode . ' - ' . $productName : ($productCode ?: $productName));
+                        $specLabel = $productForRow?->specification ?: '-';
+                        $uomLabel = $uomName ?: ($productForRow?->uom?->name ?? '-');
                         $trackingForRow = (int) ($productForRow->tracking_type?->value ?? 1);
-                        @endphp
+                        $initSerials = array_values(array_filter(explode(' ', trim((string) $serialNumber))));
+                        $hasSerialInit = $trackingForRow === 2 && ($lotNumber !== '' && $lotNumber !== null);
+@endphp
                         <tr>
                             <th scope="row" class="text-center">{{ $i + 1 }}</th>
                             <td>
@@ -158,22 +167,22 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                                     name="details[{{ $i }}][issue_date]" value="{{ $issueDate }}">
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm product-code-input" list="productDatalist"
-                                    name="details[{{ $i }}][product_code]" value="{{ $productCode }}"
-                                    maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off"
-                                    oninput="onProductCodeInput(this)">
+                                <input type="hidden" name="details[{{ $i }}][product_code]"
+                                    class="product-code-hidden" value="{{ $productCode }}">
+                                <input type="hidden" name="details[{{ $i }}][product_name]"
+                                    class="product-name-hidden" value="{{ $productName }}">
+                                <input type="text" class="form-control form-control-sm product-input" list="productDatalist"
+                                    value="{{ $productLabel }}"
+                                    placeholder="Nhập hoặc chọn" autocomplete="off"
+                                    oninput="onProductInput(this)" required>
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm product-name-input"
-                                    name="details[{{ $i }}][product_name]" value="{{ $productName }}"
-                                    maxlength="200" placeholder="Nhập" required
-                                    {{ $productCode !== '' ? 'readonly' : '' }}>
+                                <span class="tskt-label text-body-secondary small">{{ $specLabel }}</span>
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm uom-name-input"
-                                    name="details[{{ $i }}][uom_name]" value="{{ $uomName }}"
-                                    maxlength="50" placeholder="Nhập" required
-                                    {{ $productCode !== '' ? 'readonly' : '' }}>
+                                <input type="hidden" name="details[{{ $i }}][uom_name]"
+                                    class="uom-name-hidden" value="{{ $uomName }}">
+                                <span class="uom-label text-body-secondary small">{{ $uomLabel }}</span>
                             </td>
                             <td>
                                 <input type="number" class="form-control form-control-sm text-end"
@@ -181,9 +190,10 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                                     step="1" required>
                             </td>
                             <td>
-                                <input type="number" class="form-control form-control-sm text-end"
+                                <input type="number" class="form-control form-control-sm text-end actual-qty-input {{ $trackingForRow === 2 ? 'bg-body-secondary' : '' }}"
                                     name="details[{{ $i }}][actual_qty]" value="{{ $actualQty }}" min="0"
-                                    step="0" placeholder="0">
+                                    step="1" placeholder="0"
+                                    {{ $trackingForRow === 2 ? 'readonly' : '' }}>
                             </td>
                             <td>
                                 <input type="hidden" name="details[{{ $i }}][receiver_id]"
@@ -194,30 +204,40 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                                     oninput="onReceiverInput(this)">
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm"
+                                <input type="text" class="form-control form-control-sm sn-code-input" list="snDatalist"
                                     name="details[{{ $i }}][sn_code]" value="{{ $snCode }}"
-                                    maxlength="50" placeholder="Nhập">
+                                    maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off">
                             </td>
                             <td>
-                                <input type="number" class="form-control form-control-sm"
+                                <input type="hidden" class="lot-id-hidden" value="">
+                                <input type="text" class="form-control form-control-sm lot-input"
                                     name="details[{{ $i }}][lot_number]" value="{{ $lotNumber }}"
-                                    placeholder="Nhập" min="1" step="1">
+                                    list="lotDatalist-{{ $i }}"
+                                    placeholder="{{ $productForRow ? 'Nhập hoặc chọn' : 'Nhập' }}"
+                                    autocomplete="off" oninput="onLotInput(this)" required>
+                                <datalist id="lotDatalist-{{ $i }}" class="lot-datalist"></datalist>
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm serial-input {{ $trackingForRow === 1 ? 'bg-body-secondary' : '' }}"
-                                    name="details[{{ $i }}][serial_number]" value="{{ $serialNumber }}"
-                                    maxlength="500" placeholder="{{ $trackingForRow === 1 ? '-' : 'SN0001 SN0002 ...' }}"
-                                    autocomplete="off"
-                                    {{ $trackingForRow === 1 ? 'readonly' : '' }}>
+                                <div class="serial-multi-select"
+                                    id="serialMs-{{ $i }}"
+                                    data-wms-multi-select
+                                    data-wms-sm="true"
+                                    data-wms-allow-create="false"
+                                    data-wms-name="details[{{ $i }}][serial_number]"
+                                    data-wms-separator=" "
+                                    data-wms-placeholder="{{ $hasSerialInit ? 'Chọn sê-ri' : '-' }}"
+                                    data-wms-disabled="{{ $hasSerialInit ? 'false' : 'true' }}"
+                                    data-wms-values='@json($initSerials)'>
+                                </div>
                             </td>
                             <td>
                                 <input type="text" class="form-control form-control-sm"
                                     name="details[{{ $i }}][note]" value="{{ $note }}"
                                     placeholder="Nhập" maxlength="500">
                             </td>
-                            <td class="text-end pe-3">
+                            <td class="text-center">
                                 <button type="button" class="btn btn-sm btn-outline-danger"
-                                    onclick="removeRow(this)" title="Xóa dòng">
+                                    onclick="removeRow(this)" title="Xóa dòng" aria-label="Xóa dòng">
                                     <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                                 </button>
                             </td>
@@ -228,7 +248,6 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                 </table>
             </div>
 
-            {{-- Empty state --}}
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
@@ -243,7 +262,6 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
         </x-slot:footer>
     </x-ui.section-card>
 
-    {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="stockOutRequestSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
@@ -271,6 +289,7 @@ $employeesForJs = $employeesJson ?? $employees->map(fn ($e) => [
 ])->values();
 
 $productsForJs = $productsJson ?? $products->map(fn ($p) => [
+    'id'            => $p->id,
     'code'          => $p->code,
     'name'          => $p->name,
     'specification' => $p->specification,
@@ -280,9 +299,64 @@ $productsForJs = $productsJson ?? $products->map(fn ($p) => [
 @endphp
 const EMPLOYEES = @json($employeesForJs);
 const PRODUCTS = @json($productsForJs);
+const STOCK_LOTS_URL_BASE = "{{ route('stock-out-requests.stock-lots', ['product' => '__PRODUCT_ID__']) }}";
+
+const TRACKING_LOT = 1;
+const TRACKING_LOT_AND_SERIAL = 2;
 
 let rowIndex = <?php echo $rows->count(); ?>;
 let submitting = false;
+
+const rawStockCache = {};
+
+async function fetchStockRows(productId) {
+    if (!productId) return [];
+    if (rawStockCache[productId]) return rawStockCache[productId];
+
+    try {
+        const url = STOCK_LOTS_URL_BASE.replace('__PRODUCT_ID__', productId);
+        const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        rawStockCache[productId] = res.ok ? await res.json() : [];
+    } catch (e) {
+        rawStockCache[productId] = [];
+    }
+    return rawStockCache[productId];
+}
+
+function getSerialMs(tr) {
+    const el = tr.querySelector('.serial-multi-select');
+    return el ? window.WmsMultiSelect?.getOrCreateInstance(el) : null;
+}
+
+function getSerialValues(tr) {
+    const ms = getSerialMs(tr);
+    return ms ? ms.getValues() : [];
+}
+
+function setupSerialMs(tr, { disabled, placeholder }) {
+    const ms = getSerialMs(tr);
+    if (!ms) return null;
+    return ms.setDisabled(disabled, placeholder);
+}
+
+function syncActualQtyFromSerial(tr) {
+    const actualInput = tr.querySelector('.actual-qty-input');
+    const productInput = tr.querySelector('.product-input');
+    const tracking = parseInt(productInput?.dataset?.tracking) || TRACKING_LOT;
+    if (tracking === TRACKING_LOT_AND_SERIAL && actualInput) {
+        actualInput.value = getSerialValues(tr).length;
+    }
+}
+
+function bindSerialMsEvents(tr) {
+    const el = tr.querySelector('.serial-multi-select');
+    if (!el || el.dataset.msBound === '1') return;
+    el.dataset.msBound = '1';
+
+    el.addEventListener('change.wms.multi-select', () => {
+        syncActualQtyFromSerial(tr);
+    });
+}
 
 function findEmployeeByLabel(label) {
     return EMPLOYEES.find(e => `${e.code} - ${e.name}` === label);
@@ -306,74 +380,249 @@ function findProductByCode(code) {
     return PRODUCTS.find(p => p.code === code);
 }
 
-function setSerialLockForRow(tr, product) {
-    const serialInput = tr.querySelector('.serial-input');
-    const tracking = product ? (product.tracking_type || 1) : 1;
+function findProductByLabel(label) {
+    return PRODUCTS.find(p => `${p.code} - ${p.name}` === label || p.code === label);
+}
 
-    if (tracking === 2) {
-        serialInput.removeAttribute('readonly');
-        serialInput.classList.remove('bg-body-secondary');
-        serialInput.placeholder = 'SN0001 SN0002 ...';
+async function loadLotsForRow(tr, productId) {
+    const dl = tr.querySelector('.lot-datalist');
+    const lotInput = tr.querySelector('.lot-input');
+    const lotHidden = tr.querySelector('.lot-id-hidden');
+    if (!dl || !lotInput) return null;
+
+    const previousLabel = lotInput.value.trim();
+    dl.innerHTML = '';
+
+    if (!productId) {
+        lotInput.placeholder = 'Nhập';
+        if (lotHidden) lotHidden.value = '';
+        return null;
+    }
+
+    lotInput.placeholder = 'Nhập hoặc chọn';
+
+    const rows = await fetchStockRows(productId);
+
+    const availableByLot = {};
+    const seenLocLot = new Set();
+    rows.forEach(row => {
+        if (!row.lot_id) return;
+        const key = `${row.location_id ?? 'null'}:${row.lot_id}`;
+        if (seenLocLot.has(key)) return;
+        seenLocLot.add(key);
+
+        availableByLot[row.lot_id] = (availableByLot[row.lot_id] || 0) + (Number(row.available_qty) || 0);
+    });
+
+    const seenLots = new Set();
+    const uniqueLots = rows.filter(row => {
+        if (!row.lot_id || seenLots.has(row.lot_id)) return false;
+        seenLots.add(row.lot_id);
+        return true;
+    });
+
+    const formatShortDate = (ymd) => {
+        if (!ymd || typeof ymd !== 'string') return '';
+        const [y, m, d] = ymd.split('-');
+        return (y && m && d) ? `${d}/${m}/${y.slice(-2)}` : '';
+    };
+
+    uniqueLots.forEach(row => {
+        const avail = availableByLot[row.lot_id] || 0;
+        const opt = document.createElement('option');
+        const rotation = Number(row.stock_rotation) || 1;
+        let display = String(row.lot_number);
+
+        if (rotation === 1 && row.received_date) {
+            display = `${row.lot_number} (Nhập ${formatShortDate(row.received_date)})`;
+        } else if (rotation === 2 && row.expiry_date) {
+            display = `${row.lot_number} (Hạn ${formatShortDate(row.expiry_date)})`;
+        }
+
+        opt.value = display;
+        opt.textContent = `Còn ${avail.toLocaleString('vi-VN', { maximumFractionDigits: 3 })}`;
+        opt.dataset.id = row.lot_id;
+        opt.dataset.label = row.lot_number;
+        dl.appendChild(opt);
+    });
+
+    if (previousLabel) {
+        const matched = uniqueLots.find(row => String(row.lot_number) === previousLabel);
+        if (lotHidden) lotHidden.value = matched ? matched.lot_id : '';
+        return matched ? matched.lot_id : null;
+    }
+
+    if (lotHidden) lotHidden.value = '';
+    return null;
+}
+
+async function loadSerialsForRow(tr, productId, lotId) {
+    const ms = getSerialMs(tr);
+    if (!ms) return;
+
+    const tracking = parseInt(tr.querySelector('.product-input')?.dataset?.tracking) || TRACKING_LOT;
+    if (tracking !== TRACKING_LOT_AND_SERIAL) return;
+
+    if (!productId || !lotId) {
+        ms.setOptions([]);
+        return;
+    }
+
+    const rows = await fetchStockRows(productId);
+    const validSerials = rows
+        .filter(row => String(row.lot_id) === String(lotId) && row.serial_number)
+        .map(row => row.serial_number);
+
+    const merged = [...new Set([...ms.getValues(), ...validSerials])];
+    ms.setOptions(merged);
+}
+
+async function onLotInput(input) {
+    const tr = input.closest('tr');
+    const lotHidden = tr.querySelector('.lot-id-hidden');
+    const dl = tr.querySelector('.lot-datalist');
+    const label = input.value.trim();
+    const opt = dl
+        ? [...dl.options].find(o => o.value === label || o.dataset.label === label)
+        : null;
+
+    const productCode = tr.querySelector('.product-code-hidden')?.value.trim() || '';
+    const product = findProductByCode(productCode);
+
+    if (opt) {
+        if (lotHidden) lotHidden.value = opt.dataset.id;
+        input.classList.remove('is-invalid');
+        input.value = opt.dataset.label;
     } else {
-        serialInput.setAttribute('readonly', 'readonly');
-        serialInput.classList.add('bg-body-secondary');
-        serialInput.value = '';
-        serialInput.placeholder = '-';
+        if (lotHidden) lotHidden.value = '';
+    }
+
+    const tracking = parseInt(tr.querySelector('.product-input')?.dataset?.tracking) || TRACKING_LOT;
+    if (tracking === TRACKING_LOT_AND_SERIAL) {
+        const hasLot = !!(lotHidden?.value);
+        setupSerialMs(tr, {
+            disabled: !hasLot,
+            placeholder: hasLot ? 'Chọn sê-ri' : '-'
+        })?.clear();
+        bindSerialMsEvents(tr);
+        await loadSerialsForRow(tr, product?.id || null, lotHidden?.value || null);
     }
 }
 
-function setProductFieldsFromProduct(tr, product) {
-    const nameInput = tr.querySelector('.product-name-input');
-    const uomInput  = tr.querySelector('.uom-name-input');
+function applyTracking(tr, product, preserveSerials = false) {
+    const productInput = tr.querySelector('.product-input');
+    const actualInput = tr.querySelector('.actual-qty-input');
+    const tracking = product ? (parseInt(product.tracking_type) || TRACKING_LOT) : TRACKING_LOT;
 
-    nameInput.value = product ? product.name : '';
-    uomInput.value  = product ? product.uom_name : '';
+    if (productInput) productInput.dataset.tracking = tracking;
 
-    [nameInput, uomInput].forEach(el => el.setAttribute('readonly', 'readonly'));
+    const hasLot = !!tr.querySelector('.lot-id-hidden')?.value;
 
-    setSerialLockForRow(tr, product);
-}
-
-function unlockProductFields(tr) {
-    const nameInput = tr.querySelector('.product-name-input');
-    const uomInput  = tr.querySelector('.uom-name-input');
-
-    [nameInput, uomInput].forEach(el => el.removeAttribute('readonly'));
-}
-
-function clearProductFields(tr) {
-    const nameInput = tr.querySelector('.product-name-input');
-    const uomInput  = tr.querySelector('.uom-name-input');
-
-    nameInput.value = '';
-    uomInput.value  = '';
-
-    unlockProductFields(tr);
-    setSerialLockForRow(tr, null);
-}
-
-function onProductCodeInput(input) {
-    const tr = input.closest('tr');
-    const code = input.value.trim();
-    const product = findProductByCode(code);
-
-    if (product) {
-        setProductFieldsFromProduct(tr, product);
+    if (tracking === TRACKING_LOT_AND_SERIAL) {
+        setupSerialMs(tr, {
+            disabled: !hasLot,
+            placeholder: hasLot ? 'Chọn sê-ri' : '-'
+        });
+        if (!preserveSerials && !hasLot) {
+            getSerialMs(tr)?.clear();
+        }
+        bindSerialMsEvents(tr);
+        if (actualInput) {
+            actualInput.readOnly = true;
+            actualInput.classList.add('bg-body-secondary');
+            actualInput.value = getSerialValues(tr).length;
+        }
     } else {
-        clearProductFields(tr);
+        setupSerialMs(tr, { disabled: true, placeholder: '-' })?.clear();
+        if (actualInput) {
+            actualInput.readOnly = false;
+            actualInput.classList.remove('bg-body-secondary');
+        }
     }
 }
 
-function initProductRow(input) {
+async function setProductFieldsFromProduct(tr, product, preserveSelection = false) {
+    const codeHidden = tr.querySelector('.product-code-hidden');
+    const nameHidden = tr.querySelector('.product-name-hidden');
+    const uomHidden  = tr.querySelector('.uom-name-hidden');
+    const productInput = tr.querySelector('.product-input');
+    const tsmtLabel  = tr.querySelector('.tskt-label');
+    const uomLabel   = tr.querySelector('.uom-label');
+
+    if (codeHidden) codeHidden.value = product ? product.code : '';
+    if (nameHidden) nameHidden.value = product ? product.name : '';
+    if (uomHidden)  uomHidden.value  = product ? (product.uom_name || '') : '';
+    if (productInput && product) {
+        productInput.value = `${product.code} - ${product.name}`;
+        productInput.classList.remove('is-invalid');
+    }
+    if (tsmtLabel) tsmtLabel.textContent = product?.specification || '-';
+    if (uomLabel)  uomLabel.textContent  = product?.uom_name || '-';
+
+    const hiddenSerial = tr.querySelector('input[type="hidden"][name$="[serial_number]"]');
+    const ms = getSerialMs(tr);
+    if (hiddenSerial && hiddenSerial.value.trim() !== '' && ms && ms.getValues().length === 0) {
+        const parsed = hiddenSerial.value.trim().split(/\s+/).filter(Boolean);
+        ms.setOptions(parsed);
+        ms.setValues(parsed);
+        preserveSelection = true;
+    }
+
+    if (!preserveSelection) {
+        const lotInput = tr.querySelector('.lot-input');
+        const lotHidden = tr.querySelector('.lot-id-hidden');
+        if (lotInput) lotInput.value = '';
+        if (lotHidden) lotHidden.value = '';
+        getSerialMs(tr)?.clear();
+    }
+
+    const matchedLotId = await loadLotsForRow(tr, product?.id || null);
+    applyTracking(tr, product, preserveSelection);
+
+    if (matchedLotId && product && parseInt(product.tracking_type) === TRACKING_LOT_AND_SERIAL) {
+        await loadSerialsForRow(tr, product.id, matchedLotId);
+        setupSerialMs(tr, { disabled: false, placeholder: 'Chọn sê-ri' });
+        bindSerialMsEvents(tr);
+        syncActualQtyFromSerial(tr);
+    }
+}
+
+function clearProductFields(tr, input) {
+    tr.querySelector('.product-code-hidden').value = '';
+    tr.querySelector('.product-name-hidden').value = '';
+    tr.querySelector('.uom-name-hidden').value = '';
+    tr.querySelector('.tskt-label').textContent = '-';
+    tr.querySelector('.uom-label').textContent = '-';
+
+    if (input) {
+        delete input.dataset.tracking;
+        input.classList.toggle('is-invalid', input.value.trim() !== '');
+    }
+
+    loadLotsForRow(tr, null);
+    applyTracking(tr, null, false);
+}
+
+function onProductInput(input) {
     const tr = input.closest('tr');
-    const code = input.value.trim();
-    const product = findProductByCode(code);
+    const product = findProductByLabel(input.value.trim());
 
     if (product) {
-        setProductFieldsFromProduct(tr, product);
+        setProductFieldsFromProduct(tr, product, false);
     } else {
-        unlockProductFields(tr);
-        setSerialLockForRow(tr, null);
+        clearProductFields(tr, input);
+    }
+}
+
+async function initProductRow(input) {
+    const tr = input.closest('tr');
+    const product = findProductByLabel(input.value.trim())
+        || findProductByCode(tr.querySelector('.product-code-hidden')?.value.trim() || '');
+
+    if (product) {
+        await setProductFieldsFromProduct(tr, product, true);
+    } else {
+        applyTracking(tr, null, false);
     }
 }
 
@@ -385,19 +634,23 @@ function rowTemplate(i) {
     <input type="date" class="form-control form-control-sm" name="details[${i}][issue_date]">
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm product-code-input" list="productDatalist" name="details[${i}][product_code]" maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onProductCodeInput(this)">
+    <input type="hidden" name="details[${i}][product_code]" class="product-code-hidden" value="">
+    <input type="hidden" name="details[${i}][product_name]" class="product-name-hidden" value="">
+    <input type="text" class="form-control form-control-sm product-input" list="productDatalist"
+           placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onProductInput(this)" required>
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm product-name-input" name="details[${i}][product_name]" maxlength="200" placeholder="Nhập" required>
+    <span class="tskt-label text-body-secondary small">-</span>
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm uom-name-input" name="details[${i}][uom_name]" maxlength="50" placeholder="Nhập" required>
+    <input type="hidden" name="details[${i}][uom_name]" class="uom-name-hidden" value="">
+    <span class="uom-label text-body-secondary small">-</span>
   </td>
   <td>
     <input type="number" class="form-control form-control-sm text-end" name="details[${i}][quantity]" min="0" step="1" required placeholder="0">
   </td>
   <td>
-    <input type="number" class="form-control form-control-sm text-end" name="details[${i}][actual_qty]" min="0" step="1" placeholder="0">
+    <input type="number" class="form-control form-control-sm text-end actual-qty-input" name="details[${i}][actual_qty]" min="0" step="1" placeholder="0">
   </td>
   <td>
     <input type="hidden" name="details[${i}][receiver_id]" class="receiver-id-hidden" value="">
@@ -405,19 +658,29 @@ function rowTemplate(i) {
            placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onReceiverInput(this)">
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm" name="details[${i}][sn_code]" maxlength="50" placeholder="Nhập">
+    <input type="text" class="form-control form-control-sm sn-code-input" list="snDatalist" name="details[${i}][sn_code]" maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off">
   </td>
   <td>
-    <input type="number" class="form-control form-control-sm" name="details[${i}][lot_number]" placeholder="Nhập" min="1" step="1">
+    <input type="hidden" class="lot-id-hidden" value="">
+    <input type="text" class="form-control form-control-sm lot-input" name="details[${i}][lot_number]"
+           list="lotDatalist-${i}" placeholder="Nhập" autocomplete="off" oninput="onLotInput(this)" required>
+    <datalist id="lotDatalist-${i}" class="lot-datalist"></datalist>
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm serial-input bg-body-secondary" name="details[${i}][serial_number]" maxlength="500" placeholder="-" autocomplete="off" readonly>
+    <div class="serial-multi-select" id="serialMs-${i}"
+         data-wms-multi-select
+         data-wms-sm="true"
+         data-wms-allow-create="false"
+         data-wms-name="details[${i}][serial_number]"
+         data-wms-separator=" "
+         data-wms-placeholder="-"
+         data-wms-disabled="true"></div>
   </td>
   <td>
     <input type="text" class="form-control form-control-sm" name="details[${i}][note]" placeholder="Nhập" maxlength="500">
   </td>
-  <td class="text-end pe-3">
-    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)" title="Xóa dòng">
+  <td class="text-center">
+    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)" title="Xóa dòng" aria-label="Xóa dòng">
       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
     </button>
   </td>
@@ -426,12 +689,19 @@ function rowTemplate(i) {
 
 function addRow() {
     document.getElementById('detailBody').insertAdjacentHTML('beforeend', rowTemplate(rowIndex++));
+    const newRow = document.getElementById('detailBody').lastElementChild;
+    if (newRow) {
+        setupSerialMs(newRow, { disabled: true, placeholder: '-' });
+        bindSerialMsEvents(newRow);
+    }
     syncRowNumbers();
     toggleEmptyState();
 }
 
 function removeRow(btn) {
-    btn.closest('tr').remove();
+    const tr = btn.closest('tr');
+    getSerialMs(tr)?.dispose();
+    tr.remove();
     syncRowNumbers();
     toggleEmptyState();
 }
@@ -469,7 +739,9 @@ document.getElementById('stockOutRequestForm').addEventListener('submit', functi
 document.addEventListener('DOMContentLoaded', () => {
     toggleEmptyState();
 
-    document.querySelectorAll('.product-code-input').forEach(initProductRow);
+    document.querySelectorAll('.product-input').forEach(input => {
+        initProductRow(input);
+    });
 
     <?php if ($rows->count() === 0): ?>
     addRow();

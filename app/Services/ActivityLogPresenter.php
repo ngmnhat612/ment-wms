@@ -3,13 +3,21 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\Master\Account;
+use App\Models\Master\Brand;
+use App\Models\Master\Category;
+use App\Models\Master\Department;
+use App\Models\Master\Employee;
+use App\Models\Master\Location;
+use App\Models\Master\Product;
+use App\Models\Master\Uom;
+use App\Models\Master\Warehouse;
 use App\Repositories\Eloquent\ActivityLogRepository;
 use BackedEnum;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Đổi dữ liệu thô của nhật ký thành nhãn tiếng Việt để hiển thị. */
 class ActivityLogPresenter
 {
     private const EVENTS = [
@@ -73,16 +81,16 @@ class ActivityLogPresenter
     ];
 
     private const RELATIONS = [
-        'warehouse_id' => \App\Models\Master\Warehouse::class,
-        'location_id' => \App\Models\Master\Location::class,
-        'actual_location_id' => \App\Models\Master\Location::class,
-        'system_location_id' => \App\Models\Master\Location::class,
-        'product_id' => \App\Models\Master\Product::class,
-        'category_id' => \App\Models\Master\Category::class,
-        'brand_id' => \App\Models\Master\Brand::class,
-        'uom_id' => \App\Models\Master\Uom::class,
-        'department_id' => \App\Models\Master\Department::class,
-        'employee_id' => \App\Models\Master\Employee::class,
+        'warehouse_id' => Warehouse::class,
+        'location_id' => Location::class,
+        'actual_location_id' => Location::class,
+        'system_location_id' => Location::class,
+        'product_id' => Product::class,
+        'category_id' => Category::class,
+        'brand_id' => Brand::class,
+        'uom_id' => Uom::class,
+        'department_id' => Department::class,
+        'employee_id' => Employee::class,
     ];
 
     private const OVERRIDES = ['allow' => 'Cấp thêm', 'deny' => 'Từ chối', 'default' => 'Theo mặc định', 'on' => 'Có', 'off' => 'Không'];
@@ -92,36 +100,33 @@ class ActivityLogPresenter
     private array $names = [];
 
     private const MODULE_GROUPS = [
-        'document'  => ['Nhập / Xuất', ['document', 'default']],
+        'document' => ['Nhập / Xuất', ['document', 'default']],
         'stocktake' => ['Kiểm kê', ['stocktake']],
-        'master'    => ['Danh mục', ['master']],
-        'account'   => ['Tài khoản & Phân quyền', ['account', 'permission']],
-        'auth'      => ['Xác thực', ['auth']],
+        'master' => ['Danh mục', ['master']],
+        'account' => ['Tài khoản & Phân quyền', ['account', 'permission']],
+        'auth' => ['Xác thực', ['auth']],
     ];
 
     private const EVENT_GROUPS = [
-        'create'  => ['Tạo mới', ['created']],
-        'update'  => ['Chỉnh sửa', ['updated', 'counted', 'assigned', 'permission_changed', 'role_changed', 'password_changed']],
-        'delete'  => ['Xóa', ['deleted']],
+        'create' => ['Tạo mới', ['created']],
+        'update' => ['Chỉnh sửa', ['updated', 'counted', 'assigned', 'permission_changed', 'role_changed', 'password_changed']],
+        'delete' => ['Xóa', ['deleted']],
         'approve' => ['Duyệt / Hoàn thành', ['started', 'approved', 'completed']],
-        'cancel'  => ['Hủy', ['cancelled']],
-        'lock'    => ['Khóa / Mở khóa', ['frozen', 'unfrozen', 'locked', 'unlocked', 'lockout']],
-        'auth'    => ['Đăng nhập / Đăng xuất', ['login', 'logout', 'login_failed']],
+        'cancel' => ['Hủy', ['cancelled']],
+        'lock' => ['Khóa / Mở khóa', ['frozen', 'unfrozen', 'locked', 'unlocked', 'lockout']],
+        'auth' => ['Đăng nhập / Đăng xuất', ['login', 'logout', 'login_failed']],
     ];
 
-    /** @return array<string, array{0: string, 1: string}> */
     public static function eventBadges(): array
     {
         return self::EVENTS;
     }
 
-    /** @return array<string, string> */
     public static function moduleOptions(): array
     {
         return array_map(fn (array $g) => $g[0], self::MODULE_GROUPS);
     }
 
-    /** @return string[]|null */
     public static function moduleLogNames(string $module): ?array
     {
         return self::MODULE_GROUPS[$module][1] ?? null;
@@ -138,13 +143,11 @@ class ActivityLogPresenter
         return $this->logName($logName);
     }
 
-    /** @return array<string, string> */
     public static function eventGroupOptions(): array
     {
         return array_map(fn (array $g) => $g[0], self::EVENT_GROUPS);
     }
 
-    /** @return string[]|null */
     public static function eventGroupEvents(string $group): ?array
     {
         return self::EVENT_GROUPS[$group][1] ?? null;
@@ -165,7 +168,6 @@ class ActivityLogPresenter
         return $type ? (self::SUBJECTS[class_basename($type)] ?? class_basename($type)) : '-';
     }
 
-    /** Mã hiển thị của đối tượng: ưu tiên subject_code, sau đó username (cho Tài khoản/Xác thực), bỏ qua #id nội bộ. */
     public function subjectCode(ActivityLog $log): ?string
     {
         $code = $log->properties->get('subject_code');
@@ -178,7 +180,7 @@ class ActivityLogPresenter
             return (string) $username;
         }
 
-        if ($log->subject_type === \App\Models\Master\Account::class
+        if ($log->subject_type === Account::class
             && $log->subject_id
             && (int) $log->subject_id === (int) $log->causer_id
             && filled($log->causer?->username)) {
@@ -197,28 +199,25 @@ class ActivityLogPresenter
             ?? 'Hệ thống';
     }
 
-    /** null = thao tác không có khái niệm thành công/thất bại ngoài việc đã xảy ra. */
     public function failed(ActivityLog $log): bool
     {
         return in_array($log->event, ActivityLogRepository::FAILED_EVENTS, true);
     }
 
-    /** @return array<int, array{label: string, old: string, new: string, changed: bool}> */
     public function changes(ActivityLog $log): array
     {
         $old = (array) $log->properties->get('old', []);
         $new = (array) $log->properties->get('attributes', []);
         $rows = [];
 
-        // Lịch sử phân quyền: trường là tên quyền (vd. account.view), không lọc nhạy cảm hay ép kiểu theo model.
         if ($log->log_name === 'permission') {
             $catalog = config('permission_catalog');
 
             foreach ($new as $permission => $value) {
                 $rows[] = [
-                    'label'   => $catalog[$permission]['label'] ?? $permission,
-                    'old'     => self::OVERRIDES[$old[$permission] ?? 'default'] ?? '-',
-                    'new'     => self::OVERRIDES[$value] ?? '-',
+                    'label' => $catalog[$permission]['label'] ?? $permission,
+                    'old' => self::OVERRIDES[$old[$permission] ?? 'default'] ?? '-',
+                    'new' => self::OVERRIDES[$value] ?? '-',
                     'changed' => true,
                 ];
             }
@@ -239,9 +238,9 @@ class ActivityLogPresenter
             }
 
             $rows[] = [
-                'label'   => $this->label($field),
-                'old'     => $oldVal,
-                'new'     => $newVal,
+                'label' => $this->label($field),
+                'old' => $oldVal,
+                'new' => $newVal,
                 'changed' => ($old[$field] ?? null) != ($new[$field] ?? null),
             ];
         }
@@ -276,8 +275,8 @@ class ActivityLogPresenter
                 }
                 $text = $this->value((string) $key, $item, null);
                 $lines[] = is_int($key)
-                    ? (is_array($item) ? '• ' . str_replace("\n", "\n  ", $text) : $text)
-                    : $this->label($key) . ': ' . $text;
+                    ? (is_array($item) ? '• '.str_replace("\n", "\n  ", $text) : $text)
+                    : $this->label($key).': '.$text;
             }
 
             return implode("\n", $lines);
@@ -326,7 +325,7 @@ class ActivityLogPresenter
 
         $labels = [];
         foreach ($intIds as $idx => $id) {
-            $labels[] = 'Dòng ' . ($positions[$id] ?? ($idx + 1));
+            $labels[] = 'Dòng '.($positions[$id] ?? ($idx + 1));
         }
 
         return implode(', ', $labels);

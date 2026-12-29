@@ -107,7 +107,6 @@ class AlertReportRepository implements AlertReportRepositoryInterface
             ->groupBy('product_id', 'warehouse_id');
     }
 
-    /** Gắn thông tin vật tư, kho, ĐVT và áp bộ lọc chung. */
     private function describe(Builder $query, string $productColumn, string $warehouseColumn, ?int $warehouseId, array $categoryIds): Builder
     {
         return $query

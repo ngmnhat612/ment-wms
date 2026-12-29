@@ -10,7 +10,6 @@
 
 @section('content')
 
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('category.create')
@@ -22,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.category.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -74,7 +72,7 @@
                     'location_id' => $cat->putawayRule->location_id ?? null,
                     'location_text' => $locText,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($categories->currentPage() - 1) * $categories->perPage() + $index + 1 }}
@@ -133,7 +131,6 @@
     <x-ui.pagination :paginator="$categories" label="danh mục" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="categoryModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -175,7 +172,6 @@
               <div class="invalid-feedback" id="catNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
-            {{-- ===== Gợi ý vị trí (PutawayRule theo Danh mục) ===== --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Gợi ý vị trí</label>
               <input type="text"
@@ -229,7 +225,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="danh mục" :base="url('master/category')" />
 
 @endsection
@@ -239,7 +234,6 @@
   const routeStore = '{{ route('master.category.store') }}';
   const routeBase  = '{{ url('master/category') }}';
 
-  // Danh sách vị trí Internal active - dùng để đối chiếu text nhập ở ô "Gợi ý vị trí"
   const catLocations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
 
   function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '') {
@@ -255,7 +249,6 @@
       document.getElementById('catDesc').value = desc;
       document.getElementById(status == 1 ? 'catStatusActive' : 'catStatusInactive').checked = true;
 
-      // Gợi ý vị trí (PutawayRule theo danh mục)
       document.getElementById('catLocationText').value = locationText ?? '';
       document.getElementById('catLocation').value      = locationId ?? '';
 
@@ -275,7 +268,7 @@
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
           document.getElementById('catStatusActive').checked = true;
-          // form.reset() xoá luôn 2 ô vị trí - set lại rõ ràng để tránh sót giá trị cũ
+
           document.getElementById('catLocationText').value = '';
           document.getElementById('catLocation').value      = '';
       }
@@ -293,9 +286,6 @@
     openModal(item.id, item.code, item.name, item.note, item.status, item.location_id, item.location_text);
   });
 
-  // Đối chiếu text nhập ở ô "Gợi ý vị trí" với danh sách vị trí Internal active,
-  // set catLocation (hidden) = id nếu khớp, báo lỗi is-invalid nếu gõ text không khớp
-  // option nào trong datalist (giống hệt resolveLocation() ở form Sản phẩm).
   function resolveCategoryLocation() {
     const text  = document.getElementById('catLocationText').value.trim();
     const el    = document.getElementById('catLocationText');
@@ -325,10 +315,6 @@
     document.getElementById('catCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
-  // Không check khi field đang readonly (đang Sửa danh mục -> mã bị khoá, luôn
-  // là mã hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ
-  // thống sẽ tự sinh mã, không cần kiểm tra).
   async function checkCategoryCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -341,7 +327,7 @@
         `{{ route('master.category.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -352,12 +338,7 @@
   }
 
   @if ($errors->any())
-    // Bọc trong DOMContentLoaded vì openModal() gọi setModalFormId(), hàm này được
-    // định nghĩa trong resources/js/crud-modal-helpers.js và build qua Vite dưới dạng
-    // <script type="module">. Module luôn thực thi SAU khi parse xong toàn bộ HTML
-    // (tương đương defer), nghĩa là nếu gọi openModal() ngay lập tức tại đây (script
-    // thường, chạy đồng bộ ngay khi parse tới), window.setModalFormId có thể CHƯA tồn
-    // tại → "setModalFormId is not defined". DOMContentLoaded đảm bảo module đã chạy xong.
+
     document.addEventListener('DOMContentLoaded', function () {
       const oldLocationId = @json(old('location_id', null));
       const oldLocationMatch = catLocations.find(l => l.id == oldLocationId);
@@ -376,9 +357,6 @@
   document.getElementById('categoryForm').addEventListener('submit', function (e) {
     const codeEl = document.getElementById('catCode');
 
-    // Nếu ô Mã đang báo lỗi trùng (từ lần check AJAX lúc blur) mà người dùng
-    // chưa sửa lại, chặn submit ngay tại đây thay vì để lọt xuống server rồi
-    // phải reload trang mới thấy lỗi.
     if (codeEl.classList.contains('is-invalid')) {
         e.preventDefault();
         codeEl.focus();
@@ -398,8 +376,6 @@
       return;
     }
 
-    // Nếu người dùng gõ text vào ô vị trí nhưng không khớp option nào (hidden id rỗng),
-    // chặn submit - giống validate resolveLocation() ở form Sản phẩm.
     const locationText = document.getElementById('catLocationText').value.trim();
     const locationId    = document.getElementById('catLocation').value;
     if (locationText && !locationId) {

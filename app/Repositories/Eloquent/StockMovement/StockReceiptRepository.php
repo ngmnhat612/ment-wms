@@ -3,15 +3,13 @@
 namespace App\Repositories\Eloquent\StockMovement;
 
 use App\Models\StockMovement\StockReceipt;
-use App\Models\StockMovement\StockReceiptLine;
 use App\Models\StockMovement\StockReceiptDetail;
+use App\Models\StockMovement\StockReceiptLine;
 use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class StockReceiptRepository implements StockReceiptRepositoryInterface
 {
-
     public function findWithDetails(int $id): ?StockReceipt
     {
         return StockReceipt::with([
@@ -36,17 +34,13 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
     public function update(StockReceipt $receipt, array $headerData): StockReceipt
     {
         $receipt->update($headerData);
+
         return $receipt->fresh();
     }
 
-    /**
-     * Xóa cứng toàn bộ lines cũ rồi tạo lại mới, dùng khi sửa phiếu Draft.
-     * FK stock_receipt_detail.stock_receipt_line_id là cascade -> xóa lines
-     * là đủ, DB tự cascade xóa details con, không cần xóa details thủ công.
-     */
     public function replaceDetails(StockReceipt $receipt, array $lineRows): void
     {
-        $receipt->lines()->delete(); // hard delete, cascade xuống details
+        $receipt->lines()->delete();
 
         foreach ($lineRows as $line) {
             $detailRows = $line['details'] ?? [];
@@ -69,14 +63,14 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'NK-' . now()->format('Ym') . '-';
-        $last = StockReceipt::where('code', 'like', $prefix . '%')
+        $prefix = 'NK-'.now()->format('Ym').'-';
+        $last = StockReceipt::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function allForMovementList(array $filters): Collection
@@ -96,9 +90,9 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                ->orWhereHas('stockInRequest', function ($r) use ($search) {
-                    $r->where('code', 'like', "%{$search}%");
-                });
+                    ->orWhereHas('stockInRequest', function ($r) use ($search) {
+                        $r->where('code', 'like', "%{$search}%");
+                    });
             });
         }
 

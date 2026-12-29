@@ -24,15 +24,18 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/** A21: bổ sung bằng chứng cho REQ-NOTI-046, 048. */
 class NotificationPartialGapsTest extends TestCase
 {
     use RefreshDatabase, SeedsPermissionCatalog;
 
     private Account $manager;
+
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
+
     private Employee $receiver;
 
     protected function setUp(): void
@@ -47,9 +50,9 @@ class NotificationPartialGapsTest extends TestCase
         $this->actingAs($actor);
 
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create();
-        $this->receiver  = Employee::factory()->create();
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->receiver = Employee::factory()->create();
 
         $lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
         Stock::create([
@@ -65,8 +68,6 @@ class NotificationPartialGapsTest extends TestCase
         );
     }
 
-    // ── REQ-NOTI-046 / TC-NOTI-046 ───────────────────────────────────────
-
     public function test_rolled_back_transaction_pushes_no_job(): void
     {
         Queue::fake();
@@ -81,20 +82,17 @@ class NotificationPartialGapsTest extends TestCase
 
         Queue::assertNothingPushed();
 
-        // Đối chứng: giao dịch thành công thì có đúng một job.
         DB::transaction(fn () => event($this->event()));
         Queue::assertCount(1);
     }
-
-    // ── REQ-NOTI-048 / TC-NOTI-048 ───────────────────────────────────────
 
     public static function documents(): array
     {
         return [
             'yêu cầu nhập' => ['stock-in-requests', StockInRequest::class, 'complete'],
             'yêu cầu xuất' => ['stock-out-requests', StockOutRequest::class, 'complete'],
-            'phiếu nhập'   => ['receipts', StockReceipt::class, 'approve'],
-            'phiếu xuất'   => ['issues', StockIssue::class, 'complete'],
+            'phiếu nhập' => ['receipts', StockReceipt::class, 'approve'],
+            'phiếu xuất' => ['issues', StockIssue::class, 'complete'],
         ];
     }
 
@@ -104,7 +102,7 @@ class NotificationPartialGapsTest extends TestCase
     ): void {
         $this->post(route("{$prefix}.store"), $this->payload($prefix, 5))->assertSessionHasNoErrors();
         $document = $model::query()->latest('id')->firstOrFail();
-        $draft    = $document->status;
+        $draft = $document->status;
 
         $this->post(route("{$prefix}.{$finish}", $document))->assertSessionHasNoErrors();
         $completed = $document->fresh()->getAttributes();
@@ -136,10 +134,10 @@ class NotificationPartialGapsTest extends TestCase
         $head = ['warehouse_id' => $this->warehouse->id, 'note' => 'Ghi chú'];
 
         return $head + match ($prefix) {
-            'stock-in-requests'  => ['details' => [$detail + ['received_date' => '2026-12-18']]],
+            'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
             'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
-            'receipts'           => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
-            'issues'             => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['lot_number' => '1'] + $line]],
+            'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
+            'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['lot_number' => '1'] + $line]],
         };
     }
 }

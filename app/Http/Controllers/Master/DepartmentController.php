@@ -19,16 +19,12 @@ class DepartmentController extends Controller
         private readonly DepartmentService $departmentService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Department::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
@@ -39,8 +35,6 @@ class DepartmentController extends Controller
 
         return view('master.department.index', compact('departments'));
     }
-
-    // ===== STORE =====
 
     public function store(StoreDepartmentRequest $request): RedirectResponse
     {
@@ -61,8 +55,6 @@ class DepartmentController extends Controller
             ->with('success', "Đã thêm bộ phận \"{$request->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateDepartmentRequest $request, Department $department): RedirectResponse
     {
         Gate::authorize('update', $department);
@@ -81,8 +73,6 @@ class DepartmentController extends Controller
             ->route('master.department.index')
             ->with('success', "Đã cập nhật bộ phận \"{$department->name}\" thành công.");
     }
-
-    // ===== DESTROY =====
 
     public function destroy(Department $department): RedirectResponse
     {
@@ -103,14 +93,12 @@ class DepartmentController extends Controller
             ->with('success', "Đã xóa bộ phận \"{$name}\" thành công.");
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Department::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 

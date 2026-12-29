@@ -9,7 +9,6 @@
 
 @section('content')
 
-  {{-- Lỗi chuyển vị trí: ô chọn nằm trong modal đã đóng nên phải hiện ở trang --}}
   @error('to_location_id')
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
       {{ $message }}
@@ -17,7 +16,6 @@
     </div>
   @enderror
 
-  {{-- BẢNG TỒN KHO --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar :action="route('inventory.index')" :reset-url="route('inventory.index')">
@@ -33,7 +31,9 @@
           </div>
         </div>
         <div class="col-md-6 col-xl-3">
-          <select class="form-select" name="category_id" aria-label="Danh mục" onchange="this.form.submit()">
+          <select class="form-select" name="category_id"
+                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Danh mục"
+                  aria-label="Danh mục" onchange="this.form.submit()">
             <option value="">Danh mục</option>
             @foreach ($categories ?? [] as $cat)
               <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
@@ -41,7 +41,9 @@
           </select>
         </div>
         <div class="col-md-6 col-xl-3">
-          <select class="form-select" name="location_id" aria-label="Vị trí" onchange="this.form.submit()">
+          <select class="form-select" name="location_id"
+                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Vị trí"
+                  aria-label="Vị trí" onchange="this.form.submit()">
             <option value="">Vị trí</option>
             @foreach ($locations ?? [] as $loc)
               <option value="{{ $loc->id }}" @selected(request('location_id') == $loc->id)>{{ $loc->code }} - {{ $loc->name }}</option>
@@ -110,7 +112,7 @@
                   $expiryDays  = now()->diffInDays($row->expiry_date, false);
                   $expiryClass = $expiryDays <= 7 ? 'danger' : ($expiryDays <= 30 ? 'warning' : 'success');
               }
-            @endphp
+@endphp
             <tr class="{{ $stockAlert === 'zero' ? 'table-secondary opacity-75' : ($stockAlert === 'low' ? 'table-warning' : '') }}">
               <th scope="row" class="text-center">
                 {{ method_exists($stocks, 'currentPage') ? ($stocks->currentPage() - 1) * $stocks->perPage() + $loop->iteration : $loop->iteration }}
@@ -236,7 +238,6 @@
     <x-ui.pagination :paginator="$stocks" label="dòng" />
   </div>
 
-  {{-- MODAL: XEM CHI TIẾT Sê-ri --}}
   <div class="modal fade" id="serialDetailModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -275,7 +276,6 @@
     </div>
   </div>
 
-  {{-- MODAL: CHỈNH SỬA VỊ TRÍ NHANH --}}
   <div class="modal fade" id="editLocationModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -388,11 +388,28 @@
         }
         data.serials.forEach((s, index) => {
           const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <th scope="row" class="text-center">${index + 1}</th>
-            <td><code class="text-primary fw-medium">${s.serial_number}</code></td>
-            <td class="text-center"><span class="${s.status_badge}">${s.status_label}</span></td>
-          `;
+
+          const th = document.createElement('th');
+          th.scope = 'row';
+          th.className = 'text-center';
+          th.textContent = String(index + 1);
+
+          const tdSerial = document.createElement('td');
+          const code = document.createElement('code');
+          code.className = 'text-primary fw-medium';
+          code.textContent = s.serial_number ?? '';
+          tdSerial.appendChild(code);
+
+          const tdStatus = document.createElement('td');
+          tdStatus.className = 'text-center';
+          const badge = document.createElement('span');
+          badge.className = s.status_badge ?? 'badge bg-secondary-subtle';
+          badge.textContent = s.status_label ?? '';
+          tdStatus.appendChild(badge);
+
+          tr.appendChild(th);
+          tr.appendChild(tdSerial);
+          tr.appendChild(tdStatus);
           tbody.appendChild(tr);
         });
         listEl.classList.remove('d-none');

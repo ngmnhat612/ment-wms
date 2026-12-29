@@ -16,9 +16,6 @@ class WarehouseEmployeeController extends Controller
         private readonly WarehouseEmployeeService $warehouseEmployeeService,
     ) {}
 
-    /**
-     * Gán nhân viên vào kho
-     */
     public function store(StoreWarehouseEmployeeRequest $request): RedirectResponse
     {
         Gate::authorize('create', WarehouseEmployee::class);
@@ -29,9 +26,6 @@ class WarehouseEmployeeController extends Controller
             ->with('success', 'Đã gán nhân viên vào kho thành công.');
     }
 
-    /**
-     * Cập nhật is_primary
-     */
     public function update(UpdateWarehouseEmployeeRequest $request, WarehouseEmployee $warehouse_employee): RedirectResponse
     {
         Gate::authorize('update', $warehouse_employee);
@@ -42,9 +36,6 @@ class WarehouseEmployeeController extends Controller
             ->with('success', 'Đã cập nhật phân công kho thành công.');
     }
 
-    /**
-     * Hủy gán nhân viên khỏi kho
-     */
     public function destroy(WarehouseEmployee $warehouse_employee): RedirectResponse
     {
         Gate::authorize('delete', $warehouse_employee);

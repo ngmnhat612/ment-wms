@@ -7,6 +7,7 @@ use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckType;
 use App\Enums\LedgerDirection;
 use App\Enums\LedgerTransactionType;
+use App\Exceptions\DocumentConflictException;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Inventory\StockLedger;
@@ -17,27 +18,28 @@ use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
 use App\Models\StockMovement\StockIssue;
+use App\Services\StockMovement\StockIssueService;
 use App\Services\Stocktake\InventoryCheckService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/**
- * B8 — Phiếu xuất kho qua HTTP (Controller/Service/Request thuộc A, chỉ gọi,
- * không sửa): giữ chỗ khi lưu Nháp, trừ tồn + ledger khi hoàn thành, hủy trả
- * giữ chỗ, chặn khi kho đóng băng, validation và phân quyền. Kiểm tra cả
- * `stocks`, `stock_ledger` lẫn phản hồi (session).
- */
 class StockIssueTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Account $admin;
+
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
+
     private Lot $lot;
+
     private Employee $receiver;
 
     protected function setUp(): void
@@ -51,46 +53,43 @@ class StockIssueTest extends TestCase
         $this->actingAs($this->admin);
 
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create();
-        $this->lot       = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
-        $this->receiver  = Employee::factory()->create();
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
+        $this->receiver = Employee::factory()->create();
 
         Stock::create([
-            'warehouse_id'        => $this->warehouse->id,
-            'product_id'          => $this->product->id,
-            'lot_id'              => $this->lot->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $this->product->id,
+            'lot_id' => $this->lot->id,
             'current_location_id' => $this->location->id,
-            'quantity'            => 10,
-            'reserved_qty'        => 0,
+            'quantity' => 10,
+            'reserved_qty' => 0,
         ]);
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────
 
     private function line(float $qty = 4, array $override = []): array
     {
         return array_replace([
-            'product_id'   => $this->product->id,
-            'uom_id'       => $this->product->uom_id,
+            'product_id' => $this->product->id,
+            'uom_id' => $this->product->uom_id,
             'expected_qty' => $qty,
-            'actual_qty'   => 0,
-            'location_id'  => $this->location->id,
-            'receiver_id'  => $this->receiver->id,
-            'lot_number'   => '1',
+            'actual_qty' => 0,
+            'location_id' => $this->location->id,
+            'receiver_id' => $this->receiver->id,
+            'lot_number' => '1',
         ], $override);
     }
 
     private function payload(array $override = []): array
     {
-        // Form xuất kho luôn gửi ô `code` (rỗng = tự sinh mã); service đọc
-        // thẳng $header['code'] nên phải có key này (xem BA-016).
+
         return array_replace([
             'warehouse_id' => $this->warehouse->id,
-            'code'         => '',
-            'issue_date'   => now()->toDateString(),
-            'note'         => 'Xuất test',
-            'lines'        => [$this->line()],
+            'code' => '',
+            'issue_date' => now()->toDateString(),
+            'note' => 'Xuất test',
+            'lines' => [$this->line()],
         ], $override);
     }
 
@@ -108,16 +107,14 @@ class StockIssueTest extends TestCase
 
     private function actingAsManager(string $department): Account
     {
-        $dept     = Department::create(['code' => 'D' . (Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
+        $dept = Department::create(['code' => 'D'.(Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
         $employee = Employee::factory()->create(['department_id' => $dept->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
         return $account;
     }
-
-    // ── Lưu Nháp: giữ chỗ, chưa trừ tồn ─────────────────────────────────
 
     public function test_store_creates_draft_and_reserves_stock_without_deducting(): void
     {
@@ -144,7 +141,7 @@ class StockIssueTest extends TestCase
 
         $this->put(route('issues.update', $issue), $this->payload([
             'lock_version' => $issue->lock_version,
-            'lines'        => [$this->line(7)],
+            'lines' => [$this->line(7)],
         ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
@@ -164,8 +161,6 @@ class StockIssueTest extends TestCase
         $this->assertSame(1, StockIssue::query()->count());
         $this->assertEquals(8, $this->stock()->reserved_qty);
     }
-
-    // ── Hoàn thành: trừ tồn + ledger ─────────────────────────────────────
 
     public function test_complete_deducts_stock_releases_reservation_and_writes_out_ledger(): void
     {
@@ -193,7 +188,7 @@ class StockIssueTest extends TestCase
 
     public function test_complete_twice_does_not_deduct_twice(): void
     {
-        $issue      = $this->makeIssue(4);
+        $issue = $this->makeIssue(4);
         $staleIssue = StockIssue::findOrFail($issue->id);
 
         $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version]);
@@ -202,9 +197,9 @@ class StockIssueTest extends TestCase
             ->assertSessionHas('error', 'Chỉ có thể duyệt phiếu đang ở trạng thái Nháp.');
 
         try {
-            app(\App\Services\StockMovement\StockIssueService::class)->complete($staleIssue);
+            app(StockIssueService::class)->complete($staleIssue);
             $this->fail('Phải chặn duyệt đúp ngay cả khi cầm bản ghi Nháp cũ trong bộ nhớ.');
-        } catch (\App\Exceptions\DocumentConflictException $e) {
+        } catch (DocumentConflictException $e) {
             $this->assertStringContainsString('Phiếu đã được người khác thay đổi', $e->getMessage());
         }
 
@@ -214,20 +209,20 @@ class StockIssueTest extends TestCase
 
     public function test_complete_is_blocked_while_warehouse_is_frozen_and_works_after_unfreeze(): void
     {
-        $issue  = $this->makeIssue(4);
+        $issue = $this->makeIssue(4);
         $checks = app(InventoryCheckService::class);
-        $draft  = $checks->create([
+        $draft = $checks->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
         ], []);
         $counter = Employee::factory()->create();
         $draft->details()->update(['assignment_id' => $counter->id]);
-        $check  = $checks->start($draft);
+        $check = $checks->start($draft);
 
         $this->post(route('issues.complete', $issue), ['lock_version' => $issue->lock_version])->assertSessionHas('error');
-        $this->assertStringContainsString('Không thể duyệt phiếu xuất ' . $issue->code, session('error'));
+        $this->assertStringContainsString('Không thể duyệt phiếu xuất '.$issue->code, session('error'));
         $this->assertStringContainsString($check->code, session('error'));
 
         $this->assertSame(DocumentStatus::Draft, $issue->fresh()->status, 'Phiếu phải còn Nháp.');
@@ -240,8 +235,6 @@ class StockIssueTest extends TestCase
         $this->post(route('issues.complete', $issue), ['lock_version' => $issue->fresh()->lock_version])->assertSessionHas('success');
         $this->assertEquals(6, $this->stock()->quantity);
     }
-
-    // ── Hủy ──────────────────────────────────────────────────────────────
 
     public function test_cancel_draft_releases_reservation_and_leaves_quantity(): void
     {
@@ -269,7 +262,7 @@ class StockIssueTest extends TestCase
 
         $this->put(route('issues.update', $issue), $this->payload([
             'lock_version' => $issue->fresh()->lock_version,
-            'lines'        => [$this->line(1)],
+            'lines' => [$this->line(1)],
         ]))
             ->assertSessionHas('error');
 
@@ -278,19 +271,17 @@ class StockIssueTest extends TestCase
         $this->assertEquals(4, $issue->fresh()->lines()->first()->expected_qty);
     }
 
-    // ── Validation ───────────────────────────────────────────────────────
-
     public function test_store_validation_errors(): void
     {
         $cases = [
-            'warehouse_id'            => $this->payload(['warehouse_id' => null]),
-            'issue_date'              => $this->payload(['issue_date' => '']),
-            'lines'                   => $this->payload(['lines' => []]),
-            'lines.0.product_id'      => $this->payload(['lines' => [$this->line(4, ['product_id' => null])]]),
-            'lines.0.expected_qty'    => $this->payload(['lines' => [$this->line(0)]]),
-            'lines.0.location_id'     => $this->payload(['lines' => [$this->line(4, ['location_id' => null])]]),
-            'lines.0.receiver_id'     => $this->payload(['lines' => [$this->line(4, ['receiver_id' => null])]]),
-            'lines.0.lot_number'      => $this->payload(['lines' => [$this->line(4, ['lot_number' => null])]]),
+            'warehouse_id' => $this->payload(['warehouse_id' => null]),
+            'issue_date' => $this->payload(['issue_date' => '']),
+            'lines' => $this->payload(['lines' => []]),
+            'lines.0.product_id' => $this->payload(['lines' => [$this->line(4, ['product_id' => null])]]),
+            'lines.0.expected_qty' => $this->payload(['lines' => [$this->line(0)]]),
+            'lines.0.location_id' => $this->payload(['lines' => [$this->line(4, ['location_id' => null])]]),
+            'lines.0.receiver_id' => $this->payload(['lines' => [$this->line(4, ['receiver_id' => null])]]),
+            'lines.0.lot_number' => $this->payload(['lines' => [$this->line(4, ['lot_number' => null])]]),
         ];
 
         foreach ($cases as $field => $data) {
@@ -313,8 +304,6 @@ class StockIssueTest extends TestCase
 
         $this->assertSame(1, StockIssue::query()->count());
     }
-
-    // ── Phân quyền ───────────────────────────────────────────────────────
 
     public function test_guest_is_redirected_to_login(): void
     {

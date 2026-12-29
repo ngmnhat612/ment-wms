@@ -20,14 +20,12 @@ class StockIssueDetail extends Model
 
     protected $casts = [
         'stock_issue_line_id' => 'integer',
-        'lot_id'              => 'integer',
-        'serial_id'           => 'integer',
-        'location_id'         => 'integer',
-        'receiver_id'         => 'integer',
-        'actual_qty'          => 'decimal:3',
+        'lot_id' => 'integer',
+        'serial_id' => 'integer',
+        'location_id' => 'integer',
+        'receiver_id' => 'integer',
+        'actual_qty' => 'decimal:3',
     ];
-
-    // ===== RELATIONSHIPS =====
 
     public function line()
     {

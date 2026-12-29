@@ -11,11 +11,11 @@ use App\Services\Permission\RoleDefaultService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
 
-/** Màn hình Phân quyền, chỉ Admin. */
 class PermissionController extends Controller
 {
     public function __construct(
@@ -92,7 +92,7 @@ class PermissionController extends Controller
             );
         } elseif ($sortReq === 'role') {
             $query->orderBy(
-                \Illuminate\Support\Facades\DB::table('model_has_roles')
+                DB::table('model_has_roles')
                     ->select('roles.name')
                     ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
                     ->whereColumn('model_has_roles.model_id', 'accounts.id')

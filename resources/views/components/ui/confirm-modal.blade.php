@@ -1,9 +1,4 @@
-{{--
-    Modal xác nhận hành động chuẩn CoreUI (thay thế hoàn toàn hộp thoại xác nhận trình duyệt và các modal xác nhận lặp).
-    - Chế độ 1 (có action): đặt sẵn action & method trên component, mở bằng data-coreui-toggle="modal" data-coreui-target="#...".
-    - Chế độ 2 (động / gắn vào form sẵn có): dùng openConfirmModal({...}) hoặc nút [data-confirm-trigger] với data-confirm-form="#formId".
-    - variant: primary | success | warning | danger.
---}}
+
 @props([
     'id' => 'confirmModal',
     'title' => 'Xác nhận thao tác',

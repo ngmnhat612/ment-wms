@@ -1,4 +1,5 @@
 <?php
+
 namespace Database\Factories\Master;
 
 use App\Enums\ActiveStatus;
@@ -14,10 +15,10 @@ class AccountFactory extends Factory
     public function definition(): array
     {
         return [
-            'employee_id'  => Employee::factory(),
-            'username'     => $this->faker->unique()->userName(),
-            'password'     => Hash::make('password'),
-            'status'       => ActiveStatus::Active->value,
+            'employee_id' => Employee::factory(),
+            'username' => $this->faker->unique()->userName(),
+            'password' => Hash::make('password'),
+            'status' => ActiveStatus::Active->value,
             'is_protected' => false,
         ];
     }

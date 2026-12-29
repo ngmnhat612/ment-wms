@@ -1,17 +1,15 @@
 @extends('layouts.app')
 
-@section('title', 'Gán gợi ý vị trí')
+@section('title', 'Gán gợi ý vị trí nhập')
 
 @section('breadcrumb')
   <li class="breadcrumb-item">Danh mục</li>
   <li class="breadcrumb-item">Vật tư</li>
-  <li class="breadcrumb-item active">Gán gợi ý vị trí</li>
+  <li class="breadcrumb-item active">Gán gợi ý vị trí nhập</li>
 @endsection
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('putaway_rule.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.putaway-rule.index')" :fields="['search', 'apply_on', 'status']">
       <div class="input-group wms-filter-search">
@@ -78,7 +75,7 @@
                     'status' => $rule->status->value,
                     'note' => $rule->note ?? '',
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
@@ -141,7 +138,6 @@
     <x-ui.pagination :paginator="$rules" label="quy tắc" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="ruleModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -159,7 +155,6 @@
           <div class="modal-body">
             <x-ui.form-errors />
 
-            {{-- Loại áp dụng --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Quy tắc áp dụng <span class="text-danger">*</span></label>
               <div class="d-flex gap-3">
@@ -177,7 +172,6 @@
               </div>
             </div>
 
-            {{-- Vật tư --}}
             <div class="mb-3" id="productField">
               <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
               <input type="text" class="form-control" id="rProductText"
@@ -195,7 +189,6 @@
               @enderror
             </div>
 
-            {{-- Nhóm hàng --}}
             <div class="mb-3 d-none" id="categoryField">
               <label class="form-label fw-medium">Danh mục <span class="text-danger">*</span></label>
                 <select class="form-select {{ $errors->has('category_id') ? 'is-invalid' : '' }}" id="rCategory">
@@ -203,10 +196,7 @@
                   @foreach ($categories as $c)
                     <option value="{{ $c->id }}" {{ old('category_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                   @endforeach
-                  {{-- Các danh mục KHÔNG active: ẩn mặc định (d-none), chỉ hiện
-                       khi JS cần gán cho rule đang chỉnh sửa có danh mục đã
-                       ngưng hoạt động (tránh mất lựa chọn khi mở form edit).
-                       Không hiện khi tạo mới. --}}
+
                   @foreach ($allCategories as $c)
                     @if ($c->status?->value !== \App\Enums\ActiveStatus::Active->value)
                       <option value="{{ $c->id }}" class="d-none" data-inactive="1">
@@ -222,7 +212,6 @@
               @enderror
             </div>
 
-            {{-- Vị trí đích --}}
             <div class="mb-3" id="locationField">
               <label class="form-label fw-medium">Vị trí gợi ý <span class="text-danger">*</span></label>
               <select class="form-select {{ $errors->has('location_id') ? 'is-invalid' : '' }}"
@@ -233,8 +222,7 @@
                     [{{ $loc->code }}] {{ $loc->name }}
                   </option>
                 @endforeach
-                {{-- Các vị trí KHÔNG active: ẩn mặc định, chỉ hiện khi JS cần
-                     gán cho rule đang chỉnh sửa có vị trí đã ngưng hoạt động. --}}
+
                 @foreach ($allLocations as $loc)
                   @if ($loc->status?->value !== \App\Enums\ActiveStatus::Active->value)
                     <option value="{{ $loc->id }}" class="d-none" data-inactive="1">
@@ -249,7 +237,6 @@
               @enderror
             </div>
 
-            {{-- Ghi chú --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Ghi chú</label>
               <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
@@ -260,7 +247,6 @@
               @enderror
             </div>
 
-            {{-- Trạng thái --}}
             <div>
               <label class="form-label fw-medium">Trạng thái</label>
               <div class="d-flex gap-3">
@@ -291,17 +277,11 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="quy tắc của" :base="url('master/putaway-rule')" />
 
 @endsection
 
 @php
-  // Tính trước dữ liệu JS cho pool "Vật tư" khi Chỉnh sửa (active + đúng 1
-  // item inactive hiện tại) ở đây, vì @json() trên 1 dòng dài với toán tử
-  // ?-> lồng trong closure khiến Blade's directive parser (paren-counter,
-  // không phải tokenizer PHP thật) bị lệch khi đếm ngoặc và báo lỗi
-  // "Unclosed '[' does not match ')'".
   $allProductsJs = $allProducts->map(function ($p) {
       return [
           'id'       => $p->id,
@@ -317,21 +297,12 @@
   const routeStore = '{{ route('master.putaway-rule.store') }}';
   const routeBase  = '{{ url('master/putaway-rule') }}';
 
-  // Danh sách gốc - chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
-  // và cũng là nền cho danh sách được phép chọn khi CHỈNH SỬA.
   const products = @json($products->map(fn($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name]));
 
-  // Danh sách đầy đủ (kể cả Ngưng hoạt động) - CHỈ dùng để tra cứu tên/mã của
-  // 1 vật tư cụ thể (vật tư đang được gán sẵn cho rule khi mở form Chỉnh sửa).
-  // Không dùng để hiển thị toàn bộ lựa chọn, để tránh cho phép gán MỚI một
-  // vật tư khác đang Ngưng hoạt động.
   const allProducts = @json($allProductsJs);
 
   const hasServerErrors = {{ $errors->any() ? 'true' : 'false' }};
 
-  // ID của vật tư hiện đang gán cho rule đang mở (nếu đang Ngưng hoạt động) -
-  // item DUY NHẤT được phép giữ nguyên trong lựa chọn dù đã Ngưng hoạt động.
-  // Reset về null mỗi khi mở modal.
   let currentInactiveProductId = null;
 
   function productLabel(p, inactive = false) {
@@ -339,17 +310,12 @@
     return inactive ? `${base} (Ngưng hoạt động)` : base;
   }
 
-  // Pool được phép CHỌN cho vật tư: active-only, cộng thêm đúng 1 vật tư đang
-  // Ngưng hoạt động nếu đó là vật tư hiện tại của rule (để không mất lựa chọn
-  // đang có sẵn khi mở form Chỉnh sửa).
   function allowedProductPool() {
     if (currentInactiveProductId == null) return products;
     const extra = allProducts.find(p => p.id == currentInactiveProductId);
     return extra ? [...products, extra] : products;
   }
 
-  // Cập nhật lại nội dung datalist Vật tư theo pool được phép chọn hiện tại -
-  // chạy lại mỗi khi mở modal, vì "vật tư inactive được phép" thay đổi theo rule.
   function refreshProductDatalist() {
     const datalist = document.getElementById('productDatalist');
     datalist.innerHTML = allowedProductPool().map(p => {
@@ -360,10 +326,6 @@
     }).join('');
   }
 
-  // ─── Helper KHOÁ/MỞ cho <select> Danh mục & Vị trí ─────────────────────────
-  // Dùng chung pattern với module Product: option Ngưng hoạt động được render
-  // sẵn trong DOM với class d-none + data-inactive="1"; hàm này chỉ hiện tạm
-  // đúng 1 option khi giá trị hiện tại của rule trỏ tới nó.
   function revealInactiveOptionIfNeeded(selectId, value) {
     const select = document.getElementById(selectId);
     if (value === null || value === undefined || value === '') return;
@@ -373,21 +335,17 @@
     }
   }
 
-  // Ẩn lại toàn bộ option Ngưng hoạt động của 1 <select> - dùng khi chuyển
-  // sang chế độ Tạo mới, đảm bảo Tạo mới chỉ có thể chọn giá trị active.
   function hideAllInactiveOptions(selectId) {
     document.getElementById(selectId)
       .querySelectorAll('option[data-inactive="1"]')
       .forEach(opt => opt.classList.add('d-none'));
   }
 
-  // ─── Toggle product / category field ──────────────────────────────────────
   function toggleApplyOn(type) {
     document.getElementById('productField').classList.toggle('d-none',  type !== 'product');
     document.getElementById('categoryField').classList.toggle('d-none', type !== 'category');
     document.getElementById('rApplyOn').value = type;
 
-    // Xóa dữ liệu của field không còn áp dụng, tránh gửi lẫn product_id/category_id
     if (type === 'product') {
       document.getElementById('rCategory').value = '';
       document.getElementById('rCategoryHidden').value = '';
@@ -401,7 +359,6 @@
     }
   }
 
-  // ─── Resolve product datalist ──────────────────────────────────────────────
   function resolveProduct(strict = false) {
     const text  = document.getElementById('rProductText').value.trim();
     const el    = document.getElementById('rProductText');
@@ -425,7 +382,6 @@
     }
   }
 
-  // ─── Clear validation (chỉ dùng khi mở modal) ─────────────────────────────
   function clearValidation() {
     document.querySelectorAll('#ruleForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
     document.getElementById('rProductError').textContent  = '';
@@ -433,7 +389,6 @@
     document.getElementById('rLocationError').textContent = '';
   }
 
-  // ─── Xóa lỗi tương ứng khi người dùng tương tác ──────────────────────────
   document.getElementById('rProductText').addEventListener('input', function () {
     this.classList.remove('is-invalid');
     document.getElementById('rProductError').textContent = '';
@@ -454,7 +409,6 @@
     document.querySelectorAll('#locationField .invalid-feedback.d-block').forEach(el => el.remove());
   });
 
-  // ─── Mở modal TẠO / SỬA ───────────────────────────────────────────────────
   function openModal(id = null, applyOn = 'product', productId = null, categoryId = null, locationId = null, status = 1, note = '') {
     const modal  = new coreui.Modal(document.getElementById('ruleModal'));
     const form   = document.getElementById('ruleForm');
@@ -463,9 +417,6 @@
 
     clearValidation();
 
-    // Xác định vật tư hiện tại của rule có đang Ngưng hoạt động không - nếu
-    // có, đây là vật tư DUY NHẤT được "mở khoá" tạm thời để vẫn hiển thị
-    // đúng, các vật tư inactive khác vẫn không được chọn.
     const isProductInactive = productId != null && !products.some(p => p.id == productId);
     currentInactiveProductId = isProductInactive ? productId : null;
     refreshProductDatalist();
@@ -481,8 +432,6 @@
     document.getElementById('rCategory').setAttribute('disabled', true);
     document.querySelectorAll('#ruleForm .invalid-feedback.d-block').forEach(el => el.remove());
 
-    // Chỉnh sửa: chỉ mở khoá đúng option Danh mục / Vị trí đang được rule
-    // này gán (nếu đang Ngưng hoạt động), không hiện các item inactive khác.
     revealInactiveOptionIfNeeded('rCategory', categoryId);
     revealInactiveOptionIfNeeded('rLocation', locationId);
   } else {
@@ -496,27 +445,22 @@
     document.getElementById('rProductText').removeAttribute('disabled');
     document.getElementById('rCategory').removeAttribute('disabled');
 
-    // Tạo mới: luôn chỉ cho phép chọn giá trị active.
     hideAllInactiveOptions('rCategory');
     hideAllInactiveOptions('rLocation');
   }
 
-    // Apply on
     const type = applyOn || 'product';
     document.getElementById(type === 'product' ? 'applyProduct' : 'applyCategory').checked = true;
     toggleApplyOn(type);
 
-    // Vật tư
     const prodPool = allowedProductPool();
     const prod = prodPool.find(p => p.id == productId);
     document.getElementById('rProductText').value = prod ? productLabel(prod, prod.id == currentInactiveProductId) : '';
     document.getElementById('rProduct').value     = productId ?? '';
 
-    // Danh mục
     document.getElementById('rCategory').value = categoryId ?? '';
     document.getElementById('rCategoryHidden').value = categoryId ?? '';
 
-    // Vị trí, ghi chú & trạng thái
     document.getElementById('rLocation').value = locationId ?? '';
     document.getElementById('rNote').value = note;
     document.getElementById(status == 1 ? 'rStatusActive' : 'rStatusInactive').checked = true;
@@ -531,12 +475,6 @@
     openModal(item.id, item.apply_on, item.product_id, item.category_id, item.location_id, item.status, item.note);
   });
 
-  // ─── Xóa ──────────────────────────────────────────────────────────────────
-
-  // ─── Hiển thị lỗi server cho 1 field, không reload trang ──────────────────
-  // Dùng chung cho lỗi trả về từ AJAX (vd: "Vật tư này đã được gán quy tắc.").
-  // Lỗi sẽ tự mất khi người dùng nhập/chọn lại (đã có listener input/change
-  // ở trên xóa is-invalid + textContent của *Error).
   function showFieldError(field, message) {
     const elMap = {
       product_id:  { input: 'rProductText', err: 'rProductError'  },
@@ -545,8 +483,7 @@
     };
     const mapped = elMap[field];
     if (!mapped) {
-      // Field không có ô lỗi riêng (vd: note, warehouse_id) - vẫn hiển thị
-      // để không mất thông tin, gắn tạm vào ô lỗi Vật tư (luôn hiển thị).
+
       document.getElementById('rProductError').textContent = message;
       return;
     }
@@ -563,7 +500,6 @@
     label.textContent = 'Lưu';
   }
 
-  // ─── Submit validation + gửi AJAX (không reload khi có lỗi) ───────────────
   document.getElementById('ruleForm').addEventListener('submit', async function (e) {
     e.preventDefault();
 
@@ -601,7 +537,7 @@
 
     try {
       const response = await fetch(form.action, {
-        method: 'POST', // luôn POST thật; _method=PUT được Laravel method-spoof qua body
+        method: 'POST', 
         headers: {
           'Accept': 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
@@ -610,8 +546,7 @@
       });
 
       if (response.ok) {
-        // Thành công: điều hướng lại trang index để lấy danh sách mới nhất
-        // và hiển thị thông báo flash "success" như bình thường.
+
         window.location.href = routeBase;
         return;
       }
@@ -622,7 +557,7 @@
         Object.keys(errors).forEach(field => {
           showFieldError(field, errors[field][0]);
         });
-        // Focus vào field lỗi đầu tiên đang hiển thị trong modal.
+
         const firstField = Object.keys(errors)[0];
         const focusMap = { product_id: 'rProductText', category_id: 'rCategory', location_id: 'rLocation' };
         document.getElementById(focusMap[firstField] || '')?.focus();
@@ -630,8 +565,6 @@
         return;
       }
 
-      // Lỗi không mong đợi (500, mất phiên đăng nhập, v.v.) - vẫn tránh
-      // im lặng: báo qua field vật tư (luôn hiển thị) rồi khôi phục nút Lưu.
       document.getElementById('rProductError').textContent = 'Đã có lỗi xảy ra, vui lòng thử lại.';
       resetSubmitButton();
     } catch (err) {

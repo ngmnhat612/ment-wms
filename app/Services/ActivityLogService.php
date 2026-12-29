@@ -6,7 +6,6 @@ use App\Models\ActivityLog;
 use App\Models\Master\Account;
 use App\Repositories\Contracts\ActivityLogRepositoryInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 
 class ActivityLogService
 {
@@ -22,11 +21,10 @@ class ActivityLogService
         return $this->repository->find($id);
     }
 
-    /** Dữ liệu cho các ô lọc; gồm cả tài khoản đã bị xóa nhưng còn nhật ký. */
     public function filterOptions(): array
     {
         $accounts = Account::query()->with('employee')->orderBy('username')->get()
-            ->mapWithKeys(fn (Account $a) => [$a->id => ($a->employee?->name ?? $a->username) . " ({$a->username})"]);
+            ->mapWithKeys(fn (Account $a) => [$a->id => ($a->employee?->name ?? $a->username)." ({$a->username})"]);
 
         foreach ($this->repository->distinctValues('causer_id') as $id) {
             if (! $accounts->has($id)) {
@@ -35,8 +33,8 @@ class ActivityLogService
         }
 
         return [
-            'accounts'    => $accounts,
-            'modules'     => ActivityLogPresenter::moduleOptions(),
+            'accounts' => $accounts,
+            'modules' => ActivityLogPresenter::moduleOptions(),
             'eventGroups' => ActivityLogPresenter::eventGroupOptions(),
         ];
     }

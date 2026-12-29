@@ -30,12 +30,12 @@ class InventoryFreeze extends Model
         $unfrozen = $eventName === 'updated' && $this->unfrozen_at;
         $activity->event = $unfrozen ? 'unfrozen' : 'frozen';
         $activity->description = ($unfrozen ? 'Mở khóa kho' : 'Khóa kho')
-            . ' cho phiếu kiểm kê "' . $this->inventoryCheck?->code . '"';
+            .' cho phiếu kiểm kê "'.$this->inventoryCheck?->code.'"';
     }
 
     public function activityLabel(): string
     {
-        return (string) ($this->inventoryCheck?->code ?? '#' . $this->getKey());
+        return (string) ($this->inventoryCheck?->code ?? '#'.$this->getKey());
     }
 
     public function activityCode(): ?string
@@ -50,16 +50,14 @@ class InventoryFreeze extends Model
     protected function casts(): array
     {
         return [
-            'check_id'     => 'integer',
+            'check_id' => 'integer',
             'warehouse_id' => 'integer',
-            'check_type'   => InventoryCheckScope::class,
-            'frozen_by'    => 'integer',
-            'frozen_at'    => 'datetime',
-            'unfrozen_at'  => 'datetime',
+            'check_type' => InventoryCheckScope::class,
+            'frozen_by' => 'integer',
+            'frozen_at' => 'datetime',
+            'unfrozen_at' => 'datetime',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function inventoryCheck()
     {
@@ -81,14 +79,10 @@ class InventoryFreeze extends Model
         return $this->hasMany(InventoryFreezeDetail::class, 'freeze_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeActive($query)
     {
         return $query->whereNull('unfrozen_at');
     }
-
-    // ===== HELPERS =====
 
     public function isActive(): bool
     {

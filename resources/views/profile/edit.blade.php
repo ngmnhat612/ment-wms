@@ -10,7 +10,6 @@
 
   <div class="row g-4">
 
-    {{-- Thông tin cá nhân --}}
     <div class="col-lg-6">
       <x-ui.section-card title="Thông tin cá nhân" class="h-100">
         <form method="POST" action="{{ route('profile.update') }}" data-submit-loading="Đang lưu...">
@@ -43,7 +42,6 @@
       </x-ui.section-card>
     </div>
 
-    {{-- Đổi mật khẩu --}}
     <div class="col-lg-6">
       <x-ui.section-card title="Đổi mật khẩu" class="h-100">
         <form method="POST" action="{{ route('password.update') }}" data-submit-loading="Đang lưu...">

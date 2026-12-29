@@ -2,31 +2,23 @@
 
 namespace App\Providers;
 
+use App\Notifications\SafeBroadcastChannel;
+use App\Services\Permission\PermissionResolver;
+use Illuminate\Notifications\Channels\BroadcastChannel;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        // ── A: phân quyền ──
-        $this->app->scoped(\App\Services\Permission\PermissionResolver::class);
-        // ── /A ──
 
-        // Thông báo realtime: lỗi broadcast chỉ ghi log, không làm hỏng nghiệp vụ.
+        $this->app->scoped(PermissionResolver::class);
+
         $this->app->bind(
-            \Illuminate\Notifications\Channels\BroadcastChannel::class,
-            \App\Notifications\SafeBroadcastChannel::class,
+            BroadcastChannel::class,
+            SafeBroadcastChannel::class,
         );
     }
 
-    /**
-     * Bootstrap any application services.
-     */
-    public function boot(): void
-    {
-        //
-    }
+    public function boot(): void {}
 }

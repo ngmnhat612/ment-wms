@@ -44,6 +44,7 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
     public function update(StockInRequest $stockInRequest, array $headerData): StockInRequest
     {
         $stockInRequest->update($headerData);
+
         return $stockInRequest->fresh();
     }
 
@@ -52,10 +53,6 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
         return (bool) $stockInRequest->delete();
     }
 
-    /**
-     * Xóa toàn bộ details cũ rồi tạo lại mới, dùng khi sửa phiếu Draft
-     * (StockInRequestService::update()).
-     */
     public function replaceDetails(StockInRequest $stockInRequest, array $detailRows): void
     {
         $stockInRequest->details()->delete();
@@ -73,14 +70,14 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'YCN-' . now()->format('Ym') . '-';
-        $last = StockInRequest::where('code', 'like', $prefix . '%')
+        $prefix = 'YCN-'.now()->format('Ym').'-';
+        $last = StockInRequest::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function allForMovementList(array $filters): Collection

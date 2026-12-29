@@ -2,10 +2,19 @@
 
 namespace App\Repositories\Eloquent\StockMovement;
 
-use App\Models\Master\{Account, Brand, Employee, Location, Product, Sn, Supplier, Uom, Warehouse};
 use App\Enums\DocumentStatus;
 use App\Enums\LocationType;
 use App\Models\Inventory\Lot;
+use App\Models\Master\Account;
+use App\Models\Master\Brand;
+use App\Models\Master\Employee;
+use App\Models\Master\Location;
+use App\Models\Master\Product;
+use App\Models\Master\PutawayRule;
+use App\Models\Master\Sn;
+use App\Models\Master\Supplier;
+use App\Models\Master\Uom;
+use App\Models\Master\Warehouse;
 use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
@@ -25,14 +34,10 @@ class StockMovementFormDataRepository implements StockMovementFormDataRepository
 
     public function issuingLocations(): Collection
     {
-        // Sửa: vị trí xuất cũng phải là vị trí thực (Internal), giống receivingLocations().
-        // Giữ lại 2 method riêng (không dùng chung 1 method) vì Nhập/Xuất có thể áp thêm
-        // điều kiện khác nhau trong tương lai (vd. Xuất chỉ cho vị trí có tồn > 0).
+
         return Location::where('type', LocationType::Internal->value)->orderBy('code')->get();
     }
 
-    // Loại nhân viên có tài khoản role Admin ra khỏi danh sách
-    // "Người nhận" (dùng chung cho form Phiếu nhập/Phiếu xuất)
     public function activeEmployees(): Collection
     {
         $adminEmployeeIds = Account::role('Admin')->pluck('employee_id')->filter();
@@ -43,11 +48,30 @@ class StockMovementFormDataRepository implements StockMovementFormDataRepository
             ->get();
     }
 
-    public function suppliers(): Collection  { return Supplier::orderBy('name')->get(); }
-    public function brands(): Collection     { return Brand::orderBy('name')->get(); }
-    public function uoms(): Collection       { return Uom::orderBy('name')->get(); }
-    public function warehouses(): Collection { return Warehouse::orderBy('name')->get(); }
-    public function sns(): Collection        { return Sn::orderBy('code')->get(); }
+    public function suppliers(): Collection
+    {
+        return Supplier::orderBy('name')->get();
+    }
+
+    public function brands(): Collection
+    {
+        return Brand::orderBy('name')->get();
+    }
+
+    public function uoms(): Collection
+    {
+        return Uom::orderBy('name')->get();
+    }
+
+    public function warehouses(): Collection
+    {
+        return Warehouse::orderBy('name')->get();
+    }
+
+    public function sns(): Collection
+    {
+        return Sn::orderBy('code')->get();
+    }
 
     public function stockInRequests(): Collection
     {
@@ -56,8 +80,6 @@ class StockMovementFormDataRepository implements StockMovementFormDataRepository
             ->get();
     }
 
-    // Phiếu yêu cầu xuất vật tư — dùng cho ô "Phiếu liên kết" trong form Phiếu xuất,
-    // tương tự stockInRequests() dùng cho form Phiếu nhập.
     public function stockOutRequests(): Collection
     {
         return StockOutRequest::where('status', '!=', DocumentStatus::Cancelled)
@@ -72,5 +94,28 @@ class StockMovementFormDataRepository implements StockMovementFormDataRepository
             ->orderBy('lot_number')
             ->get()
             ->groupBy('product_id');
+    }
+
+    public function putawaySuggestions(): array
+    {
+        $rules = PutawayRule::active()
+            ->whereNotNull('location_id')
+            ->get(['product_id', 'category_id', 'location_id']);
+
+        $byProduct = [];
+        $byCategory = [];
+
+        foreach ($rules as $rule) {
+            if ($rule->product_id !== null && ! isset($byProduct[$rule->product_id])) {
+                $byProduct[(int) $rule->product_id] = (int) $rule->location_id;
+            } elseif ($rule->category_id !== null && ! isset($byCategory[$rule->category_id])) {
+                $byCategory[(int) $rule->category_id] = (int) $rule->location_id;
+            }
+        }
+
+        return [
+            'by_product' => $byProduct,
+            'by_category' => $byCategory,
+        ];
     }
 }

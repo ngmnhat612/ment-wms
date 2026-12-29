@@ -25,19 +25,23 @@ class StockLedgerDocumentFlowTest extends TestCase
     use RefreshDatabase;
 
     private Account $account;
+
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
+
     private Lot $lot;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->account   = Account::factory()->create();
+        $this->account = Account::factory()->create();
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create();
-        $this->lot       = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'LO1', 'lot_number' => 1]);
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'LO1', 'lot_number' => 1]);
         $this->actingAs($this->account);
     }
 
@@ -70,29 +74,28 @@ class StockLedgerDocumentFlowTest extends TestCase
         $this->assertSame(5.0, (float) $ledgerTotal);
     }
 
-    /** Tạo phiếu nhập/xuất Nháp gồm 1 dòng, 1 chi tiết. */
     private function document(string $table, string $dateColumn, string $model, float $qty)
     {
         $id = DB::table($table)->insertGetId([
             'warehouse_id' => $this->warehouse->id,
-            'code'         => strtoupper($table),
-            'created_by'   => $this->account->id,
-            'status'       => DocumentStatus::Draft->value,
-            $dateColumn    => now()->toDateString(),
+            'code' => strtoupper($table),
+            'created_by' => $this->account->id,
+            'status' => DocumentStatus::Draft->value,
+            $dateColumn => now()->toDateString(),
         ]);
 
         $lineId = DB::table("{$table}_line")->insertGetId([
-            "{$table}_id"  => $id,
-            'product_id'   => $this->product->id,
-            'uom_id'       => $this->product->uom_id,
+            "{$table}_id" => $id,
+            'product_id' => $this->product->id,
+            'uom_id' => $this->product->uom_id,
             'expected_qty' => $qty,
         ]);
 
         DB::table("{$table}_detail")->insert([
             "{$table}_line_id" => $lineId,
-            'lot_id'           => $this->lot->id,
-            'location_id'      => $this->location->id,
-            'actual_qty'       => $qty,
+            'lot_id' => $this->lot->id,
+            'location_id' => $this->location->id,
+            'actual_qty' => $qty,
         ]);
 
         return $model::findOrFail($id);
@@ -101,22 +104,22 @@ class StockLedgerDocumentFlowTest extends TestCase
     private function adjustment(string $code, float $systemQty, float $actualQty): StockAdjustment
     {
         $id = DB::table('stock_adjustment')->insertGetId([
-            'warehouse_id'    => $this->warehouse->id,
-            'code'            => $code,
-            'created_by'      => $this->account->id,
-            'status'          => DocumentStatus::Draft->value,
+            'warehouse_id' => $this->warehouse->id,
+            'code' => $code,
+            'created_by' => $this->account->id,
+            'status' => DocumentStatus::Draft->value,
             'adjustment_date' => now()->toDateString(),
         ]);
 
         DB::table('stock_adjustment_details')->insert([
             'stock_adjustment_id' => $id,
-            'product_id'          => $this->product->id,
-            'system_location_id'  => $this->location->id,
-            'actual_location_id'  => $this->location->id,
-            'lot_id'              => $this->lot->id,
-            'uom_id'              => $this->product->uom_id,
-            'system_qty'          => $systemQty,
-            'actual_qty'          => $actualQty,
+            'product_id' => $this->product->id,
+            'system_location_id' => $this->location->id,
+            'actual_location_id' => $this->location->id,
+            'lot_id' => $this->lot->id,
+            'uom_id' => $this->product->uom_id,
+            'system_qty' => $systemQty,
+            'actual_qty' => $actualQty,
         ]);
 
         return StockAdjustment::findOrFail($id);

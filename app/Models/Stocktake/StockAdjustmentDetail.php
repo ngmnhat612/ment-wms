@@ -23,20 +23,18 @@ class StockAdjustmentDetail extends Model
     {
         return [
             'stock_adjustment_id' => 'integer',
-            'check_detail_id'     => 'integer',
-            'product_id'          => 'integer',
-            'system_location_id'  => 'integer',
-            'actual_location_id'  => 'integer',
-            'lot_id'              => 'integer',
-            'serial_id'           => 'integer',
-            'uom_id'              => 'integer',
-            'system_qty'          => 'decimal:3',
-            'actual_qty'          => 'decimal:3',
-            'diff_qty'            => 'decimal:3',
+            'check_detail_id' => 'integer',
+            'product_id' => 'integer',
+            'system_location_id' => 'integer',
+            'actual_location_id' => 'integer',
+            'lot_id' => 'integer',
+            'serial_id' => 'integer',
+            'uom_id' => 'integer',
+            'system_qty' => 'decimal:3',
+            'actual_qty' => 'decimal:3',
+            'diff_qty' => 'decimal:3',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function adjustment()
     {

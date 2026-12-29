@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\UomRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
@@ -10,19 +9,22 @@ use App\Services\Master\UomService;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class UomServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private UomRepositoryInterface $repo;
+
     private CodeGeneratorService $codeGen;
+
     private UomService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(UomRepositoryInterface::class);
+        $this->repo = Mockery::mock(UomRepositoryInterface::class);
         $this->codeGen = Mockery::mock(CodeGeneratorService::class);
         $this->service = new UomService($this->repo, $this->codeGen);
     }
@@ -36,8 +38,7 @@ class UomServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'DVT0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'DVT0001'
                 && $data['name'] === 'Cái'
                 && $data['status'] === 1
             ))

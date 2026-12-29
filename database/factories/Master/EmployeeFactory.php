@@ -16,13 +16,13 @@ class EmployeeFactory extends Factory
         $code = strtoupper($this->faker->unique()->bothify('NV####'));
 
         return [
-            'code'         => $code,
-            'name'         => $name,
-            'unique_name'  => "{$name} ({$code})",
+            'code' => $code,
+            'name' => $name,
+            'unique_name' => "{$name} ({$code})",
             'phone_number' => $this->faker->optional()->phoneNumber(),
             'department_id' => null,
-            'status'       => ActiveStatus::Active->value,
-            'note'         => null,
+            'status' => ActiveStatus::Active->value,
+            'note' => null,
         ];
     }
 }

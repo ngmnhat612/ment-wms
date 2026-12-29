@@ -3,14 +3,15 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Model;
 use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Model;
 
 class Brand extends Model
 {
     use LogsMasterActivity;
 
     protected string $activityNoun = 'thương hiệu';
+
     protected $table = 'brands';
 
     protected $fillable = [
@@ -26,10 +27,6 @@ class Brand extends Model
             'status' => ActiveStatus::class,
         ];
     }
-
-    // ===== RELATIONSHIPS =====
-
-    // ===== SCOPES =====
 
     public function scopeActive($query)
     {

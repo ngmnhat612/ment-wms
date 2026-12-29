@@ -12,7 +12,7 @@ class DashboardController extends Controller
 
     public function index(): View|RedirectResponse
     {
-        // Trang đích chung sau đăng nhập và của route "/": tài khoản không có quyền Dashboard chuyển về Trang chủ.
+
         $account = auth()->user();
 
         if ($account->cannot('dashboard.view')) {
@@ -25,12 +25,12 @@ class DashboardController extends Controller
     public function home(): View
     {
         $account = auth()->user()->loadMissing('employee');
-        $hour    = (int) now()->format('H');
+        $hour = (int) now()->format('H');
 
         $greeting = match (true) {
             $hour < 12 => 'Chào buổi sáng',
             $hour < 18 => 'Chào buổi chiều',
-            default    => 'Chào buổi tối',
+            default => 'Chào buổi tối',
         };
 
         $navPermissions = [
@@ -44,9 +44,9 @@ class DashboardController extends Controller
         $hasAnyMenu = collect($navPermissions)->contains(fn (string $p) => $account->can($p));
 
         return view('home.index', [
-            'greeting'    => $greeting,
+            'greeting' => $greeting,
             'displayName' => $account->employee?->name ?? $account->username,
-            'hasAnyMenu'  => $hasAnyMenu,
+            'hasAnyMenu' => $hasAnyMenu,
         ]);
     }
 }

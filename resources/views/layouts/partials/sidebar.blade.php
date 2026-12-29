@@ -13,7 +13,6 @@
 
   <ul class="sidebar-nav" data-coreui="navigation">
 
-    {{-- TỔNG QUAN --}}
     @can('dashboard.view')
     <li class="nav-item">
       <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
@@ -36,7 +35,6 @@
     </li>
     @endcan
 
-    {{-- NGHIỆP VỤ KHO --}}
     @canany(['stock_request.view', 'receipt.view', 'issue.view', 'stocktake.view'])
     <li class="nav-title">Nghiệp vụ kho</li>
 
@@ -77,7 +75,6 @@
     @endcan
     @endcanany
 
-    {{-- TỒN KHO --}}
     @canany(['inventory.view', 'ledger.view'])
     <li class="nav-title">Tồn kho</li>
 
@@ -106,7 +103,6 @@
     @endcan
     @endcanany
 
-    {{-- DANH MỤC --}}
     @canany(['project.view', 'product.view', 'category.view', 'reorder_rule.view', 'putaway_rule.view', 'supplier.view', 'location.view'])
     <li class="nav-title">Danh mục</li>
 
@@ -163,7 +159,7 @@
           <a class="nav-link {{ request()->routeIs('master.putaway-rule.*') ? 'active' : '' }}"
              href="{{ route('master.putaway-rule.index') }}">
             <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Gán gợi ý vị trí
+            Gán gợi ý vị trí nhập
           </a>
         </li>
     @endcan
@@ -203,11 +199,9 @@
     @endcanany
     @endcanany
 
-    {{-- BÁO CÁO --}}
     @canany(['report.view'])
     <li class="nav-title">Báo cáo</li>
 
-    {{-- ── B: báo cáo ── --}}
     <li class="nav-group {{ request()->routeIs('reports.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
@@ -220,7 +214,7 @@
           <a class="nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}"
              href="{{ route('reports.index') }}">
             <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Tổng hợp NXT
+            Nhập - Xuất - Tồn
           </a>
         </li>
         <li class="nav-item">
@@ -246,10 +240,9 @@
         </li>
       </ul>
     </li>
-    {{-- ── /B ── --}}
+
     @endcanany
 
-    {{-- ADMIN --}}
     @canany(['uom.view', 'department.view', 'employee.view', 'permission.manage', 'activity_log.view'])
     <li class="nav-divider"></li>
     <li class="nav-title">Admin</li>
@@ -272,13 +265,7 @@
           </a>
         </li>
     @endcan
-        {{-- <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('master.brand.*') ? 'active' : '' }}"
-             href="{{ route('master.brand.index') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Thương hiệu
-          </a>
-        </li> --}}
+
     @can('department.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.department.*') ? 'active' : '' }}"
@@ -288,13 +275,7 @@
           </a>
         </li>
     @endcan
-        <!-- <li class="nav-item">
-          <a class="nav-link {{ request()->routeIs('master.warehouse.*') ? 'active' : '' }}"
-             href="{{ route('master.warehouse.index') }}">
-            <span class="nav-icon"><span class="nav-icon-bullet"></span></span>
-            Kho hàng
-          </a>
-        </li> -->
+
     @can('employee.view')
         <li class="nav-item">
           <a class="nav-link {{ request()->routeIs('master.employee.*') ? 'active' : '' }}"
@@ -335,7 +316,6 @@
     </li>
     @endcan
 
-    {{-- ── A: Nhật ký hệ thống ── --}}
     @can('activity_log.view')
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('activity-log.*') ? 'active' : '' }}"
@@ -347,7 +327,7 @@
         </a>
     </li>
     @endcan
-    {{-- ── /A ── --}}
+
     @endcanany
   </ul>
 
@@ -390,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endpush
 
 <script>
-// Giữ trạng thái sidebar khi chuyển trang, riêng cho từng tab.
+
 (function () {
   const sidebar = document.getElementById('sidebar');
   const KEY = 'ment.sidebar';
@@ -401,13 +381,11 @@ document.addEventListener('DOMContentLoaded', function () {
   let saved = {};
   try { saved = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
 
-  // Khôi phục ngay để đỡ nháy
   if (saved.narrow) sidebar.classList.add('sidebar-narrow');
   else groups().forEach(g => {
     if (saved.open?.includes(name(g))) g.classList.add('show');
   });
 
-  // Đặt ngay, trước khi trang được vẽ
   nav.scrollTop = saved.top || 0;
 
   window.addEventListener('pagehide', () => {

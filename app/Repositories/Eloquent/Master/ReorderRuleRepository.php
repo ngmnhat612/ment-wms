@@ -15,15 +15,13 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
     {
         $query = ReorderRule::with(['product', 'warehouse', 'employee']);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
-                $q->whereHas('product', fn($p) =>
-                    $p->where('code', 'like', "%{$search}%")
-                      ->orWhere('name', 'like', "%{$search}%")
-                )->orWhereHas('warehouse', fn($w) =>
-                    $w->where('name', 'like', "%{$search}%")
-                      ->orWhere('code', 'like', "%{$search}%")
+                $q->whereHas('product', fn ($p) => $p->where('code', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
+                )->orWhereHas('warehouse', fn ($w) => $w->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%")
                 );
             });
         }
@@ -52,7 +50,7 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
             );
         } else {
             $sortable = ['min_qty', 'max_qty', 'note'];
-            $sortBy   = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $sortBy = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
             $query->orderBy($sortBy, $sortDir);
         }
 
@@ -93,7 +91,7 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
 
     public function deleteByProduct(int $productId): void
     {
-        // Xóa từng model để phát sự kiện ghi nhật ký.
+
         ReorderRule::where('product_id', $productId)->get()->each->delete();
     }
 }

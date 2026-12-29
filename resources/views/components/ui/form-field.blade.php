@@ -1,8 +1,4 @@
-{{--
-    Nhãn + ô nhập + lỗi validate. Thuộc tính khác (step, maxlength, placeholder, readonly...) gắn vào input.
-    Select / textarea: truyền control vào slot (tự thêm is-invalid, old()).
-    Hỗ trợ error-bag cho form dùng named error bag (vd. error-bag="updatePassword").
---}}
+
 @props([
     'name',
     'label',

@@ -3,17 +3,18 @@
 namespace Tests\Feature\Master;
 
 use App\Models\Master\Account;
-use App\Models\Master\Sn;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Models\Master\Sn;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class SnTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -26,6 +27,7 @@ class SnTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -36,7 +38,7 @@ class SnTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -48,12 +50,9 @@ class SnTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_sn_index(): void
     {
@@ -75,10 +74,6 @@ class SnTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_view_sn_index(): void
     {
         $this->actingAsAdmin();
@@ -95,7 +90,7 @@ class SnTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.sn.store'), [
-            'name'   => 'Dự án A',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -119,8 +114,8 @@ class SnTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.sn.store'), [
-            'code'   => 'DA-01',
-            'name'   => 'Dự án A',
+            'code' => 'DA-01',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -133,8 +128,8 @@ class SnTest extends TestCase
         Sn::factory()->create(['code' => 'DA0001']);
 
         $response = $this->post(route('master.sn.store'), [
-            'code'   => 'DA0001',
-            'name'   => 'Dự án A',
+            'code' => 'DA0001',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -147,8 +142,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create(['name' => 'Dự án cũ']);
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => $sn->code,
-            'name'   => 'Dự án mới',
+            'code' => $sn->code,
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -156,18 +151,13 @@ class SnTest extends TestCase
         $this->assertDatabaseHas('sns', ['id' => $sn->id, 'name' => 'Dự án mới']);
     }
 
-    /**
-     * NOTE: khác với Uom (code bắt buộc khi update), StoreSnRequest/UpdateSnRequest
-     * khai báo 'code' là nullable ngay cả khi update -> việc bỏ trống code KHÔNG
-     * gây lỗi validate, khác hành vi của Uom.
-     */
     public function test_update_does_not_fail_validation_when_code_is_omitted(): void
     {
         $this->actingAsAdmin();
         $sn = Sn::factory()->create();
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'name'   => 'Dự án mới',
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -180,8 +170,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create();
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => 'DA-02',
-            'name'   => 'Dự án mới',
+            'code' => 'DA-02',
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -195,8 +185,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create(['code' => 'DA0002']);
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => 'DA0001',
-            'name'   => 'Dự án mới',
+            'code' => 'DA0001',
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -214,16 +204,12 @@ class SnTest extends TestCase
         $this->assertDatabaseMissing('sns', ['id' => $sn->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_sn(): void
     {
         $this->actingAsQuanLy('Kho');
 
         $response = $this->post(route('master.sn.store'), [
-            'name'   => 'Dự án A',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -237,8 +223,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create(['name' => 'Dự án cũ']);
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => $sn->code,
-            'name'   => 'Dự án mới',
+            'code' => $sn->code,
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -257,16 +243,12 @@ class SnTest extends TestCase
         $this->assertDatabaseMissing('sns', ['id' => $sn->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_sn(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.sn.store'), [
-            'name'   => 'Dự án A',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -279,8 +261,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create();
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => $sn->code,
-            'name'   => 'Dự án mới',
+            'code' => $sn->code,
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 
@@ -302,23 +284,19 @@ class SnTest extends TestCase
         $this->actingAsQuanLy(null);
 
         $response = $this->post(route('master.sn.store'), [
-            'name'   => 'Dự án A',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_sn(): void
     {
         $this->actingAsNhanVien();
 
         $response = $this->post(route('master.sn.store'), [
-            'name'   => 'Dự án A',
+            'name' => 'Dự án A',
             'status' => 1,
         ]);
 
@@ -331,8 +309,8 @@ class SnTest extends TestCase
         $sn = Sn::factory()->create();
 
         $response = $this->put(route('master.sn.update', $sn), [
-            'code'   => $sn->code,
-            'name'   => 'Dự án mới',
+            'code' => $sn->code,
+            'name' => 'Dự án mới',
             'status' => 1,
         ]);
 

@@ -1,4 +1,4 @@
-{{-- Tiêu đề cột sắp xếp: chỉ hiện mũi tên ↑/↓ khi đang sort; thao tác sắp xếp qua menu cột (⋮) hoặc bấm tiêu đề --}}
+
 @props(['col', 'label', 'align' => null])
 
 @php

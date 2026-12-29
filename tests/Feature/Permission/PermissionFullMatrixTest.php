@@ -29,6 +29,7 @@ use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
+use App\Services\Permission\PermissionOverrideService;
 use App\Services\Permission\PermissionResolver;
 use App\Services\Stocktake\InventoryCheckService;
 use Closure;
@@ -41,20 +42,13 @@ use Database\Seeders\WarehouseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/**
- * TC-PM-001..088 × 6 nhóm (528 ca): can(), rồi từng route của quyền qua HTTP,
- * kiểm cả mã trả về và trạng thái dữ liệu. Chưa kiểm ẩn/hiện nút trên giao diện.
- *
- * Expected chép từ 02_REQUIREMENT_TRACEABILITY_MATRIX.md, cố ý không đọc
- * config/permission_catalog.php.
- */
 class PermissionFullMatrixTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Thứ tự cột của ma trận. */
     private const GROUPS = [
         'AD' => ['admin'],
         'QLK' => ['manager'],
@@ -64,10 +58,14 @@ class PermissionFullMatrixTest extends TestCase
         'KBP' => ['nodepartment'],
     ];
 
-    private const ALL = '111110';   // mọi người có bộ phận
-    private const KHO_QL = '110000'; // Admin + Quản lý Kho
-    private const KHO = '111000';    // Admin + Kho
-    private const QL = '110100';     // Admin + Quản lý mọi bộ phận
+    private const ALL = '111110';
+
+    private const KHO_QL = '110000';
+
+    private const KHO = '111000';
+
+    private const QL = '110100';
+
     private const ADMIN = '100000';
 
     private int $seq = 0;
@@ -81,12 +79,10 @@ class PermissionFullMatrixTest extends TestCase
             WarehouseSeeder::class, EmployeeSeeder::class, AccountSeeder::class,
         ]);
 
-        // EmployeeFactory sinh mã NV#### ngẫu nhiên nên có thể trùng NV0001..NV0007 của seeder (flaky).
         Employee::query()->get()->each(
             fn (Employee $e) => $e->update(['code' => 'SEED-'.$e->id])
         );
 
-        // 03: QL Cung ứng không có trong AccountSeeder.
         $supply = Account::factory()->create([
             'username' => 'supplymanager@warehouse.local',
             'employee_id' => Employee::factory()->create([
@@ -106,7 +102,6 @@ class PermissionFullMatrixTest extends TestCase
         };
         $crud = fn (string $module) => ["{$module}.create", "{$module}.edit", "{$module}.delete"];
 
-        // Đúng thứ tự REQ-PERM-001..088 để số TC khớp.
         $add(self::ALL, ['project.view', 'product.view', 'category.view', 'putaway_rule.view', 'supplier.view', 'location.view']);
         $add(self::KHO_QL, [...$crud('project'), ...$crud('product'), ...$crud('category'), ...$crud('putaway_rule'), ...$crud('supplier'), ...$crud('location')]);
         $add(self::ALL, ['reorder_rule.view']);
@@ -121,7 +116,7 @@ class PermissionFullMatrixTest extends TestCase
         $add(self::KHO_QL, ['stocktake.create', 'stocktake.edit', 'stocktake.manage', 'stocktake.cancel', 'stocktake.export']);
         $add(self::KHO, ['adjustment.view']);
         $add(self::KHO_QL, ['adjustment.create', 'adjustment.edit', 'adjustment.complete', 'adjustment.cancel']);
-        $add(self::KHO, ['inventory.view']);
+        $add(self::ALL, ['inventory.view']);
         $add(self::KHO_QL, ['inventory.relocate']);
         $add(self::KHO, ['ledger.view']);
         $add(self::KHO_QL, ['ledger.export']);
@@ -173,10 +168,6 @@ class PermissionFullMatrixTest extends TestCase
         }
     }
 
-    /**
-     * Một action trả về ['method', 'url', 'data'?, 'done'?]. 'done' cho biết
-     * thao tác ghi đã có hiệu lực hay chưa.
-     */
     private function runAction(string $username, string $label, bool $allowed, Closure $arrange): void
     {
         $this->be_('admin@warehouse.local');
@@ -193,7 +184,7 @@ class PermissionFullMatrixTest extends TestCase
         $status = $response->getStatusCode();
 
         if (! $allowed) {
-            // Riêng dashboard: bị chặn bằng chuyển hướng, không phải 403.
+
             if ($action['url'] === route('dashboard')) {
                 $this->assertSame(302, $status, "{$label}: phải chuyển hướng");
             } else {
@@ -221,8 +212,6 @@ class PermissionFullMatrixTest extends TestCase
         $this->actingAs($this->account($username));
     }
 
-    // ── Danh sách route theo quyền ─────────────────────────────────────────
-
     private function actions(string $permission): array
     {
         [$module, $verb] = explode('.', $permission);
@@ -236,7 +225,7 @@ class PermissionFullMatrixTest extends TestCase
             'location' => $this->masterActions($verb, 'location', Location::class, fn ($r, $m) => ['name' => $r, 'status' => 1, 'code' => $m?->code]),
             'warehouse' => $this->masterActions($verb, 'warehouse', Warehouse::class, fn ($r, $m) => [
                 'name' => $r, 'status' => 1, 'manager_id' => Employee::factory()->create()->id,
-                // BUG-001: bỏ trống mã thì tạo kho lỗi trên dữ liệu seed; nhập mã để ca này chỉ đo quyền.
+
                 'code' => $m?->code ?? $r,
             ]),
             'employee' => $this->masterActions($verb, 'employee', Employee::class, fn ($r) => [
@@ -245,7 +234,7 @@ class PermissionFullMatrixTest extends TestCase
             'product' => $this->productActions($verb),
             'putaway_rule' => $this->putawayActions($verb),
             'reorder_rule' => $this->reorderActions($verb),
-            'brand' => [], // route đang ẩn: 03 chỉ yêu cầu kiểm can()
+            'brand' => [],
             'account' => $this->accountActions($verb),
             'stock_request' => $this->requestActions($verb),
             'receipt' => $this->receiptActions($verb),
@@ -275,7 +264,7 @@ class PermissionFullMatrixTest extends TestCase
 
     private function next(): string
     {
-        return 'PMX' . ++$this->seq;
+        return 'PMX'.++$this->seq;
     }
 
     private function masterActions(string $verb, string $route, string $model, Closure $payload, bool $show = false): array
@@ -382,7 +371,7 @@ class PermissionFullMatrixTest extends TestCase
             'create' => ['store' => function () use ($base, $model, $payload) {
                 $note = $this->next();
                 $template = $model::factory()->make();
-                // make() đã tạo các bản ghi liên quan; chính quy tắc thì chưa lưu.
+
                 return ['method' => 'POST', 'url' => route("{$base}.store"), 'data' => $payload($template, $note),
                     'done' => fn () => $model::where('note', $note)->exists()];
             }],
@@ -405,7 +394,7 @@ class PermissionFullMatrixTest extends TestCase
     private function accountActions(string $verb): array
     {
         return match ($verb) {
-            // Không có route index riêng; danh sách tài khoản nằm trên trang Nhân viên.
+
             'view' => ['employee-page' => $this->get_(fn () => route('master.employee.index'))],
             'create' => [
                 'check-username' => $this->get_(fn () => route('master.employee.account.checkUsername', ['username' => 'zzz'])),
@@ -447,7 +436,7 @@ class PermissionFullMatrixTest extends TestCase
             'accounts' => $this->get_(fn () => route('permissions.accounts')),
             'account' => $this->get_(fn () => route('permissions.account', $staff())),
             'save-defaults' => function () {
-                $role = \Spatie\Permission\Models\Role::findByName('Nhân viên', 'web');
+                $role = Role::findByName('Nhân viên', 'web');
                 $department = Department::firstWhere('name', 'Điện');
                 $count = fn () => \DB::table('role_department_permissions')
                     ->where(['role_id' => $role->id, 'department_id' => $department->id])->count();
@@ -462,13 +451,13 @@ class PermissionFullMatrixTest extends TestCase
 
                 return [
                     'method' => 'PUT', 'url' => route('permissions.account.save', $staff()),
-                    'data' => ['overrides' => ['inventory.view' => 'allow'], 'reason' => 'matrix'],
+                    'data' => ['overrides' => ['ledger.view' => 'allow'], 'reason' => 'matrix'],
                     'done' => fn () => $overrides() === 1,
                 ];
             },
             'restore' => function () use ($staff, $overrides) {
-                app(\App\Services\Permission\PermissionOverrideService::class)->apply(
-                    $this->account('admin@warehouse.local'), $staff(), ['inventory.view' => 'allow'], 'arrange'
+                app(PermissionOverrideService::class)->apply(
+                    $this->account('admin@warehouse.local'), $staff(), ['ledger.view' => 'allow'], 'arrange'
                 );
 
                 return ['method' => 'DELETE', 'url' => route('permissions.account.restore', $staff()),
@@ -477,9 +466,6 @@ class PermissionFullMatrixTest extends TestCase
         ];
     }
 
-    // ── Dữ liệu kho ────────────────────────────────────────────────────────
-
-    /** Mỗi action một kho riêng: kiểm kê đang mở sẽ đóng băng cả kho. */
     private function fixture(): array
     {
         $warehouse = Warehouse::factory()->create();
@@ -507,7 +493,6 @@ class PermissionFullMatrixTest extends TestCase
         ];
     }
 
-    /** Tạo phiếu Nháp qua route thật, bằng Admin (đang đăng nhập lúc arrange). */
     private function draft(string $route, string $model, string $dateField, array $f): object
     {
         $note = $this->next();
@@ -634,8 +619,6 @@ class PermissionFullMatrixTest extends TestCase
         return $actions;
     }
 
-    // ── Kiểm kê và điều chỉnh ──────────────────────────────────────────────
-
     private function draftCheck(array $f): InventoryCheck
     {
         return app(InventoryCheckService::class)->create([
@@ -661,7 +644,6 @@ class PermissionFullMatrixTest extends TestCase
         return app(InventoryCheckService::class)->start($this->assignDefaultCounter($this->draftCheck($f)));
     }
 
-    /** Kiểm kê đã đếm thiếu 2 so với tồn hệ thống. */
     private function countedCheck(array $f): InventoryCheck
     {
         $check = $this->startedCheck($f);
@@ -808,8 +790,6 @@ class PermissionFullMatrixTest extends TestCase
         };
     }
 
-    // ── Tồn kho, nhật ký, báo cáo ──────────────────────────────────────────
-
     private function inventoryActions(string $verb): array
     {
         return match ($verb) {
@@ -839,7 +819,7 @@ class PermissionFullMatrixTest extends TestCase
                 'index' => $this->get_(fn () => route('inventory.ledger')),
                 'serials' => $this->get_(function () {
                     $data = $this->documentData($this->fixture(), 'receipt_date', $this->next());
-                    $data['lines'][0]['actual_qty'] = 2; // 0 thì duyệt không phát sinh ledger
+                    $data['lines'][0]['actual_qty'] = 2;
                     $this->post(route('receipts.store'), $data)->assertSessionHasNoErrors();
                     $receipt = StockReceipt::where('note', $data['note'])->firstOrFail();
                     $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionMissing('error');

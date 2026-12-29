@@ -1,4 +1,4 @@
-{{-- Dòng trạng thái rỗng của bảng. Dùng trong @empty: <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có danh mục nào" /> --}}
+
 @props(['colspan', 'icon' => 'cil-storage', 'text', 'hint' => null])
 
 <tr>

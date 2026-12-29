@@ -12,7 +12,6 @@
 
                 <div class="card-group d-block d-md-flex row">
 
-                    {{-- Form đăng nhập --}}
                     <div class="card col-md-7 p-4 mb-0">
                         <div class="card-body">
 
@@ -71,7 +70,6 @@
                         </div>
                     </div>
 
-                    {{-- Panel bên phải --}}
                     <div class="card col-md-5 text-white bg-primary py-5">
                         <div class="card-body text-center d-flex flex-column justify-content-center align-items-center gap-3">
                             <img src="{{ asset('images/MENT.ico') }}"

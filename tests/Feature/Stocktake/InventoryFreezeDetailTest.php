@@ -7,6 +7,7 @@ use App\Enums\InventoryCheckStatus;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Account;
+use App\Models\Master\Employee;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
@@ -17,15 +18,14 @@ use App\Services\Stocktake\InventoryFreezeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/**
- * AB-004 — freeze() ghi inventory_freeze_detail; start() khóa dòng kho.
- */
 class InventoryFreezeDetailTest extends TestCase
 {
     use RefreshDatabase;
 
     private Warehouse $warehouse;
+
     private Location $locA;
+
     private Location $locEmpty;
 
     protected function setUp(): void
@@ -34,19 +34,19 @@ class InventoryFreezeDetailTest extends TestCase
 
         $this->actingAs(Account::factory()->create());
         $this->warehouse = Warehouse::factory()->create();
-        $this->locA      = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->locEmpty  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->locA = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->locEmpty = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
 
         $product = Product::factory()->create();
-        $lot     = Lot::create(['product_id' => $product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
+        $lot = Lot::create(['product_id' => $product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
 
         Stock::create([
-            'warehouse_id'        => $this->warehouse->id,
-            'product_id'          => $product->id,
-            'lot_id'              => $lot->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $product->id,
+            'lot_id' => $lot->id,
             'current_location_id' => $this->locA->id,
-            'quantity'            => 10,
-            'reserved_qty'        => 0,
+            'quantity' => 10,
+            'reserved_qty' => 0,
         ]);
     }
 
@@ -86,12 +86,12 @@ class InventoryFreezeDetailTest extends TestCase
     public function test_update_resyncs_selected_locations_and_entire_warehouse_clears_them(): void
     {
         $service = app(InventoryCheckService::class);
-        $check   = $this->makeCheck(InventoryCheckScope::ByArea, [$this->locA->id]);
-        $header  = [
+        $check = $this->makeCheck(InventoryCheckScope::ByArea, [$this->locA->id]);
+        $header = [
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::ByArea->value,
-            'check_type'   => 1,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::ByArea->value,
+            'check_type' => 1,
+            'check_date' => now()->toDateString(),
         ];
 
         $service->update($check, $header, [$this->locEmpty->id]);
@@ -127,9 +127,9 @@ class InventoryFreezeDetailTest extends TestCase
     {
         return app(InventoryCheckService::class)->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => $scope->value,
-            'check_type'   => 1,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => $scope->value,
+            'check_type' => 1,
+            'check_date' => now()->toDateString(),
         ], $locationIds);
     }
 
@@ -144,7 +144,7 @@ class InventoryFreezeDetailTest extends TestCase
 
     private function assignDefaultCounter(InventoryCheck $check): void
     {
-        $counter = \App\Models\Master\Employee::factory()->create();
+        $counter = Employee::factory()->create();
         $check->details()->update(['assignment_id' => $counter->id]);
     }
 }

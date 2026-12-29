@@ -53,10 +53,10 @@ class SnSeeder extends Seeder
             }
 
             DB::table('sns')->insert([
-                'code'       => $sn['code'],
-                'name'       => $sn['name'],
-                'note'       => null,
-                'status'     => 1,
+                'code' => $sn['code'],
+                'name' => $sn['name'],
+                'note' => null,
+                'status' => 1,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

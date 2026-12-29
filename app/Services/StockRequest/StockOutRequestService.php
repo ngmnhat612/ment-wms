@@ -7,28 +7,28 @@ use App\Enums\StockDocumentAction;
 use App\Enums\StockDocumentKind;
 use App\Models\StockRequest\StockOutRequest;
 use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
+use App\Services\Concerns\AuditsDocumentChanges;
+use App\Services\Concerns\HandlesDocumentConcurrency;
+use App\Services\Concerns\NotifiesStockChanges;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class StockOutRequestService
 {
-    use \App\Services\Concerns\AuditsDocumentChanges;
-    use \App\Services\Concerns\HandlesDocumentConcurrency;
-    use \App\Services\Concerns\NotifiesStockChanges;
+    use AuditsDocumentChanges;
+    use HandlesDocumentConcurrency;
+    use NotifiesStockChanges;
 
     public function __construct(
         private StockOutRequestRepositoryInterface $repository,
     ) {}
 
-    /**
-     * Tạo mới phiếu yêu cầu xuất kho (trạng thái mặc định: Draft).
-     */
     public function create(array $headerData, array $detailRows): StockOutRequest
     {
         $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
-            $headerData['created_by']   = $headerData['created_by'] ?? Auth::id();
-            $headerData['status']       = DocumentStatus::Draft;
-            $headerData['code']         = $headerData['code'] ?? $this->repository->generateCode();
+            $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
+            $headerData['status'] = DocumentStatus::Draft;
+            $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
+            $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
             $headerData['lock_version'] = 1;
 
             $stockOutRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
@@ -47,9 +47,6 @@ class StockOutRequestService
         return $saved;
     }
 
-    /**
-     * Cập nhật phiếu (chỉ cho phép khi đang ở trạng thái Draft).
-     */
     public function update(
         StockOutRequest $stockOutRequest,
         array $headerData,
@@ -69,6 +66,9 @@ class StockOutRequestService
                 throw new \DomainException('Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
             }
 
+            if (array_key_exists('request_date', $headerData) && empty($headerData['request_date'])) {
+                unset($headerData['request_date']);
+            }
             $headerData['lock_version'] = $this->nextLockVersion($locked);
 
             $this->auditedUpdate($locked, 'details', function () use ($locked, $headerData, $detailRows) {
@@ -85,9 +85,6 @@ class StockOutRequestService
         return $saved;
     }
 
-    /**
-     * Đánh dấu phiếu hoàn thành. Chỉ phiếu Draft mới được hoàn thành.
-     */
     public function complete(
         StockOutRequest $stockOutRequest,
         ?int $expectedVersion = null,
@@ -106,7 +103,7 @@ class StockOutRequestService
             }
 
             return $this->repository->update($locked, [
-                'status'       => DocumentStatus::Completed,
+                'status' => DocumentStatus::Completed,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
@@ -117,9 +114,6 @@ class StockOutRequestService
         return $completed;
     }
 
-    /**
-     * Hủy phiếu. Không cho hủy phiếu đã hoàn thành hoặc đã hủy.
-     */
     public function cancel(
         StockOutRequest $stockOutRequest,
         ?int $expectedVersion = null,
@@ -142,7 +136,7 @@ class StockOutRequestService
             }
 
             return $this->repository->update($locked, [
-                'status'       => DocumentStatus::Cancelled,
+                'status' => DocumentStatus::Cancelled,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
@@ -153,9 +147,6 @@ class StockOutRequestService
         return $cancelled;
     }
 
-    /**
-     * Xóa phiếu. Chỉ cho phép xóa phiếu ở trạng thái Nháp.
-     */
     public function delete(
         StockOutRequest $stockOutRequest,
         ?int $expectedVersion = null,
@@ -165,7 +156,7 @@ class StockOutRequestService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockOutRequest->lock_version ?? 1));
 
         $snapshot = null;
-        $deleted  = $this->runInTransaction(function () use ($stockOutRequest, $version, $enforcePolicy, &$snapshot) {
+        $deleted = $this->runInTransaction(function () use ($stockOutRequest, $version, $enforcePolicy, &$snapshot) {
             $locked = $this->repository->lockForUpdate((int) $stockOutRequest->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('delete', $locked, $enforcePolicy);

@@ -11,7 +11,6 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Các tài khoản mẫu phải đủ để thử tay ma trận quyền. */
 class SeededAccountsTest extends TestCase
 {
     use RefreshDatabase;
@@ -27,14 +26,13 @@ class SeededAccountsTest extends TestCase
 
         $this->assertSame(7, Account::count());
 
-        // tài khoản => [dashboard.view, receipt.approve, stock_request.create, uom.view, warehouse.view]
         $expected = [
-            'admin@warehouse.local'          => [true, true, true, true, true],
-            'manager@warehouse.local'        => [true, true, true, true, false],
-            'employee@warehouse.local'       => [true, false, false, false, false],
+            'admin@warehouse.local' => [true, true, true, true, true],
+            'manager@warehouse.local' => [true, true, true, true, false],
+            'employee@warehouse.local' => [true, false, false, false, false],
             'electricmanager@warehouse.local' => [false, false, true, false, false],
             'electricemployee@warehouse.local' => [false, false, false, false, false],
-            'nodepartment@warehouse.local'   => [false, false, false, false, false],
+            'nodepartment@warehouse.local' => [false, false, false, false, false],
         ];
 
         foreach ($expected as $username => $abilities) {

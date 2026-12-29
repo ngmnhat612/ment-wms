@@ -2,33 +2,38 @@
 
 namespace App\Services\StockRequest;
 
+use App\Enums\ActiveStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\StockDocumentAction;
 use App\Enums\StockDocumentKind;
+use App\Enums\StockRotation;
+use App\Enums\TrackingType;
 use App\Models\StockRequest\StockInRequest;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
+use App\Services\Concerns\AuditsDocumentChanges;
+use App\Services\Concerns\HandlesDocumentConcurrency;
+use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Master\ProductService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class StockInRequestService
 {
-    use \App\Services\Concerns\AuditsDocumentChanges;
-    use \App\Services\Concerns\HandlesDocumentConcurrency;
-    use \App\Services\Concerns\NotifiesStockChanges;
+    use AuditsDocumentChanges;
+    use HandlesDocumentConcurrency;
+    use NotifiesStockChanges;
 
     public function __construct(
         private StockInRequestRepositoryInterface $repository,
+        private ProductService $productService,
     ) {}
 
-    /**
-     * Tạo mới phiếu yêu cầu nhập kho (trạng thái mặc định: Draft).
-     */
     public function create(array $headerData, array $detailRows): StockInRequest
     {
         $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
-            $headerData['created_by']   = $headerData['created_by'] ?? Auth::id();
-            $headerData['status']       = DocumentStatus::Draft;
-            $headerData['code']         = $headerData['code'] ?? $this->repository->generateCode();
+            $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
+            $headerData['status'] = DocumentStatus::Draft;
+            $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
+            $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
             $headerData['lock_version'] = 1;
 
             $stockInRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
@@ -47,9 +52,6 @@ class StockInRequestService
         return $saved;
     }
 
-    /**
-     * Cập nhật phiếu (chỉ cho phép khi đang ở trạng thái Draft).
-     */
     public function update(
         StockInRequest $stockInRequest,
         array $headerData,
@@ -69,6 +71,9 @@ class StockInRequestService
                 throw new \DomainException('Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
             }
 
+            if (array_key_exists('request_date', $headerData) && empty($headerData['request_date'])) {
+                unset($headerData['request_date']);
+            }
             $headerData['lock_version'] = $this->nextLockVersion($locked);
 
             $this->auditedUpdate($locked, 'details', function () use ($locked, $headerData, $detailRows) {
@@ -85,9 +90,6 @@ class StockInRequestService
         return $saved;
     }
 
-    /**
-     * Đánh dấu phiếu hoàn thành. Chỉ phiếu Draft mới được hoàn thành.
-     */
     public function complete(
         StockInRequest $stockInRequest,
         ?int $expectedVersion = null,
@@ -105,8 +107,10 @@ class StockInRequestService
                 throw new \DomainException('Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
             }
 
+            $this->createNewProductsIfAny($locked);
+
             return $this->repository->update($locked, [
-                'status'       => DocumentStatus::Completed,
+                'status' => DocumentStatus::Completed,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
@@ -117,9 +121,75 @@ class StockInRequestService
         return $completed;
     }
 
-    /**
-     * Hủy phiếu. Không cho hủy phiếu đã hoàn thành hoặc đã hủy.
-     */
+    private function createNewProductsIfAny(StockInRequest $locked): void
+    {
+        $locked->loadMissing('details');
+
+        $newProductLines = $locked->details->filter(function ($d) {
+            return trim((string) $d->product_code) === ''
+                && trim((string) $d->new_product_code) !== '';
+        });
+
+        if ($newProductLines->isEmpty()) {
+            return;
+        }
+
+        if (! Auth::user()?->can('product.create')) {
+            throw new \DomainException(
+                'Phiếu có khai báo vật tư mới - bạn cần quyền tạo vật tư để hoàn thành phiếu này.'
+            );
+        }
+
+        $toCreate = [];
+
+        foreach ($newProductLines as $index => $detail) {
+            $code = strtoupper(trim((string) $detail->new_product_code));
+            $name = trim((string) $detail->product_name);
+            $spec = trim((string) ($detail->product_specification ?? ''));
+            $uom = trim((string) $detail->uom_name);
+
+            if ($name === '' || $uom === '') {
+                throw new \DomainException(
+                    "Mã mới \"{$code}\" thiếu Tên vật tư hoặc ĐVT, không thể tạo vật tư mới."
+                );
+            }
+
+            if ($this->productService->codeExists($code)) {
+                throw new \DomainException(
+                    "Không thể hoàn thành: Mã mới \"{$code}\" đã tồn tại trong danh mục vật tư."
+                );
+            }
+
+            if (isset($toCreate[$code])) {
+                if (
+                    mb_strtolower($toCreate[$code]['name']) !== mb_strtolower($name)
+                    || mb_strtolower($toCreate[$code]['uom_name']) !== mb_strtolower($uom)
+                ) {
+                    throw new \DomainException(
+                        "Không thể hoàn thành: Mã mới \"{$code}\" bị lặp trong phiếu nhưng khác Tên vật tư hoặc ĐVT."
+                    );
+                }
+
+                continue;
+            }
+
+            $toCreate[$code] = [
+                'code' => $code,
+                'name' => $name,
+                'specification' => $spec !== '' ? $spec : null,
+                'uom_name' => $uom,
+                'category_id' => null,
+                'tracking_type' => TrackingType::Lot->value,
+                'stock_rotation' => StockRotation::FIFO->value,
+                'status' => ActiveStatus::Active->value,
+            ];
+        }
+
+        foreach ($toCreate as $payload) {
+            $this->productService->create($payload);
+        }
+    }
+
     public function cancel(
         StockInRequest $stockInRequest,
         ?int $expectedVersion = null,
@@ -142,7 +212,7 @@ class StockInRequestService
             }
 
             return $this->repository->update($locked, [
-                'status'       => DocumentStatus::Cancelled,
+                'status' => DocumentStatus::Cancelled,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
         });
@@ -153,9 +223,6 @@ class StockInRequestService
         return $cancelled;
     }
 
-    /**
-     * Xóa phiếu. Chỉ cho phép xóa phiếu ở trạng thái Nháp.
-     */
     public function delete(
         StockInRequest $stockInRequest,
         ?int $expectedVersion = null,
@@ -165,7 +232,7 @@ class StockInRequestService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($stockInRequest->lock_version ?? 1));
 
         $snapshot = null;
-        $deleted  = $this->runInTransaction(function () use ($stockInRequest, $version, $enforcePolicy, &$snapshot) {
+        $deleted = $this->runInTransaction(function () use ($stockInRequest, $version, $enforcePolicy, &$snapshot) {
             $locked = $this->repository->lockForUpdate((int) $stockInRequest->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('delete', $locked, $enforcePolicy);

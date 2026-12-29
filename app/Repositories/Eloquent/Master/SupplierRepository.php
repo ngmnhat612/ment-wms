@@ -13,14 +13,14 @@ class SupplierRepository implements SupplierRepositoryInterface
     {
         $query = Supplier::query();
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%")
-                  ->orWhere('tax_code', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%")
+                    ->orWhere('tax_code', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -29,8 +29,8 @@ class SupplierRepository implements SupplierRepositoryInterface
         }
 
         $sortable = ['code', 'name', 'tax_code', 'note'];
-        $sortReq  = $filters['sort'] ?? '';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
         if (in_array($sortReq, $sortable, true)) {
             $query->orderBy($sortReq, $sortDir);
@@ -69,7 +69,7 @@ class SupplierRepository implements SupplierRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Supplier::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models\Inventory;
 
 use App\Enums\LotSerialStatus;
+use App\Models\Master\Product;
 use Illuminate\Database\Eloquent\Model;
 
 class Serial extends Model
@@ -24,11 +25,9 @@ class Serial extends Model
         ];
     }
 
-    // ===== RELATIONSHIPS =====
-
     public function product()
     {
-        return $this->belongsTo(\App\Models\Master\Product::class, 'product_id');
+        return $this->belongsTo(Product::class, 'product_id');
     }
 
     public function lot()
@@ -41,14 +40,10 @@ class Serial extends Model
         return $this->hasOne(Stock::class, 'serial_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeInStock($query)
     {
         return $query->where('status', LotSerialStatus::InStock);
     }
-
-    // ===== HELPERS =====
 
     public function getStatusLabelAttribute(): string
     {

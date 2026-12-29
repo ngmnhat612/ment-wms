@@ -3,13 +3,14 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class PutawayRule extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'quy tắc gán vị trí';
 
     protected $table = 'putaway_rules';
@@ -29,8 +30,6 @@ class PutawayRule extends Model
             'status' => ActiveStatus::class,
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {
@@ -52,8 +51,6 @@ class PutawayRule extends Model
         return $this->belongsTo(Location::class, 'location_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeActive($query)
     {
         return $query->where('status', ActiveStatus::Active->value);
@@ -63,8 +60,6 @@ class PutawayRule extends Model
     {
         return $query->where('warehouse_id', $warehouseId);
     }
-
-    // ===== HELPERS =====
 
     public function isProductRule(): bool
     {

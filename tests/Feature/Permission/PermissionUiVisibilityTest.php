@@ -2,14 +2,10 @@
 
 namespace Tests\Feature\Permission;
 
-use App\Enums\DocumentStatus;
 use App\Enums\InventoryCheckScope;
-use App\Enums\InventoryCheckStatus;
 use App\Enums\InventoryCheckType;
-use App\Models\ActivityLog;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
-use App\Models\Inventory\StockLedger;
 use App\Models\Master\Account;
 use App\Models\Master\Category;
 use App\Models\Master\Department;
@@ -29,27 +25,19 @@ use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
-use App\Services\Permission\PermissionResolver;
 use App\Services\Stocktake\InventoryCheckService;
-use DOMDocument;
-use DOMXPath;
 use Database\Seeders\AccountSeeder;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\EmployeeSeeder;
 use Database\Seeders\PermissionCatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\WarehouseSeeder;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/**
- * TC-PM-UI-001..088 × 6 nhóm: menu và nút trong HTML trả về khớp ma trận quyền
- * (REQ-PERM-001..088). Có quyền thì phải thấy, không có quyền thì không được thấy.
- *
- * Không kiểm: JavaScript, CSS, nút dựng phía trình duyệt. Expected chép từ
- * 02_REQUIREMENT_TRACEABILITY_MATRIX.md, không đọc config/permission_catalog.php.
- */
 class PermissionUiVisibilityTest extends TestCase
 {
     use RefreshDatabase;
@@ -64,17 +52,20 @@ class PermissionUiVisibilityTest extends TestCase
     ];
 
     private const ALL = '111110';
+
     private const KHO_QL = '110000';
+
     private const KHO = '111000';
+
     private const QL = '110100';
+
     private const ADMIN = '100000';
 
-    /** Quyền không có menu/nút riêng trên giao diện hiện tại (giữ PARTIAL). */
     private const NO_UI = [
-        'brand.view', 'brand.create', 'brand.edit', 'brand.delete', // chức năng đang ẩn
-        'warehouse.view',  // mục menu Kho hàng đang ẩn
-        'account.view',    // không có menu/nút riêng, nằm trong trang Nhân viên
-        'account.delete',  // trang Nhân viên không có nút xóa tài khoản
+        'brand.view', 'brand.create', 'brand.edit', 'brand.delete',
+        'warehouse.view',
+        'account.view',
+        'account.delete',
     ];
 
     private int $seq = 0;
@@ -88,12 +79,10 @@ class PermissionUiVisibilityTest extends TestCase
             WarehouseSeeder::class, EmployeeSeeder::class, AccountSeeder::class,
         ]);
 
-        // EmployeeFactory sinh mã NV#### ngẫu nhiên nên có thể trùng NV0001..NV0007 của seeder (flaky).
         Employee::query()->get()->each(
             fn (Employee $e) => $e->update(['code' => 'SEED-'.$e->id])
         );
 
-        // 03: QL Cung ứng không có trong AccountSeeder.
         $supply = Account::factory()->create([
             'username' => 'supplymanager@warehouse.local',
             'employee_id' => Employee::factory()->create([
@@ -113,7 +102,6 @@ class PermissionUiVisibilityTest extends TestCase
         };
         $crud = fn (string $module) => ["{$module}.create", "{$module}.edit", "{$module}.delete"];
 
-        // Đúng thứ tự REQ-PERM-001..088 để số TC khớp.
         $add(self::ALL, ['project.view', 'product.view', 'category.view', 'putaway_rule.view', 'supplier.view', 'location.view']);
         $add(self::KHO_QL, [...$crud('project'), ...$crud('product'), ...$crud('category'), ...$crud('putaway_rule'), ...$crud('supplier'), ...$crud('location')]);
         $add(self::ALL, ['reorder_rule.view']);
@@ -128,7 +116,7 @@ class PermissionUiVisibilityTest extends TestCase
         $add(self::KHO_QL, ['stocktake.create', 'stocktake.edit', 'stocktake.manage', 'stocktake.cancel', 'stocktake.export']);
         $add(self::KHO, ['adjustment.view']);
         $add(self::KHO_QL, ['adjustment.create', 'adjustment.edit', 'adjustment.complete', 'adjustment.cancel']);
-        $add(self::KHO, ['inventory.view']);
+        $add(self::ALL, ['inventory.view']);
         $add(self::KHO_QL, ['inventory.relocate']);
         $add(self::KHO, ['ledger.view']);
         $add(self::KHO_QL, ['ledger.export']);
@@ -168,7 +156,6 @@ class PermissionUiVisibilityTest extends TestCase
         $this->assertEqualsCanonicalizing(array_keys(config('permission_catalog')), [...$covered, ...self::NO_UI]);
     }
 
-    /** TC-PERM-042 (REQ-PERM-130): trang quyền đổi theo bộ phận/chức vụ mới, giữ quyền riêng. */
     public function test_tc_perm_042_account_page_follows_new_department_and_role(): void
     {
         $account = Account::where('username', 'employee@warehouse.local')->firstOrFail();
@@ -177,9 +164,8 @@ class PermissionUiVisibilityTest extends TestCase
             'overrides' => ['report.export' => 'allow', 'stock_request.create' => 'deny'], 'reason' => 'TC-042',
         ])->assertSessionHasNoErrors();
 
-        // quyền => [mặc định, quyền riêng, hiệu lực]
         $assertRows = function (array $expected) use ($account) {
-            // Resolver nhớ quyền theo request; test dùng chung một container nên phải giả lập request mới.
+
             $this->app->forgetScopedInstances();
             $html = $this->get(route('permissions.account', $account))->assertOk()->getContent();
 
@@ -212,15 +198,14 @@ class PermissionUiVisibilityTest extends TestCase
         ]);
     }
 
-    /** Dòng của một quyền trong trang quyền theo người dùng. */
     private function row(string $html, string $permission): array
     {
-        $dom = new DOMDocument();
+        $dom = new DOMDocument;
         libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         libxml_clear_errors();
         $xpath = new DOMXPath($dom);
-        $tr = $xpath->query('//tr[.//select[@name="overrides[' . $permission . ']"]]')->item(0);
+        $tr = $xpath->query('//tr[.//select[@name="overrides['.$permission.']"]]')->item(0);
         $this->assertNotNull($tr, "không thấy dòng {$permission}");
 
         return [
@@ -235,7 +220,7 @@ class PermissionUiVisibilityTest extends TestCase
     {
         foreach ($this->controls($permission) as $name => [$url, $xpath]) {
             $this->be_('admin@warehouse.local');
-            $target = $url(); // tạo dữ liệu bằng Admin
+            $target = $url();
 
             foreach (self::GROUPS[$group] as $user) {
                 $label = "{$user} {$permission} [{$name}]";
@@ -244,7 +229,6 @@ class PermissionUiVisibilityTest extends TestCase
                 $response = $this->get($target);
                 $status = $response->getStatusCode();
 
-                // Có quyền thì trang phải mở được. Không có quyền: trang bị chặn hoặc không có nút.
                 if ($allowed) {
                     $this->assertSame(200, $status, "{$label}: trang chứa nút phải mở được");
                 } else {
@@ -252,16 +236,16 @@ class PermissionUiVisibilityTest extends TestCase
                 }
 
                 $found = $status === 200 && $this->count_($response->getContent(), $xpath) > 0;
-                $this->assertSame($allowed, $found, "{$label}: " . ($allowed ? 'thiếu' : 'thừa') . ' menu/nút');
+                $this->assertSame($allowed, $found, "{$label}: ".($allowed ? 'thiếu' : 'thừa').' menu/nút');
             }
         }
     }
 
     private function count_(string $html, string $xpath): int
     {
-        $dom = new DOMDocument();
+        $dom = new DOMDocument;
         libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $dom->loadHTML('<?xml encoding="UTF-8">'.$html);
         libxml_clear_errors();
 
         return (new DOMXPath($dom))->query($xpath)->length;
@@ -274,31 +258,24 @@ class PermissionUiVisibilityTest extends TestCase
 
     private function next(): string
     {
-        return 'UI' . (++$this->seq);
+        return 'UI'.(++$this->seq);
     }
 
-    // ── Selector ────────────────────────────────────────────────────────────
-
-    /** Link trong sidebar. */
     private function menu(string $route): array
     {
-        return [fn () => route('profile.edit'), '//*[@id="sidebar"]//a[@href="' . route($route) . '"]'];
+        return [fn () => route('profile.edit'), '//*[@id="sidebar"]//a[@href="'.route($route).'"]'];
     }
 
-    /** Link ngoài sidebar trỏ đúng URL. */
     private static function link(string $url): string
     {
-        return '//a[@href="' . $url . '" and not(ancestor::*[@id="sidebar"])]';
+        return '//a[@href="'.$url.'" and not(ancestor::*[@id="sidebar"])]';
     }
 
     private static function modalTrigger(string $modal): string
     {
-        return '//button[@data-coreui-target="#' . $modal . '"]';
+        return '//button[@data-coreui-target="#'.$modal.'"]';
     }
 
-    /**
-     * Nút trên trang danh mục: tạo mở form rỗng, sửa mở form có tham số, xóa gọi confirmDelete.
-     */
     private function masterButton(string $verb, string $route, string $open = 'openModal'): array
     {
         $xpath = match ($verb) {
@@ -309,8 +286,6 @@ class PermissionUiVisibilityTest extends TestCase
 
         return [fn () => route($route), $xpath];
     }
-
-    // ── Menu/nút theo từng quyền ───────────────────────────────────────────
 
     private function controls(string $permission): array
     {
@@ -340,7 +315,7 @@ class PermissionUiVisibilityTest extends TestCase
             [$url, $xpath] = $this->masterButton($verb, $route, $masters[$module][2] ?? 'openModal');
 
             return ['button' => [function () use ($url, $model) {
-                $model::factory()->create(); // cần ít nhất một dòng để có nút sửa/xóa
+                $model::factory()->create();
 
                 return $url();
             }, $xpath]];
@@ -349,7 +324,7 @@ class PermissionUiVisibilityTest extends TestCase
         $employees = fn () => route('master.employee.index');
 
         return match ($permission) {
-            // Nút chỉ có ở dòng nhân viên chưa có tài khoản.
+
             'account.create' => ['button' => [function () use ($employees) {
                 Employee::factory()->create();
 
@@ -373,7 +348,7 @@ class PermissionUiVisibilityTest extends TestCase
             'report.export' => $this->reportExportControls(),
             'ledger.export' => ['button' => [
                 fn () => route('inventory.ledger'),
-                '//a[starts-with(@href, "' . route('inventory.ledger.export') . '")]',
+                '//a[starts-with(@href, "'.route('inventory.ledger.export').'")]',
             ]],
             'inventory.relocate' => ['button' => [function () {
                 $this->fixture();
@@ -403,7 +378,7 @@ class PermissionUiVisibilityTest extends TestCase
             foreach ($exports as $export) {
                 $controls[$export] = [
                     fn () => route($page),
-                    '//a[@href="' . route($export) . '" or starts-with(@href, "' . route($export) . '?")]',
+                    '//a[@href="'.route($export).'" or starts-with(@href, "'.route($export).'?")]',
                 ];
             }
         }
@@ -432,7 +407,7 @@ class PermissionUiVisibilityTest extends TestCase
 
             $controls[$dir] = match ($verb) {
                 'create' => [fn () => route('stock-requests.index'), self::link(route("{$route}.create"))],
-                'edit' => [$show, '//a[contains(@href, "/' . $route . '/") and contains(@href, "/edit")]'],
+                'edit' => [$show, '//a[contains(@href, "/'.$route.'/") and contains(@href, "/edit")]'],
                 'complete' => [$show, self::modalTrigger('confirmModal')],
                 'cancel' => [$show, self::modalTrigger('cancelModal')],
             };
@@ -459,9 +434,9 @@ class PermissionUiVisibilityTest extends TestCase
                     $this->post(route("{$requestRoute}.complete", $request))->assertSessionMissing('error');
 
                     return route("{$requestRoute}.show", $request);
-                }, '//a[starts-with(@href, "' . route("{$route}.create") . '?' . $requestKey . '=")]'],
+                }, '//a[starts-with(@href, "'.route("{$route}.create").'?'.$requestKey.'=")]'],
             ],
-            'edit' => ['button' => [$show, '//a[contains(@href, "/' . $route . '/") and contains(@href, "/edit")]']],
+            'edit' => ['button' => [$show, '//a[contains(@href, "/'.$route.'/") and contains(@href, "/edit")]']],
             'approve', 'complete' => ['button' => [$show, self::modalTrigger('confirmModal')]],
             'cancel' => ['button' => [$show, self::modalTrigger('cancelModal')]],
         };
@@ -517,8 +492,6 @@ class PermissionUiVisibilityTest extends TestCase
         };
     }
 
-    // ── Dữ liệu ────────────────────────────────────────────────────────────
-
     private function fixture(): array
     {
         $warehouse = Warehouse::factory()->create();
@@ -546,7 +519,6 @@ class PermissionUiVisibilityTest extends TestCase
         ];
     }
 
-    /** Tạo phiếu Nháp qua route thật, bằng Admin (đang đăng nhập lúc arrange). */
     private function draft(string $route, string $model, string $dateField, array $f): object
     {
         $note = $this->next();
@@ -576,7 +548,6 @@ class PermissionUiVisibilityTest extends TestCase
         return app(InventoryCheckService::class)->start($check->fresh());
     }
 
-    /** Kiểm kê đã đếm thiếu 2 so với tồn hệ thống. */
     private function countedCheck(array $f): InventoryCheck
     {
         $check = $this->startedCheck($f);

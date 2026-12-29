@@ -9,7 +9,7 @@ class StockOutRequestRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // Gate::authorize() đã xử lý ở Controller.
+        return true;
     }
 
     public function rules(): array
@@ -24,40 +24,37 @@ class StockOutRequestRequest extends FormRequest
                     Rule::unique('stock_out_request', 'code')->ignore($this->route('stock_out_request')),
                 ]
                 : 'nullable|string|max:50|unique:stock_out_request,code',
+            'request_date' => 'nullable|date',
             'note' => 'nullable|string|max:500',
 
-            // ── Mỗi detail = 1 hàng UI (khai báo tự do, giống stock_in_request) ──
-            'details'                    => 'required|array|min:1',
-            'details.*.issue_date'       => 'nullable|date',
-            'details.*.product_code'     => 'nullable|string|max:50',
-            'details.*.product_name'     => 'nullable|string|max:200',
-            'details.*.quantity'         => 'required|numeric|min:0.001',
-            'details.*.uom_name'         => 'nullable|string|max:50',
-            'details.*.actual_qty'       => 'required|numeric|min:0',
-            'details.*.receiver_id'      => 'nullable|exists:employees,id',
-            'details.*.sn_code'          => 'nullable|string|max:50',
-            'details.*.lot_number'       => 'nullable|integer|min:1',
-            'details.*.note'             => 'nullable|string|max:500',
-            'details.*.serial_number'    => 'nullable|string|max:500',
+            'details' => 'required|array|min:1',
+            'details.*.issue_date' => 'nullable|date',
+            'details.*.product_code' => 'required|string|max:50',
+            'details.*.product_name' => 'nullable|string|max:200',
+            'details.*.quantity' => 'required|numeric|min:0.001',
+            'details.*.uom_name' => 'nullable|string|max:50',
+            'details.*.actual_qty' => 'required|numeric|min:0',
+            'details.*.receiver_id' => 'nullable|exists:employees,id',
+            'details.*.sn_code' => 'nullable|string|max:50',
+            'details.*.lot_number' => 'required|integer|min:1',
+            'details.*.note' => 'nullable|string|max:500',
+            'details.*.serial_number' => 'nullable|string|max:500',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'warehouse_id.required'   => 'Vui lòng chọn kho.',
-            'details.required'        => 'Phiếu yêu cầu phải có ít nhất 1 dòng vật tư.',
-            'details.min'             => 'Phiếu yêu cầu phải có ít nhất 1 dòng vật tư.',
+            'warehouse_id.required' => 'Vui lòng chọn kho.',
+            'details.required' => 'Phiếu yêu cầu phải có ít nhất 1 dòng vật tư.',
+            'details.min' => 'Phiếu yêu cầu phải có ít nhất 1 dòng vật tư.',
+            'details.*.product_code.required' => 'Vui lòng nhập hoặc chọn mã MenT.',
+            'details.*.lot_number.required' => 'Vui lòng nhập hoặc chọn Lô.',
             'details.*.quantity.required' => 'Vui lòng nhập số lượng yêu cầu.',
-            'details.*.quantity.min'      => 'Số lượng yêu cầu phải lớn hơn 0.',
+            'details.*.quantity.min' => 'Số lượng yêu cầu phải lớn hơn 0.',
         ];
     }
 
-    /**
-     * Chuẩn hoá dữ liệu trước khi validate: nếu actual_qty (Thực xuất)
-     * bị bỏ trống, tự động coi là 0 — đồng bộ cách xử lý với
-     * StockIssueRequest (theo thống nhất trước đó, tránh lỗi khi rỗng).
-     */
     protected function prepareForValidation(): void
     {
         if (! is_array($this->input('details'))) {

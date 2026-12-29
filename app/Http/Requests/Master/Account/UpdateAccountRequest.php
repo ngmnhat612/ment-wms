@@ -15,8 +15,8 @@ class UpdateAccountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role'           => 'required|string|exists:roles,name',
-            'new_password'   => ['nullable', 'confirmed', 'max:500', Password::min(8)],
+            'role' => 'required|string|exists:roles,name',
+            'new_password' => ['nullable', 'confirmed', 'max:500', Password::min(8)],
             'account_status' => 'required|in:0,1',
         ];
     }
@@ -24,10 +24,10 @@ class UpdateAccountRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'role.required'           => 'Vui lòng chọn vai trò.',
-            'role.exists'             => 'Vai trò không hợp lệ.',
-            'new_password.confirmed'  => 'Xác nhận mật khẩu không khớp.',
-            'new_password.min'        => 'Mật khẩu mới phải có ít nhất 8 ký tự.',
+            'role.required' => 'Vui lòng chọn vai trò.',
+            'role.exists' => 'Vai trò không hợp lệ.',
+            'new_password.confirmed' => 'Xác nhận mật khẩu không khớp.',
+            'new_password.min' => 'Mật khẩu mới phải có ít nhất 8 ký tự.',
             'account_status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }

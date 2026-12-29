@@ -20,7 +20,6 @@ class ReorderAlertService
             ->values();
     }
 
-    /** Vật tư còn tồn và không xuất kho từ $days ngày trở lên. */
     public function slowMoving(array $filters = []): Collection
     {
         $days = (int) ($filters['days'] ?? config('reports.slow_moving_days'));
@@ -28,7 +27,7 @@ class ReorderAlertService
         return $this->repository
             ->stockedProducts($this->warehouseId($filters), $this->categoryIds($filters))
             ->each(function ($row) {
-                // Chưa từng xuất thì tính từ lần nhập đầu tiên.
+
                 $since = $row->last_issue_at ?? $row->first_receipt_at ?? $row->stocked_at;
                 $row->idle_days = $since ? $this->daysBetween(Carbon::parse($since), Carbon::today()) : 0;
             })
@@ -37,10 +36,6 @@ class ReorderAlertService
             ->values();
     }
 
-    /**
-     * Lô còn tồn đã hết hạn hoặc sắp hết hạn.
-     * Ngưỡng: số ngày người dùng nhập → products.alert_before_expiry → cấu hình.
-     */
     public function nearExpiry(array $filters = []): Collection
     {
         $override = isset($filters['days']) ? (int) $filters['days'] : null;
@@ -80,7 +75,6 @@ class ReorderAlertService
         return empty($filters['warehouse_id']) ? null : (int) $filters['warehouse_id'];
     }
 
-    /** Danh mục được chọn cùng toàn bộ danh mục con. */
     private function categoryIds(array $filters): array
     {
         if (empty($filters['category_id'])) {

@@ -9,8 +9,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       <button type="button" class="btn btn-primary" onclick="openModal()">
@@ -20,7 +18,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter title="Kho hàng" :action="route('master.warehouse.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -70,7 +67,7 @@
                     'note' => $wh->note ?? '',
                     'status' => $wh->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($warehouses->currentPage() - 1) * $warehouses->perPage() + $index + 1 }}
@@ -130,7 +127,6 @@
     <x-ui.pagination :paginator="$warehouses" label="kho" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="warehouseModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -227,7 +223,6 @@
               @enderror
           </div>
 
-            {{-- Trạng thái --}}
             <div>
               <label class="form-label fw-medium">Trạng thái</label>
               <div class="d-flex gap-3">
@@ -239,7 +234,7 @@
                 <div class="form-check">
                   <input class="form-check-input" type="radio" name="status"
                          id="wStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="wStatusInactive">Ngưng hoạt động</label> {{-- UPDATE --}}
+                  <label class="form-check-label text-secondary" for="wStatusInactive">Ngưng hoạt động</label> 
                 </div>
               </div>
             </div>
@@ -258,7 +253,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="kho" :base="url('master/warehouse')" />
 
 @endsection
@@ -294,7 +288,6 @@
         codeEl.classList.remove('bg-body-secondary');
     }
 
-    // Gán giá trị SAU if/else - không bị reset ghi đè nữa
     codeEl.value = code;
     document.getElementById('wName').value    = name;
     document.getElementById('wManager').value = managerId ?? '';
@@ -315,7 +308,6 @@
     openModal(item.id, item.code, item.name, item.manager_id, item.phone, item.address, item.note, item.status);
   });
 
-
   document.getElementById('wCode').addEventListener('input', function () {
     const pos = this.selectionStart;
     this.value = this.value.toUpperCase();
@@ -324,10 +316,6 @@
     document.getElementById('wCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
-  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
-  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
-  // tự sinh mã, không cần kiểm tra).
   async function checkWarehouseCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -340,7 +328,7 @@
         `{{ route('master.warehouse.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -351,9 +339,7 @@
   }
 
   @if ($errors->any())
-      // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-      // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-      // trước khi openModal() gọi setModalFormId().
+
       document.addEventListener('DOMContentLoaded', function () {
         openModal(
             {{ old('id') ?: 'null' }},
@@ -389,7 +375,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('wSubmitBtn');
     const spinner = document.getElementById('wSubmitSpinner');
     const label   = document.getElementById('wSubmitLabel');
@@ -399,7 +384,6 @@
     label.textContent = 'Đang lưu...';
   });
 
-  // Reset khi đóng modal
   document.getElementById('warehouseModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('wSubmitBtn');
     const spinner = document.getElementById('wSubmitSpinner');

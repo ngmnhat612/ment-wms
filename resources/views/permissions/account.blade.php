@@ -24,7 +24,7 @@
     $catalog = config('permission_catalog');
     $hasOverrides = ! $readOnly && collect($explain)->whereNotNull('override')->isNotEmpty();
     $rowIndex = 0;
-  @endphp
+@endphp
 
   @if ($readOnly)
     <div class="alert alert-info py-2 mb-3 d-flex align-items-center gap-2">
@@ -85,7 +85,7 @@
                 @php
                   $rowIndex++;
                   $value = old("overrides.{$name}", $row['override']);
-                @endphp
+@endphp
                 <tr data-overridden="{{ $row['override'] ? 1 : 0 }}">
                   <th scope="row" class="text-center">{{ $rowIndex }}</th>
                   <td class="fw-medium">{{ $catalog[$name]['label'] }}</td>

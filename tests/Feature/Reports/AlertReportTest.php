@@ -5,7 +5,6 @@ namespace Tests\Feature\Reports;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Inventory\StockLedger;
-use App\Models\Master\Account;
 use App\Models\Master\Category;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
@@ -17,12 +16,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class AlertReportTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Warehouse $warehouse;
 
@@ -128,12 +128,12 @@ class AlertReportTest extends TestCase
         [$old, $recent, $never, $adjusted, $gone] = collect(range(1, 5))
             ->map(fn ($i) => Product::factory()->create(['code' => "P{$i}"]))->all();
 
-        $this->ledger($this->stock($old, 5), 2, 2, 90);      // xuất đúng ngưỡng
+        $this->ledger($this->stock($old, 5), 2, 2, 90);
         $this->ledger($this->stock($recent, 5), 2, 2, 89);
-        $this->ledger($this->stock($never, 5), 1, 1, 120);   // chỉ có nhập
+        $this->ledger($this->stock($never, 5), 1, 1, 120);
         $stock = $this->stock($adjusted, 5);
         $this->ledger($stock, 2, 2, 100);
-        $this->ledger($stock, 3, 2, 1);                      // điều chỉnh giảm không tính
+        $this->ledger($stock, 3, 2, 1);
         $this->ledger($this->stock($gone, 0), 2, 2, 200);
 
         $this->assertSame(['P1', 'P3', 'P4'], $this->codes($this->service()->slowMoving()));
@@ -145,13 +145,13 @@ class AlertReportTest extends TestCase
         $default = Product::factory()->create(['code' => 'P1']);
         $custom = Product::factory()->create(['code' => 'P2', 'alert_before_expiry' => 60]);
 
-        $this->stock($default, 1, ['expiry' => '2026-12-01']);  // đã hết hạn
-        $this->stock($default, 1, ['expiry' => '2026-12-16']);  // hôm nay
-        $this->stock($default, 1, ['expiry' => '2027-01-15']);  // đúng 30 ngày
-        $this->stock($default, 1, ['expiry' => '2027-01-16']);  // ngoài 30 ngày
-        $this->stock($default, 1);                              // không có hạn
-        $this->stock($default, 0, ['expiry' => '2026-12-01']);  // hết tồn
-        $this->stock($custom, 1, ['expiry' => '2027-02-14']);   // đúng 60 ngày
+        $this->stock($default, 1, ['expiry' => '2026-12-01']);
+        $this->stock($default, 1, ['expiry' => '2026-12-16']);
+        $this->stock($default, 1, ['expiry' => '2027-01-15']);
+        $this->stock($default, 1, ['expiry' => '2027-01-16']);
+        $this->stock($default, 1);
+        $this->stock($default, 0, ['expiry' => '2026-12-01']);
+        $this->stock($custom, 1, ['expiry' => '2027-02-14']);
 
         $this->assertSame([-15, 0, 30, 60], $this->service()->nearExpiry()->pluck('days_left')->all());
         $this->assertSame([-15, 0], $this->service()->nearExpiry(['days' => 0])->pluck('days_left')->all());
@@ -184,6 +184,7 @@ class AlertReportTest extends TestCase
         foreach (['below_min', 'slow_moving', 'near_expiry'] as $report) {
             $this->get(route("reports.alerts.{$report}"))->assertRedirect(route('login'));
             $this->get(route("reports.alerts.{$report}.export"))->assertRedirect(route('login'));
+            $this->get(route("reports.alerts.{$report}.pdf"))->assertRedirect(route('login'));
         }
     }
 
@@ -195,7 +196,7 @@ class AlertReportTest extends TestCase
         $this->actingAs($this->memberOf('Kho', 'Quản lý'));
 
         foreach (['below_min', 'near_expiry'] as $report) {
-            $this->get(route("reports.alerts.{$report}"))->assertOk()->assertSee('P1')->assertSee('Excel');
+            $this->get(route("reports.alerts.{$report}"))->assertOk()->assertSee('P1')->assertSee('Excel')->assertSee('PDF');
         }
         $this->get(route('reports.alerts.slow_moving', ['days' => 0]))->assertOk()->assertSee('P1');
         $this->get(route('reports.alerts.slow_moving', ['days' => -1]))->assertSessionHasErrors('days');
@@ -217,8 +218,34 @@ class AlertReportTest extends TestCase
         $response = $this->get(route('reports.alerts.below_min.export'))->assertOk();
         $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
 
-        $this->assertSame('P1', $sheet->getCell('A2')->getValue());
-        $this->assertSame('s', $sheet->getCell('B2')->getDataType());
-        $this->assertEquals(10, $sheet->getCell('I2')->getValue());
+        $this->assertSame('BÁO CÁO VẬT TƯ DƯỚI ĐỊNH MỨC', $sheet->getCell('A1')->getValue());
+        $this->assertSame('STT', $sheet->getCell('A5')->getValue());
+        $this->assertSame('Mã MenT', $sheet->getCell('B5')->getValue());
+        $this->assertSame(1, (int) $sheet->getCell('A6')->getValue());
+        $this->assertSame('P1', $sheet->getCell('B6')->getValue());
+        $this->assertSame('s', $sheet->getCell('C6')->getDataType());
+        $this->assertEquals(10, $sheet->getCell('I6')->getValue());
+    }
+
+    public function test_alert_pdf_files_are_generated(): void
+    {
+        $product = Product::factory()->create(['code' => 'P1', 'name' => 'Cảm biến áp suất']);
+        $this->rule($product, 10);
+        $stock = $this->stock($product, 2, ['expiry' => '2026-12-20']);
+        $this->ledger($stock, 2, 2, 120);
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
+
+        foreach ([
+            ['reports.alerts.below_min.pdf', 'duoi-dinh-muc-'],
+            ['reports.alerts.slow_moving.pdf', 'ton-dong-'],
+            ['reports.alerts.near_expiry.pdf', 'sap-het-han-'],
+        ] as [$route, $prefix]) {
+            $response = $this->get(route($route))->assertOk();
+            $pdf = $response->getContent();
+
+            $this->assertStringStartsWith('%PDF', $pdf);
+            $this->assertStringContainsString('DejaVuSans', $pdf);
+            $this->assertStringContainsString($prefix, (string) $response->headers->get('content-disposition'));
+        }
     }
 }

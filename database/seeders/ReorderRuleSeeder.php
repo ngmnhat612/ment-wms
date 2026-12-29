@@ -16,24 +16,23 @@ class ReorderRuleSeeder extends Seeder
         $warehouseId = Warehouse::where('code', 'WH0001')->firstOrFail()->id;
         $employeeId = Employee::where('code', 'NV0002')->value('id');
 
-        // mã vật tư => [tồn tối thiểu, tồn tối đa]
         $rules = [
             'DEMO-DUOIMIN' => [50, 200],
             'DEMO-HETHANG' => [20, 100],
-            'DEMO-DUHANG'  => [20, 600],
+            'DEMO-DUHANG' => [20, 600],
         ];
 
         foreach ($rules as $code => [$min, $max]) {
             ReorderRule::firstOrCreate(
                 [
-                    'product_id'   => Product::where('code', $code)->firstOrFail()->id,
+                    'product_id' => Product::where('code', $code)->firstOrFail()->id,
                     'warehouse_id' => $warehouseId,
                 ],
                 [
                     'employee_id' => $employeeId,
-                    'min_qty'     => $min,
-                    'max_qty'     => $max,
-                    'status'      => ActiveStatus::Active->value,
+                    'min_qty' => $min,
+                    'max_qty' => $max,
+                    'status' => ActiveStatus::Active->value,
                 ]
             );
         }

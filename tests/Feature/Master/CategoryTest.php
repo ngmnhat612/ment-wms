@@ -4,18 +4,19 @@ namespace Tests\Feature\Master;
 
 use App\Models\Master\Account;
 use App\Models\Master\Category;
-use App\Models\Master\Product;
-use App\Models\Master\Uom;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Models\Master\Product;
+use App\Models\Master\Uom;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class CategoryTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -28,6 +29,7 @@ class CategoryTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -38,7 +40,7 @@ class CategoryTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -50,12 +52,9 @@ class CategoryTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_category_index(): void
     {
@@ -77,10 +76,6 @@ class CategoryTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_view_category_index(): void
     {
         $this->actingAsAdmin();
@@ -97,7 +92,7 @@ class CategoryTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.category.store'), [
-            'name'   => 'Nhóm A',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -121,8 +116,8 @@ class CategoryTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.category.store'), [
-            'code'   => 'DM-01',
-            'name'   => 'Nhóm A',
+            'code' => 'DM-01',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -135,8 +130,8 @@ class CategoryTest extends TestCase
         Category::factory()->create(['code' => 'DM0001']);
 
         $response = $this->post(route('master.category.store'), [
-            'code'   => 'DM0001',
-            'name'   => 'Nhóm A',
+            'code' => 'DM0001',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -148,9 +143,9 @@ class CategoryTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.category.store'), [
-            'name'      => 'Nhóm A',
+            'name' => 'Nhóm A',
             'parent_id' => 999999,
-            'status'    => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('parent_id');
@@ -162,8 +157,8 @@ class CategoryTest extends TestCase
         $category = Category::factory()->create(['name' => 'Nhóm cũ']);
 
         $response = $this->put(route('master.category.update', $category), [
-            'code'   => $category->code,
-            'name'   => 'Nhóm mới',
+            'code' => $category->code,
+            'name' => 'Nhóm mới',
             'status' => 1,
         ]);
 
@@ -177,7 +172,7 @@ class CategoryTest extends TestCase
         $category = Category::factory()->create();
 
         $response = $this->put(route('master.category.update', $category), [
-            'name'   => 'Nhóm mới',
+            'name' => 'Nhóm mới',
             'status' => 1,
         ]);
 
@@ -199,14 +194,14 @@ class CategoryTest extends TestCase
     {
         $this->actingAsAdmin();
         $category = Category::factory()->create();
-        $uom      = Uom::factory()->create();
+        $uom = Uom::factory()->create();
 
         Product::create([
-            'code'        => 'SP0001',
-            'name'        => 'Vật tư test',
+            'code' => 'SP0001',
+            'name' => 'Vật tư test',
             'category_id' => $category->id,
-            'uom_id'      => $uom->id,
-            'status'      => 1,
+            'uom_id' => $uom->id,
+            'status' => 1,
         ]);
 
         $response = $this->delete(route('master.category.destroy', $category));
@@ -216,16 +211,12 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', ['id' => $category->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_category(): void
     {
         $this->actingAsQuanLy('Kho');
 
         $response = $this->post(route('master.category.store'), [
-            'name'   => 'Nhóm A',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -239,8 +230,8 @@ class CategoryTest extends TestCase
         $category = Category::factory()->create(['name' => 'Nhóm cũ']);
 
         $response = $this->put(route('master.category.update', $category), [
-            'code'   => $category->code,
-            'name'   => 'Nhóm mới',
+            'code' => $category->code,
+            'name' => 'Nhóm mới',
             'status' => 1,
         ]);
 
@@ -259,16 +250,12 @@ class CategoryTest extends TestCase
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_category(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.category.store'), [
-            'name'   => 'Nhóm A',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -281,8 +268,8 @@ class CategoryTest extends TestCase
         $category = Category::factory()->create();
 
         $response = $this->put(route('master.category.update', $category), [
-            'code'   => $category->code,
-            'name'   => 'Nhóm mới',
+            'code' => $category->code,
+            'name' => 'Nhóm mới',
             'status' => 1,
         ]);
 
@@ -304,23 +291,19 @@ class CategoryTest extends TestCase
         $this->actingAsQuanLy(null);
 
         $response = $this->post(route('master.category.store'), [
-            'name'   => 'Nhóm A',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_category(): void
     {
         $this->actingAsNhanVien();
 
         $response = $this->post(route('master.category.store'), [
-            'name'   => 'Nhóm A',
+            'name' => 'Nhóm A',
             'status' => 1,
         ]);
 
@@ -333,8 +316,8 @@ class CategoryTest extends TestCase
         $category = Category::factory()->create();
 
         $response = $this->put(route('master.category.update', $category), [
-            'code'   => $category->code,
-            'name'   => 'Nhóm mới',
+            'code' => $category->code,
+            'name' => 'Nhóm mới',
             'status' => 1,
         ]);
 

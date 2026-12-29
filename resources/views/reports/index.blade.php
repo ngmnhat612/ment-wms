@@ -1,11 +1,11 @@
-{{-- Báo cáo Tổng hợp Nhập - Xuất - Tồn (B5). --}}
+
 @extends('layouts.app')
 
-@section('title', 'Tổng hợp Nhập - Xuất - Tồn')
+@section('title', 'Nhập - Xuất - Tồn')
 
 @section('breadcrumb')
   <li class="breadcrumb-item">Báo cáo</li>
-  <li class="breadcrumb-item active">Tổng hợp Nhập - Xuất - Tồn</li>
+  <li class="breadcrumb-item active">Nhập - Xuất - Tồn</li>
 @endsection
 
 @section('content')
@@ -44,7 +44,9 @@
           </div>
         </div>
         <div class="col-md-6 col-xl-4">
-          <select class="form-select" name="category_id" id="category_id" aria-label="Danh mục">
+          <select class="form-select" name="category_id" id="category_id"
+                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Danh mục"
+                  aria-label="Danh mục">
             <option value="">Danh mục</option>
             @foreach ($categories as $category)
               <option value="{{ $category->id }}" @selected($filters['category_id'] == $category->id)>{{ $category->name }}</option>
@@ -96,9 +98,9 @@
                 <td class="fw-medium">{{ $row->product_name }}</td>
                 <td class="small" title="{{ $row->category_name ?? '' }}">{{ $row->category_code ?? '-' }}</td>
                 <td class="small text-body-secondary">{{ $row->uom_name ?? '-' }}</td>
-                <td class="text-end">{{ format_qty($row->opening_qty) }}</td>
-                <td class="text-end">{{ format_qty($row->in_qty) }}</td>
-                <td class="text-end">{{ format_qty($row->out_qty) }}</td>
+                <td class="text-end fw-semibold">{{ format_qty($row->opening_qty) }}</td>
+                <td class="text-end fw-semibold text-success">{{ format_qty($row->in_qty) }}</td>
+                <td class="text-end fw-semibold text-warning">{{ format_qty($row->out_qty) }}</td>
                 <td class="text-end fw-semibold">{{ format_qty($row->closing_qty) }}</td>
               </tr>
             @empty

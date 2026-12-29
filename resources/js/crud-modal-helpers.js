@@ -1,5 +1,5 @@
-// Dùng cho các ô "Mã..." (Mã danh mục, Mã phòng ban, Mã MenT, v.v.)
-// Chuyển hoa, chỉ giữ A-Z và 0-9, giữ nguyên vị trí con trỏ.
+
+
 function sanitizeCodeInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -9,7 +9,6 @@ function sanitizeCodeInput(el) {
     }
 }
 
-// Dùng riêng cho ô "Mã MenT biến thể" (pVariantCode) — cho phép thêm dấu chấm '.'.
 function sanitizeVariantCodeInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9.]/g, '');
@@ -19,7 +18,6 @@ function sanitizeVariantCodeInput(el) {
     }
 }
 
-// Dùng riêng cho ô "Mã dự án" (sCode) — giữ hoa/thường và cho phép '_'.
 function sanitizeSnCodeInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.replace(/[^A-Za-z0-9_]/g, '');
@@ -29,7 +27,6 @@ function sanitizeSnCodeInput(el) {
     }
 }
 
-// Dùng cho ô "Tên đăng nhập" (tài khoản đăng nhập của nhân viên).
 function sanitizeUsernameInput(el) {
     const pos = el.selectionStart;
     const cleaned = el.value.toLowerCase().replace(/[^a-z0-9@_.]/g, '');
@@ -39,26 +36,26 @@ function sanitizeUsernameInput(el) {
     }
 }
 
-// Ghi id bản ghi đang sửa vào hidden input của form CRUD (modal).
 function setModalFormId(hiddenFieldId, id) {
     const el = document.getElementById(hiddenFieldId);
     if (el) el.value = id || '';
 }
 
-// Xoá toàn bộ trạng thái lỗi validate cũ (class is-invalid) còn sót lại trong form.
 function clearValidationErrors(formId) {
     const form = document.getElementById(formId);
     if (!form) return;
-    form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+    form.querySelectorAll('.is-invalid').forEach(el => {
+        el.classList.remove('is-invalid');
+        delete el.dataset.a11Invalid;
+    });
+    form.querySelectorAll('[data-a11-feedback]').forEach(el => el.remove());
 }
 
-// Focus phần tử ngay khi modal hiển thị xong (thay setTimeout dễ trượt).
 function focusOnShown(modalEl, targetEl) {
     if (!modalEl || !targetEl) return;
     modalEl.addEventListener('shown.coreui.modal', () => targetEl.focus(), { once: true });
 }
 
-// Khóa nút submit + hiện spinner cho form; tự khôi phục khi modal chứa form đóng lại.
 function setButtonLoading(btn, loading, loadingText = 'Đang lưu...') {
     if (!btn) return;
     if (loading) {
@@ -95,7 +92,6 @@ function bindSubmitLoading(formOrSelector, loadingText = 'Đang lưu...') {
     }
 }
 
-// Mở modal xác nhận chuẩn <x-ui.confirm-modal> bằng JS hoặc data-confirm-trigger.
 function openConfirmModal(options = {}) {
     const {
         modalId = 'confirmModal',
@@ -146,7 +142,6 @@ window.setButtonLoading = setButtonLoading;
 window.bindSubmitLoading = bindSubmitLoading;
 window.openConfirmModal = openConfirmModal;
 
-// A11: thay bong bóng mặc định của trình duyệt bằng thông báo tiếng Việt ngay dưới ô sai.
 function fieldMessage(el) {
     const v = el.validity;
     if (v.valueMissing) return 'Vui lòng nhập hoặc chọn trường này.';
@@ -157,11 +152,38 @@ function fieldMessage(el) {
     return 'Giá trị không hợp lệ.';
 }
 
+function feedbackAnchor(el) {
+    if (el.classList?.contains('wms-ac-native') && el.nextElementSibling?.classList.contains('wms-ac')) {
+        return el.nextElementSibling;
+    }
+    if (el.classList?.contains('wms-ms-native') && el.nextElementSibling?.classList.contains('wms-ms')) {
+        return el.nextElementSibling;
+    }
+    return el.closest('.wms-ac, .wms-ms, .input-group') || el;
+}
+
 function clearFieldError(el) {
-    if (!el.dataset || !el.dataset.a11Invalid) return;
+    if (!el || !el.dataset) return;
+
+    if (el.classList?.contains('wms-ac-input')) {
+        const prev = el.closest('.wms-ac')?.previousElementSibling;
+        if (prev?.classList?.contains('wms-ac-native')) {
+            clearFieldError(prev);
+        }
+    }
+    if (!el.dataset.a11Invalid) return;
     delete el.dataset.a11Invalid;
     el.classList.remove('is-invalid');
-    el.parentElement.querySelector(':scope > [data-a11-feedback]')?.remove();
+    const anchor = feedbackAnchor(el);
+    if (anchor !== el) anchor.classList.remove('is-invalid');
+    const next = anchor.nextElementSibling;
+    if (next && next.matches('[data-a11-feedback]')) {
+        next.remove();
+    } else if (next && next.classList.contains('invalid-feedback') && next.dataset.a11Reused === '1') {
+        delete next.dataset.a11Reused;
+        next.classList.remove('d-block');
+        next.textContent = '';
+    }
 }
 
 document.addEventListener('invalid', function (e) {
@@ -170,18 +192,34 @@ document.addEventListener('invalid', function (e) {
     clearFieldError(el);
     el.dataset.a11Invalid = '1';
     el.classList.add('is-invalid');
-    const box = document.createElement('div');
-    box.className = 'invalid-feedback d-block';
-    box.dataset.a11Feedback = '1';
-    box.textContent = fieldMessage(el);
-    el.parentElement.appendChild(box);
-    if (el.form && el.form.querySelector(':invalid') === el) el.focus();
+
+    const anchor = feedbackAnchor(el);
+    if (anchor !== el) anchor.classList.add('is-invalid');
+
+    const next = anchor.nextElementSibling;
+    if (next && next.classList.contains('invalid-feedback') && !next.dataset.a11Feedback) {
+        next.textContent = fieldMessage(el);
+        next.classList.add('d-block');
+        next.dataset.a11Reused = '1';
+    } else {
+        const box = document.createElement('div');
+        box.className = 'invalid-feedback d-block';
+        box.dataset.a11Feedback = '1';
+        box.textContent = fieldMessage(el);
+        anchor.insertAdjacentElement('afterend', box);
+    }
+
+    if (el.form && el.form.querySelector(':invalid') === el) {
+        const focusTarget = anchor !== el
+            ? anchor.querySelector('.wms-ac-input, .wms-ms-search, input, select, textarea') || el
+            : el;
+        focusTarget.focus();
+    }
 }, true);
 
 document.addEventListener('input', (e) => clearFieldError(e.target), true);
 document.addEventListener('change', (e) => clearFieldError(e.target), true);
 
-// Event delegation chuẩn cho nút Xóa ([data-delete-trigger]) và nút Xác nhận ([data-confirm-trigger])
 document.addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-trigger]');
     if (delBtn) {
@@ -213,8 +251,6 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// Tự động gắn loading spinner + chống gửi đúp cho mọi form có [data-submit-loading]
-// và các form POST/PUT/PATCH/DELETE (trừ form có [data-allow-resubmit])
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form[data-submit-loading]').forEach((form) => {
         bindSubmitLoading(form, form.dataset.submitLoading || 'Đang lưu...');
@@ -246,7 +282,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Đóng modal / offcanvas thì bỏ thông báo lỗi cũ & reset nút loading.
+function renderAlertList(container, title, messages) {
+    if (!container) return;
+    container.textContent = '';
+
+    const alertBox = document.createElement('div');
+    alertBox.className = 'alert alert-danger alert-dismissible mx-3 mt-3 mb-3';
+    alertBox.setAttribute('role', 'alert');
+
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = title;
+    alertBox.appendChild(titleEl);
+
+    const list = document.createElement('ul');
+    list.className = 'mb-0 mt-1';
+    messages.forEach((msg) => {
+        const li = document.createElement('li');
+        li.textContent = msg;
+        list.appendChild(li);
+    });
+    alertBox.appendChild(list);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn-close';
+    closeBtn.setAttribute('data-coreui-dismiss', 'alert');
+    alertBox.appendChild(closeBtn);
+
+    container.appendChild(alertBox);
+}
+
 ['hidden.coreui.modal', 'hidden.coreui.offcanvas'].forEach((name) => {
     document.addEventListener(name, (e) => {
         e.target.querySelectorAll('[data-form-errors]').forEach((el) => el.remove());

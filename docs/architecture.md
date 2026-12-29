@@ -10,14 +10,14 @@ MenT WMS được xây dựng theo kiến trúc **Modular Monolith** trên nền
 
 | Thành phần | Công nghệ / Thư viện | Vai trò |
 | :--- | :--- | :--- |
-| **Backend** | PHP `^8.2`, Laravel `^12.0` | Framework chính, Routing, Eloquent ORM, Validation, Gate/Policy |
-| **CSDL** | MySQL 8 / SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (49 migrations) |
+| **Backend** | PHP `^8.2` (`8.2.37+`), Laravel `12.78` | Framework chính, Routing, Eloquent ORM, Validation, Gate/Policy, `SecurityHeaders` |
+| **CSDL** | SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (51 migrations + `DemoWorkflowSeeder` đầy đủ luồng demo) |
 | **Phân quyền** | `spatie/laravel-permission ^6.25` + `PermissionResolver` tùy biến | RBAC theo Chức vụ × Bộ phận + Ghi đè theo tài khoản (87 quyền) |
 | **Nhật ký hệ thống** | `spatie/laravel-activitylog ^4.12` + `ActivityLogPresenter` | Audit trail tự động cho chứng từ, danh mục, phân quyền, xác thực |
 | **Thời gian thực** | `laravel/reverb ^1.10`, `laravel-echo`, `pusher-js` | Đẩy thông báo nghiệp vụ kho theo thời gian thực qua WebSocket |
 | **Xuất / Nhập dữ liệu** | `maatwebsite/excel ^3.1`, `barryvdh/laravel-dompdf ^3.1` | Xuất Excel theo chunk, nhập Excel phiếu yêu cầu, xuất PDF tiếng Việt (DejaVu) |
 | **Mã vạch** | `picqer/php-barcode-generator ^3.2` | Sinh mã vạch in phiếu và tem vật tư |
-| **Frontend & UI** | Vite `^7.0.7`, CoreUI Free `5.5.0`, Bootstrap 5, Chart.js | Giao diện Light Mode (Primary `#285658`), 16 component Blade `x-ui.*` |
+| **Frontend & UI** | Vite `^7.0.7`, CoreUI Free `5.5.0`, Bootstrap 5, Chart.js | Giao diện Light Mode (Primary `#285658`), 17 component Blade `x-ui.*` |
 | **Kiểm thử** | PHPUnit `^11.5` | Unit, Feature, End-to-End Flow, Ma trận phân quyền, UI Guardrails |
 
 ---
@@ -60,12 +60,12 @@ flowchart LR
 
 | Phân hệ | Thành phần chính | Trách nhiệm |
 | :--- | :--- | :--- |
-| **Danh mục (Master Data)** | `Product`, `Category`, `Uom`, `Supplier`, `Location`, `Warehouse`, `Department`, `Employee`, `Account`, `Sn` (Dự án), `ReorderRule`, `PutawayRule` | Quản lý dữ liệu nền, cây vị trí kho cha–con, quy tắc Min–Max và gợi ý xếp hàng |
-| **Yêu cầu Nhập / Xuất** | `StockInRequest`, `StockOutRequest`, `StockRequestController` | Lập yêu cầu nhập/xuất (hỗ trợ nhập từ Excel theo file mẫu), hoàn thành hoặc hủy |
-| **Nhập / Xuất kho** | `StockReceipt`, `StockIssue`, `StockMovementController` | Lập phiếu nhập/xuất (độc lập hoặc kế thừa từ Yêu cầu), giữ chỗ (`reserved_qty`) khi tạo phiếu xuất nháp, duyệt/hoàn thành cập nhật tồn kho thật |
-| **Tồn kho & Sổ cái** | `Stock`, `Lot`, `Serial`, `StockLedger`, `StockService`, `StockLedgerService` | Quản lý tồn kho theo `(kho, vật tư, lô, sê-ri, vị trí)`, chuyển vị trí nhanh (`CN-`), sổ cái biến động chỉ thêm (`append-only`) |
+| **Danh mục (Master Data)** | `Product`, `Category`, `Uom`, `Supplier`, `Location`, `Warehouse`, `Department`, `Employee`, `Account`, `Sn` (Dự án), `ReorderRule`, `PutawayRule` | Quản lý dữ liệu nền, cây vị trí kho cha–con, quy tắc Min–Max, gợi ý vị trí nhập (ưu tiên Theo vật tư > Theo danh mục) và lịch sử nhập/xuất theo Dự án (SN) |
+| **Yêu cầu Nhập / Xuất** | `StockInRequest`, `StockOutRequest`, `StockRequestController` | Lập yêu cầu nhập/xuất (auto-fill bảng, nhập từ Excel theo file mẫu), tự động tạo Vật tư mới (`category_id = null`) & ĐVT mới khi hoàn thành YCN, kiểm tra trùng lô, chuyển đủ Lô/Sê-ri/Vị trí/Dự án sang Phiếu nhập/xuất |
+| **Nhập / Xuất kho** | `StockReceipt`, `StockIssue`, `StockMovementController` | Lập phiếu nhập/xuất (gợi ý vị trí nhập, sắp xếp Lô theo FIFO/FEFO kèm ngày nhập/hạn dùng), giữ chỗ (`reserved_qty`) khi tạo phiếu xuất nháp, in phiếu A4 ngang, duyệt/hoàn thành cập nhật tồn kho thật |
+| **Tồn kho & Sổ cái** | `Stock`, `Lot`, `Serial`, `StockLedger`, `StockService`, `StockLedgerService` | Quản lý tồn kho theo `(kho, vật tư, lô, sê-ri, vị trí)`, chuyển vị trí nhanh (`CN-`), sổ cái biến động chỉ thêm (`append-only`), xuất Excel gộp dòng sê-ri |
 | **Kiểm kê & Điều chỉnh** | `InventoryCheck`, `InventoryCheckDetail`, `InventoryFreeze`, `StockAdjustment` | Kiểm kê toàn kho hoặc theo khu vực, đóng băng giao dịch phạm vi kiểm kê, giao người kiểm (bộ phận Kho), lập & duyệt phiếu điều chỉnh chênh lệch |
-| **Báo cáo & Dashboard** | `DashboardService`, `ReportService`, `ReorderAlertService` | Dashboard việc cần làm & cảnh báo; Tổng hợp Nhập–Xuất–Tồn (Excel/PDF); Báo cáo Dưới định mức, Sắp hết hạn, Tồn đọng |
+| **Báo cáo & Dashboard** | `DashboardService`, `ReportService`, `ReorderAlertService` | Dashboard việc cần làm & cảnh báo; Báo cáo **Nhập - Xuất - Tồn** và 3 báo cáo cảnh báo (**Dưới định mức**, **Sắp hết hạn**, **Tồn đọng**) đều hỗ trợ xuất **Excel & PDF** |
 | **Phân quyền & Nhật ký** | `PermissionResolver`, `RoleDefaultService`, `PermissionOverrideService`, `ActivityLogService`, `ActivityLogPresenter` | Quản lý 87 quyền theo Chức vụ × Bộ phận + quyền riêng từng tài khoản; lưu và tra cứu lịch sử thay đổi toàn hệ thống |
 
 ---
@@ -80,7 +80,7 @@ flowchart LR
 - **Sổ cái `stock_ledger` (Append-only):**
   - Chỉ thêm mới, không bao giờ sửa/xóa; luôn được ghi trong cùng `DB::transaction()` với cập nhật `stocks`.
   - Chuyển vị trí (nhanh `CN-{yymmddHHmmss}-{4 ký tự}` hoặc qua điều chỉnh) ghi đúng 2 bút toán đối ứng (**Ra** tại vị trí cũ, **Vào** tại vị trí mới) cùng `transfer_group`, không tính vào tổng Nhập/Xuất của kho.
-  - Trên màn hình **Nhật ký giao dịch** và **Dashboard**, các bút toán có sê-ri cùng chứng từ/nhóm chuyển được gộp hiển thị 1 dòng kèm nút mở Modal xem danh sách sê-ri (`GET /inventory/ledger/{id}/serials`), trong khi file xuất Excel giữ nguyên chi tiết từng sê-ri.
+  - Trên màn hình **Nhật ký giao dịch**, **Dashboard** và file **Excel Nhật ký giao dịch** (`StockLedgerExport::exportQuery`), các bút toán có sê-ri cùng chứng từ/nhóm chuyển được gộp thành 1 dòng (màn hình kèm nút mở Modal `GET /inventory/ledger/{id}/serials`, Excel gộp danh sách sê-ri ngăn cách dấu phẩy bằng `STRING_AGG`/`GROUP_CONCAT`).
 
 ### 4.2. Vòng đời Kiểm kê, Đóng băng & Điều chỉnh
 
@@ -98,6 +98,14 @@ stateDiagram-v2
 
 - **Đóng băng kho (`InventoryFreeze`):** Khi phiếu kiểm kê ở trạng thái `Kiểm kê` (`InProgress`), `StockService` chặn mọi giao dịch nhập, xuất, chuyển vị trí chạm vào kho (nếu kiểm toàn kho) hoặc vào các vị trí thuộc phạm vi `inventory_freeze_details` (nếu kiểm theo khu vực).
 - **Chống điều chỉnh trùng:** Mỗi dòng `inventory_check_detail` chỉ được gán vào tối đa 1 phiếu điều chỉnh đang hoạt động thông qua khóa điều kiện `locked_by_adjustment_id`; hủy phiếu điều chỉnh nháp sẽ giải phóng khóa này.
+
+### 4.3. Kiểm soát tranh chấp & Khóa chứng từ (Concurrency & Locking)
+Áp dụng thống nhất cho toàn bộ **6 loại phiếu** (Nhập, Xuất, Yêu cầu nhập, Yêu cầu xuất, Kiểm kê, Điều chỉnh) qua trait `HandlesDocumentConcurrency`, `HandlesDocumentConflicts` và `DocumentConflictException`:
+- **Khóa bi quan (`lockForUpdate`) & kiểm tra lại trong transaction:** Mọi thao tác sửa, duyệt, hoàn thành, hủy, xóa, bắt đầu đếm, nhập số đếm, phân công đều chạy trong `DB::transaction(..., 3)` (tự thử lại tối đa 3 lần khi gặp deadlock). Việc đầu tiên là `lockForUpdate()` dòng phiếu từ DB, sau đó kiểm tra `lock_version`, **Policy** và **trạng thái** trực tiếp trên bản ghi vừa khóa.
+- **Khóa lạc quan (`lock_version`):** Tất cả 6 bảng phiếu và bảng `inventory_check_detail` có cột `lock_version` (mặc định `1`). Mọi form/nút thao tác gửi kèm phiên bản đang xem; thiếu hoặc lệch phiên bản đều bị từ chối (HTTP `409` cho AJAX, hoặc redirect giữ nguyên dữ liệu vừa nhập kèm nút **Tải bản mới** cho form). Sửa bảng chi tiết cũng tăng `lock_version` của phiếu cha.
+- **Đếm kiểm kê theo từng dòng:** `InventoryCheckService::updateDetails()` kiểm tra `lock_version` riêng trên từng dòng `inventory_check_detail` có chỉnh sửa, giúp hai người đếm hai dòng khác nhau không chặn nhau, trong khi cùng một dòng không bị ghi đè im lặng.
+- **Thứ tự khóa thống nhất chống deadlock:** `phiếu cha (inventory_check) → phiếu → kho (warehouses) → tồn kho (stocks theo id tăng dần)`. Thông báo/broadcast chỉ gửi **sau khi transaction commit**.
+- **Chống gửi trùng khi tạo phiếu:** Khóa nút submit bằng JS (`crud-modal-helpers.js`), token dùng một lần (`SubmissionToken` / `<x-ui.submission-token />`) cho form tạo mới, và ràng buộc `UNIQUE(code)` ở CSDL.
 
 ---
 
@@ -127,7 +135,10 @@ flowchart TD
 ```
 
 ### 5.2. Lớp bảo vệ bổ sung
+- **Quyền xem tồn kho mặc định:** Quyền `inventory.view` được cấp mặc định cho toàn bộ tổ hợp chức vụ × bộ phận (`qlk`, `nvk`, `ql`, `nv`) để mọi bộ phận đều tra cứu được Tồn kho hiện tại.
 - **Ràng buộc nghiệp vụ trên Policy:** Ví dụ in phiếu nhập/xuất yêu cầu vừa có quyền xem vừa thuộc bộ phận `Kho` (hoặc `Admin`); sửa/hủy phiếu đã hoàn thành yêu cầu thêm quyền duyệt (`receipt.approve` / `issue.complete`).
+- **Bảo mật HTTP & DOM:** Middleware `SecurityHeaders` gắn `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` cho mọi response web; phía frontend render dữ liệu động qua DOM API + `textContent` tránh XSS; toàn bộ file Excel export dùng `WithCustomValueBinder` (`TYPE_STRING`) chống Excel Formula Injection.
+- **Điều hướng & ẩn menu theo quyền:** Tài khoản không có quyền `dashboard.view` sau khi đăng nhập được điều hướng thống nhất về **Trang chủ (`/home`)**; toàn bộ mục menu, nhóm dropdown và tiêu đề phân khu không đủ quyền được ẩn hoàn toàn trên sidebar (`sidebar.blade.php`).
 - **Tài khoản hệ thống được bảo vệ (`is_protected`):** Không thể xóa hoặc khóa tài khoản Admin gốc; Admin không thể tự xóa/ngưng hoạt động hồ sơ nhân viên của chính mình.
 - **Audit Log (`ActivityLog`):** Ghi nhận mọi thao tác tạo/sửa/xóa/duyệt/hủy/phân quyền/đăng nhập (tự động lọc bỏ các trường nhạy cảm như `password`, `token`, `secret`).
 
@@ -145,12 +156,13 @@ flowchart TD
 
 Tài liệu đặc tả trực tiếp tại [`docs/design-system.html`](design-system.html) và trang xem trước live tại `/dev/design-system` (môi trường `local`).
 
-- **Nền tảng:** CoreUI Free `5.5.0` Light Mode, biến màu thương hiệu Primary `#285658` (`resources/css/tokens.css`), cỡ chữ cơ sở `0.875rem` (14px), font `system-ui` offline, số liệu căn thẳng bằng `tabular-nums`.
-- **Thư viện 16 Blade Components (`resources/views/components/ui/`):** `page-header`, `stat-card` (`solid` & `icon`), `inline-filter`, `filter-bar`, `filter-button`, `section-card`, `status-badge`, `code`, `sort-th`, `row-actions`, `empty-state`, `pagination`, `form-field`, `form-errors`, `delete-modal`, `confirm-modal`.
-- **3 Component tự xây chuẩn CoreUI 5 (thay thế bản Pro tính phí):**
-  - **WMS Autocomplete + Combobox** (`resources/js/autocomplete.js`, `resources/css/autocomplete.css`): tìm kiếm không dấu tiếng Việt, tự nâng cấp cả `<select data-wms-autocomplete>` lẫn `<input list="...">`, menu portal trên `document.body` tránh bị cắt bởi `.table-responsive`.
+- **Nền tảng:** CoreUI Free `5.5.0` Light Mode, biến màu thương hiệu Primary `#285658` (`resources/css/tokens.css`, sidebar dùng nền Primary với hover/active pha đen `rgba(0, 0, 0, 0.18)`), cỡ chữ cơ sở `0.875rem` (14px), font `system-ui` offline, số liệu căn thẳng bằng `tabular-nums`.
+- **Thư viện 17 Blade Components (`resources/views/components/ui/`):** `page-header`, `stat-card` (`solid` & `icon`), `inline-filter`, `filter-bar`, `filter-button`, `section-card`, `status-badge`, `code`, `sort-th`, `row-actions`, `empty-state`, `pagination`, `form-field`, `form-errors`, `delete-modal`, `confirm-modal` (hỗ trợ `:lock-version`), `submission-token` (token dùng một lần chống gửi trùng).
+- **4 Component tự xây chuẩn CoreUI 5 (thay thế bản Pro tính phí):**
+  - **WMS Autocomplete + Combobox** (`resources/js/autocomplete.js`, `resources/css/autocomplete.css`): tìm kiếm không dấu tiếng Việt, tự nâng cấp cả `<select data-wms-autocomplete>` lẫn `<input list="...">`, tự đóng menu sau khi chọn, menu portal trên `document.body` tránh bị cắt bởi `.table-responsive`.
   - **WMS Multi Select** (`resources/js/multi-select.js`, `resources/css/multi-select.css`): hỗ trợ cả chế độ chọn danh sách checkbox và tạo thẻ tự do (nhập hàng loạt sê-ri).
   - **WMS Data Grid** (`resources/js/datagrid.js`, `resources/css/datagrid.css`): tự động nâng cấp mọi bảng dữ liệu với header dính, kéo giãn độ rộng cột, ẩn/hiện cột, ghim cột trái/phải và menu tùy chọn cột `⋮`, lưu trạng thái theo từng trang trong `localStorage`.
+  - **WMS Table Auto-Fill** (`resources/js/table-autofill.js`, `resources/css/table-autofill.css`): kéo ô hoặc double-click fill handle kiểu Excel trên `#detailTable` của các form chứng từ.
 - **Ràng buộc chất lượng UI (Guardrails):** Cấm `<style>`, cấm `style=""` inline trong Blade view (trừ mẫu in/PDF), cấm `window.confirm()`, cấm `Carbon::parse()` trực tiếp trong view, 100% Enum badge phải dùng kiểu `subtle`.
 
 ---
@@ -161,9 +173,10 @@ Bộ kiểm thử chạy trên SQLite `:memory:` với `RefreshDatabase`, tổ c
 
 - **`tests/Unit/`:** Kiểm thử độc lập các Service (Master Data, StockReceipt, InventoryCheck, ReorderRule...).
 - **`tests/Feature/`:**
-  - `Flow/` — Luồng nghiệp vụ đầu-cuối (Yêu cầu → Phiếu nhập → Tồn kho → Phiếu xuất → Sổ cái → Kiểm kê → Điều chỉnh → Báo cáo).
+  - `Flow/` — Luồng nghiệp vụ đầu-cuối (`WarehouseFlowTest`, `DemoWorkflowTest` kiểm chứng toàn bộ các kịch bản demo sau `DatabaseSeeder`).
   - `Inventory/`, `Inbound/`, `Outbound/`, `Stocktake/`, `StocktakeOps/` — Đóng băng kho, giữ chỗ, sổ cái, chuyển vị trí nhanh `CN-`, gộp dòng sê-ri, chống điều chỉnh trùng.
   - `Permission/` — Ma trận đầy đủ 87 quyền × 6 nhóm người dùng (HTTP + hiển thị menu/nút trên HTML), bảng quyết định `PermissionResolver`, kiểm thử bảo mật & ràng buộc.
   - `Notification/` — Luồng gửi thông báo, ca phủ định và mốc biên.
   - `ActivityLog/`, `Reports/`, `Dashboard/`, `Validation/` — Kiểm thử audit trail, báo cáo Excel/PDF, giới hạn số lượng query (chống N+1), và toàn bộ quy tắc `FormRequest`.
-  - `Ui/SharedComponentsTest.php` — Kiểm thử tự động 16 component `x-ui.*` và bộ quy tắc UI Guardrails trên toàn bộ Blade views.
+  - `Concurrency/` — Kiểm thử xung đột phiên bản (`lock_version`), tranh chấp Sửa/Duyệt/Hủy/Xóa/Đếm kiểm kê/Điều chỉnh/Tồn kho (`DocumentConcurrencyTest`), và kiểm chứng khóa dòng thực sự bằng **2 kết nối độc lập trên SQL Server** (`SqlServerRowLockTest`).
+  - `Ui/SharedComponentsTest.php` — Kiểm thử tự động các component `x-ui.*` và bộ quy tắc UI Guardrails trên toàn bộ Blade views.

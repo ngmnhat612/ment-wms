@@ -20,7 +20,7 @@ class ActivityLogController extends Controller
         Gate::authorize('activity-log.view');
 
         return view('activity-log.index', [
-            'logs'      => $this->service->paginate($request->validated()),
+            'logs' => $this->service->paginate($request->validated()),
             'presenter' => $this->presenter,
         ] + $this->service->filterOptions());
     }
@@ -30,7 +30,7 @@ class ActivityLogController extends Controller
         Gate::authorize('activity-log.view');
 
         return view('activity-log.show', [
-            'log'       => $this->service->find($activity),
+            'log' => $this->service->find($activity),
             'presenter' => $this->presenter,
         ]);
     }

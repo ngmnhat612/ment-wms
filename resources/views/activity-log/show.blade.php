@@ -24,7 +24,7 @@
     $causerEmployee = $log->causer?->employee;
     $causerName = $causerEmployee?->name ?? $presenter->causer($log);
     $causerCode = $causerEmployee?->code;
-  @endphp
+@endphp
 
   <x-ui.page-header :title="'#' . $log->id">
     <x-slot:badge>

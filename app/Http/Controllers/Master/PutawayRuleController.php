@@ -18,8 +18,6 @@ class PutawayRuleController extends Controller
         private readonly PutawayRuleService $putawayRuleService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', PutawayRule::class);
@@ -32,20 +30,17 @@ class PutawayRuleController extends Controller
             }
         }
 
-        $rules       = $this->putawayRuleService->search($filters);
-        $totalCount  = $this->putawayRuleService->totalCount();
+        $rules = $this->putawayRuleService->search($filters);
+        $totalCount = $this->putawayRuleService->totalCount();
         $activeCount = $this->putawayRuleService->activeCount();
 
-        // Active-only: dùng cho TẠO MỚI
-        $products  = $this->putawayRuleService->activeProducts();
+        $products = $this->putawayRuleService->activeProducts();
         $categories = $this->putawayRuleService->activeCategories();
-        $locations  = $this->putawayRuleService->activeInternalLocations();
+        $locations = $this->putawayRuleService->activeInternalLocations();
 
-        // Tất cả (kể cả Ngừng hoạt động): dùng cho CHỈNH SỬA, tránh mất lựa chọn
-        // khi vật tư/danh mục/vị trí của rule cũ đã bị Ngừng hoạt động.
-        $allProducts   = $this->putawayRuleService->allProducts();
+        $allProducts = $this->putawayRuleService->allProducts();
         $allCategories = $this->putawayRuleService->allCategories();
-        $allLocations  = $this->putawayRuleService->allInternalLocations();
+        $allLocations = $this->putawayRuleService->allInternalLocations();
 
         $defaultWarehouse = $this->putawayRuleService->defaultWarehouse();
 
@@ -56,8 +51,6 @@ class PutawayRuleController extends Controller
             'defaultWarehouse'
         ));
     }
-
-    // ===== STORE =====
 
     public function store(StorePutawayRuleRequest $request): RedirectResponse
     {
@@ -70,8 +63,6 @@ class PutawayRuleController extends Controller
             ->with('success', 'Đã thêm quy tắc thành công.');
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdatePutawayRuleRequest $request, PutawayRule $putaway_rule): RedirectResponse
     {
         Gate::authorize('update', $putaway_rule);
@@ -82,8 +73,6 @@ class PutawayRuleController extends Controller
             ->route('master.putaway-rule.index')
             ->with('success', 'Đã cập nhật quy tắc thành công.');
     }
-
-    // ===== DESTROY =====
 
     public function destroy(PutawayRule $putaway_rule): RedirectResponse
     {

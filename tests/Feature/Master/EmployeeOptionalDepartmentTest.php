@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
-/** BUG-003 / REQ-PERM-100: nhân viên có thể không thuộc bộ phận nào. */
 class EmployeeOptionalDepartmentTest extends TestCase
 {
     use RefreshDatabase;

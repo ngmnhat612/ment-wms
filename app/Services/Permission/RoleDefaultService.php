@@ -10,14 +10,12 @@ use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-/** Quyền mặc định theo (chức vụ, bộ phận), kèm lịch sử (log_name = permission). */
 class RoleDefaultService
 {
     public const ROLES = ['Quản lý', 'Nhân viên'];
 
     public function __construct(private readonly PermissionResolver $resolver) {}
 
-    /** @return array<string, array> quyền được đặt làm mặc định: bỏ nhóm chỉ Admin và nhật ký hệ thống. */
     public function editable(): array
     {
         return array_filter(
@@ -27,7 +25,6 @@ class RoleDefaultService
         );
     }
 
-    /** @return string[] */
     public function current(Role $role, Department $department): array
     {
         return DB::table('role_department_permissions as d')
@@ -44,7 +41,6 @@ class RoleDefaultService
             ->count();
     }
 
-    /** @param string[] $permissions toàn bộ quyền được tick */
     public function save(Account $actor, Role $role, Department $department, array $permissions, ?string $reason = null): void
     {
         Gate::forUser($actor)->authorize('permission.manage');
@@ -64,7 +60,6 @@ class RoleDefaultService
             throw new DomainException('Danh sách có quyền không được phép đặt làm mặc định.');
         }
 
-        // Tổ hợp rỗng bị PermissionCatalogSeeder coi là "chưa cấu hình" và cấp lại mặc định.
         if (! $permissions) {
             throw new DomainException('Cần giữ ít nhất một quyền. Muốn chặn một người, dùng quyền riêng theo tài khoản.');
         }

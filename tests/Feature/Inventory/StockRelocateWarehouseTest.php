@@ -12,18 +12,24 @@ use App\Services\Inventory\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** BA-008 / AB-003: tồn chỉ được chuyển trong cùng một kho. */
 class StockRelocateWarehouseTest extends TestCase
 {
     use RefreshDatabase;
 
     private Warehouse $wh1;
+
     private Warehouse $wh2;
+
     private Location $loc1a;
+
     private Location $loc1b;
+
     private Location $loc2;
+
     private Product $product;
+
     private Lot $lot;
+
     private StockService $stock;
 
     protected function setUp(): void
@@ -32,11 +38,11 @@ class StockRelocateWarehouseTest extends TestCase
 
         $this->actingAs(Account::factory()->create());
 
-        $this->wh1   = Warehouse::factory()->create();
-        $this->wh2   = Warehouse::factory()->create();
+        $this->wh1 = Warehouse::factory()->create();
+        $this->wh2 = Warehouse::factory()->create();
         $this->loc1a = Location::factory()->create(['warehouse_id' => $this->wh1->id]);
         $this->loc1b = Location::factory()->create(['warehouse_id' => $this->wh1->id]);
-        $this->loc2  = Location::factory()->create(['warehouse_id' => $this->wh2->id]);
+        $this->loc2 = Location::factory()->create(['warehouse_id' => $this->wh2->id]);
         $this->product = Product::factory()->create();
         $this->lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
 
@@ -81,26 +87,26 @@ class StockRelocateWarehouseTest extends TestCase
     {
         return [
             'warehouse_id' => $warehouse->id,
-            'product_id'   => $this->product->id,
-            'location_id'  => $location->id,
-            'lot_id'       => $this->lot->id,
-            'serial_id'    => null,
-            'quantity'     => $qty,
-            // Mọi biến động tồn đều phải có chứng từ.
+            'product_id' => $this->product->id,
+            'location_id' => $location->id,
+            'lot_id' => $this->lot->id,
+            'serial_id' => null,
+            'quantity' => $qty,
+
             'transaction_type' => StockService::TYPE_RECEIPT,
-            'reference_id'     => 1,
-            'reference_type'   => 'stock_receipt',
-            'reference_code'   => 'PN-FIXTURE',
+            'reference_id' => 1,
+            'reference_type' => 'stock_receipt',
+            'reference_code' => 'PN-FIXTURE',
         ];
     }
 
     private function relocateParams(Location $from, Location $to): array
     {
         return [
-            'product_id'       => $this->product->id,
-            'lot_id'           => $this->lot->id,
+            'product_id' => $this->product->id,
+            'lot_id' => $this->lot->id,
             'from_location_id' => $from->id,
-            'to_location_id'   => $to->id,
+            'to_location_id' => $to->id,
         ];
     }
 }

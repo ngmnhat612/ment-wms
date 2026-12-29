@@ -1,9 +1,4 @@
-{{--
-    Modal xác nhận xóa dùng chung.
-    Cách mở chuẩn (khuyến nghị): nút có data-delete-trigger data-delete-id="..." data-delete-name="..." [data-delete-modal="deleteModal"]
-    Vẫn giữ tương thích hàm confirmDelete(id, name, modalId = 'deleteModal').
-    Slot (tùy chọn): nội dung cảnh báo thêm, hiện dưới câu hỏi xác nhận.
---}}
+
 @props(['noun', 'base', 'id' => 'deleteModal'])
 
 <div class="modal fade" id="{{ $id }}" tabindex="-1" data-delete-base="{{ $base }}">
@@ -45,6 +40,6 @@
             el.querySelector('form').action = `${el.dataset.deleteBase}/${id}`;
             coreui.Modal.getOrCreateInstance(el).show();
         }
-    </script>
+</script>
     @endpush
 @endonce

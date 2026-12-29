@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('department.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.department.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -69,7 +66,7 @@
                     'note' => $department->note ?? '',
                     'status' => $department->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($departments->currentPage() - 1) * $departments->perPage() + $index + 1 }}
@@ -114,7 +111,6 @@
     <x-ui.pagination :paginator="$departments" label="bộ phận" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="departmentModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -191,7 +187,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="bộ phận" :base="url('master/department')" />
 
 @endsection
@@ -244,14 +239,12 @@
     openModal(item.id, item.code, item.name, item.note, item.status);
   });
 
-
   document.getElementById('dCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
     document.getElementById('dCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
   async function checkDepartmentCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -264,7 +257,7 @@
         `{{ route('master.department.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -275,9 +268,7 @@
   }
 
   @if ($errors->any())
-    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-    // trước khi openModal() gọi setModalFormId().
+
     document.addEventListener('DOMContentLoaded', function () {
       openModal(
         {{ old('id') ?: 'null' }},
@@ -310,7 +301,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('dSubmitBtn');
     const spinner = document.getElementById('dSubmitSpinner');
     const label   = document.getElementById('dSubmitLabel');

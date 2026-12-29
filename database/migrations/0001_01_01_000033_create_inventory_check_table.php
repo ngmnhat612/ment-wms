@@ -16,19 +16,19 @@ return new class extends Migration
             $table->tinyInteger('check_type')->comment('1=Kiểm kê số lượng, 2=Kiểm kê vị trí, 3=Cả 2');
             $table->unsignedBigInteger('created_by')->comment('Thủ kho tạo (accounts.id)');
             $table->tinyInteger('status')->default(1)
-                  ->comment('1=Draft, 2=InProgress, 3=Completed, 4=Cancelled');
+                ->comment('1=Draft, 2=InProgress, 3=Completed, 4=Cancelled');
             $table->date('check_date')->comment('Ngày kiểm kê');
             $table->string('purpose', 200)->nullable()->comment('Mục đích');
             $table->string('note', 500)->nullable();
             $table->timestamps();
 
             $table->foreign('warehouse_id')
-                  ->references('id')->on('warehouses')
-                  ->onDelete('no action');
+                ->references('id')->on('warehouses')
+                ->onDelete('no action');
 
             $table->foreign('created_by')
-                  ->references('id')->on('accounts')
-                  ->onDelete('no action');
+                ->references('id')->on('accounts')
+                ->onDelete('no action');
         });
     }
 

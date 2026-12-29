@@ -1,9 +1,4 @@
-{{--
-    Thẻ khối chuẩn cho trang chi tiết / form chứng từ (Thông tin phiếu, Chi tiết phiếu...).
-    - flush: đặt true khi nội dung là table-responsive (áp dụng card-body p-0).
-    - Slot actions: nhóm nút bên phải card-header.
-    - Slot footer: chân card tùy chọn.
---}}
+
 @props([
     'title',
     'icon' => null,

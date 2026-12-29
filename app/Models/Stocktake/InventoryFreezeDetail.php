@@ -17,13 +17,11 @@ class InventoryFreezeDetail extends Model
     protected function casts(): array
     {
         return [
-            'freeze_id'    => 'integer',
+            'freeze_id' => 'integer',
             'freeze_scope' => InventoryCheckScope::class,
-            'location_id'  => 'integer',
+            'location_id' => 'integer',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function freeze()
     {

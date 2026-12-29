@@ -10,7 +10,7 @@ class ProductSeeder extends Seeder
     public function run(): void
     {
         $categoryId = DB::table('categories')->where('code', 'DD')->value('id');
-        $uomId      = DB::table('uoms')->where('code', 'PCS')->value('id');
+        $uomId = DB::table('uoms')->where('code', 'PCS')->value('id');
 
         $products = [
             ['code' => 'DD0073',   'name' => 'Cosse tròn trần 25, đường kính 8',                      'specification' => 'SC25-8'],
@@ -112,35 +112,37 @@ class ProductSeeder extends Seeder
             ['code' => 'DD0728',   'name' => 'Dây rút 8x300 mm màu trắng',                            'specification' => null],
         ];
 
-        // Insert tất cả, sau đó update parent_id cho biến thể
         foreach ($products as $product) {
             if (DB::table('products')->where('code', $product['code'])->exists()) {
                 continue;
             }
 
             DB::table('products')->insert([
-                'code'                => $product['code'],
-                'name'                => $product['name'],
-                'category_id'         => $categoryId,
-                'uom_id'              => $uomId,
-                'specification'       => $product['specification'],
+                'code' => $product['code'],
+                'name' => $product['name'],
+                'category_id' => $categoryId,
+                'uom_id' => $uomId,
+                'specification' => $product['specification'],
                 'alert_before_expiry' => 0,
-                'stock_rotation'      => 1,
-                'image_path'          => null,
-                'status'              => 1,
-                'tracking_type'       => 1,
-                'parent_id'           => null,
-                'created_at'          => now(),
-                'updated_at'          => now(),
+                'stock_rotation' => 1,
+                'image_path' => null,
+                'status' => 1,
+                'tracking_type' => 1,
+                'parent_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
         }
 
-        // Update parent_id cho các biến thể
         foreach ($products as $product) {
-            if (!isset($product['parent_code'])) continue;
+            if (! isset($product['parent_code'])) {
+                continue;
+            }
 
             $parentId = DB::table('products')->where('code', $product['parent_code'])->value('id');
-            if (!$parentId) continue;
+            if (! $parentId) {
+                continue;
+            }
 
             DB::table('products')
                 ->where('code', $product['code'])

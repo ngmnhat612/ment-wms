@@ -4,12 +4,12 @@ namespace App\Repositories\Eloquent\Inventory;
 
 use App\Enums\LedgerDirection;
 use App\Enums\LedgerTransactionType;
+use App\Enums\LocationType;
 use App\Models\Inventory\StockLedger;
 use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use App\Enums\LocationType;
 use Illuminate\Support\Facades\DB;
 
 class StockLedgerRepository implements StockLedgerRepositoryInterface
@@ -19,21 +19,16 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         return StockLedger::create($data);
     }
 
-    /**
-     * Query nền dùng chung cho danh sách + tổng — join các bảng cần thiết
-     * để hiển thị (product/location/uom/lot/serial/người thực hiện) và áp
-     * mọi filter, CHƯA select/paginate.
-     */
     private function baseQuery(array $filters): Builder
     {
-        $dateFrom        = $filters['date_from'] ?? null;
-        $dateTo          = $filters['date_to'] ?? null;
-        $productId       = $filters['product_id'] ?? null;
-        $locationId      = $filters['location_id'] ?? null;
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+        $productId = $filters['product_id'] ?? null;
+        $locationId = $filters['location_id'] ?? null;
         $transactionType = $filters['transaction_type'] ?? null;
-        $causerId        = $filters['causer_id'] ?? null;
-        $search          = $filters['search'] ?? null;
-        $warehouseId     = $filters['warehouse_id'] ?? null;
+        $causerId = $filters['causer_id'] ?? null;
+        $search = $filters['search'] ?? null;
+        $warehouseId = $filters['warehouse_id'] ?? null;
 
         return StockLedger::query()
             ->join('products', 'products.id', '=', 'stock_ledger.product_id')
@@ -66,9 +61,9 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
     {
         $sortMap = [
             'transaction_date' => 'stock_ledger.transaction_date',
-            'uom_name'         => 'uoms.name',
-            'quantity'         => 'stock_ledger.quantity',
-            'balance_after'    => 'stock_ledger.balance_after',
+            'uom_name' => 'uoms.name',
+            'quantity' => 'stock_ledger.quantity',
+            'balance_after' => 'stock_ledger.balance_after',
         ];
         $sortCol = $sortMap[$filters['sort'] ?? ''] ?? null;
         $sortDir = ($filters['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
@@ -116,21 +111,32 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         return $this->groupedListQuery($filters)->paginate($perPage)->withQueryString();
     }
 
-    /**
-     * Truy vấn hiển thị màn Nhật ký: gộp các bút toán có sê-ri thuộc cùng
-     * chứng từ / nhóm chuyển + ngữ cảnh giao dịch thành 1 dòng; dòng không có
-     * sê-ri giữ nguyên từng dòng riêng lẻ.
-     */
-    private function groupedListQuery(array $filters): Builder
+    public function exportQuery(array $filters): Builder
+    {
+        return $this->groupedListQuery($filters, withSerialList: true);
+    }
+
+    private function groupedListQuery(array $filters, bool $withSerialList = false): Builder
     {
         $sortMap = [
             'transaction_date' => 'transaction_date',
-            'uom_name'         => 'uom_name',
-            'quantity'         => 'quantity',
-            'balance_after'    => 'balance_after',
+            'uom_name' => 'uom_name',
+            'quantity' => 'quantity',
+            'balance_after' => 'balance_after',
         ];
         $sortCol = $sortMap[$filters['sort'] ?? ''] ?? null;
         $sortDir = ($filters['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
+
+        $serialSelect = '';
+        if ($withSerialList) {
+            $serialAgg = match (DB::getDriverName()) {
+                'sqlsrv' => "STRING_AGG(CAST(serials.serial_number AS NVARCHAR(MAX)), ', ') WITHIN GROUP (ORDER BY serials.serial_number)",
+                'mysql', 'mariadb' => "GROUP_CONCAT(serials.serial_number ORDER BY serials.serial_number SEPARATOR ', ')",
+                'pgsql' => "STRING_AGG(serials.serial_number, ', ' ORDER BY serials.serial_number)",
+                default => "GROUP_CONCAT(serials.serial_number, ', ')",
+            };
+            $serialSelect = ",\n                 {$serialAgg} as serial_numbers";
+        }
 
         $query = $this->baseQuery($filters)
             ->selectRaw(
@@ -159,7 +165,8 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                  MAX(serials.serial_number) as serial_number,
                  MAX(employees.code) as created_by_code,
                  MAX(employees.name) as created_by_full_name,
-                 MAX(employees.unique_name) as created_by_name'
+                 MAX(employees.unique_name) as created_by_name,
+                 MAX(accounts.username) as created_by_username'.$serialSelect
             )
             ->groupByRaw('CASE WHEN stock_ledger.serial_id IS NULL THEN stock_ledger.id ELSE 0 END')
             ->groupBy([
@@ -200,13 +207,13 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->where('stock_ledger.location_id', $ledger->location_id);
 
         foreach ([
-            'reference_id'   => $ledger->reference_id,
+            'reference_id' => $ledger->reference_id,
             'reference_type' => $ledger->reference_type,
             'reference_code' => $ledger->reference_code,
             'transfer_group' => $ledger->transfer_group,
-            'lot_id'         => $ledger->lot_id,
-            'created_by'     => $ledger->created_by,
-            'note'           => $ledger->note,
+            'lot_id' => $ledger->lot_id,
+            'created_by' => $ledger->created_by,
+            'note' => $ledger->note,
         ] as $col => $val) {
             if ($val === null) {
                 $query->whereNull("stock_ledger.{$col}");
@@ -221,7 +228,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->get();
 
         return [
-            'ledger'  => $ledger,
+            'ledger' => $ledger,
             'serials' => $serials,
         ];
     }
@@ -252,7 +259,7 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->first();
 
         return [
-            'in'  => (float) ($totals->total_in ?? 0),
+            'in' => (float) ($totals->total_in ?? 0),
             'out' => (float) ($totals->total_out ?? 0),
         ];
     }
@@ -276,13 +283,11 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         ?array $categoryIds = null,
         bool $onlyWithLedger = false,
     ): Collection {
-        $in  = LedgerDirection::In->value;
+        $in = LedgerDirection::In->value;
         $out = LedgerDirection::Out->value;
-        // Chuyển vị trí không phải nhập/xuất của kho (vẫn tính vào tồn đầu, tự triệt tiêu).
+
         $transfer = LedgerTransactionType::Transfer->value;
 
-        // Gộp bút toán theo (kho, vật tư): tồn đầu = vào trừ ra trước $from;
-        // nhập/xuất = tổng theo direction trong [$from, $toExclusive).
         $ledger = DB::table('stock_ledger')
             ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
             ->where('locations.type', LocationType::Internal->value)
@@ -300,7 +305,6 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
                 [$from, $in, $from, $in, $transfer, $from, $out, $transfer]
             );
 
-        // Chỉ cần cặp có bút toán thì đi từ $ledger, khỏi ghép mọi vật tư × mọi kho.
         $query = $onlyWithLedger
             ? DB::query()->fromSub($ledger, 'l')
                 ->join('products', 'products.id', '=', 'l.product_id')

@@ -19,6 +19,7 @@ class PermissionOverrideServiceTest extends TestCase
     use RefreshDatabase, SeedsPermissionCatalog;
 
     private Account $admin;
+
     private Account $staff;
 
     protected function setUp(): void
@@ -88,18 +89,18 @@ class PermissionOverrideServiceTest extends TestCase
     public function test_invalid_requests_change_nothing(): void
     {
         $cases = [
-            [$this->admin, ['receipt.approve' => 'allow'], 'x'],          // đích là Admin
-            [$this->staff, ['account.view' => 'allow'], 'x'],             // quyền chỉ Admin
-            [$this->staff, ['warehouse.view' => 'allow'], 'x'],           // trang Kho hàng chỉ Admin
+            [$this->admin, ['receipt.approve' => 'allow'], 'x'],
+            [$this->staff, ['account.view' => 'allow'], 'x'],
+            [$this->staff, ['warehouse.view' => 'allow'], 'x'],
             [$this->staff, ['khong.co' => 'allow'], 'x'],
             [$this->staff, ['receipt.approve' => 'maybe'], 'x'],
-            [$this->staff, ['receipt.approve' => 'allow'], str_repeat('a', 501)], // lý do vượt quá 500 ký tự
+            [$this->staff, ['receipt.approve' => 'allow'], str_repeat('a', 501)],
         ];
 
         foreach ($cases as [$target, $changes, $reason]) {
             try {
                 $this->service()->apply($this->admin, $target, $changes, $reason);
-                $this->fail('Phải bị từ chối: ' . json_encode($changes));
+                $this->fail('Phải bị từ chối: '.json_encode($changes));
             } catch (DomainException) {
                 $this->assertDatabaseCount('account_permission_overrides', 0);
             }

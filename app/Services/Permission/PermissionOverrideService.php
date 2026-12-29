@@ -8,20 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
 
-/**
- * Quyền riêng theo tài khoản: cấp thêm, từ chối, khôi phục mặc định.
- * Mỗi lần lưu ghi một dòng lịch sử (activity_log, log_name = permission).
- */
 class PermissionOverrideService
 {
     private const EFFECTS = ['allow', 'deny'];
 
     public function __construct(private readonly PermissionResolver $resolver) {}
 
-    /**
-     * @param array<string, ?string> $changes quyền => 'allow' | 'deny' | null (theo mặc định).
-     *                                        Quyền không có trong mảng được giữ nguyên.
-     */
     public function apply(Account $actor, Account $target, array $changes, ?string $reason = null): void
     {
         Gate::forUser($actor)->authorize('permission.manage');
@@ -50,7 +42,7 @@ class PermissionOverrideService
                 }
 
                 $key = [
-                    'account_id'    => $target->getKey(),
+                    'account_id' => $target->getKey(),
                     'permission_id' => Permission::findByName($name, 'web')->getKey(),
                 ];
                 $row = DB::table('account_permission_overrides')->where($key);
@@ -80,13 +72,12 @@ class PermissionOverrideService
                 ->performedOn($target)
                 ->event('permission_changed')
                 ->withProperties(['old' => $old, 'attributes' => $new, 'reason' => $reasonValue])
-                ->log('Đổi quyền riêng của tài khoản ' . $target->username);
+                ->log('Đổi quyền riêng của tài khoản '.$target->username);
         });
 
         $this->resolver->flush();
     }
 
-    /** Xóa toàn bộ quyền riêng của tài khoản. */
     public function restoreDefaults(Account $actor, Account $target, ?string $reason = null): void
     {
         $current = array_intersect_key($this->overrides($target), config('permission_catalog'));
@@ -94,7 +85,6 @@ class PermissionOverrideService
         $this->apply($actor, $target, array_fill_keys(array_keys($current), null), $reason);
     }
 
-    /** @return array<string, string> quyền => effect */
     private function overrides(Account $target): array
     {
         return DB::table('account_permission_overrides as o')

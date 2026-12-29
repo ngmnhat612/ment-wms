@@ -21,6 +21,7 @@ class PermissionResolverTest extends TestCase
     use RefreshDatabase;
 
     private Department $kho;
+
     private Department $dien;
 
     protected function setUp(): void
@@ -56,7 +57,7 @@ class PermissionResolverTest extends TestCase
 
     public static function matrix(): array
     {
-        // [chức vụ, thuộc Kho, quyền, kết quả]
+
         return [
             ['Quản lý', true, 'receipt.approve', true],
             ['Quản lý', true, 'employee.view', false],

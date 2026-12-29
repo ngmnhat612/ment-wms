@@ -1,10 +1,4 @@
-{{--
-  Params:
-    $details        - Collection<InventoryCheckDetail>
-    $canEdit        - bool, hiện input nhập actual_qty (chỉ khi phiếu đang InProgress)
-    $highlightDiff  - bool (optional, default false), tô màu dòng có chênh lệch + hiện tổng
-    $checkType      - App\Enums\InventoryCheckType (optional)
---}}
+
 @php
   $highlightDiff = $highlightDiff ?? false;
   $canAssign     = $canAssign ?? false;
@@ -25,7 +19,7 @@
         <th class="text-center col-idx">#</th>
         <th class="col-min-180">Vật tư</th>
         <th class="col-sm">ĐVT</th>
-        <th class="col-sm">Lô</th>
+        <th class="text-center col-sm">Lô</th>
         <th class="col-md">Vị trí hệ thống</th>
         <th class="col-md">Vị trí thực tế</th>
         <th class="text-end col-md">Tồn hệ thống</th>
@@ -60,7 +54,7 @@
         $rowClass = $highlightDiff && $hasDiff
           ? ($diff > 0 ? 'table-success' : ($diff < 0 ? 'table-danger' : 'table-warning'))
           : '';
-      @endphp
+@endphp
       <tr class="{{ $rowClass }}">
         @if($canAssign)
           <td class="text-center">
@@ -132,7 +126,7 @@
               $actualQtyValue = $detail->actual_qty !== null
                 ? rtrim(rtrim((string) $detail->actual_qty, '0'), '.')
                 : '';
-            @endphp
+@endphp
             <input type="number"
                    name="details[{{ $loop->index }}][actual_qty]"
                    class="form-control form-control-sm text-end actual-qty-input input-qty-sm"

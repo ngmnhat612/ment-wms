@@ -16,14 +16,13 @@ return new class extends Migration
             $table->tinyInteger('status')->default(1)->comment('1=Active, 0=Inactive');
 
             $table->foreign('from_uom_id')
-                  ->references('id')->on('uoms')
-                  ->onDelete('no action');
+                ->references('id')->on('uoms')
+                ->onDelete('no action');
 
             $table->foreign('to_uom_id')
-                  ->references('id')->on('uoms')
-                  ->onDelete('no action');
+                ->references('id')->on('uoms')
+                ->onDelete('no action');
 
-            // Mỗi cặp (from → to) chỉ tồn tại 1 lần
             $table->unique(['from_uom_id', 'to_uom_id'], 'uom_conversions_pair_unique');
         });
     }

@@ -1,21 +1,4 @@
-/**
- * WMS Multi Select (chuẩn CoreUI 5 Multi Select).
- *
- * Hỗ trợ 2 chế độ khởi tạo:
- *  1. <select multiple data-wms-multi-select>
- *     - Đồng bộ trực tiếp với các <option> bên trong <select>.
- *  2. <div data-wms-multi-select data-wms-name="..." ...>
- *     - Dùng cho Sê-ri (Nhập kho, Xuất kho, Điều chỉnh tồn kho).
- *     - Hỗ trợ:
- *       + data-wms-allow-create="true|false" : cho phép gõ tạo tag mới (Enter / Space)
- *       + data-wms-separator=" "             : nối giá trị vào 1 hidden input (mặc định " ")
- *       + data-wms-array-input="true"        : xuất nhiều hidden input name="...[]" thay vì 1 chuỗi
- *       + data-wms-placeholder="..."
- *       + data-wms-disabled="true|false"
- *       + data-wms-sm="true"
- *       + data-wms-options='[{"value":"1","label":"SN01"}]' hoặc '["SN01","SN02"]'
- *       + data-wms-values='["SN01"]'
- */
+
 
 const instances = new WeakMap();
 let openInstance = null;
@@ -145,7 +128,6 @@ class WmsMultiSelectInstance {
     }
     this.selectedValues = [...new Set((initialVals || []).map((v) => String(v).trim()).filter(Boolean))];
 
-    // Nếu allowCreate và có giá trị khởi tạo chưa nằm trong options -> thêm vào options để hiển thị label
     if (this.allowCreate) {
       this.selectedValues.forEach((v) => {
         if (!this.options.some((o) => o.value === v)) {
@@ -319,7 +301,6 @@ class WmsMultiSelectInstance {
     }
   }
 
-  // ── Public API ──────────────────────────────────────────────────────────
   getValues() {
     return [...this.selectedValues];
   }
@@ -433,7 +414,6 @@ class WmsMultiSelectInstance {
     else this.addValue(val);
   }
 
-  // ── Menu rendering ──────────────────────────────────────────────────────
   renderMenu(query = '') {
     const q = query.trim();
     const normQ = stripDiacritics(q);
@@ -478,7 +458,6 @@ class WmsMultiSelectInstance {
       return;
     }
 
-    // Dòng "Chọn tất cả" khi không đang lọc và có > 1 option
     if (!normQ && this.filtered.length > 1) {
       const allSelected = this.filtered.every((o) => this.selectedValues.includes(o.value));
       const allLi = document.createElement('li');

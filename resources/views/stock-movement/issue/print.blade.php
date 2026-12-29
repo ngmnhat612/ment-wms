@@ -4,10 +4,10 @@
 @include('stock-movement.partials.print-sheet', [
     'document'      => $issue,
     'title'         => 'Phiếu xuất kho',
-    'warehouseText' => 'Kho xuất',
     'dateText'      => 'Ngày xuất',
     'date'          => $issue->issue_date,
     'request'       => $issue->stockOutRequest,
+    'expectedText'  => 'SL xuất',
     'actualText'    => 'SL thực xuất',
     'receivers'     => $receivers,
     'signers'       => [

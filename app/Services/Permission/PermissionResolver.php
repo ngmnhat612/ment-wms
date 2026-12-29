@@ -6,16 +6,8 @@ use App\Enums\ActiveStatus;
 use App\Models\Master\Account;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Nơi duy nhất tính quyền hiệu lực. Thứ tự, dừng ở dòng đầu khớp:
- * tài khoản khóa → Admin → quyền chỉ Admin → từ chối riêng → cấp riêng → mặc định → từ chối.
- *
- * Kết quả được nhớ trong một request. Code đổi quyền, chức vụ hoặc bộ phận rồi
- * kiểm quyền ngay trong cùng request phải gọi flush().
- */
 class PermissionResolver
 {
-    /** @var array<int, array{defaults: array<string, true>, overrides: array<string, string>}> */
     private array $loaded = [];
 
     public function allows(Account $account, string $permission): bool
@@ -37,17 +29,12 @@ class PermissionResolver
         ['defaults' => $defaults, 'overrides' => $overrides] = $this->load($account);
 
         return match ($overrides[$permission] ?? null) {
-            'deny'  => false,
+            'deny' => false,
             'allow' => true,
             default => isset($defaults[$permission]),
         };
     }
 
-    /**
-     * Toàn bộ danh mục kèm nguồn gốc của từng quyền, dùng cho màn hình quản trị.
-     *
-     * @return array<string, array{default: bool, override: ?string, effective: bool}>
-     */
     public function explain(Account $account): array
     {
         ['defaults' => $defaults, 'overrides' => $overrides] = $this->load($account);
@@ -55,8 +42,8 @@ class PermissionResolver
 
         foreach (array_keys(config('permission_catalog')) as $permission) {
             $result[$permission] = [
-                'default'   => isset($defaults[$permission]),
-                'override'  => $overrides[$permission] ?? null,
+                'default' => isset($defaults[$permission]),
+                'override' => $overrides[$permission] ?? null,
                 'effective' => $this->allows($account, $permission),
             ];
         }
@@ -72,7 +59,7 @@ class PermissionResolver
     private function load(Account $account): array
     {
         return $this->loaded[$account->getKey()] ??= [
-            'defaults'  => $this->defaults($account),
+            'defaults' => $this->defaults($account),
             'overrides' => DB::table('account_permission_overrides as o')
                 ->join('permissions as p', 'p.id', '=', 'o.permission_id')
                 ->where('o.account_id', $account->getKey())

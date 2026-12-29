@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('location.create')
@@ -71,7 +69,7 @@
                     'status' => $loc->status->value,
                     'note' => $loc->note ?? '',
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
@@ -124,7 +122,6 @@
     <x-ui.pagination :paginator="$locations" label="vị trí" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="locationModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -143,7 +140,6 @@
           <div class="modal-body">
             <x-ui.form-errors />
 
-            {{-- Vị trí cha --}}
           <div class="mb-3">
             <label class="form-label fw-medium">Vị trí cha <span class="text-danger">*</span></label>
             <select class="form-select" id="lParentId" name="parent_id">
@@ -155,7 +151,6 @@
             </select>
           </div>
 
-            {{-- Mã + Tên --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Mã</label>
               <input type="text"
@@ -178,14 +173,12 @@
               <div class="invalid-feedback" id="lNameError">@error('name'){{ $message }}@enderror</div>
             </div>
 
-            {{-- Ghi chú --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Ghi chú</label>
               <textarea class="form-control" id="lNote" name="note"
                         rows="2" maxlength="500">{{ old('note') }}</textarea>
             </div>
 
-            {{-- Trạng thái --}}
             <div class="mb-3">
               <label class="form-label fw-medium">Trạng thái</label>
               <div class="d-flex gap-3">
@@ -216,7 +209,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="vị trí" :base="url('master/location')" />
 
 @endsection
@@ -277,15 +269,12 @@
     openModal(item.id, item.parent_id, item.warehouse_id, item.code, item.name, item.type, item.status, item.note);
   });
 
-
-  // Auto viết hoa mã
   document.getElementById('lCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
     document.getElementById('lCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
   async function checkLocationCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -298,7 +287,7 @@
         `{{ route('master.location.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -329,7 +318,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('locSubmitBtn');
     const spinner = document.getElementById('locSubmitSpinner');
     const label   = document.getElementById('locSubmitLabel');
@@ -350,12 +338,10 @@
   });
 
   @if ($errors->any())
-    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-    // trước khi openModal() gọi setModalFormId().
+
     document.addEventListener('DOMContentLoaded', function () {
       openModal(
-      //   null, null, null,
+
         {{ old('id') ?: 'null' }},
         {{ old('parent_id') ?: 'null' }},
         {{ old('warehouse_id') ?: 'null' }},
@@ -368,7 +354,6 @@
     });
   @endif
 
-  // ===== TREE HELPERS =====
   function treeExpandAll() {
     document.querySelectorAll('#locationTreeRoot .collapse').forEach(el => {
       coreui.Collapse.getOrCreateInstance(el, { toggle: false }).show();

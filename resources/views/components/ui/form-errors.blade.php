@@ -1,4 +1,4 @@
-{{-- Banner tổng hợp lỗi validate cho form trang hoặc form modal. --}}
+
 @props(['bag' => 'default', 'title' => 'Vui lòng kiểm tra lại thông tin:'])
 
 @php

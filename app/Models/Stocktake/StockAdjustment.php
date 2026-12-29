@@ -3,23 +3,23 @@
 namespace App\Models\Stocktake;
 
 use App\Enums\DocumentStatus;
+use App\Models\Concerns\LogsDocumentActivity;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Concerns\LogsDocumentActivity;
 
 class StockAdjustment extends Model
 {
     use LogsDocumentActivity;
 
     protected string $activityNoun = 'phiếu điều chỉnh';
+
     protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'check_id', 'adjustment_date', 'note'];
 
     protected function activityLogName(): string
     {
         return 'stocktake';
     }
-
 
     protected $table = 'stock_adjustment';
 
@@ -35,17 +35,15 @@ class StockAdjustment extends Model
     protected function casts(): array
     {
         return [
-            'warehouse_id'    => 'integer',
-            'check_id'        => 'integer',
-            'approved_by'     => 'integer',
-            'created_by'      => 'integer',
-            'status'          => DocumentStatus::class,
+            'warehouse_id' => 'integer',
+            'check_id' => 'integer',
+            'approved_by' => 'integer',
+            'created_by' => 'integer',
+            'status' => DocumentStatus::class,
             'adjustment_date' => 'date',
-            'lock_version'    => 'integer',
+            'lock_version' => 'integer',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {
@@ -72,8 +70,6 @@ class StockAdjustment extends Model
         return $this->hasMany(StockAdjustmentDetail::class, 'stock_adjustment_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeDraft($query)
     {
         return $query->where('status', DocumentStatus::Draft);
@@ -88,5 +84,4 @@ class StockAdjustment extends Model
     {
         return $query->where('status', DocumentStatus::Cancelled);
     }
-
 }

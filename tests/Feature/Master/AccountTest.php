@@ -24,6 +24,7 @@ class AccountTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -34,7 +35,7 @@ class AccountTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -46,12 +47,9 @@ class AccountTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_store_update_or_destroy_account(): void
     {
@@ -68,22 +66,18 @@ class AccountTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_create_account_for_employee_without_account(): void
     {
         $this->actingAsAdmin();
         $employee = Employee::factory()->create();
 
         $response = $this->post(route('master.employee.account.store', $employee), [
-            'employee_id'           => $employee->id,
-            'username'              => 'nva',
-            'password'              => 'password123',
+            'employee_id' => $employee->id,
+            'username' => 'nva',
+            'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role'                  => 'Nhân viên',
-            'account_status'        => 1,
+            'role' => 'Nhân viên',
+            'account_status' => 1,
         ]);
 
         $response->assertRedirect(route('master.employee.index'));
@@ -99,15 +93,14 @@ class AccountTest extends TestCase
         Account::factory()->create(['employee_id' => $employee->id]);
 
         $response = $this->post(route('master.employee.account.store', $employee), [
-            'employee_id'           => $employee->id,
-            'username'              => 'nva2',
-            'password'              => 'password123',
+            'employee_id' => $employee->id,
+            'username' => 'nva2',
+            'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role'                  => 'Nhân viên',
-            'account_status'        => 1,
+            'role' => 'Nhân viên',
+            'account_status' => 1,
         ]);
 
-        // Chặn bởi unique:accounts,employee_id ở FormRequest, chưa chạm RuntimeException trong Service
         $response->assertSessionHasErrors('employee_id');
     }
 
@@ -117,12 +110,12 @@ class AccountTest extends TestCase
         $employee = Employee::factory()->create();
 
         $response = $this->post(route('master.employee.account.store', $employee), [
-            'employee_id'           => $employee->id,
-            'username'              => 'nva',
-            'password'              => 'password123',
+            'employee_id' => $employee->id,
+            'username' => 'nva',
+            'password' => 'password123',
             'password_confirmation' => 'wrongpass',
-            'role'                  => 'Nhân viên',
-            'account_status'        => 1,
+            'role' => 'Nhân viên',
+            'account_status' => 1,
         ]);
 
         $response->assertSessionHasErrors('password');
@@ -132,11 +125,11 @@ class AccountTest extends TestCase
     {
         $this->actingAsAdmin();
         $employee = Employee::factory()->create();
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Nhân viên');
 
         $response = $this->put(route('master.employee.account.update', $employee), [
-            'role'           => 'Quản lý',
+            'role' => 'Quản lý',
             'account_status' => 0,
         ]);
 
@@ -150,7 +143,7 @@ class AccountTest extends TestCase
         $admin = $this->actingAsAdmin();
 
         $response = $this->put(route('master.employee.account.update', $admin->employee), [
-            'role'           => 'Admin',
+            'role' => 'Admin',
             'account_status' => 1,
         ]);
 
@@ -164,7 +157,7 @@ class AccountTest extends TestCase
         Account::factory()->create(['employee_id' => $employee->id, 'is_protected' => true]);
 
         $response = $this->put(route('master.employee.account.update', $employee), [
-            'role'           => 'Quản lý',
+            'role' => 'Quản lý',
             'account_status' => 1,
         ]);
 
@@ -175,7 +168,7 @@ class AccountTest extends TestCase
     {
         $this->actingAsAdmin();
         $employee = Employee::factory()->create();
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Nhân viên');
 
         $response = $this->delete(route('master.employee.account.destroy', $employee));
@@ -206,22 +199,18 @@ class AccountTest extends TestCase
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ (luôn bị từ chối — không có ngoại lệ phòng ban như Uom) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_cannot_create_account(): void
     {
         $this->actingAsQuanLy('Kho');
         $employee = Employee::factory()->create();
 
         $response = $this->post(route('master.employee.account.store', $employee), [
-            'employee_id'           => $employee->id,
-            'username'              => 'nva',
-            'password'              => 'password123',
+            'employee_id' => $employee->id,
+            'username' => 'nva',
+            'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role'                  => 'Nhân viên',
-            'account_status'        => 1,
+            'role' => 'Nhân viên',
+            'account_status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -234,7 +223,7 @@ class AccountTest extends TestCase
         Account::factory()->create(['employee_id' => $employee->id]);
 
         $response = $this->put(route('master.employee.account.update', $employee), [
-            'role'           => 'Nhân viên',
+            'role' => 'Nhân viên',
             'account_status' => 1,
         ]);
 
@@ -252,22 +241,18 @@ class AccountTest extends TestCase
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_account(): void
     {
         $this->actingAsNhanVien();
         $employee = Employee::factory()->create();
 
         $response = $this->post(route('master.employee.account.store', $employee), [
-            'employee_id'           => $employee->id,
-            'username'              => 'nva',
-            'password'              => 'password123',
+            'employee_id' => $employee->id,
+            'username' => 'nva',
+            'password' => 'password123',
             'password_confirmation' => 'password123',
-            'role'                  => 'Nhân viên',
-            'account_status'        => 1,
+            'role' => 'Nhân viên',
+            'account_status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -280,7 +265,7 @@ class AccountTest extends TestCase
         Account::factory()->create(['employee_id' => $employee->id]);
 
         $response = $this->put(route('master.employee.account.update', $employee), [
-            'role'           => 'Nhân viên',
+            'role' => 'Nhân viên',
             'account_status' => 1,
         ]);
 

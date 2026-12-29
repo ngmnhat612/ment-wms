@@ -9,8 +9,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('brand.create')
@@ -22,7 +20,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter title="Thương hiệu" :action="route('master.brand.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -66,7 +63,7 @@
                     'note' => $brand->note ?? '',
                     'status' => $brand->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($brands->currentPage() - 1) * $brands->perPage() + $index + 1 }}
@@ -111,7 +108,6 @@
     <x-ui.pagination :paginator="$brands" label="thương hiệu" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="brandModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -188,7 +184,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="thương hiệu" :base="url('master/brand')" />
 
 @endsection
@@ -241,17 +236,12 @@
     openModal(item.id, item.code, item.name, item.note, item.status);
   });
 
-
   document.getElementById('bCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
     document.getElementById('bCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
-  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
-  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
-  // tự sinh mã, không cần kiểm tra).
   async function checkBrandCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -264,7 +254,7 @@
         `{{ route('master.brand.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -275,9 +265,7 @@
   }
 
   @if ($errors->any())
-    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-    // trước khi openModal() gọi setModalFormId().
+
     document.addEventListener('DOMContentLoaded', function () {
       openModal(
         {{ old('id') ?: 'null' }},
@@ -310,7 +298,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('bSubmitBtn');
     const spinner = document.getElementById('bSubmitSpinner');
     const label   = document.getElementById('bSubmitLabel');

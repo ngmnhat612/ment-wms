@@ -18,27 +18,29 @@ class EmployeeServiceTest extends TestCase
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private EmployeeRepositoryInterface $repo;
+
     private AccountService $accountService;
+
     private CodeGeneratorService $codeGen;
+
     private EmployeeService $service;
+
     private EmployeeService $deleteService;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->repo           = Mockery::mock(EmployeeRepositoryInterface::class);
+        $this->repo = Mockery::mock(EmployeeRepositoryInterface::class);
         $this->accountService = Mockery::mock(AccountService::class);
-        $this->codeGen        = Mockery::mock(CodeGeneratorService::class);
-        $this->service         = new EmployeeService($this->repo, $this->accountService, $this->codeGen);
+        $this->codeGen = Mockery::mock(CodeGeneratorService::class);
+        $this->service = new EmployeeService($this->repo, $this->accountService, $this->codeGen);
         $this->deleteService = $this->serviceWithUsages(
             EmployeeService::class,
             [$this->repo, $this->accountService, $this->codeGen],
             [],
         );
     }
-
-    // ===== CREATE =====
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -49,8 +51,7 @@ class EmployeeServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'NV0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'NV0001'
                 && $data['name'] === 'Nguyễn Văn A'
                 && $data['unique_name'] === 'Nguyễn Văn A NV0001'
                 && $data['status'] === 1
@@ -86,8 +87,6 @@ class EmployeeServiceTest extends TestCase
         $this->service->create(['name' => 'Nguyễn Văn A', 'status' => 1, 'department_id' => '']);
     }
 
-    // ===== UPDATE =====
-
     public function test_update_returns_fresh_model_and_does_not_touch_account_when_staying_active(): void
     {
         $employee = Mockery::mock(Employee::class)->makePartial();
@@ -96,8 +95,7 @@ class EmployeeServiceTest extends TestCase
 
         $this->repo->shouldReceive('update')
             ->once()
-            ->with($employee, Mockery::on(fn ($data) =>
-                $data['name'] === 'Tên mới'
+            ->with($employee, Mockery::on(fn ($data) => $data['name'] === 'Tên mới'
                 && $data['unique_name'] === 'Tên mới NV0001'
             ))
             ->andReturn(true);
@@ -116,7 +114,7 @@ class EmployeeServiceTest extends TestCase
 
         $employee = Mockery::mock(Employee::class)->makePartial();
         $employee->shouldReceive('fresh')->once()->andReturn($employee);
-        $employee->code    = 'NV0001';
+        $employee->code = 'NV0001';
         $employee->account = $account;
 
         $this->repo->shouldReceive('update')->once()->andReturn(true);
@@ -133,7 +131,7 @@ class EmployeeServiceTest extends TestCase
 
         $employee = Mockery::mock(Employee::class)->makePartial();
         $employee->shouldReceive('fresh')->once()->andReturn($employee);
-        $employee->code    = 'NV0001';
+        $employee->code = 'NV0001';
         $employee->account = $account;
 
         $this->repo->shouldReceive('update')->once()->andReturn(true);
@@ -147,7 +145,7 @@ class EmployeeServiceTest extends TestCase
     {
         $employee = Mockery::mock(Employee::class)->makePartial();
         $employee->shouldReceive('fresh')->once()->andReturn($employee);
-        $employee->code    = 'NV0001';
+        $employee->code = 'NV0001';
         $employee->account = null;
 
         $this->repo->shouldReceive('update')->once()->andReturn(true);
@@ -156,8 +154,6 @@ class EmployeeServiceTest extends TestCase
 
         $this->service->update($employee, ['name' => 'Tên A', 'status' => 0, 'department_id' => null]);
     }
-
-    // ===== DELETE =====
 
     public function test_delete_removes_employee_without_account(): void
     {
@@ -170,7 +166,7 @@ class EmployeeServiceTest extends TestCase
 
         $this->deleteService->delete($employee);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
     public function test_delete_cascades_account_deletion_when_account_is_not_protected(): void
@@ -188,7 +184,7 @@ class EmployeeServiceTest extends TestCase
 
         $this->deleteService->delete($employee);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
 
     public function test_delete_throws_exception_when_account_is_protected(): void
@@ -198,7 +194,7 @@ class EmployeeServiceTest extends TestCase
 
         $employee = Mockery::mock(Employee::class)->makePartial();
         $employee->id = 1;
-        $employee->name    = 'Nguyễn Văn A';
+        $employee->name = 'Nguyễn Văn A';
         $employee->account = $account;
 
         $this->accountService->shouldNotReceive('delete');

@@ -13,6 +13,7 @@ class NotificationEndpointTest extends TestCase
     use RefreshDatabase;
 
     private Account $me;
+
     private Account $other;
 
     protected function setUp(): void
@@ -24,7 +25,7 @@ class NotificationEndpointTest extends TestCase
     private function notify(Account $account, string $message = 'Thông báo', int $minutesAgo = 0): DatabaseNotification
     {
         $notification = $account->notifications()->create([
-            'id'   => (string) Str::uuid(),
+            'id' => (string) Str::uuid(),
             'type' => 'test',
             'data' => ['message' => $message, 'url' => '/receipts/1'],
         ]);

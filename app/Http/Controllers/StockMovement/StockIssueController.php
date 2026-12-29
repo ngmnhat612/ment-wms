@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\StockMovement;
 
+use App\Enums\DocumentStatus;
 use App\Exceptions\DocumentConflictException;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockMovement\StockIssueRequest;
-use App\Enums\DocumentStatus;
 use App\Models\StockMovement\StockIssue;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Gate;
 class StockIssueController extends Controller
 {
     use HandlesDocumentConflicts;
+
     public function __construct(
         private StockIssueService $issueService,
         private StockIssueRepositoryInterface $issueRepository,
@@ -35,9 +36,9 @@ class StockIssueController extends Controller
         $issues = $this->issueRepository->paginate($filters);
 
         return view('stock-movement.issue.index', [
-            'issues'         => $issues,
-            'totalCount'     => $this->issueRepository->totalCount(),
-            'draftCount'     => $this->issueRepository->countByStatus(DocumentStatus::Draft->value),
+            'issues' => $issues,
+            'totalCount' => $this->issueRepository->totalCount(),
+            'draftCount' => $this->issueRepository->countByStatus(DocumentStatus::Draft->value),
             'completedCount' => $this->issueRepository->countByStatus(DocumentStatus::Completed->value),
             'cancelledCount' => $this->issueRepository->countByStatus(DocumentStatus::Cancelled->value),
         ]);
@@ -60,10 +61,10 @@ class StockIssueController extends Controller
         return view('stock-movement.issue.form', $formData);
     }
 
-    /** Dòng điền sẵn từ Yêu cầu xuất; bỏ qua dòng không khớp mã vật tư. Vị trí và Lô chọn tay. */
     private function buildPrefillLines($outRequest, $products, $sns = null): array
     {
         $lines = [];
+        $stockCache = [];
 
         foreach ($outRequest->details as $detail) {
             $product = $detail->product_code
@@ -78,13 +79,48 @@ class StockIssueController extends Controller
                 ? $sns->firstWhere('code', $detail->sn_code)
                 : null;
 
+            $lotId = null;
+            $locationId = null;
+            $lotNumber = $detail->lot_number !== null && $detail->lot_number !== ''
+                ? (string) $detail->lot_number
+                : '';
+            $serialNumbers = trim((string) ($detail->serial_number ?? ''));
+
+            if ($lotNumber !== '') {
+                $availableStocks = $stockCache[$product->id]
+                    ??= $this->issueService->getAvailableStockForIssue($product->id);
+
+                $lotStocks = $availableStocks->filter(
+                    fn ($s) => (string) ($s['lot_number'] ?? '') === $lotNumber
+                );
+
+                $matchedStock = null;
+                if ($serialNumbers !== '') {
+                    $requestedSerials = array_values(array_filter(preg_split('/\s+/', $serialNumbers)));
+                    $matchedStock = $lotStocks->first(
+                        fn ($s) => ! empty($s['serial_number']) && in_array($s['serial_number'], $requestedSerials, true)
+                    );
+                }
+                $matchedStock ??= $lotStocks->first();
+
+                if ($matchedStock) {
+                    $lotId = $matchedStock['lot_id'] ?? null;
+                    $locationId = $matchedStock['location_id'] ?? null;
+                }
+            }
+
             $lines[] = [
-                'product_id'   => $product->id,
-                'uom_id'       => $product->uom_id,
+                'product_id' => $product->id,
+                'uom_id' => $product->uom_id,
                 'expected_qty' => (float) $detail->quantity,
-                'receiver_id'  => $detail->receiver_id,
-                'sn_id'        => $sn?->id,
-                'note'         => $detail->note,
+                'actual_qty' => $detail->actual_qty !== null ? (float) $detail->actual_qty : '',
+                'location_id' => $locationId,
+                'receiver_id' => $detail->receiver_id,
+                'sn_id' => $sn?->id,
+                'lot_id' => $lotId,
+                'lot_number' => $lotNumber,
+                'serial_numbers' => $serialNumbers,
+                'note' => $detail->note,
             ];
         }
 
@@ -236,26 +272,15 @@ class StockIssueController extends Controller
             ->with('success', "Đã hủy phiếu {$issue->code}. Hàng đã được trả về trạng thái sẵn sàng.");
     }
 
-    /**
-     * AJAX: vị trí + lot/serial có tồn khả dụng theo sản phẩm.
-     * Toàn bộ logic (gợi ý, bung serial theo tracking_type...) nằm ở
-     * StockIssueService::getAvailableStockForIssue() — Controller chỉ gọi
-     * và trả JSON.
-     */
     public function stockLocations(Request $request, int $productId)
     {
         Gate::authorize('create', StockIssue::class);
-        
+
         $issueId = $request->integer('issue_id') ?: null;
 
         return response()->json($this->issueService->getAvailableStockForIssue($productId, $issueId));
     }
 
-    /**
-     * Dựng nội dung cảnh báo (nếu có) khi 1+ dòng vừa Lưu trùng vị trí/lô
-     * đang có chênh lệch ÂM từ kiểm kê đã Hoàn thành nhưng CHƯA điều chỉnh.
-     * Chỉ cảnh báo — không chặn Lưu (StockIssueRequest không validate lỗi này).
-     */
     private function shortageWarning(array $lines): ?string
     {
         $shortages = $this->checkRepository->unresolvedShortages($lines);
@@ -266,52 +291,52 @@ class StockIssueController extends Controller
 
         $codes = $shortages->pluck('check_code')->unique()->implode(', ');
 
-        return "Lưu ý: một số dòng vừa xuất nằm ở vị trí/lô có chênh lệch âm (đếm thực tế ít hơn sổ sách) "
-            . "từ phiếu kiểm kê {$codes} nhưng CHƯA được điều chỉnh. Tồn kho hệ thống hiện có thể chưa "
-            . "phản ánh đúng thực tế — vui lòng tạo phiếu điều chỉnh sớm.";
+        return 'Lưu ý: một số dòng vừa xuất nằm ở vị trí/lô có chênh lệch âm (đếm thực tế ít hơn sổ sách) '
+            ."từ phiếu kiểm kê {$codes} nhưng CHƯA được điều chỉnh. Tồn kho hệ thống hiện có thể chưa "
+            .'phản ánh đúng thực tế - vui lòng tạo phiếu điều chỉnh sớm.';
     }
 
     private function formData(): array
     {
-        $products  = $this->formDataRepository->activeProducts();
+        $products = $this->formDataRepository->activeProducts();
         $locations = $this->formDataRepository->issuingLocations();
         $employees = $this->formDataRepository->activeEmployees();
-        $sns       = $this->formDataRepository->sns();
+        $sns = $this->formDataRepository->sns();
 
         return [
-            'products'   => $products,
-            'locations'  => $locations,
-            'employees'  => $employees,
-            'sns'        => $sns,
+            'products' => $products,
+            'locations' => $locations,
+            'employees' => $employees,
+            'sns' => $sns,
             'warehouses' => $this->formDataRepository->warehouses(),
-            'lots'       => $this->formDataRepository->lotsInStockGroupedByProduct(),
+            'lots' => $this->formDataRepository->lotsInStockGroupedByProduct(),
             'stockOutRequests' => $this->formDataRepository->stockOutRequests(),
 
             'productsJson' => $products->map(fn ($p) => [
-                'id'            => $p->id,
-                'code'          => $p->code,
-                'name'          => $p->name,
-                'uom'           => $p->uom?->name,
-                'uom_id'        => $p->uom_id,
+                'id' => $p->id,
+                'code' => $p->code,
+                'name' => $p->name,
+                'uom' => $p->uom?->name,
+                'uom_id' => $p->uom_id,
                 'specification' => $p->specification,
-                'stock'         => 0,
+                'stock' => 0,
                 'tracking_type' => $p->tracking_type?->value ?? 1,
             ])->values(),
 
             'locationsJson' => $locations->map(fn ($l) => [
-                'id'   => $l->id,
+                'id' => $l->id,
                 'code' => $l->code,
                 'name' => $l->name,
             ])->values(),
 
             'employeesJson' => $employees->map(fn ($e) => [
-                'id'   => $e->id,
+                'id' => $e->id,
                 'code' => $e->code,
                 'name' => $e->name,
             ])->values(),
 
             'snsJson' => $sns->map(fn ($s) => [
-                'id'   => $s->id,
+                'id' => $s->id,
                 'code' => $s->code,
                 'name' => $s->name,
             ])->values(),

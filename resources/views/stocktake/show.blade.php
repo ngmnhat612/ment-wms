@@ -32,7 +32,6 @@
   $canCancel = in_array($status, [\App\Enums\InventoryCheckStatus::Draft, \App\Enums\InventoryCheckStatus::InProgress]);
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$inventoryCheck->code">
   <x-slot:badge>
     <x-ui.status-badge :status="$status" />
@@ -115,7 +114,6 @@
   </div>
 @endif
 
-{{-- THÔNG TIN PHIẾU --}}
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
   <div class="row g-3">
     <div class="col-md-4">
@@ -141,7 +139,6 @@
   </div>
 </x-ui.section-card>
 
-{{-- ĐÓNG BĂNG --}}
 @if($inventoryCheck->freezes->isNotEmpty())
 <x-ui.section-card title="Lịch sử đóng băng" flush class="mb-3">
   <div class="table-responsive">
@@ -184,7 +181,6 @@
 </x-ui.section-card>
 @endif
 
-{{-- ĐIỀU CHỈNH LIÊN QUAN --}}
 @if($inventoryCheck->adjustments->isNotEmpty())
 <x-ui.section-card title="Phiếu điều chỉnh liên kết" flush class="mb-3">
   <div class="table-responsive">
@@ -243,12 +239,11 @@
 </x-ui.section-card>
 @endif
 
-{{-- CHI TIẾT KIỂM KÊ --}}
 <x-ui.section-card title="Chi tiết kiểm kê" flush>
   @php
     $canAssign = $status === \App\Enums\InventoryCheckStatus::Draft
       && auth()->user()->can('manage', $inventoryCheck);
-  @endphp
+@endphp
 
   <div class="p-3 border-bottom">
     <x-ui.filter-bar>
@@ -325,7 +320,6 @@
   </form>
 </x-ui.section-card>
 
-{{-- NÚT HỦY --}}
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
   @can('cancel', $inventoryCheck)
@@ -336,7 +330,6 @@
 </div>
 @endif
 
-{{-- MODALS XÁC NHẬN CHUẨN --}}
 @if($canStart)
 <x-ui.confirm-modal
   id="startModal"

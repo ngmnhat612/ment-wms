@@ -8,7 +8,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Str;
 
-/** A4: ghi nhật ký đăng nhập, đăng xuất, đăng nhập thất bại. */
 class LogAuthActivity
 {
     public function onLogin(Login $event): void
@@ -25,7 +24,7 @@ class LogAuthActivity
 
     public function onFailed(Failed $event): void
     {
-        // Chỉ lấy username; không bao giờ ghi mật khẩu.
+
         $locked = $event->user && ! $event->user->isActive();
 
         $this->failure(
@@ -45,8 +44,8 @@ class LogAuthActivity
         activity('auth')
             ->event($event)
             ->withProperties([
-                'username'   => $username === null ? null : Str::limit($username, 50, ''),
-                'ip'         => request()->ip(),
+                'username' => $username === null ? null : Str::limit($username, 50, ''),
+                'ip' => request()->ip(),
                 'user_agent' => request()->userAgent(),
             ])
             ->log($description);

@@ -10,7 +10,6 @@ use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Product;
 use App\Models\Stocktake\InventoryCheck;
-use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustment;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
 use App\Services\Stocktake\InventoryCheckService;
@@ -19,14 +18,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * B10 — điều chỉnh vị trí qua StockService::relocate, chống điều chỉnh trùng,
- * tạo lại sau khi hủy.
- */
 class StockAdjustmentDuplicateTest extends TestCase
 {
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -39,11 +34,10 @@ class StockAdjustmentDuplicateTest extends TestCase
         return app(StockAdjustmentService::class);
     }
 
-    /** Phiếu kiểm kê Hoàn thành, 1 dòng, đếm thực tế $qty / vị trí $locationId. */
     private function completedCheck(InventoryCheckType $type, ?float $qty, ?int $locationId): InventoryCheck
     {
         $checks = app(InventoryCheckService::class);
-        $check  = $this->makeStartedCheck($type);
+        $check = $this->makeStartedCheck($type);
 
         $row = ['id' => $check->details()->firstOrFail()->id];
         if ($qty !== null) {
@@ -73,7 +67,7 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_relocation_moves_stock_to_actual_location_without_changing_quantity(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
+        $check = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
         $adjustment = $this->createAdjustment($check);
 
         $this->adjustments()->complete($adjustment);
@@ -87,7 +81,7 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_location_override_does_not_turn_uncounted_quantity_into_zero(): void
     {
-        $check  = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
+        $check = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
         $detail = $check->details()->firstOrFail();
 
         $adjustment = $this->createAdjustment($check, [$detail->id => $this->locC->id]);
@@ -105,7 +99,7 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_location_override_to_another_warehouse_is_rejected_and_leaves_line_free(): void
     {
-        $check  = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
+        $check = $this->completedCheck(InventoryCheckType::Location, null, $this->locB->id);
         $detail = $check->details()->firstOrFail();
 
         try {
@@ -166,11 +160,10 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_claim_is_conditional_so_a_lost_race_cannot_take_the_line(): void
     {
-        $check  = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
-        $first  = $this->createAdjustment($check);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
+        $first = $this->createAdjustment($check);
         $detail = $check->details()->firstOrFail();
 
-        // Mô phỏng request thua cuộc: đã đọc "chưa khóa" nhưng khi UPDATE thì dòng đã bị giữ.
         $claimed = app(StockAdjustmentRepositoryInterface::class)
             ->claimCheckDetails([$detail->id], $first->id + 1000);
 
@@ -180,16 +173,16 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_failed_update_keeps_existing_lock(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
         $adjustment = $this->createAdjustment($check);
-        $detail     = $check->details()->firstOrFail();
+        $detail = $check->details()->firstOrFail();
 
         try {
-            // Không chọn dòng nào -> lỗi kiểm tra; trước đây khóa cũ đã bị mở trước khi lỗi.
+
             $this->adjustments()->update($adjustment, ['adjustment_date' => now()->toDateString()], []);
             $this->fail('Phải ném DomainException.');
         } catch (\DomainException) {
-            // đúng kỳ vọng
+
         }
 
         $this->assertSame($adjustment->id, (int) $detail->fresh()->locked_by_adjustment_id);
@@ -197,16 +190,16 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_complete_twice_does_not_apply_stock_twice(): void
     {
-        $check      = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 7, null);
         $adjustment = $this->createAdjustment($check);
 
         $this->adjustments()->complete($adjustment);
 
         try {
-            $this->adjustments()->complete($adjustment); // model cũ vẫn mang status Draft
+            $this->adjustments()->complete($adjustment);
             $this->fail('Lần duyệt thứ hai phải bị từ chối.');
         } catch (\DomainException) {
-            // đúng kỳ vọng
+
         }
 
         $stock = Stock::query()->where('product_id', $this->product->id)->firstOrFail();
@@ -216,27 +209,27 @@ class StockAdjustmentDuplicateTest extends TestCase
     public function test_serial_group_with_location_difference_relocates_once(): void
     {
         $product = Product::factory()->create(['tracking_type' => TrackingType::LotAndSerial->value]);
-        $lot     = Lot::create(['product_id' => $product->id, 'lot_code' => 'L2', 'lot_number' => 2]);
-        $s1      = Serial::create(['product_id' => $product->id, 'lot_id' => $lot->id, 'serial_number' => 'S1']);
-        $s2      = Serial::create(['product_id' => $product->id, 'lot_id' => $lot->id, 'serial_number' => 'S2']);
+        $lot = Lot::create(['product_id' => $product->id, 'lot_code' => 'L2', 'lot_number' => 2]);
+        $s1 = Serial::create(['product_id' => $product->id, 'lot_id' => $lot->id, 'serial_number' => 'S1']);
+        $s2 = Serial::create(['product_id' => $product->id, 'lot_id' => $lot->id, 'serial_number' => 'S2']);
 
         foreach ([$s1, $s2] as $serial) {
             Stock::create([
-                'warehouse_id'        => $this->warehouse->id,
-                'product_id'          => $product->id,
-                'lot_id'              => $lot->id,
-                'serial_id'           => $serial->id,
+                'warehouse_id' => $this->warehouse->id,
+                'product_id' => $product->id,
+                'lot_id' => $lot->id,
+                'serial_id' => $serial->id,
                 'current_location_id' => $this->locA->id,
-                'quantity'            => 1,
-                'reserved_qty'        => 0,
+                'quantity' => 1,
+                'reserved_qty' => 0,
             ]);
         }
 
         $checks = app(InventoryCheckService::class);
-        $check  = $this->makeStartedCheck(InventoryCheckType::Both);
+        $check = $this->makeStartedCheck(InventoryCheckType::Both);
 
         $serialDetail = $check->details()->where('product_id', $product->id)->firstOrFail();
-        $lotDetail    = $check->details()->where('product_id', $this->product->id)->firstOrFail();
+        $lotDetail = $check->details()->where('product_id', $this->product->id)->firstOrFail();
 
         $checks->updateDetails($check, [
             ['id' => $lotDetail->id, 'actual_qty' => 10, 'actual_location_id' => $this->locA->id],
@@ -244,7 +237,6 @@ class StockAdjustmentDuplicateTest extends TestCase
         ]);
         $check = $checks->complete($check);
 
-        // Thiếu cả 2 sê-ri VÀ lệch vị trí -> bung thành 2 dòng điều chỉnh cùng (vật tư, lô, nguồn, đích).
         $adjustment = $this->adjustments()->create(
             $check,
             ['adjustment_date' => now()->toDateString()],
@@ -265,7 +257,7 @@ class StockAdjustmentDuplicateTest extends TestCase
 
     public function test_detail_not_selected_by_difference_filter_is_rejected(): void
     {
-        $check = $this->completedCheck(InventoryCheckType::Quantity, 10, null); // đếm đúng, không chênh lệch
+        $check = $this->completedCheck(InventoryCheckType::Quantity, 10, null);
 
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('Không có dòng chênh lệch hợp lệ');

@@ -11,15 +11,15 @@ use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
 use App\Models\Stocktake\InventoryCheck;
 use App\Services\Stocktake\InventoryCheckService;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\Seeder;
 
 class DemoStocktakeSeeder extends Seeder
 {
     public function run(InventoryCheckService $checks): void
     {
-        $note = LotSerialSeeder::MARKER . ' Kiểm kê Khu C có chênh lệch';
+        $note = LotSerialSeeder::MARKER.' Kiểm kê Khu C có chênh lệch';
 
         if (InventoryCheck::where('note', $note)->exists()) {
             return;
@@ -27,7 +27,6 @@ class DemoStocktakeSeeder extends Seeder
 
         Auth::setUser(Account::where('username', 'admin@warehouse.local')->firstOrFail());
 
-        // Số lượng đếm lệch so với hệ thống; các dòng khác đếm đúng
         $differences = [
             Product::where('code', 'DEMO-KK1')->firstOrFail()->id => -3,
             Product::where('code', 'DEMO-KK2')->firstOrFail()->id => 2,
@@ -37,10 +36,10 @@ class DemoStocktakeSeeder extends Seeder
             $warehouse = Warehouse::where('code', 'WH0001')->firstOrFail();
             $check = $checks->create([
                 'warehouse_id' => $warehouse->id,
-                'check_scope'  => InventoryCheckScope::ByArea->value,
-                'check_type'   => InventoryCheckType::Quantity->value,
-                'check_date'   => now()->toDateString(),
-                'note'         => $note,
+                'check_scope' => InventoryCheckScope::ByArea->value,
+                'check_type' => InventoryCheckType::Quantity->value,
+                'check_date' => now()->toDateString(),
+                'note' => $note,
             ], [Location::where('code', 'VT0003')->firstOrFail()->id]);
 
             $counterId = Employee::active()
@@ -55,7 +54,7 @@ class DemoStocktakeSeeder extends Seeder
             $checks->start($check);
 
             $checks->updateDetails($check, $check->details()->get()->map(fn ($detail) => [
-                'id'         => $detail->id,
+                'id' => $detail->id,
                 'actual_qty' => (float) $detail->system_qty + ($differences[$detail->product_id] ?? 0),
             ])->all());
 

@@ -15,11 +15,8 @@ class PasswordUpdateTest extends TestCase
     {
         parent::setUp();
 
-        // Layout dùng @vite; public/build không được commit nên bỏ qua manifest khi test.
         $this->withoutVite();
     }
-
-    // AccountFactory đặt mật khẩu mặc định là "password".
 
     public function test_guest_cannot_update_password(): void
     {
@@ -33,8 +30,8 @@ class PasswordUpdateTest extends TestCase
         $this->actingAs($account)
             ->from(route('profile.edit'))
             ->put(route('password.update'), [
-                'current_password'      => 'password',
-                'password'              => 'MatKhauMoi123',
+                'current_password' => 'password',
+                'password' => 'MatKhauMoi123',
                 'password_confirmation' => 'MatKhauMoi123',
             ])
             ->assertSessionHasNoErrors()
@@ -54,8 +51,8 @@ class PasswordUpdateTest extends TestCase
         $this->actingAs($account)
             ->from(route('profile.edit'))
             ->put(route('password.update'), [
-                'current_password'      => 'sai-mat-khau',
-                'password'              => 'MatKhauMoi123',
+                'current_password' => 'sai-mat-khau',
+                'password' => 'MatKhauMoi123',
                 'password_confirmation' => 'MatKhauMoi123',
             ])
             ->assertSessionHasErrorsIn('updatePassword', 'current_password')
@@ -70,8 +67,8 @@ class PasswordUpdateTest extends TestCase
 
         $this->actingAs($account)
             ->put(route('password.update'), [
-                'current_password'      => 'password',
-                'password'              => 'MatKhauMoi123',
+                'current_password' => 'password',
+                'password' => 'MatKhauMoi123',
                 'password_confirmation' => 'KhacHoanToan456',
             ])
             ->assertSessionHasErrorsIn('updatePassword', 'password');
@@ -83,11 +80,10 @@ class PasswordUpdateTest extends TestCase
     {
         $account = Account::factory()->create();
 
-        // Chính sách hiện tại là Password::defaults() mặc định của Laravel (tối thiểu 8 ký tự).
         $this->actingAs($account)
             ->put(route('password.update'), [
-                'current_password'      => 'password',
-                'password'              => 'ngan',
+                'current_password' => 'password',
+                'password' => 'ngan',
                 'password_confirmation' => 'ngan',
             ])
             ->assertSessionHasErrorsIn('updatePassword', 'password');

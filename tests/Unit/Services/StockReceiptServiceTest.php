@@ -5,10 +5,12 @@ namespace Tests\Unit\Services;
 use App\Enums\DocumentStatus;
 use App\Enums\InventoryCheckScope;
 use App\Enums\TrackingType;
+use App\Exceptions\DocumentConflictException;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Account;
+use App\Models\Master\Employee;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
@@ -22,21 +24,20 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/**
- * A7 — StockReceiptService: create / update / approve / cancel.
- *
- * Dùng service, repository và DB thật (SQLite in-memory), không mock.
- * Phiếu nhập được tạo qua create() với dữ liệu "dòng phẳng" giống form UI.
- */
 class StockReceiptServiceTest extends TestCase
 {
     use RefreshDatabase;
 
     private Account $account;
+
     private Warehouse $warehouse;
+
     private Location $locA;
+
     private Location $locB;
+
     private Product $product;
+
     private StockReceiptService $service;
 
     protected function setUp(): void
@@ -47,13 +48,11 @@ class StockReceiptServiceTest extends TestCase
         $this->actingAs($this->account);
 
         $this->warehouse = Warehouse::factory()->create();
-        $this->locA      = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->locB      = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create(); // tracking = Lô
-        $this->service   = app(StockReceiptService::class);
+        $this->locA = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->locB = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->service = app(StockReceiptService::class);
     }
-
-    // ───────────── create ─────────────
 
     public function test_create_makes_draft_receipt_with_generated_code_and_lot(): void
     {
@@ -87,8 +86,8 @@ class StockReceiptServiceTest extends TestCase
     {
         $receipt = $this->makeReceipt([
             $this->line($this->locA, 10),
-            $this->line($this->locA, 0),                                  // expected_qty rỗng
-            $this->line($this->locA, 5, ['product_id' => null]),          // thiếu vật tư
+            $this->line($this->locA, 0),
+            $this->line($this->locA, 5, ['product_id' => null]),
         ]);
 
         $this->assertSame(1, $receipt->lines()->count());
@@ -100,9 +99,9 @@ class StockReceiptServiceTest extends TestCase
 
         $receipt = $this->makeReceipt([
             $this->line($this->locA, 3, [
-                'product_id'     => $serialProduct->id,
-                'uom_id'         => $serialProduct->uom_id,
-                'serial_numbers' => 'SN1 SN2 SN2 SN3', // SN2 trùng → chỉ tính 1 lần
+                'product_id' => $serialProduct->id,
+                'uom_id' => $serialProduct->uom_id,
+                'serial_numbers' => 'SN1 SN2 SN2 SN3',
             ]),
         ]);
 
@@ -118,7 +117,7 @@ class StockReceiptServiceTest extends TestCase
 
     public function test_create_rejects_lot_of_another_product_and_rolls_back(): void
     {
-        $other    = Product::factory()->create();
+        $other = Product::factory()->create();
         $otherLot = Lot::create(['product_id' => $other->id, 'lot_code' => 'LX', 'lot_number' => 1]);
 
         try {
@@ -130,8 +129,6 @@ class StockReceiptServiceTest extends TestCase
 
         $this->assertSame(0, StockReceipt::count(), 'Transaction phải rollback, không để lại phiếu.');
     }
-
-    // ───────────── update ─────────────
 
     public function test_update_replaces_lines_of_draft_receipt(): void
     {
@@ -167,8 +164,6 @@ class StockReceiptServiceTest extends TestCase
         );
     }
 
-    // ───────────── approve ─────────────
-
     public function test_approve_increases_stock_completes_receipt_and_writes_ledger(): void
     {
         $receipt = $this->makeReceipt([$this->line($this->locA, 10)]);
@@ -184,7 +179,7 @@ class StockReceiptServiceTest extends TestCase
 
         $entry = DB::table('stock_ledger')->where('reference_code', $receipt->code)->first();
         $this->assertNotNull($entry);
-        $this->assertSame(1, (int) $entry->direction); // 1 = Vào
+        $this->assertSame(1, (int) $entry->direction);
         $this->assertSame('stock_receipt', $entry->reference_type);
         $this->assertEqualsWithDelta(10, (float) $entry->quantity, 0.0001);
     }
@@ -212,8 +207,8 @@ class StockReceiptServiceTest extends TestCase
 
         $receipt = $this->makeReceipt([
             $this->line($this->locA, 3, [
-                'product_id'     => $serialProduct->id,
-                'uom_id'         => $serialProduct->uom_id,
+                'product_id' => $serialProduct->id,
+                'uom_id' => $serialProduct->uom_id,
                 'serial_numbers' => 'SN1 SN2 SN3',
             ]),
         ]);
@@ -238,7 +233,7 @@ class StockReceiptServiceTest extends TestCase
 
     public function test_approve_twice_throws_and_does_not_double_stock(): void
     {
-        $receipt      = $this->makeReceipt([$this->line($this->locA, 10)]);
+        $receipt = $this->makeReceipt([$this->line($this->locA, 10)]);
         $staleReceipt = StockReceipt::findOrFail($receipt->id);
 
         $this->service->approve($receipt);
@@ -246,7 +241,7 @@ class StockReceiptServiceTest extends TestCase
         try {
             $this->service->approve($staleReceipt);
             $this->fail('Phải ném DocumentConflictException khi duyệt lại từ bản ghi Nháp cũ.');
-        } catch (\App\Exceptions\DocumentConflictException $e) {
+        } catch (DocumentConflictException $e) {
             $this->assertStringContainsString('Phiếu đã được người khác thay đổi', $e->getMessage());
         }
 
@@ -272,12 +267,12 @@ class StockReceiptServiceTest extends TestCase
 
     public function test_approve_is_blocked_while_warehouse_is_frozen_by_stocktake(): void
     {
-        // Cần có tồn thì phiếu kiểm kê toàn kho mới bắt đầu được.
+
         $first = $this->makeReceipt([$this->line($this->locA, 10)]);
         $this->service->approve($first);
 
-        $check  = $this->startCheck();
-        $second = $this->makeReceipt([$this->line($this->locA, 5)]); // tạo phiếu Nháp khi đang băng vẫn được
+        $check = $this->startCheck();
+        $second = $this->makeReceipt([$this->line($this->locA, 5)]);
 
         try {
             $this->service->approve($second);
@@ -290,8 +285,6 @@ class StockReceiptServiceTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $second->fresh()->status, 'Phiếu vẫn ở trạng thái Nháp.');
         $this->assertEqualsWithDelta(10, (float) Stock::sum('quantity'), 0.0001, 'Tồn không đổi.');
     }
-
-    // ───────────── cancel ─────────────
 
     public function test_cancel_draft_marks_cancelled_and_releases_unused_lot(): void
     {
@@ -342,44 +335,40 @@ class StockReceiptServiceTest extends TestCase
         $this->service->cancel($receipt->fresh());
     }
 
-    // ───────────── helpers ─────────────
-
     private function makeReceipt(array $lineRows): StockReceipt
     {
         return $this->service->create([
             'warehouse_id' => $this->warehouse->id,
-            'code'         => '', // để service tự sinh mã NK-YYYYMM-xxxx
+            'code' => '',
             'receipt_date' => now()->toDateString(),
-            'note'         => null,
+            'note' => null,
         ], $lineRows);
     }
 
-    /** Một dòng phẳng giống dữ liệu form gửi lên (product_id/uom_id/expected_qty + vị trí/số lượng thực). */
     private function line(Location $location, float $qty, array $extra = []): array
     {
         return array_merge([
-            'product_id'   => $this->product->id,
-            'uom_id'       => $this->product->uom_id,
+            'product_id' => $this->product->id,
+            'uom_id' => $this->product->uom_id,
             'expected_qty' => $qty,
-            'location_id'  => $location->id,
-            'receiver_id'  => null,
-            'actual_qty'   => $qty,
-            'lot_number'   => '', // để trống → tự sinh LO1, LO2...
+            'location_id' => $location->id,
+            'receiver_id' => null,
+            'actual_qty' => $qty,
+            'lot_number' => '',
         ], $extra);
     }
 
-    /** Bắt đầu phiếu kiểm kê toàn kho (Đang kiểm → đóng băng). */
     private function startCheck(): InventoryCheck
     {
         $service = app(InventoryCheckService::class);
 
         $check = $service->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => 1,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => 1,
+            'check_date' => now()->toDateString(),
         ]);
-        $counter = \App\Models\Master\Employee::factory()->create();
+        $counter = Employee::factory()->create();
         $check->details()->update(['assignment_id' => $counter->id]);
 
         return $service->start($check);

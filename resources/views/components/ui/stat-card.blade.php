@@ -1,7 +1,4 @@
-{{-- Thẻ số liệu chuẩn CoreUI Free Widget Card:
-     - variant="solid" (mặc định): nền màu nổi (card text-white bg-*)
-     - variant="icon": nền trắng + ô icon màu bên trái (CoreUI Widget Stats F)
-     value: truyền chuỗi đã định dạng, vd. format_qty($total). --}}
+
 @props(['label', 'value', 'color' => 'primary', 'icon' => null, 'href' => null, 'variant' => 'solid'])
 
 @if ($variant === 'icon')

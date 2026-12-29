@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('supplier.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.supplier.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -76,7 +73,7 @@
                     'note' => $supplier->note ?? '',
                     'status' => $supplier->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($suppliers->currentPage() - 1) * $suppliers->perPage() + $index + 1 }}
@@ -150,7 +147,6 @@
     <x-ui.pagination :paginator="$suppliers" label="nhà cung cấp" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="supplierModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -273,7 +269,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="nhà cung cấp" :base="url('master/supplier')" />
 
 @endsection
@@ -330,14 +325,12 @@
     openModal(item.id, item.code, item.name, item.tax_code, item.phone, item.email, item.address, item.note, item.status);
   });
 
-
   document.getElementById('sCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
     document.getElementById('sCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
   async function checkSupplierCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -350,7 +343,7 @@
         `{{ route('master.supplier.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -361,12 +354,10 @@
   }
 
   @if ($errors->any())
-    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-    // trước khi openModal() gọi setModalFormId().
+
     document.addEventListener('DOMContentLoaded', function () {
       openModal(
-      //   null,
+
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
         '{{ addslashes(old("name")) }}',
@@ -392,9 +383,7 @@
     const name    = nameEl.value.trim();
     const emailEl = document.getElementById('sEmail');
     const email   = emailEl.value.trim();
-    // Regex đơn giản đủ khớp mục đích của rule 'email' phía backend (chặn các
-    // lỗi rõ ràng như thiếu @, thiếu domain...); không cần chính xác tuyệt đối
-    // theo RFC vì backend vẫn là lớp validate cuối cùng.
+
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     nameEl.classList.remove('is-invalid');
@@ -409,7 +398,6 @@
       return;
     }
 
-    // email là nullable -> chỉ check định dạng khi có nhập
     if (email && !emailPattern.test(email)) {
       emailEl.classList.add('is-invalid');
       document.getElementById('sEmailError').textContent = 'Email không hợp lệ.';
@@ -418,7 +406,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('sSubmitBtn');
     const spinner = document.getElementById('sSubmitSpinner');
     const label   = document.getElementById('sSubmitLabel');

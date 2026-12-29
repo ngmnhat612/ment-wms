@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\AuthorizeBeforeValidation;
+use App\Http\Middleware\EnsureAccountActive;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,15 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*'); # demo
+        $middleware->trustProxies(at: '*');
 
-        // ── A: phân quyền ──
         $middleware->web(append: [
-            \App\Http\Middleware\EnsureAccountActive::class,
-            \App\Http\Middleware\AuthorizeBeforeValidation::class,
+            SecurityHeaders::class,
+            EnsureAccountActive::class,
+            AuthorizeBeforeValidation::class,
         ]);
-        // ── /A ──
+
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions): void {})->create();

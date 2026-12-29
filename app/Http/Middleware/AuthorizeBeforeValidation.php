@@ -6,16 +6,8 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * FormRequest kiểm dữ liệu trước khi Controller gọi Gate, nên người không có
- * quyền gửi dữ liệu sai sẽ nhận lỗi nhập liệu thay vì 403. Middleware này kiểm
- * quyền trước; Policy trong Controller vẫn là nơi kiểm đầy đủ.
- *
- * Thêm route dùng FormRequest thì khai báo ở đây (PermissionBeforeValidationTest nhắc).
- */
 class AuthorizeBeforeValidation
 {
-    /** @var array<string, string[]> tên route => quyền phải có đủ */
     public const PERMISSIONS = [
         'activity-log.index' => ['activity_log.view'],
 
@@ -74,7 +66,7 @@ class AuthorizeBeforeValidation
 
     public function handle(Request $request, Closure $next): Response
     {
-        // Chưa đăng nhập: để middleware auth chuyển hướng.
+
         if ($user = $request->user()) {
             foreach (self::PERMISSIONS[$request->route()?->getName()] ?? [] as $permission) {
                 abort_if($user->cannot($permission), 403);

@@ -23,11 +23,11 @@ class StockRequestController extends Controller
 
     public function index(Request $request): View
     {
-        // Danh sách gộp cả 2 loại yêu cầu (in + out) → cần quyền xem cả 2.
+
         Gate::authorize('viewAny', StockInRequest::class);
         Gate::authorize('viewAny', StockOutRequest::class);
 
-        $type    = $request->input('request_type'); // '' | 'in' | 'out'
+        $type = $request->input('request_type');
         $filters = $request->only(['search', 'status', 'date_from', 'date_to']);
 
         $inRequests = $type === 'out'
@@ -40,28 +40,23 @@ class StockRequestController extends Controller
 
         $all = $inRequests->concat($outRequests);
 
-        // + thêm: sort theo cột người dùng chọn (Mã phiếu / Người tạo / Ngày / Ghi chú)
         $all = $this->sortRequests($all, $request->input('sort', ''), $request->input('dir', ''));
 
         $requests = $this->paginateCollection($all, $request);
 
         return view('stock-request.index', [
-            'requests'       => $requests,
-            'totalCount'     => $all->count(),
-            'draftCount'     => $all->where('status', DocumentStatus::Draft)->count(),
+            'requests' => $requests,
+            'totalCount' => $all->count(),
+            'draftCount' => $all->where('status', DocumentStatus::Draft)->count(),
             'completedCount' => $all->where('status', DocumentStatus::Completed)->count(),
             'cancelledCount' => $all->where('status', DocumentStatus::Cancelled)->count(),
         ]);
     }
 
-    /**
-     * Sort collection đã gộp theo cột được chọn từ query string (?sort=...&dir=...).
-     * Mặc định (không sort): theo thời gian tạo giảm dần.
-     */
     private function sortRequests(Collection $all, ?string $sort, ?string $dir): Collection
     {
         $sort = $sort ?? '';
-        $dir  = $dir ?? '';
+        $dir = $dir ?? '';
 
         $allowedSorts = ['code', 'created_by', 'doc_date', 'created_at', 'note'];
 
@@ -81,40 +76,35 @@ class StockRequestController extends Controller
     private function mapInRequest($stockInRequest): object
     {
         return (object) [
-            'id'              => $stockInRequest->id,
-            'request_type'    => 'in',
-            'code'            => $stockInRequest->code,
-            'warehouse_name'  => $stockInRequest->warehouse?->name,
-            'created_by'      => $stockInRequest->createdBy?->employee?->name ?? $stockInRequest->createdBy?->username,
+            'id' => $stockInRequest->id,
+            'request_type' => 'in',
+            'code' => $stockInRequest->code,
+            'warehouse_name' => $stockInRequest->warehouse?->name,
+            'created_by' => $stockInRequest->createdBy?->employee?->name ?? $stockInRequest->createdBy?->username,
             'created_by_code' => $stockInRequest->createdBy?->employee?->code,
-            'doc_date'        => $stockInRequest->request_date,
-            'note'            => $stockInRequest->note,
-            'status'          => $stockInRequest->status,
-            'created_at'      => $stockInRequest->created_at,
+            'doc_date' => $stockInRequest->request_date,
+            'note' => $stockInRequest->note,
+            'status' => $stockInRequest->status,
+            'created_at' => $stockInRequest->created_at,
         ];
     }
 
     private function mapOutRequest($stockOutRequest): object
     {
         return (object) [
-            'id'              => $stockOutRequest->id,
-            'request_type'    => 'out',
-            'code'            => $stockOutRequest->code,
-            'warehouse_name'  => $stockOutRequest->warehouse?->name,
-            'created_by'      => $stockOutRequest->createdBy?->employee?->name ?? $stockOutRequest->createdBy?->username,
+            'id' => $stockOutRequest->id,
+            'request_type' => 'out',
+            'code' => $stockOutRequest->code,
+            'warehouse_name' => $stockOutRequest->warehouse?->name,
+            'created_by' => $stockOutRequest->createdBy?->employee?->name ?? $stockOutRequest->createdBy?->username,
             'created_by_code' => $stockOutRequest->createdBy?->employee?->code,
-            'doc_date'        => $stockOutRequest->request_date,
-            'note'            => $stockOutRequest->note,
-            'status'          => $stockOutRequest->status,
-            'created_at'      => $stockOutRequest->created_at,
+            'doc_date' => $stockOutRequest->request_date,
+            'note' => $stockOutRequest->note,
+            'status' => $stockOutRequest->status,
+            'created_at' => $stockOutRequest->created_at,
         ];
     }
 
-    /**
-     * Phân trang thủ công trên Collection đã gộp — cần thiết vì $inRequests và
-     * $outRequests đến từ 2 bảng khác nhau, không thể union ở tầng SQL đơn giản
-     * (2 Repository độc lập, đúng theo Rule #3: mỗi domain có Service/Repository riêng).
-     */
     private function paginateCollection(Collection $all, Request $request, int $perPage = 20): LengthAwarePaginator
     {
         $page = (int) $request->input('page', 1);

@@ -13,25 +13,28 @@ use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
 use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
+use App\Services\StockMovement\StockIssueService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/**
- * Bảng A1: mỗi hành động qua HTTP sinh đúng một thông báo cho Quản lý Kho.
- * Dùng kênh database thật (hàng đợi sync, broadcast driver null).
- */
 class StockNotificationFlowTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Account $manager;
+
     private Account $actor;
+
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
+
     private Employee $receiver;
 
     protected function setUp(): void
@@ -46,9 +49,9 @@ class StockNotificationFlowTest extends TestCase
         $this->actingAs($this->actor);
 
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create();
-        $this->receiver  = Employee::factory()->create();
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create();
+        $this->receiver = Employee::factory()->create();
 
         $lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
         Stock::create([
@@ -57,13 +60,11 @@ class StockNotificationFlowTest extends TestCase
         ]);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
-
     private const MODELS = [
-        'stock-in-requests'  => StockInRequest::class,
+        'stock-in-requests' => StockInRequest::class,
         'stock-out-requests' => StockOutRequest::class,
-        'receipts'           => StockReceipt::class,
-        'issues'             => StockIssue::class,
+        'receipts' => StockReceipt::class,
+        'issues' => StockIssue::class,
     ];
 
     private function payload(string $prefix, float $qty = 5): array
@@ -77,10 +78,10 @@ class StockNotificationFlowTest extends TestCase
         $head = ['warehouse_id' => $this->warehouse->id, 'note' => 'Ghi chú'];
 
         return $head + match ($prefix) {
-            'stock-in-requests'  => ['details' => [$detail + ['received_date' => '2026-12-18']]],
+            'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
             'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
-            'receipts'           => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
-            'issues'             => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
+            'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
+            'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
         };
     }
 
@@ -91,14 +92,13 @@ class StockNotificationFlowTest extends TestCase
         return self::MODELS[$prefix]::query()->latest('id')->firstOrFail();
     }
 
-    /** Thực hiện hành động trên một chứng từ Nháp đã có. */
     private function perform(string $prefix, string $action, object $doc)
     {
         return match ($action) {
-            'updated'   => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
+            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
             'cancelled' => $this->post(route("$prefix.cancel", $doc)),
-            'completed' => $this->post(route("$prefix." . ($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
-            'deleted'   => $this->delete(route("$prefix.destroy", $doc)),
+            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
+            'deleted' => $this->delete(route("$prefix.destroy", $doc)),
         };
     }
 
@@ -111,8 +111,6 @@ class StockNotificationFlowTest extends TestCase
     {
         $this->manager->notifications()->delete();
     }
-
-    // ── Mỗi hành động đúng một thông báo ─────────────────────────────────
 
     public static function a1(): array
     {
@@ -149,8 +147,6 @@ class StockNotificationFlowTest extends TestCase
         $data = $this->manager->notifications()->first()->data;
         $this->assertSame($action === 'deleted' ? null : "/{$prefix}/{$doc->id}", $data['url']);
     }
-
-    // ── Trường hợp không được sinh thông báo ─────────────────────────────
 
     public static function documents(): array
     {
@@ -189,9 +185,9 @@ class StockNotificationFlowTest extends TestCase
 
     public function test_failure_inside_transaction_is_silent(): void
     {
-        // Giữ chỗ vượt tồn: lỗi ném ra giữa giao dịch, sau khi đầu phiếu đã được ghi.
+
         try {
-            app(\App\Services\StockMovement\StockIssueService::class)
+            app(StockIssueService::class)
                 ->create($this->payload('issues', 1000), $this->payload('issues', 1000)['lines']);
             $this->fail('Phải báo không đủ tồn.');
         } catch (\DomainException $e) {
@@ -202,11 +198,10 @@ class StockNotificationFlowTest extends TestCase
         $this->assertSame([], $this->messages());
     }
 
-    /** Quyền mặc định: Nhân viên Kho lập phiếu, Quản lý bộ phận khác lập yêu cầu. */
     public static function realActors(): array
     {
         return [
-            'Nhân viên Kho tạo phiếu nhập'  => ['Kho', 'Nhân viên', 'receipts'],
+            'Nhân viên Kho tạo phiếu nhập' => ['Kho', 'Nhân viên', 'receipts'],
             'Quản lý Điện tạo yêu cầu nhập' => ['Điện', 'Quản lý', 'stock-in-requests'],
         ];
     }
@@ -265,7 +260,7 @@ class StockNotificationFlowTest extends TestCase
     public function test_demo_seeder_does_not_notify(): void
     {
         $this->seed();
-        // Seeder tạo thêm Quản lý Kho: không tài khoản nào được nhận thông báo.
+
         $this->assertDatabaseCount('notifications', 0);
         $this->assertGreaterThan(0, StockReceipt::count());
     }

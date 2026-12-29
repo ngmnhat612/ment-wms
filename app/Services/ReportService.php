@@ -8,31 +8,14 @@ use App\Services\Inventory\StockLedgerService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Báo cáo Tổng hợp Nhập–Xuất–Tồn (B5).
- *
- * Số liệu lấy từ StockLedgerService::getPeriodSummary (A2); service này chỉ
- * chuẩn hóa bộ lọc, ẩn dòng không có số, gắn tên kho/danh mục và dựng dữ liệu
- * dùng chung cho màn hình, PDF và Excel.
- */
 class ReportService
 {
-    public const EXPORT_HEADINGS = [
-        'Mã vật tư', 'Tên vật tư', 'Danh mục', 'Kho', 'ĐVT', 'Tồn đầu', 'Nhập', 'Xuất', 'Tồn cuối',
-    ];
-
     public function __construct(
         private readonly StockLedgerService $ledgerService,
         private readonly AlertReportRepositoryInterface $repository,
         private readonly ProductRepositoryInterface $products,
     ) {}
 
-    /**
-     * @param  array{date_from?:?string, date_to?:?string, warehouse_id?:?int, category_id?:?int, product_id?:?int}  $filters
-     * @return array{filters: array, rows: Collection}
-     *
-     * @throws \DomainException khi kỳ báo cáo không hợp lệ (ném từ getPeriodSummary)
-     */
     public function stockSummary(array $filters = []): array
     {
         $filters = $this->normalizeFilters($filters);
@@ -48,7 +31,7 @@ class ReportService
                 $this->categoryIds($filters['category_id']) ?: null,
                 onlyWithLedger: true,
             )
-            // Cặp có bút toán vẫn có thể bằng 0 hết (đã xuất sạch trước kỳ); ẩn đi.
+
             ->reject(fn ($r) => $r->opening_qty == 0 && $r->in_qty == 0 && $r->out_qty == 0 && $r->closing_qty == 0)
             ->map(function ($row) use ($warehouses, $categories) {
                 $row->warehouse_name = $warehouses->get($row->warehouse_id)->name ?? '-';
@@ -62,7 +45,6 @@ class ReportService
         return ['filters' => $filters, 'rows' => $rows];
     }
 
-    /** Kỳ mặc định: từ đầu tháng của "đến ngày" (mặc định hôm nay) đến "đến ngày". */
     public function normalizeFilters(array $filters): array
     {
         $to = filled($filters['date_to'] ?? null)
@@ -91,7 +73,6 @@ class ReportService
         ];
     }
 
-    /** Nhãn bộ lọc để in trên PDF. */
     public function filterLabels(array $filters): array
     {
         return [
@@ -107,23 +88,55 @@ class ReportService
         ];
     }
 
-    /** Dòng cho file Excel: cùng thứ tự cột và cùng dữ liệu với bảng trên màn hình. */
-    public function exportRows(Collection $rows): array
+    public function exportHeadings(bool $showWarehouse = false): array
     {
-        return $rows->map(fn ($r) => [
-            $r->product_code,
-            $r->product_name,
-            $r->category_name,
-            $r->warehouse_name,
-            $r->uom_name,
-            (float) $r->opening_qty,
-            (float) $r->in_qty,
-            (float) $r->out_qty,
-            (float) $r->closing_qty,
-        ])->all();
+        $cols = ['STT', 'Mã MenT', 'Tên vật tư', 'Danh mục'];
+        if ($showWarehouse) {
+            $cols[] = 'Kho';
+        }
+
+        return array_merge($cols, ['ĐVT', 'Tồn đầu', 'Nhập', 'Xuất', 'Tồn cuối']);
     }
 
-    /** Danh mục được chọn cùng toàn bộ danh mục con. */
+    public function exportRows(Collection $rows, bool $showWarehouse = false): array
+    {
+        return $rows->values()->map(function ($r, int $i) use ($showWarehouse) {
+            $cols = [
+                $i + 1,
+                $r->product_code,
+                $r->product_name,
+                $r->category_name ?? '-',
+            ];
+
+            if ($showWarehouse) {
+                $cols[] = $r->warehouse_name;
+            }
+
+            return array_merge($cols, [
+                $r->uom_name ?? '-',
+                (float) $r->opening_qty,
+                (float) $r->in_qty,
+                (float) $r->out_qty,
+                (float) $r->closing_qty,
+            ]);
+        })->all();
+    }
+
+    public function exportTotals(Collection $rows): array
+    {
+        return [
+            'opening' => round((float) $rows->sum('opening_qty'), 3),
+            'in' => round((float) $rows->sum('in_qty'), 3),
+            'out' => round((float) $rows->sum('out_qty'), 3),
+            'closing' => round((float) $rows->sum('closing_qty'), 3),
+        ];
+    }
+
+    public function hasMultipleWarehouses(): bool
+    {
+        return $this->repository->warehouses()->count() > 1;
+    }
+
     private function categoryIds(?int $categoryId): array
     {
         if (! $categoryId) {

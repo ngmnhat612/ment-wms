@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Phiếu kiểm kê — {{ $inventoryCheck->code }}</title>
+    <title>Phiếu kiểm kê - {{ $inventoryCheck->code }}</title>
     <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     @page { size: A4 landscape; margin: 10mm; }
@@ -32,7 +32,7 @@
     .sig-line { border-top: 1px solid #999; padding-top: 4px; font-size: 11px; color: #555; }
     .footer-note { font-size: 10px; color: #aaa; text-align: center; border-top: 1px solid #eee; padding-top: 6px; }
     @media print { body { padding: 0; } .no-print { display: none !important; } }
-    </style>
+</style>
 </head>
 <body>
 @php
@@ -53,11 +53,11 @@
 </div>
 
 <div class="meta">
-    <div><span class="meta-label">Kho:</span> <span class="meta-value">{{ $inventoryCheck->warehouse?->name ?? '—' }}</span></div>
-    <div><span class="meta-label">Phạm vi:</span> <span class="meta-value">{{ $inventoryCheck->check_scope?->label() ?? '—' }}</span></div>
-    <div><span class="meta-label">Loại kiểm kê:</span> <span class="meta-value">{{ $inventoryCheck->check_type?->label() ?? '—' }}</span></div>
-    <div><span class="meta-label">Ngày kiểm kê:</span> <span class="meta-value">{{ $inventoryCheck->check_date ? \Carbon\Carbon::parse($inventoryCheck->check_date)->format('d/m/Y') : '—' }}</span></div>
-    <div><span class="meta-label">Người lập:</span> <span class="meta-value">{{ $inventoryCheck->createdBy?->employee?->name ?? '—' }}</span></div>
+    <div><span class="meta-label">Kho:</span> <span class="meta-value">{{ $inventoryCheck->warehouse?->name ?? '-' }}</span></div>
+    <div><span class="meta-label">Phạm vi:</span> <span class="meta-value">{{ $inventoryCheck->check_scope?->label() ?? '-' }}</span></div>
+    <div><span class="meta-label">Loại kiểm kê:</span> <span class="meta-value">{{ $inventoryCheck->check_type?->label() ?? '-' }}</span></div>
+    <div><span class="meta-label">Ngày kiểm kê:</span> <span class="meta-value">{{ $inventoryCheck->check_date ? \Carbon\Carbon::parse($inventoryCheck->check_date)->format('d/m/Y') : '-' }}</span></div>
+    <div><span class="meta-label">Người lập:</span> <span class="meta-value">{{ $inventoryCheck->createdBy?->employee?->name ?? '-' }}</span></div>
     <div><span class="meta-label">Ngày in:</span> <span class="meta-value">{{ now()->format('d/m/Y H:i') }}</span></div>
     @if($inventoryCheck->purpose)
     <div><span class="meta-label">Mục đích:</span> <span class="meta-value">{{ $inventoryCheck->purpose }}</span></div>
@@ -87,12 +87,12 @@
         @forelse($details as $detail)
         <tr>
             <td class="center">{{ $loop->iteration }}</td>
-            <td>{{ $detail->systemLocation?->code ?? '—' }}</td>
-            <td style="font-weight:600;">{{ $detail->product?->code ?? '—' }}</td>
-            <td>{{ $detail->product?->name ?? '—' }}</td>
-            <td>{{ $detail->uom?->name ?? '—' }}</td>
-            <td>{{ $detail->lot?->lot_code ?? '—' }}@if($detail->serial) / {{ $detail->serial->serial_number }}@endif</td>
-            <td>{{ $detail->assignment?->name ?? '—' }}</td>
+            <td>{{ $detail->systemLocation?->code ?? '-' }}</td>
+            <td style="font-weight:600;">{{ $detail->product?->code ?? '-' }}</td>
+            <td>{{ $detail->product?->name ?? '-' }}</td>
+            <td>{{ $detail->uom?->name ?? '-' }}</td>
+            <td>{{ $detail->lot?->lot_code ?? '-' }}@if($detail->serial) / {{ $detail->serial->serial_number }}@endif</td>
+            <td>{{ $detail->assignment?->name ?? '-' }}</td>
             @if($showSystem)<td class="num">{{ number_format((float) $detail->system_qty, 0) }}</td>@endif
             <td class="write"></td>
             @if($hasLoc)<td class="write"></td>@endif
@@ -127,7 +127,7 @@
 </div>
 
 <div class="footer-note">
-    In lúc {{ now()->format('d/m/Y H:i:s') }} — Ment Automation Warehouse System
+    In lúc {{ now()->format('d/m/Y H:i:s') }} - Ment Automation Warehouse System
 </div>
 
 <script>

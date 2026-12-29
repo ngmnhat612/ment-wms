@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\DepartmentCode;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 

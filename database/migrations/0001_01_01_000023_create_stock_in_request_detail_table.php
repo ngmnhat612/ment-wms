@@ -31,16 +31,16 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('stock_in_request_id')
-                  ->references('id')->on('stock_in_request')
-                  ->onDelete('cascade');
+                ->references('id')->on('stock_in_request')
+                ->onDelete('cascade');
 
             $table->foreign('qc_employee_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('no action');
+                ->references('id')->on('employees')
+                ->onDelete('no action');
 
             $table->foreign('requester_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('no action');
+                ->references('id')->on('employees')
+                ->onDelete('no action');
         });
     }
 

@@ -17,12 +17,12 @@ return new class extends Migration
             $table->unique(['inventory_check_id', 'location_id'], 'uq_inventory_check_location');
 
             $table->foreign('inventory_check_id')
-                  ->references('id')->on('inventory_check')
-                  ->onDelete('cascade');
+                ->references('id')->on('inventory_check')
+                ->onDelete('cascade');
 
             $table->foreign('location_id')
-                  ->references('id')->on('locations')
-                  ->onDelete('no action');
+                ->references('id')->on('locations')
+                ->onDelete('no action');
         });
     }
 

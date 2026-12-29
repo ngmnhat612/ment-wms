@@ -2,22 +2,14 @@
 
 namespace App\Http\Controllers\StockMovement;
 
+use App\Enums\DocumentStatus;
 use App\Exceptions\DocumentConflictException;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockMovement\StockReceiptRequest;
-use App\Enums\DocumentStatus;
-use App\Models\Master\Brand;
-use App\Models\Master\Employee;
-use App\Models\Master\Location;
-use App\Models\Master\Product;
-use App\Models\Master\Sn;
-use App\Models\Master\Supplier;
-use App\Models\Master\Uom;
-use App\Models\Master\Warehouse;
 use App\Models\StockMovement\StockReceipt;
-use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Services\StockMovement\StockReceiptService;
 use Illuminate\Http\Request;
@@ -26,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 class StockReceiptController extends Controller
 {
     use HandlesDocumentConflicts;
+
     public function __construct(
         private StockReceiptService $receiptService,
         private StockReceiptRepositoryInterface $receiptRepository,
@@ -195,20 +188,14 @@ class StockReceiptController extends Controller
         return redirect()->route('receipts.show', $receipt)->with('success', "Đã hủy phiếu {$receipt->code}.");
     }
 
-    /**
-     * Chuyển từng dòng của Phiếu yêu cầu nhập (đã Hoàn thành) thành 1 "line"
-     * pre-fill cho form Phiếu nhập (create). Chỉ giữ lại các dòng match được
-     * vật tư có sẵn trong hệ thống theo product_code — dòng khai báo vật tư
-     * mới (new_product_code, chưa tồn tại trong bảng products) sẽ bị bỏ qua,
-     * người dùng tự thêm/chọn lại thủ công trên form.
-     */
     private function buildPrefillLines($stockInRequest, $products): array
     {
         $lines = [];
 
         foreach ($stockInRequest->details as $detail) {
-            $product = $detail->product_code
-                ? $products->firstWhere('code', $detail->product_code)
+            $code = trim((string) ($detail->product_code ?: $detail->new_product_code));
+            $product = $code !== ''
+                ? $products->first(fn ($p) => strtoupper($p->code) === strtoupper($code))
                 : null;
 
             if (! $product) {
@@ -216,64 +203,61 @@ class StockReceiptController extends Controller
             }
 
             $lines[] = [
-                'product_id'   => $product->id,
-                'uom_id'       => $product->uom_id,
+                'product_id' => $product->id,
+                'uom_id' => $product->uom_id,
                 'expected_qty' => (float) $detail->quantity,
-                'lot_number'   => $detail->lot_number,
+                'lot_number' => $detail->lot_number,
             ];
         }
 
         return $lines;
     }
 
-    /**
-     * Dữ liệu dropdown dùng chung cho create()/edit().
-     * Lấy qua StockMovementFormDataRepositoryInterface — không query DB
-     * trực tiếp trong Controller (đúng Rule #1).
-     */
     private function formData(): array
     {
-        $products  = $this->formDataRepository->activeProducts();
+        $products = $this->formDataRepository->activeProducts();
         $locations = $this->formDataRepository->receivingLocations();
         $employees = $this->formDataRepository->activeEmployees();
-        $sns       = $this->formDataRepository->sns();
+        $sns = $this->formDataRepository->sns();
+        $suggestions = $this->formDataRepository->putawaySuggestions();
 
         return [
-            'products'   => $products,
-            'suppliers'  => $this->formDataRepository->suppliers(),
-            'brands'     => $this->formDataRepository->brands(),
-            'locations'  => $locations,
-            'uoms'       => $this->formDataRepository->uoms(),
+            'products' => $products,
+            'suppliers' => $this->formDataRepository->suppliers(),
+            'brands' => $this->formDataRepository->brands(),
+            'locations' => $locations,
+            'uoms' => $this->formDataRepository->uoms(),
             'warehouses' => $this->formDataRepository->warehouses(),
-            'employees'  => $employees,
-            'sns'        => $sns,
+            'employees' => $employees,
+            'sns' => $sns,
             'stockInRequests' => $this->formDataRepository->stockInRequests(),
 
-            // Dùng cho JS phía client (rowTemplate() trong form.blade.php)
             'productsJson' => $products->map(fn ($p) => [
-                'id'            => $p->id,
-                'code'          => $p->code,
-                'name'          => $p->name,
-                'uom'           => $p->uom?->name,
-                'uom_id'        => $p->uom_id,
+                'id' => $p->id,
+                'code' => $p->code,
+                'name' => $p->name,
+                'uom' => $p->uom?->name,
+                'uom_id' => $p->uom_id,
                 'specification' => $p->specification,
-                'tracking'      => $p->tracking_type?->value ?? 1,
+                'tracking' => $p->tracking_type?->value ?? 1,
+                'suggested_location_id' => $suggestions['by_product'][$p->id]
+                    ?? ($p->category_id ? ($suggestions['by_category'][$p->category_id] ?? null) : null),
             ])->values(),
 
             'locationsJson' => $locations->map(fn ($l) => [
-                'id'   => $l->id,
+                'id' => $l->id,
                 'code' => $l->code,
                 'name' => $l->name,
             ])->values(),
 
             'employeesJson' => $employees->map(fn ($e) => [
-                'id'   => $e->id,
+                'id' => $e->id,
                 'code' => $e->code,
                 'name' => $e->name,
             ])->values(),
 
             'snsJson' => $sns->map(fn ($s) => [
-                'id'   => $s->id,
+                'id' => $s->id,
                 'code' => $s->code,
                 'name' => $s->name,
             ])->values(),

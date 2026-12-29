@@ -13,46 +13,46 @@ class EmployeeSeeder extends Seeder
     {
         $employees = [
             [
-                'code'            => 'NV0001',
-                'name'            => 'Administrator',
-                'unique_name'     => 'Administrator',
-                'department_name' => null, // không thuộc bộ phận nào
+                'code' => 'NV0001',
+                'name' => 'Administrator',
+                'unique_name' => 'Administrator',
+                'department_name' => null,
             ],
             [
-                'code'            => 'NV0002',
-                'name'            => 'Nguyễn Thủ Kho',
-                'unique_name'     => 'Nguyễn Thủ Kho NV0002',
+                'code' => 'NV0002',
+                'name' => 'Nguyễn Thủ Kho',
+                'unique_name' => 'Nguyễn Thủ Kho NV0002',
                 'department_name' => 'Kho',
             ],
             [
-                'code'            => 'NV0003',
-                'name'            => 'Trần Nhân Viên Kho',
-                'unique_name'     => 'Trần Nhân Viên Kho NV0003',
+                'code' => 'NV0003',
+                'name' => 'Trần Nhân Viên Kho',
+                'unique_name' => 'Trần Nhân Viên Kho NV0003',
                 'department_name' => 'Kho',
             ],
             [
-                'code'            => 'NV0004',
-                'name'            => 'Lê Cung Ứng',
-                'unique_name'     => 'Lê Cung Ứng NV0004',
+                'code' => 'NV0004',
+                'name' => 'Lê Cung Ứng',
+                'unique_name' => 'Lê Cung Ứng NV0004',
                 'department_name' => 'Cung ứng',
             ],
             [
-                'code'            => 'NV0005',
-                'name'            => 'Phạm Quản Lý Điện',
-                'unique_name'     => 'Phạm Quản Lý Điện NV0005',
+                'code' => 'NV0005',
+                'name' => 'Phạm Quản Lý Điện',
+                'unique_name' => 'Phạm Quản Lý Điện NV0005',
                 'department_name' => 'Điện',
             ],
             [
-                'code'            => 'NV0006',
-                'name'            => 'Hoàng Nhân Viên Điện',
-                'unique_name'     => 'Hoàng Nhân Viên Điện NV0006',
+                'code' => 'NV0006',
+                'name' => 'Hoàng Nhân Viên Điện',
+                'unique_name' => 'Hoàng Nhân Viên Điện NV0006',
                 'department_name' => 'Điện',
             ],
             [
-                'code'            => 'NV0007',
-                'name'            => 'Vũ Chưa Có Bộ Phận',
-                'unique_name'     => 'Vũ Chưa Có Bộ Phận NV0007',
-                'department_name' => null, // dùng để thử tài khoản chưa được phân bộ phận
+                'code' => 'NV0007',
+                'name' => 'Vũ Chưa Có Bộ Phận',
+                'unique_name' => 'Vũ Chưa Có Bộ Phận NV0007',
+                'department_name' => null,
             ],
         ];
 
@@ -64,11 +64,11 @@ class EmployeeSeeder extends Seeder
             Employee::firstOrCreate(
                 ['code' => $data['code']],
                 [
-                    'name'          => $data['name'],
-                    'unique_name'   => $data['unique_name'],
-                    'phone_number'  => null,
+                    'name' => $data['name'],
+                    'unique_name' => $data['unique_name'],
+                    'phone_number' => null,
                     'department_id' => $departmentId,
-                    'status'        => ActiveStatus::Active->value,
+                    'status' => ActiveStatus::Active->value,
                 ]
             );
         }

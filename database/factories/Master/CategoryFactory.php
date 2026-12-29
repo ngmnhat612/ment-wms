@@ -13,11 +13,11 @@ class CategoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'code'      => strtoupper($this->faker->unique()->bothify('DM####')),
-            'name'      => $this->faker->unique()->words(2, true),
+            'code' => strtoupper($this->faker->unique()->bothify('DM####')),
+            'name' => $this->faker->unique()->words(2, true),
             'parent_id' => null,
-            'note'      => $this->faker->optional()->sentence(),
-            'status'    => ActiveStatus::Active->value,
+            'note' => $this->faker->optional()->sentence(),
+            'status' => ActiveStatus::Active->value,
         ];
     }
 

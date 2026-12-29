@@ -3,14 +3,15 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\LogsMasterActivity;
 use App\Models\Inventory\Lot;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Model;
 
 class Supplier extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'nhà cung cấp';
 
     protected $table = 'suppliers';
@@ -33,19 +34,10 @@ class Supplier extends Model
         ];
     }
 
-    // ===== RELATIONSHIPS =====
-
     public function lots()
     {
         return $this->hasMany(Lot::class, 'supplier_id');
     }
-
-    // public function stockReceiptDetails()
-    // {
-    //     return $this->hasMany(StockReceiptDetail::class, 'supplier_id');
-    // }
-
-    // ===== SCOPES =====
 
     public function scopeActive($query)
     {

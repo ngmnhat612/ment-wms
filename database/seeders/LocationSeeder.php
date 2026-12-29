@@ -28,10 +28,10 @@ class LocationSeeder extends Seeder
                 ['code' => $khu['code']],
                 [
                     'warehouse_id' => $root->warehouse_id,
-                    'parent_id'    => $root->id,
-                    'name'         => $khu['name'],
-                    'type'         => LocationType::Internal->value,
-                    'status'       => ActiveStatus::Active->value,
+                    'parent_id' => $root->id,
+                    'name' => $khu['name'],
+                    'type' => LocationType::Internal->value,
+                    'status' => ActiveStatus::Active->value,
                 ]
             );
         }

@@ -13,8 +13,8 @@ class WarehouseFactory extends Factory
     public function definition(): array
     {
         return [
-            'code'   => strtoupper($this->faker->unique()->bothify('KHO####')),
-            'name'   => $this->faker->unique()->words(2, true),
+            'code' => strtoupper($this->faker->unique()->bothify('KHO####')),
+            'name' => $this->faker->unique()->words(2, true),
             'status' => ActiveStatus::Active->value,
         ];
     }

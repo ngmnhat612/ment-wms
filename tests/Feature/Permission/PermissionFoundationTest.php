@@ -92,7 +92,6 @@ class PermissionFoundationTest extends TestCase
         $this->seed(PermissionCatalogSeeder::class);
         $this->assertSame($count, DB::table('role_department_permissions')->count());
 
-        // Bộ phận có quyền mặc định nhưng không có nhân viên vẫn xóa được.
         $this->actingAs($this->account('Admin'))->delete(route('master.department.destroy', $dien))
             ->assertSessionHas('success');
     }

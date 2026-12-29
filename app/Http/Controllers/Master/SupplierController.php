@@ -19,30 +19,24 @@ class SupplierController extends Controller
         private readonly SupplierService $supplierService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Supplier::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
             }
         }
 
-        $suppliers   = $this->supplierService->search($filters);
-        $totalCount  = $this->supplierService->totalCount();
+        $suppliers = $this->supplierService->search($filters);
+        $totalCount = $this->supplierService->totalCount();
         $activeCount = $this->supplierService->activeCount();
 
         return view('master.supplier.index', compact('suppliers', 'totalCount', 'activeCount'));
     }
-
-    // ===== STORE =====
 
     public function store(StoreSupplierRequest $request): RedirectResponse
     {
@@ -63,8 +57,6 @@ class SupplierController extends Controller
             ->with('success', "Đã thêm nhà cung cấp \"{$supplier->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateSupplierRequest $request, Supplier $supplier): RedirectResponse
     {
         Gate::authorize('update', $supplier);
@@ -83,8 +75,6 @@ class SupplierController extends Controller
             ->route('master.supplier.index')
             ->with('success', "Đã cập nhật nhà cung cấp \"{$supplier->name}\" thành công.");
     }
-
-    // ===== DESTROY =====
 
     public function destroy(Supplier $supplier): RedirectResponse
     {
@@ -105,14 +95,12 @@ class SupplierController extends Controller
             ->with('success', "Đã xóa nhà cung cấp \"{$name}\" thành công.");
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Supplier::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 

@@ -17,8 +17,8 @@ class BrandSeeder extends Seeder
             }
 
             Brand::create([
-                'code'   => $codes->generateCode('brands', 'code', 'TH', 4),
-                'name'   => $name,
+                'code' => $codes->generateCode('brands', 'code', 'TH', 4),
+                'name' => $name,
                 'status' => ActiveStatus::Active->value,
             ]);
         }

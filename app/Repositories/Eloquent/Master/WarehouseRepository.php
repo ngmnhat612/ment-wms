@@ -3,9 +3,7 @@
 namespace App\Repositories\Eloquent\Master;
 
 use App\Enums\ActiveStatus;
-use App\Models\Master\Location;
 use App\Models\Master\Warehouse;
-use App\Enums\LocationType;
 use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,11 +14,11 @@ class WarehouseRepository implements WarehouseRepositoryInterface
     {
         $query = Warehouse::with('manager');
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -29,8 +27,8 @@ class WarehouseRepository implements WarehouseRepositoryInterface
         }
 
         $sortable = ['code', 'name'];
-        $sortBy   = in_array($filters['sort'] ?? '', $sortable) ? $filters['sort'] : 'created_at';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
+        $sortBy = in_array($filters['sort'] ?? '', $sortable) ? $filters['sort'] : 'created_at';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc']) ? $filters['dir'] : 'desc';
 
         return $query
             ->orderBy($sortBy, $sortDir)
@@ -72,7 +70,7 @@ class WarehouseRepository implements WarehouseRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Warehouse::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 }

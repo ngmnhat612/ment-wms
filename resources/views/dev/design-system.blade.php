@@ -45,7 +45,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- 1. STAT CARDS (CHUẨN COREUI FREE WIDGET CARD MÀU NỔI & WIDGET STATS F) --}}
   <div class="row g-4 mb-3">
     <div class="col-sm-6 col-xl-3">
       <x-ui.stat-card label="Vật tư đang hoạt động" :value="format_qty(1248, 0)" color="primary" icon="cil-library" />
@@ -70,7 +69,6 @@
     </div>
   </div>
 
-  {{-- 2. ENUM BADGES --}}
   <x-ui.section-card title="Status Badges (100% từ Enum, chuẩn subtle)" icon="cil-tags" class="mb-4">
     <div class="row g-3">
       <div class="col-md-4">
@@ -129,21 +127,21 @@
         </div>
       </div>
       <div class="col-md-4">
-        <span class="wms-meta-label">Báo cáo — Sắp hết hạn</span>
+        <span class="wms-meta-label">Báo cáo - Sắp hết hạn</span>
         <div class="d-flex flex-wrap gap-2">
           <x-ui.status-badge label="Hết hạn" color="danger" />
           <x-ui.status-badge label="Còn 15 ngày" color="warning" />
         </div>
       </div>
       <div class="col-md-4">
-        <span class="wms-meta-label">Nhật ký hệ thống — Kết quả</span>
+        <span class="wms-meta-label">Nhật ký hệ thống - Kết quả</span>
         <div class="d-flex flex-wrap gap-2">
           <x-ui.status-badge label="Thành công" color="success" />
           <x-ui.status-badge label="Thất bại" color="danger" />
         </div>
       </div>
       <div class="col-12">
-        <span class="wms-meta-label">Nhật ký hệ thống — Hành động</span>
+        <span class="wms-meta-label">Nhật ký hệ thống - Hành động</span>
         <div class="d-flex flex-wrap gap-2">
           @foreach (\App\Services\ActivityLogPresenter::eventBadges() as [$evLabel, $evColor])
             <x-ui.status-badge :label="$evLabel" :color="$evColor" />
@@ -153,11 +151,10 @@
     </div>
   </x-ui.section-card>
 
-  {{-- 2B. ALERTS CHUẨN COREUI 5 --}}
   <x-ui.section-card title="Alerts chuẩn CoreUI 5 (Flash &amp; Inline Banner)" icon="cil-bell" class="mb-4">
     <div class="row g-4">
       <div class="col-lg-6">
-        <span class="wms-meta-label">Flash Alerts (có nút đóng — <code>layouts/app.blade.php</code>)</span>
+        <span class="wms-meta-label">Flash Alerts (có nút đóng - <code>layouts/app.blade.php</code>)</span>
         <div class="alert alert-success alert-dismissible fade show mb-2" role="alert">
           <svg class="icon me-2"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
           Đã duyệt phiếu nhập kho thành công.
@@ -165,7 +162,8 @@
         </div>
         <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert">
           <svg class="icon me-2"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-          Không đủ tồn kho khả dụng để thực hiện xuất vật tư.
+          Phiếu đã được người khác thay đổi. Vui lòng tải bản mới trước khi thao tác tiếp.
+          <a href="#conflict-reload" class="alert-link ms-2">Tải bản mới</a>
           <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Đóng"></button>
         </div>
         <div class="alert alert-warning alert-dismissible fade show mb-0" role="alert">
@@ -201,7 +199,6 @@
     </div>
   </x-ui.section-card>
 
-  {{-- 3. FILTER MẪU 1 + BẢNG + PAGINATION --}}
   <div class="card mb-4">
     <x-ui.inline-filter title="Mẫu 1: Thanh lọc gọn 1 dòng (Master Data)" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -273,7 +270,6 @@
     <x-ui.pagination :paginator="$samplePaginator" label="vật tư" />
   </div>
 
-  {{-- 4. FILTER MẪU 2 TINH GỌN (KHÔNG TIÊU ĐỀ, KHÔNG LABEL, NHÓM NÚT BTN-GROUP) + EMPTY STATE --}}
   <div class="card mb-4">
     <div class="card-header">
       <x-ui.filter-bar>
@@ -365,7 +361,6 @@
     </div>
   </div>
 
-  {{-- 5. FORM FIELDS & SECTION CARD --}}
   <x-ui.section-card title="Form Fields &amp; Thông tin phiếu (x-ui.section-card)" icon="cil-description">
     <div class="row g-3">
       <div class="col-md-4">
@@ -417,10 +412,26 @@
              data-wms-placeholder="Nhập mã, nhấn Enter/Space"
              data-wms-values='["SN-NEW-01","SN-NEW-02"]'></div>
       </div>
+      <div class="col-md-4">
+        <label class="form-label fw-medium" for="demoInvalidText">Validation lỗi (<code>.form-control.is-invalid</code>)</label>
+        <input type="text" id="demoInvalidText" class="form-control is-invalid" placeholder="Nhập mã vật tư">
+        <div class="invalid-feedback">Vui lòng nhập hoặc chọn trường này.</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-medium" for="demoInvalidAc">Validation lỗi (Autocomplete <code>.wms-ac.is-invalid</code>)</label>
+        <input type="text" id="demoInvalidAc" class="form-control is-invalid" list="demoProductList" placeholder="Nhập hoặc chọn">
+        <div class="invalid-feedback d-block">Vui lòng nhập hoặc chọn trường này.</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-medium" for="demoInvalidSelect">Validation lỗi (<code>.form-select.is-invalid</code>)</label>
+        <select id="demoInvalidSelect" class="form-select is-invalid">
+          <option value="">- Chọn -</option>
+        </select>
+        <div class="invalid-feedback">Vui lòng chọn giá trị hợp lệ.</div>
+      </div>
     </div>
   </x-ui.section-card>
 
-  {{-- DEMO MODALS --}}
   <x-ui.delete-modal id="demoDeleteModal" noun="vật tư mẫu" :base="url('dev/design-system')" />
   <x-ui.confirm-modal id="demoConfirmModal" title="Xác nhận duyệt" message="Mẫu modal xác nhận hành động chuẩn CoreUI." confirm-label="Duyệt" variant="success" />
 @endsection

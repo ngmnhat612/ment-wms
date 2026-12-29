@@ -3,7 +3,6 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
-// Chưa cấu hình Reverb thì bỏ qua realtime, chuông vẫn đúng khi tải lại trang.
 if (import.meta.env.VITE_REVERB_APP_KEY) {
     window.Echo = new Echo({
         broadcaster: 'reverb',

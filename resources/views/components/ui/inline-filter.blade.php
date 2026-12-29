@@ -1,7 +1,4 @@
-{{--
-    Thanh lọc Mẫu 1 (gọn 1 dòng trong card-header, dùng cho danh mục 1–3 tiêu chí lọc).
-    Tự động gắn nút <x-ui.filter-button> ở cuối form.
---}}
+
 @props([
     'title' => null,
     'action' => null,

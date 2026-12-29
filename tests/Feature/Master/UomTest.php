@@ -3,18 +3,19 @@
 namespace Tests\Feature\Master;
 
 use App\Models\Master\Account;
-use App\Models\Master\Product;
-use App\Models\Master\Uom;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Models\Master\Product;
+use App\Models\Master\Uom;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class UomTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -27,6 +28,7 @@ class UomTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -37,7 +39,7 @@ class UomTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -49,12 +51,9 @@ class UomTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_uom_index(): void
     {
@@ -76,10 +75,6 @@ class UomTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_view_uom_index(): void
     {
         $this->actingAsAdmin();
@@ -96,7 +91,7 @@ class UomTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.uom.store'), [
-            'name'   => 'Cái',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -120,8 +115,8 @@ class UomTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.uom.store'), [
-            'code'   => 'DVT-01',
-            'name'   => 'Cái',
+            'code' => 'DVT-01',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -134,8 +129,8 @@ class UomTest extends TestCase
         Uom::factory()->create(['code' => 'DVT0001']);
 
         $response = $this->post(route('master.uom.store'), [
-            'code'   => 'DVT0001',
-            'name'   => 'Cái',
+            'code' => 'DVT0001',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -148,8 +143,8 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create(['name' => 'Cái cũ']);
 
         $response = $this->put(route('master.uom.update', $uom), [
-            'code'   => $uom->code,
-            'name'   => 'Cái mới',
+            'code' => $uom->code,
+            'name' => 'Cái mới',
             'status' => 1,
         ]);
 
@@ -163,7 +158,7 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create();
 
         $response = $this->put(route('master.uom.update', $uom), [
-            'name'   => 'Cái mới',
+            'name' => 'Cái mới',
             'status' => 1,
         ]);
 
@@ -187,8 +182,8 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create();
 
         Product::create([
-            'code'   => 'SP0001',
-            'name'   => 'Vật tư test',
+            'code' => 'SP0001',
+            'name' => 'Vật tư test',
             'uom_id' => $uom->id,
             'status' => 1,
         ]);
@@ -200,16 +195,12 @@ class UomTest extends TestCase
         $this->assertDatabaseHas('uoms', ['id' => $uom->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_uom(): void
     {
         $this->actingAsQuanLy('Kho');
 
         $response = $this->post(route('master.uom.store'), [
-            'name'   => 'Cái',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -223,8 +214,8 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create(['name' => 'Cái cũ']);
 
         $response = $this->put(route('master.uom.update', $uom), [
-            'code'   => $uom->code,
-            'name'   => 'Cái mới',
+            'code' => $uom->code,
+            'name' => 'Cái mới',
             'status' => 1,
         ]);
 
@@ -243,16 +234,12 @@ class UomTest extends TestCase
         $this->assertDatabaseMissing('uoms', ['id' => $uom->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_uom(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.uom.store'), [
-            'name'   => 'Cái',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -265,8 +252,8 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create();
 
         $response = $this->put(route('master.uom.update', $uom), [
-            'code'   => $uom->code,
-            'name'   => 'Cái mới',
+            'code' => $uom->code,
+            'name' => 'Cái mới',
             'status' => 1,
         ]);
 
@@ -288,23 +275,19 @@ class UomTest extends TestCase
         $this->actingAsQuanLy(null);
 
         $response = $this->post(route('master.uom.store'), [
-            'name'   => 'Cái',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_uom(): void
     {
         $this->actingAsNhanVien();
 
         $response = $this->post(route('master.uom.store'), [
-            'name'   => 'Cái',
+            'name' => 'Cái',
             'status' => 1,
         ]);
 
@@ -317,8 +300,8 @@ class UomTest extends TestCase
         $uom = Uom::factory()->create();
 
         $response = $this->put(route('master.uom.update', $uom), [
-            'code'   => $uom->code,
-            'name'   => 'Cái mới',
+            'code' => $uom->code,
+            'name' => 'Cái mới',
             'status' => 1,
         ]);
 

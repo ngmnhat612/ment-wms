@@ -4,22 +4,17 @@ namespace App\Support;
 
 use Illuminate\Support\Str;
 
-/**
- * Token dùng một lần cho form tạo phiếu (chống bấm đúp / gửi trùng tạo 2 phiếu).
- */
 final class SubmissionToken
 {
     public const FIELD_NAME = '_submission_token';
 
     private const SESSION_KEY = 'document_submission_tokens';
-    private const MAX_TOKENS  = 50;
 
-    /**
-     * Cấp token mới và lưu trong session hiện tại.
-     */
+    private const MAX_TOKENS = 50;
+
     public static function issue(): string
     {
-        $token  = (string) Str::uuid();
+        $token = (string) Str::uuid();
         $tokens = session()->get(self::SESSION_KEY, []);
 
         if (! is_array($tokens)) {
@@ -37,9 +32,6 @@ final class SubmissionToken
         return $token;
     }
 
-    /**
-     * Tiêu thụ token (dùng 1 lần). Trả false nếu token không tồn tại hoặc đã dùng.
-     */
     public static function consume(?string $token): bool
     {
         if ($token === null || trim($token) === '') {

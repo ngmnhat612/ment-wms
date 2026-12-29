@@ -15,11 +15,6 @@ class AccountService
         private readonly AccountRepositoryInterface $accountRepository,
     ) {}
 
-    /**
-     * Tạo tài khoản đăng nhập cho một nhân viên chưa có account.
-     *
-     * @throws \RuntimeException khi nhân viên đã có tài khoản.
-     */
     public function create(Employee $employee, array $data): Account
     {
         if ($employee->account()->exists()) {
@@ -29,9 +24,9 @@ class AccountService
         return DB::transaction(function () use ($employee, $data) {
             $account = $this->accountRepository->create([
                 'employee_id' => $employee->id,
-                'username'    => $data['username'],
-                'password'    => Hash::make($data['password']),
-                'status'      => $data['account_status'] ?? 1,
+                'username' => $data['username'],
+                'password' => Hash::make($data['password']),
+                'status' => $data['account_status'] ?? 1,
             ]);
 
             $this->syncRole($account, $data['role']);
@@ -40,21 +35,18 @@ class AccountService
         });
     }
 
-    /**
-     * Cập nhật vai trò, trạng thái, hoặc reset mật khẩu của tài khoản.
-     */
     public function update(Account $account, array $data): Account
     {
         DB::transaction(function () use ($account, $data) {
             $payload = ['status' => $data['account_status']];
 
-            if (!empty($data['new_password'])) {
+            if (! empty($data['new_password'])) {
                 $payload['password'] = Hash::make($data['new_password']);
             }
 
             $this->accountRepository->update($account, $payload);
 
-            if (!empty($data['new_password'])) {
+            if (! empty($data['new_password'])) {
                 $this->logPasswordChange($account, 'Đặt lại mật khẩu');
             }
 
@@ -72,7 +64,6 @@ class AccountService
             ->log("{$action} tài khoản \"{$account->username}\"");
     }
 
-    /** Gán vai trò và ghi nhật ký khi vai trò thực sự thay đổi. */
     private function syncRole(Account $account, string $role): void
     {
         $old = $account->roles()->pluck('name')->all();
@@ -88,11 +79,6 @@ class AccountService
         }
     }
 
-    /**
-     * Xóa cứng tài khoản (giữ lại hồ sơ nhân viên).
-     * Không cần kiểm tra ràng buộc khóa ngoại — không có bảng nào khác
-     * tham chiếu tới accounts.id trong hệ thống.
-     */
     public function delete(Account $account): void
     {
         if ($account->is_protected) {
@@ -102,11 +88,6 @@ class AccountService
         $this->accountRepository->delete($account);
     }
 
-    /**
-     * Kiểm tra tên đăng nhập đã tồn tại chưa — dùng cho validate AJAX (blur) ở
-     * form Thêm tài khoản. Không cần exclude_id: username chỉ được kiểm tra
-     * lúc Tạo mới (lúc Sửa, field bị disable/đổi tên nên không gửi username).
-     */
     public function usernameExists(string $username): bool
     {
         return $this->accountRepository->usernameExists($username);
@@ -115,7 +96,7 @@ class AccountService
     public function deactivate(Account $account): void
     {
         if ($account->is_protected) {
-            return; // âm thầm bỏ qua, không throw vì đây là side-effect tự động, không phải hành động trực tiếp của user
+            return;
         }
 
         $this->accountRepository->update($account, ['status' => ActiveStatus::Inactive->value]);

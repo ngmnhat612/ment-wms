@@ -13,7 +13,7 @@ class WarehouseEmployee extends Pivot
 
     protected $table = 'warehouse_employees';
 
-    public $incrementing = true; // bảng có PK id riêng
+    public $incrementing = true;
 
     protected $fillable = [
         'warehouse_id',
@@ -27,8 +27,6 @@ class WarehouseEmployee extends Pivot
             'is_primary' => 'boolean',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {

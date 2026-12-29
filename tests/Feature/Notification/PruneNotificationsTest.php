@@ -19,12 +19,12 @@ class PruneNotificationsTest extends TestCase
             $n = $account->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'test', 'data' => []]);
             $n->forceFill([
                 'created_at' => now()->subDays(200),
-                'read_at'    => $readDaysAgo === null ? null : now()->subDays($readDaysAgo),
+                'read_at' => $readDaysAgo === null ? null : now()->subDays($readDaysAgo),
             ])->save();
 
             return $n->id;
         };
-        $old    = $make(91);
+        $old = $make(91);
         $recent = $make(89);
         $unread = $make(null);
 

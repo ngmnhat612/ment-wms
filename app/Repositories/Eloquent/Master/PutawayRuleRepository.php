@@ -7,6 +7,7 @@ use App\Models\Master\Location;
 use App\Models\Master\PutawayRule;
 use App\Repositories\Contracts\Master\PutawayRuleRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class PutawayRuleRepository implements PutawayRuleRepositoryInterface
 {
@@ -14,20 +15,18 @@ class PutawayRuleRepository implements PutawayRuleRepositoryInterface
     {
         $query = PutawayRule::with(['product', 'category', 'destinationLocation']);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
-                $q->whereHas('product', fn($p) =>
-                    $p->where('code', 'like', "%{$search}%")
-                      ->orWhere('name', 'like', "%{$search}%")
-                )->orWhereHas('category', fn($c) =>
-                    $c->where('code', 'like', "%{$search}%")
-                      ->orWhere('name', 'like', "%{$search}%")
+                $q->whereHas('product', fn ($p) => $p->where('code', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
+                )->orWhereHas('category', fn ($c) => $c->where('code', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
                 );
             });
         }
 
-        if (!empty($filters['apply_on'])) {
+        if (! empty($filters['apply_on'])) {
             if ($filters['apply_on'] === 'product') {
                 $query->whereNotNull('putaway_rules.product_id');
             } elseif ($filters['apply_on'] === 'category') {
@@ -44,9 +43,9 @@ class PutawayRuleRepository implements PutawayRuleRepositoryInterface
 
         if ($sortReq === 'applies_on') {
             $query
-                ->leftJoin('products',   'putaway_rules.product_id',  '=', 'products.id')
+                ->leftJoin('products', 'putaway_rules.product_id', '=', 'products.id')
                 ->leftJoin('categories', 'putaway_rules.category_id', '=', 'categories.id')
-                ->orderBy(\Illuminate\Support\Facades\DB::raw('COALESCE(products.name, categories.name)'), $sortDir)
+                ->orderBy(DB::raw('COALESCE(products.name, categories.name)'), $sortDir)
                 ->select('putaway_rules.*');
         } elseif ($sortReq === 'location') {
             $query->orderBy(

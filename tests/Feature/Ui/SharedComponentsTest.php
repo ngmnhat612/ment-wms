@@ -176,7 +176,7 @@ class SharedComponentsTest extends TestCase
         $violations = [];
 
         foreach ($enumFiles as $file) {
-            $class = 'App\\Enums\\' . $file->getFilenameWithoutExtension();
+            $class = 'App\\Enums\\'.$file->getFilenameWithoutExtension();
             if (! enum_exists($class) || ! method_exists($class, 'badgeClass')) {
                 continue;
             }
@@ -189,7 +189,7 @@ class SharedComponentsTest extends TestCase
             }
         }
 
-        $this->assertSame([], $violations, "Enum badgeClass chưa theo chuẩn subtle:\n" . implode("\n", $violations));
+        $this->assertSame([], $violations, "Enum badgeClass chưa theo chuẩn subtle:\n".implode("\n", $violations));
         $this->assertStringContainsString('-subtle', LedgerDirection::In->badgeClass());
         $this->assertStringContainsString('-subtle', LedgerDirection::Out->badgeClass());
     }
@@ -204,7 +204,7 @@ class SharedComponentsTest extends TestCase
                 ! str_ends_with($rel, '.blade.php')
                 || str_starts_with($rel, 'vendor/')
                 || str_contains($rel, 'print')
-                || $rel === 'reports/pdf.blade.php'
+                || str_ends_with($rel, '/pdf.blade.php')
             ) {
                 continue;
             }
@@ -229,8 +229,13 @@ class SharedComponentsTest extends TestCase
             if (preg_match('/\$fmt\s*=/', $content)) {
                 $violations[] = "{$rel}: tự định nghĩa \$fmt thay vì format_qty()";
             }
+
+            $visible = preg_replace('/\{\{--.*?--\}\}|^\s*\/\/.*$/ms', '', $content);
+            if (str_contains((string) $visible, '—')) {
+                $violations[] = "{$rel}: chứa dấu '—' thay vì '-'";
+            }
         }
 
-        $this->assertSame([], $violations, "Vi phạm chuẩn Design System:\n" . implode("\n", $violations));
+        $this->assertSame([], $violations, "Vi phạm chuẩn Design System:\n".implode("\n", $violations));
     }
 }

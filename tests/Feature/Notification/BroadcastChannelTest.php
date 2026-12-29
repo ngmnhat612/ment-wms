@@ -15,7 +15,6 @@ class BroadcastChannelTest extends TestCase
     {
         parent::setUp();
 
-        // Xác thực kênh chỉ ký HMAC tại chỗ, không cần Reverb chạy thật.
         config([
             'broadcasting.default' => 'reverb',
             'broadcasting.connections.reverb.key' => 'khoa-test',

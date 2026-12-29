@@ -13,9 +13,9 @@ class SupplierFactory extends Factory
     public function definition(): array
     {
         return [
-            'code'   => strtoupper($this->faker->unique()->bothify('NCC####')),
-            'name'   => $this->faker->unique()->words(2, true),
-            'note'   => $this->faker->optional()->sentence(),
+            'code' => strtoupper($this->faker->unique()->bothify('NCC####')),
+            'name' => $this->faker->unique()->words(2, true),
+            'note' => $this->faker->optional()->sentence(),
             'status' => ActiveStatus::Active->value,
         ];
     }

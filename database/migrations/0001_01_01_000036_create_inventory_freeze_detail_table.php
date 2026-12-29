@@ -16,12 +16,12 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('freeze_id')
-                  ->references('id')->on('inventory_freeze')
-                  ->onDelete('cascade');
+                ->references('id')->on('inventory_freeze')
+                ->onDelete('cascade');
 
             $table->foreign('location_id')
-                  ->references('id')->on('locations')
-                  ->onDelete('no action');
+                ->references('id')->on('locations')
+                ->onDelete('no action');
         });
     }
 

@@ -17,9 +17,9 @@ class UpdateDepartmentRequest extends FormRequest
         $departmentId = $this->route('department')?->id;
 
         return [
-            'name'   => ['required', 'string', 'max:200', new ReservedWarehouseDepartmentName($this->route('department'))],
-            'code'   => "nullable|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:departments,code,{$departmentId}",
-            'note'   => 'nullable|string|max:500',
+            'name' => ['required', 'string', 'max:200', new ReservedWarehouseDepartmentName($this->route('department'))],
+            'code' => "nullable|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:departments,code,{$departmentId}",
+            'note' => 'nullable|string|max:500',
             'status' => 'required|in:0,1',
         ];
     }
@@ -27,8 +27,8 @@ class UpdateDepartmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.required'   => 'Vui lòng nhập tên bộ phận.',
-            'name.max'        => 'Tên bộ phận không quá 200 ký tự.',
+            'name.required' => 'Vui lòng nhập tên bộ phận.',
+            'name.max' => 'Tên bộ phận không quá 200 ký tự.',
             'status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }

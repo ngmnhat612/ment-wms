@@ -15,7 +15,7 @@
       'dashboard' => 'Dashboard', 'stock_request' => 'Yêu cầu Nhập/Xuất', 'receipt' => 'Phiếu nhập', 'issue' => 'Phiếu xuất',
       'stocktake' => 'Kiểm kê', 'adjustment' => 'Điều chỉnh tồn', 'inventory' => 'Tồn kho', 'ledger' => 'Nhật ký giao dịch',
       'report' => 'Báo cáo', 'project' => 'Dự án', 'product' => 'Vật tư', 'category' => 'Danh mục vật tư',
-      'reorder_rule' => 'Min/Max', 'putaway_rule' => 'Gợi ý vị trí', 'supplier' => 'Nhà cung cấp', 'location' => 'Vị trí kho',
+      'reorder_rule' => 'Min/Max', 'putaway_rule' => 'Gợi ý vị trí nhập', 'supplier' => 'Nhà cung cấp', 'location' => 'Vị trí kho',
       'uom' => 'Đơn vị tính', 'brand' => 'Thương hiệu', 'department' => 'Bộ phận',
     ];
     $actions = [
@@ -23,7 +23,7 @@
       'complete' => 'Hoàn thành', 'manage' => 'Vận hành', 'relocate' => 'Đổi vị trí', 'export' => 'Xuất file',
     ];
     $checked = old('permissions', $current);
-  @endphp
+@endphp
 
   @if ($role && $department)
     <div class="card">

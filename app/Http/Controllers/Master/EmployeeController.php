@@ -18,11 +18,9 @@ use Spatie\Permission\Models\Role;
 class EmployeeController extends Controller
 {
     public function __construct(
-        private readonly EmployeeService   $employeeService,
+        private readonly EmployeeService $employeeService,
         private readonly DepartmentService $departmentService,
     ) {}
-
-    // ===== INDEX =====
 
     public function index(Request $request): View
     {
@@ -30,28 +28,24 @@ class EmployeeController extends Controller
 
         $filters = $request->only(['search', 'department_id', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
             }
         }
 
-        $employees          = $this->employeeService->search($filters);
-        $totalCount         = $this->employeeService->totalCount();
-        $activeCount        = $this->employeeService->activeCount();
-        $accountCount       = $this->employeeService->accountCount();
-        $departments        = $this->departmentService->getActive();
-        $departmentsAllIds  = $this->departmentService->getAllIncludingInactive();
-        $roles              = Role::pluck('name');
+        $employees = $this->employeeService->search($filters);
+        $totalCount = $this->employeeService->totalCount();
+        $activeCount = $this->employeeService->activeCount();
+        $accountCount = $this->employeeService->accountCount();
+        $departments = $this->departmentService->getActive();
+        $departmentsAllIds = $this->departmentService->getAllIncludingInactive();
+        $roles = Role::pluck('name');
 
         return view('master.employee.index', compact(
             'employees', 'totalCount', 'activeCount', 'accountCount', 'departments', 'departmentsAllIds', 'roles'
         ));
     }
-
-    // ===== STORE =====
 
     public function store(StoreEmployeeRequest $request): RedirectResponse
     {
@@ -72,8 +66,6 @@ class EmployeeController extends Controller
             ->with('success', "Đã thêm nhân viên \"{$request->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateEmployeeRequest $request, Employee $employee): RedirectResponse
     {
         Gate::authorize('update', $employee);
@@ -93,12 +85,11 @@ class EmployeeController extends Controller
             ->with('success', "Đã cập nhật nhân viên \"{$employee->name}\" thành công.");
     }
 
-    // ===== DESTROY =====
     public function destroy(Employee $employee): RedirectResponse
     {
         Gate::authorize('delete', $employee);
 
-        $name       = $employee->name;
+        $name = $employee->name;
         $hadAccount = $employee->account()->exists();
 
         try {
@@ -118,14 +109,12 @@ class EmployeeController extends Controller
             ->with('success', $message);
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Employee::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 
