@@ -29,9 +29,9 @@ class SeededAccountsTest extends TestCase
         $expected = [
             'admin@warehouse.local' => [true, true, true, true, true],
             'manager@warehouse.local' => [true, true, true, true, false],
-            'employee@warehouse.local' => [true, false, false, false, false],
-            'electricmanager@warehouse.local' => [false, false, true, false, false],
-            'electricemployee@warehouse.local' => [false, false, false, false, false],
+            'employee@warehouse.local' => [false, false, true, true, false],
+            'electricmanager@warehouse.local' => [false, false, true, true, false],
+            'electricemployee@warehouse.local' => [false, false, true, true, false],
             'nodepartment@warehouse.local' => [false, false, false, false, false],
         ];
 

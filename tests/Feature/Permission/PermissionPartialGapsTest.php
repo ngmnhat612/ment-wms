@@ -85,7 +85,7 @@ class PermissionPartialGapsTest extends TestCase
         $other->code = 'KK-KHAC';
         $other->save();
         $before = $this->snapshot($adjustment);
-        $payload = $this->adjustmentPayload($check, 'Đã sửa');
+        $payload = $this->adjustmentPayload($check, 'Đã sửa') + ['lock_version' => $adjustment->lock_version];
 
         $this->put(route('stocktakes.adjustment.update', [$other, $adjustment]), $payload)->assertNotFound();
         $this->assertSame($before, $this->snapshot($adjustment));
@@ -112,7 +112,9 @@ class PermissionPartialGapsTest extends TestCase
     {
         [$method, $url] = $this->target($name);
 
-        $this->actingAs($this->memberOf('Điện'));
+        $orphan = Account::factory()->create();
+        $orphan->assignRole('Nhân viên');
+        $this->actingAs($orphan);
 
         $this->call($method, $url)->assertForbidden()->assertSessionHasNoErrors();
     }

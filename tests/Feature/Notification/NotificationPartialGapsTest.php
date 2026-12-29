@@ -104,14 +104,15 @@ class NotificationPartialGapsTest extends TestCase
         $document = $model::query()->latest('id')->firstOrFail();
         $draft = $document->status;
 
-        $this->post(route("{$prefix}.{$finish}", $document))->assertSessionHasNoErrors();
+        $this->post(route("{$prefix}.{$finish}", $document), ['lock_version' => $document->lock_version])->assertSessionHasNoErrors();
         $completed = $document->fresh()->getAttributes();
         $this->assertNotEquals($draft, $document->fresh()->status, 'Chứng từ chưa hoàn thành được.');
         $this->manager->notifications()->delete();
 
+        $ver = ['lock_version' => $document->fresh()->lock_version];
         foreach ([
-            $this->put(route("{$prefix}.update", $document), $this->payload($prefix, 6)),
-            $this->post(route("{$prefix}.cancel", $document)),
+            $this->put(route("{$prefix}.update", $document), $this->payload($prefix, 6) + $ver),
+            $this->post(route("{$prefix}.cancel", $document), $ver),
         ] as $response) {
             $this->assertTrue(
                 $response->getStatusCode() === 403 || session()->has('error'),
@@ -135,7 +136,7 @@ class NotificationPartialGapsTest extends TestCase
 
         return $head + match ($prefix) {
             'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
-            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
+            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0, 'lot_number' => 1]]],
             'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
             'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['lot_number' => '1'] + $line]],
         };

@@ -150,6 +150,9 @@ class PermissionConstraintTest extends TestCase
 
         $staff = $this->user('employee');
         $this->override($staff, $gate, 'deny');
+        if ($action === 'cancel') {
+            $this->override($staff, str_replace('s.', '.', "{$type}.cancel"), 'allow');
+        }
         $this->assertTrue($this->can($staff, str_replace('s.', '.', "{$type}.{$action}")));
         $before = $this->snapshot($document);
 
@@ -175,6 +178,7 @@ class PermissionConstraintTest extends TestCase
         $document = $type === 'receipts' ? $this->receive(10) : $this->draftIssueWithStock();
         $staff = $this->user('employee');
         $this->override($staff, $type === 'receipts' ? 'receipt.approve' : 'issue.complete', 'deny');
+        $this->override($staff, $type === 'receipts' ? 'receipt.cancel' : 'issue.cancel', 'allow');
         $this->actingAs($staff);
 
         $this->put(route("{$type}.update", $document), array_merge($this->documentPayload($type), ['lock_version' => $document->lock_version]))

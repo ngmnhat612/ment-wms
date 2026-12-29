@@ -73,7 +73,9 @@ class PermissionBeforeValidationTest extends TestCase
 
     public function test_invalid_submission_without_permission_is_forbidden(): void
     {
-        $this->actingAs($this->memberOf('Điện'));
+        $orphan = Account::factory()->create();
+        $orphan->assignRole('Nhân viên');
+        $this->actingAs($orphan);
 
         foreach (array_keys(AuthorizeBeforeValidation::PERMISSIONS) as $name) {
             $route = Route::getRoutes()->getByName($name);

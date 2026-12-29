@@ -58,10 +58,13 @@ class AuthorizeBeforeValidation
         'reports.pdf' => ['report.export'],
         'reports.alerts.below_min' => ['report.view'],
         'reports.alerts.below_min.export' => ['report.view', 'report.export'],
+        'reports.alerts.below_min.pdf' => ['report.view', 'report.export'],
         'reports.alerts.slow_moving' => ['report.view'],
         'reports.alerts.slow_moving.export' => ['report.view', 'report.export'],
+        'reports.alerts.slow_moving.pdf' => ['report.view', 'report.export'],
         'reports.alerts.near_expiry' => ['report.view'],
         'reports.alerts.near_expiry.export' => ['report.view', 'report.export'],
+        'reports.alerts.near_expiry.pdf' => ['report.view', 'report.export'],
     ];
 
     public function handle(Request $request, Closure $next): Response

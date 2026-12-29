@@ -126,13 +126,13 @@ class PermissionResolverDecisionTest extends TestCase
     public function test_tc_perm_006_personal_allow_opens_permission_outside_default(): void
     {
         $employee = $this->user('employee');
-        $this->assertFalse($this->can($employee, 'report.export'));
-        $this->actingAs($employee)->get(route('reports.export'))->assertForbidden();
+        $this->assertFalse($this->can($employee, 'ledger.view'));
+        $this->actingAs($employee)->get(route('inventory.ledger'))->assertForbidden();
 
-        $this->override($employee, 'report.export', 'allow');
+        $this->override($employee, 'ledger.view', 'allow');
 
-        $this->assertTrue($this->can($employee, 'report.export'));
-        $this->actingAs($employee)->get(route('reports.export'))->assertOk()->assertDownload();
+        $this->assertTrue($this->can($employee, 'ledger.view'));
+        $this->actingAs($employee)->get(route('inventory.ledger'))->assertOk();
     }
 
     public function test_tc_perm_007_default_of_role_and_department_allows(): void
@@ -170,12 +170,13 @@ class PermissionResolverDecisionTest extends TestCase
 
         $this->post(route('receipts.store'), $payload)->assertSessionHasNoErrors();
         $receipt = StockReceipt::where('note', 'TC010')->firstOrFail();
-        $this->post(route('receipts.approve', $receipt))->assertSessionHasNoErrors();
+        $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionHasNoErrors();
         $this->assertSame(DocumentStatus::Completed, $receipt->fresh()->status);
 
         $before = $this->snapshot($receipt);
         $payload['note'] = 'TC010-changed';
         $payload['lines'][0]['actual_qty'] = 9;
+        $payload['lock_version'] = $receipt->fresh()->lock_version;
 
         $this->put(route('receipts.update', $receipt), $payload)
             ->assertRedirect(route('receipts.edit', $receipt))

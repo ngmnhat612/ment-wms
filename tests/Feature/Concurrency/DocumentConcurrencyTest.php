@@ -127,7 +127,9 @@ class DocumentConcurrencyTest extends TestCase
         $this->postJson(route('stock-in-requests.complete', $inReq), ['lock_version' => 99])->assertStatus(409);
         $this->postJson(route('stock-in-requests.cancel', $inReq), [])->assertStatus(409);
 
-        $this->putJson(route('stock-out-requests.update', $outReq), $this->requestPayload())->assertStatus(409);
+        $outPayload = $this->requestPayload();
+        $outPayload['details'][0]['lot_number'] = 1;
+        $this->putJson(route('stock-out-requests.update', $outReq), $outPayload)->assertStatus(409);
         $this->postJson(route('stock-out-requests.complete', $outReq), ['lock_version' => 99])->assertStatus(409);
         $this->postJson(route('stock-out-requests.cancel', $outReq), [])->assertStatus(409);
 
@@ -463,7 +465,9 @@ class DocumentConcurrencyTest extends TestCase
 
     private function createStockOutRequest(): StockOutRequest
     {
-        $this->post(route('stock-out-requests.store'), $this->requestPayload())->assertSessionHasNoErrors();
+        $payload = $this->requestPayload();
+        $payload['details'][0]['lot_number'] = 1;
+        $this->post(route('stock-out-requests.store'), $payload)->assertSessionHasNoErrors();
 
         return StockOutRequest::latest('id')->firstOrFail();
     }

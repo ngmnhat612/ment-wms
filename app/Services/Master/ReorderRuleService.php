@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 class ReorderRuleService
 {
+    private ?int $defaultWarehouseId = null;
+
     public function __construct(
         private readonly ReorderRuleRepositoryInterface $reorderRuleRepository,
         private readonly ReorderRuleFormDataRepositoryInterface $formDataRepository,
@@ -114,13 +116,11 @@ class ReorderRuleService
 
     public function defaultWarehouseId(): int
     {
-        static $id = null;
-
-        if ($id === null) {
-            $id = Warehouse::query()->value('id')
+        if ($this->defaultWarehouseId === null) {
+            $this->defaultWarehouseId = Warehouse::query()->value('id')
                 ?? throw new \RuntimeException('Chưa có kho nào trong hệ thống.');
         }
 
-        return $id;
+        return $this->defaultWarehouseId;
     }
 }

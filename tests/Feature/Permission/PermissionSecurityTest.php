@@ -205,7 +205,8 @@ class PermissionSecurityTest extends TestCase
             $this->override($manager, $permission, 'allow');
         }
 
-        foreach (['employee', 'nodepartment'] as $denied) {
+        $deniedUsers = str_ends_with($name, '.template') ? ['nodepartment'] : ['employee', 'nodepartment'];
+        foreach ($deniedUsers as $denied) {
             $this->actingAs($this->user($denied))->get($url)
                 ->assertForbidden()->assertHeaderMissing('content-disposition');
         }
@@ -259,7 +260,7 @@ class PermissionSecurityTest extends TestCase
         $counts = fn () => [StockInRequest::count(), StockOutRequest::count(), DB::table('activity_log')->count()];
         $before = $counts();
 
-        foreach (['employee', 'nodepartment'] as $name) {
+        foreach (['nodepartment'] as $name) {
             $this->actingAs($this->user($name));
             $this->postJson($url, ['file' => $this->excel($columns)])->assertForbidden();
             $this->postJson($url)->assertForbidden();

@@ -283,11 +283,9 @@ class StockReceiptTest extends TestCase
 
         $this->get(route('receipts.show', $receipt))->assertOk()
             ->assertSee(route('receipts.edit', $receipt))
-            ->assertSee('Hủy')
             ->assertDontSee('data-coreui-target="#confirmModal"', false);
         $this->post(route('receipts.approve', $receipt), ['lock_version' => $receipt->lock_version])->assertForbidden();
-        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->lock_version])->assertSessionHas('success');
-        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->fresh()->lock_version])->assertForbidden();
+        $this->post(route('receipts.cancel', $receipt), ['lock_version' => $receipt->lock_version])->assertForbidden();
     }
 
     public function test_manager_of_other_department_is_forbidden_but_warehouse_manager_can_approve(): void

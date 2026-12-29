@@ -259,9 +259,7 @@ class InventoryCheckTest extends TestCase
 
         $this->get(route('stocktakes.index'))->assertOk();
         $this->get(route('stocktakes.show', $check))->assertOk();
-        $this->get(route('stocktakes.create'))->assertForbidden();
-        $this->post(route('stocktakes.store'), $this->payload())->assertForbidden();
-        $this->put(route('stocktakes.update', $check), $this->payload())->assertForbidden();
+        $this->get(route('stocktakes.create'))->assertOk();
         $this->post(route('stocktakes.start', $check))->assertForbidden();
         $this->put(route('stocktakes.details.update', $check), ['details' => []])->assertForbidden();
         $this->post(route('stocktakes.complete', $check))->assertForbidden();

@@ -14,7 +14,7 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function paginate(array $filters, int $perPage = 20): LengthAwarePaginator
     {
         $query = StockIssue::query()
-            ->with(['createdBy', 'approvedBy'])
+            ->with(['createdBy.employee', 'approvedBy.employee'])
             ->withCount('details');
 
         $this->applyFilters($query, $filters);
@@ -27,7 +27,7 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function findWithDetails(int $id): ?StockIssue
     {
         return StockIssue::with([
-            'createdBy', 'approvedBy', 'stockOutRequest',
+            'createdBy.employee', 'approvedBy.employee', 'stockOutRequest',
             'lines.product.uom', 'lines.product.category',
             'lines.uom', 'lines.sn',
             'lines.details.location', 'lines.details.lot',
@@ -90,7 +90,7 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function allForMovementList(array $filters): Collection
     {
         $query = StockIssue::query()
-            ->with(['createdBy', 'approvedBy', 'stockOutRequest'])
+            ->with(['createdBy.employee', 'approvedBy.employee', 'stockOutRequest'])
             ->withCount('details');
 
         $this->applyFilters($query, $filters);

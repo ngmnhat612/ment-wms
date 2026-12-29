@@ -21,8 +21,6 @@ class ProductRepository implements ProductRepositoryInterface
             'category.putawayRule.destinationLocation',
         ]);
 
-        $query = Product::with(['category', 'uom']);
-
         if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {

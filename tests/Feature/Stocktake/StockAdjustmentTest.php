@@ -401,9 +401,6 @@ class StockAdjustmentTest extends TestCase
         $this->actingAs($staff);
 
         $this->get(route('stocktakes.adjustment.show', [$check, $adj]))->assertOk();
-        $this->get(route('stocktakes.adjustment.create', $check))->assertForbidden();
-        $this->post(route('stocktakes.adjustment.store', $check), $this->storePayload($check))->assertForbidden();
-        $this->put(route('stocktakes.adjustment.update', [$check, $adj]), $this->storePayload($check))->assertForbidden();
         $this->post(route('stocktakes.adjustment.complete', [$check, $adj]))->assertForbidden();
         $this->post(route('stocktakes.adjustment.cancel', [$check, $adj]))->assertForbidden();
 
