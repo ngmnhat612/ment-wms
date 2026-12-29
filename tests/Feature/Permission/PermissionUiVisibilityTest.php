@@ -106,25 +106,21 @@ class PermissionUiVisibilityTest extends TestCase
         $add(self::KHO_QL, [...$crud('project'), ...$crud('product'), ...$crud('category'), ...$crud('putaway_rule'), ...$crud('supplier'), ...$crud('location')]);
         $add(self::ALL, ['reorder_rule.view']);
         $add(self::QL, $crud('reorder_rule'));
-        $add(self::KHO_QL, ['uom.view', ...$crud('uom'), 'brand.view', ...$crud('brand'), 'department.view', ...$crud('department')]);
-        $add(self::ALL, ['stock_request.view']);
-        $add(self::QL, ['stock_request.create', 'stock_request.edit', 'stock_request.cancel', 'stock_request.complete']);
+        $add(self::ALL, ['uom.view', 'brand.view', 'department.view']);
+        $add(self::KHO_QL, [...$crud('uom'), ...$crud('brand'), ...$crud('department')]);
+        $add(self::ALL, ['stock_request.view', 'stock_request.create', 'stock_request.edit']);
+        $add(self::QL, ['stock_request.cancel', 'stock_request.complete']);
         $add(self::ALL, ['receipt.view', 'issue.view']);
-        $add(self::KHO, ['receipt.create', 'receipt.edit', 'receipt.cancel', 'issue.create', 'issue.edit', 'issue.cancel']);
-        $add(self::KHO_QL, ['receipt.approve', 'issue.complete']);
-        $add(self::KHO, ['stocktake.view']);
-        $add(self::KHO_QL, ['stocktake.create', 'stocktake.edit', 'stocktake.manage', 'stocktake.cancel', 'stocktake.export']);
-        $add(self::KHO, ['adjustment.view']);
-        $add(self::KHO_QL, ['adjustment.create', 'adjustment.edit', 'adjustment.complete', 'adjustment.cancel']);
+        $add(self::KHO, ['receipt.create', 'receipt.edit', 'issue.create', 'issue.edit']);
+        $add(self::KHO_QL, ['receipt.cancel', 'receipt.approve', 'issue.cancel', 'issue.complete']);
+        $add(self::KHO, ['stocktake.view', 'stocktake.create', 'stocktake.edit']);
+        $add(self::KHO_QL, ['stocktake.manage', 'stocktake.cancel', 'stocktake.export']);
+        $add(self::KHO, ['adjustment.view', 'adjustment.create', 'adjustment.edit']);
+        $add(self::KHO_QL, ['adjustment.complete', 'adjustment.cancel']);
         $add(self::ALL, ['inventory.view']);
-        $add(self::KHO_QL, ['inventory.relocate']);
-        $add(self::KHO, ['ledger.view']);
-        $add(self::KHO_QL, ['ledger.export']);
-        $add(self::KHO, ['report.view']);
-        $add(self::KHO_QL, ['report.export']);
-        $add(self::KHO, ['dashboard.view']);
+        $add(self::KHO_QL, ['inventory.relocate', 'ledger.view', 'ledger.export', 'report.view', 'report.export', 'dashboard.view', 'employee.view']);
         $add(self::ADMIN, [
-            'warehouse.view', ...$crud('warehouse'), 'employee.view', ...$crud('employee'),
+            'warehouse.view', ...$crud('warehouse'), ...$crud('employee'),
             'account.view', ...$crud('account'), 'permission.manage', 'activity_log.view',
         ]);
 

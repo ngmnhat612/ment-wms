@@ -8,6 +8,8 @@ enum StockDocumentKind: string
     case StockOutRequest = 'stock_out_request';
     case Receipt = 'receipt';
     case Issue = 'issue';
+    case Stocktake = 'stocktake';
+    case Adjustment = 'adjustment';
 
     public function label(): string
     {
@@ -16,6 +18,8 @@ enum StockDocumentKind: string
             self::StockOutRequest => 'Yêu cầu Xuất',
             self::Receipt => 'Phiếu nhập',
             self::Issue => 'Phiếu xuất',
+            self::Stocktake => 'Phiếu kiểm kê',
+            self::Adjustment => 'Phiếu điều chỉnh',
         };
     }
 
@@ -26,6 +30,8 @@ enum StockDocumentKind: string
             self::StockOutRequest => 'stock-out-requests.show',
             self::Receipt => 'receipts.show',
             self::Issue => 'issues.show',
+            self::Stocktake => 'stocktakes.show',
+            self::Adjustment => 'stocktakes.adjustment.show',
         };
     }
 }

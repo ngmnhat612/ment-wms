@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckType;
+use App\Events\StockDocumentChanged;
 use App\Models\Master\Account;
 use App\Models\Master\Employee;
 use App\Models\Master\Location;
@@ -14,6 +15,7 @@ use App\Services\Stocktake\InventoryCheckService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 class DemoStocktakeSeeder extends Seeder
 {
@@ -32,7 +34,7 @@ class DemoStocktakeSeeder extends Seeder
             Product::where('code', 'DEMO-KK2')->firstOrFail()->id => 2,
         ];
 
-        activity()->withoutLogs(fn () => DB::transaction(function () use ($checks, $note, $differences) {
+        Event::fakeFor(fn () => activity()->withoutLogs(fn () => DB::transaction(function () use ($checks, $note, $differences) {
             $warehouse = Warehouse::where('code', 'WH0001')->firstOrFail();
             $check = $checks->create([
                 'warehouse_id' => $warehouse->id,
@@ -59,6 +61,6 @@ class DemoStocktakeSeeder extends Seeder
             ])->all());
 
             $checks->complete($check);
-        }));
+        })), [StockDocumentChanged::class]);
     }
 }

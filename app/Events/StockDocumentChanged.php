@@ -18,5 +18,6 @@ class StockDocumentChanged implements ShouldDispatchAfterCommit
         public readonly string $code,
         public readonly int $actorId,
         public readonly string $actorName,
+        public readonly ?int $parentId = null,
     ) {}
 }

@@ -27,8 +27,9 @@ class StockDocumentNotificationTest extends TestCase
         int $actorId,
         StockDocumentKind $kind = StockDocumentKind::StockInRequest,
         StockDocumentAction $action = StockDocumentAction::Created,
+        ?int $parentId = null,
     ): StockDocumentChanged {
-        return new StockDocumentChanged($kind, $action, 7, 'YCN0007', $actorId, 'Nguyễn Văn A');
+        return new StockDocumentChanged($kind, $action, 7, 'YCN0007', $actorId, 'Nguyễn Văn A', $parentId);
     }
 
     public function test_only_active_warehouse_managers_other_than_actor_receive(): void
@@ -54,19 +55,29 @@ class StockDocumentNotificationTest extends TestCase
     {
         $cases = [];
         $kinds = [
-            'stock_in_request' => ['Yêu cầu Nhập', '/stock-in-requests/7'],
-            'stock_out_request' => ['Yêu cầu Xuất', '/stock-out-requests/7'],
-            'receipt' => ['Phiếu nhập', '/receipts/7'],
-            'issue' => ['Phiếu xuất', '/issues/7'],
+            'stock_in_request' => ['Yêu cầu Nhập', '/stock-in-requests/7', null],
+            'stock_out_request' => ['Yêu cầu Xuất', '/stock-out-requests/7', null],
+            'receipt' => ['Phiếu nhập', '/receipts/7', null],
+            'issue' => ['Phiếu xuất', '/issues/7', null],
+            'stocktake' => ['Phiếu kiểm kê', '/stocktakes/7', null],
+            'adjustment' => ['Phiếu điều chỉnh', '/stocktakes/3/adjustment/7', 3],
         ];
-        $actions = ['created' => 'tạo', 'updated' => 'sửa', 'cancelled' => 'hủy', 'completed' => 'hoàn thành', 'deleted' => 'xóa'];
+        $actions = [
+            'created' => 'tạo',
+            'updated' => 'sửa',
+            'started' => 'bắt đầu',
+            'cancelled' => 'hủy',
+            'completed' => 'hoàn thành',
+            'deleted' => 'xóa',
+        ];
 
-        foreach ($kinds as $kind => [$label, $url]) {
+        foreach ($kinds as $kind => [$label, $url, $parentId]) {
             foreach ($actions as $action => $verb) {
                 $cases["$kind $action"] = [
                     $kind, $action,
                     "Nguyễn Văn A đã {$verb} {$label} YCN0007",
                     $action === 'deleted' ? null : $url,
+                    $parentId,
                 ];
             }
         }
@@ -75,9 +86,9 @@ class StockDocumentNotificationTest extends TestCase
     }
 
     #[DataProvider('contents')]
-    public function test_message_and_url(string $kind, string $action, string $message, ?string $url): void
+    public function test_message_and_url(string $kind, string $action, string $message, ?string $url, ?int $parentId = null): void
     {
-        $event = $this->event(1, StockDocumentKind::from($kind), StockDocumentAction::from($action));
+        $event = $this->event(1, StockDocumentKind::from($kind), StockDocumentAction::from($action), $parentId);
 
         $data = (new StockDocumentNotification($event))->toArray(new Account);
 

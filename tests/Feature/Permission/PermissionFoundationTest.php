@@ -85,8 +85,10 @@ class PermissionFoundationTest extends TestCase
         $this->assertTrue($has('Quản lý', $dien, 'stock_request.complete'));
         $this->assertTrue($has('Quản lý', $dien, 'reorder_rule.edit'));
         $this->assertFalse($has('Quản lý', $dien, 'dashboard.view'));
-        $this->assertFalse($has('Quản lý', $kho, 'employee.view'));
-        $this->assertFalse($has('Nhân viên', $dien, 'stock_request.create'));
+        $this->assertTrue($has('Quản lý', $kho, 'employee.view'));
+        $this->assertFalse($has('Quản lý', $kho, 'employee.create'));
+        $this->assertTrue($has('Nhân viên', $dien, 'stock_request.create'));
+        $this->assertFalse($has('Nhân viên', $dien, 'stock_request.complete'));
 
         $count = DB::table('role_department_permissions')->count();
         $this->seed(PermissionCatalogSeeder::class);

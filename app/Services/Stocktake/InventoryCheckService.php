@@ -4,12 +4,15 @@ namespace App\Services\Stocktake;
 
 use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckStatus;
+use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Models\Stocktake\InventoryCheck;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Concerns\HandlesDocumentConcurrency;
+use App\Services\Concerns\NotifiesStockChanges;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -17,6 +20,7 @@ class InventoryCheckService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
+    use NotifiesStockChanges;
 
     public function __construct(
         private InventoryCheckRepositoryInterface $checkRepository,
@@ -31,7 +35,7 @@ class InventoryCheckService
             ? $header['check_scope']
             : InventoryCheckScope::from((int) $header['check_scope']);
 
-        return $this->runInTransaction(function () use ($header, $scope, $locationIds) {
+        $created = $this->runInTransaction(function () use ($header, $scope, $locationIds) {
             $this->freezeRepository->lockWarehouse((int) $header['warehouse_id']);
 
             $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
@@ -62,6 +66,10 @@ class InventoryCheckService
 
             return $inventoryCheck->fresh();
         });
+
+        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Created, $created);
+
+        return $created;
     }
 
     public function update(
@@ -120,6 +128,7 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
+        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Updated, $updated);
 
         return $updated;
     }
@@ -169,6 +178,7 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
+        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Started, $started);
 
         return $started;
     }
@@ -199,13 +209,13 @@ class InventoryCheckService
         bool $requireVersion = false,
         bool $enforcePolicy = false
     ): void {
-        $this->runInTransaction(function () use ($inventoryCheck, $rows, $requireVersion, $enforcePolicy) {
+        $anySaved = $this->runInTransaction(function () use ($inventoryCheck, $rows, $requireVersion, $enforcePolicy) {
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
             if (! $locked) {
                 throw new \DomainException('Không tìm thấy phiếu kiểm kê.');
             }
 
-            $this->authorizeLocked('manage', $locked, $enforcePolicy);
+            $this->authorizeLocked('recordCount', $locked, $enforcePolicy);
             $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
 
             $candidateRows = array_values(array_filter($rows, function ($row) {
@@ -293,9 +303,15 @@ class InventoryCheckService
             if ($new) {
                 $this->logCheck($locked, 'counted', 'Nhập kết quả đếm', ['old' => $old, 'attributes' => $new]);
             }
+
+            return $anyRowSaved;
         });
 
         $inventoryCheck->refresh();
+
+        if ($anySaved) {
+            $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Updated, $inventoryCheck);
+        }
     }
 
     public function complete(
@@ -332,6 +348,7 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
+        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Completed, $completed);
 
         return $completed;
     }
@@ -467,6 +484,7 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
+        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Cancelled, $cancelled);
 
         return $cancelled;
     }

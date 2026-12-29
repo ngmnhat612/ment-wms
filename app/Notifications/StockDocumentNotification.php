@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Events\StockDocumentChanged;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,6 +25,14 @@ class StockDocumentNotification extends Notification implements ShouldQueue
     {
         $change = $this->change;
 
+        $url = null;
+        if ($change->action !== StockDocumentAction::Deleted) {
+            $routeParams = $change->kind === StockDocumentKind::Adjustment && $change->parentId !== null
+                ? [$change->parentId, $change->documentId]
+                : $change->documentId;
+            $url = route($change->kind->showRoute(), $routeParams, false);
+        }
+
         return [
             'kind' => $change->kind->value,
             'action' => $change->action->value,
@@ -32,10 +41,7 @@ class StockDocumentNotification extends Notification implements ShouldQueue
             'actor_id' => $change->actorId,
             'actor_name' => $change->actorName,
             'message' => "{$change->actorName} đã {$change->action->label()} {$change->kind->label()} {$change->code}",
-
-            'url' => $change->action === StockDocumentAction::Deleted
-                ? null
-                : route($change->kind->showRoute(), $change->documentId, false),
+            'url' => $url,
         ];
     }
 
