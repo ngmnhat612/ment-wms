@@ -391,7 +391,7 @@ class PermissionFullMatrixTest extends TestCase
     {
         return match ($verb) {
 
-            'view' => ['employee-page' => $this->get_(fn () => route('master.employee.index'))],
+            'view' => ['accounts-page' => $this->get_(fn () => route('permissions.accounts'))],
             'create' => [
                 'check-username' => $this->get_(fn () => route('master.employee.account.checkUsername', ['username' => 'zzz'])),
                 'store' => function () {
@@ -569,7 +569,11 @@ class PermissionFullMatrixTest extends TestCase
             $route = "stock-{$dir}-requests";
             $data = fn (string $note) => [
                 'warehouse_id' => Warehouse::factory()->create()->id, 'note' => $note,
-                'details' => [['product_name' => 'Ốc', 'quantity' => 2, 'actual_qty' => 0, 'received_date' => now()->toDateString()]],
+                'details' => [array_filter([
+                    'product_code' => 'VT-PM', 'product_name' => 'Ốc', 'quantity' => 2, 'actual_qty' => 0,
+                    'received_date' => now()->toDateString(),
+                    'lot_number' => $dir === 'out' ? 1 : null,
+                ], fn ($v) => $v !== null)],
             ];
             $draft = function () use ($route, $model, $data) {
                 $note = $this->next();

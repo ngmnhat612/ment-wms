@@ -67,8 +67,7 @@ class StockNotificationNegativeTest extends TestCase
         $this->staff = $this->memberOf('Kho');
         (new PermissionCatalogSeeder)->run();
         app(PermissionOverrideService::class)->apply($this->admin(), $this->staff, array_fill_keys([
-            'stock_request.create', 'stock_request.edit', 'stock_request.cancel',
-            'stock_request.complete',
+            'stock_request.cancel', 'stock_request.complete', 'receipt.cancel', 'issue.cancel',
         ], 'allow'), 'Task 6.6');
 
         $this->warehouse = Warehouse::factory()->create();
@@ -103,7 +102,7 @@ class StockNotificationNegativeTest extends TestCase
 
         return $head + match ($prefix) {
             'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
-            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
+            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0, 'lot_number' => 1]]],
             'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
             'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
         };
@@ -121,11 +120,13 @@ class StockNotificationNegativeTest extends TestCase
 
     private function perform(string $prefix, string $action, object $doc)
     {
+        $ver = ['lock_version' => $doc->fresh()->lock_version];
+
         return match ($action) {
-            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
-            'cancelled' => $this->post(route("$prefix.cancel", $doc)),
-            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
-            'deleted' => $this->delete(route("$prefix.destroy", $doc)),
+            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6) + $ver),
+            'cancelled' => $this->post(route("$prefix.cancel", $doc), $ver),
+            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc), $ver),
+            'deleted' => $this->delete(route("$prefix.destroy", $doc), $ver),
         };
     }
 
@@ -359,8 +360,8 @@ class StockNotificationNegativeTest extends TestCase
     public static function forbidden(): array
     {
         return [
-            'tạo Yêu cầu Nhập không có quyền' => ['stock-in-requests', 'created'],
-            'tạo Yêu cầu Xuất không có quyền' => ['stock-out-requests', 'created'],
+            'hoàn thành Yêu cầu Nhập không có quyền' => ['stock-in-requests', 'completed'],
+            'hoàn thành Yêu cầu Xuất không có quyền' => ['stock-out-requests', 'completed'],
             'Nhân viên Kho duyệt phiếu nhập' => ['receipts', 'completed'],
             'Nhân viên Kho hoàn thành xuất' => ['issues', 'completed'],
         ];

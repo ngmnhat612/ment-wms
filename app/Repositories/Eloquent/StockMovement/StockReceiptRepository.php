@@ -13,7 +13,7 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
     public function findWithDetails(int $id): ?StockReceipt
     {
         return StockReceipt::with([
-            'createdBy', 'approvedBy', 'stockInRequest',
+            'createdBy.employee', 'approvedBy.employee', 'stockInRequest',
             'lines.product.uom', 'lines.product.category',
             'lines.uom', 'lines.sn',
             'lines.details.location', 'lines.details.lot',

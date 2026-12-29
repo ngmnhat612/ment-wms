@@ -207,15 +207,20 @@ class WarehouseFlowTest extends TestCase
 
     private function requestPayload(string $dateColumn, float $qty): array
     {
+        $detail = [
+            $dateColumn => now()->toDateString(),
+            'product_code' => $this->product->code,
+            'product_name' => $this->product->name,
+            'quantity' => $qty,
+            'actual_qty' => $qty,
+        ];
+        if ($dateColumn === 'issue_date') {
+            $detail['lot_number'] = 1;
+        }
+
         return [
             'warehouse_id' => $this->warehouse->id,
-            'details' => [[
-                $dateColumn => now()->toDateString(),
-                'product_code' => $this->product->code,
-                'product_name' => $this->product->name,
-                'quantity' => $qty,
-                'actual_qty' => $qty,
-            ]],
+            'details' => [$detail],
         ];
     }
 

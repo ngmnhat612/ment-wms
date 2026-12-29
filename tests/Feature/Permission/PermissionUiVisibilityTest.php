@@ -180,7 +180,7 @@ class PermissionUiVisibilityTest extends TestCase
         $assertRows([
             'receipt.create' => ['Không', '', 'Ngưng'],
             'report.export' => ['Không', 'allow', 'Hoạt động'],
-            'stock_request.create' => ['Không', 'deny', 'Ngưng'],
+            'stock_request.create' => ['Có', 'deny', 'Ngưng'],
         ]);
 
         $this->put(route('master.employee.account.update', $account->employee), [
@@ -387,7 +387,11 @@ class PermissionUiVisibilityTest extends TestCase
         $note = $this->next();
         $this->post(route("{$route}.store"), [
             'warehouse_id' => Warehouse::factory()->create()->id, 'note' => $note,
-            'details' => [['product_name' => 'Ốc', 'quantity' => 2, 'actual_qty' => 0, 'received_date' => now()->toDateString()]],
+            'details' => [array_filter([
+                'product_code' => 'VT-UI', 'product_name' => 'Ốc', 'quantity' => 2, 'actual_qty' => 0,
+                'received_date' => now()->toDateString(),
+                'lot_number' => $route === 'stock-out-requests' ? 1 : null,
+            ], fn ($v) => $v !== null)],
         ])->assertSessionHasNoErrors();
 
         return $model::where('note', $note)->firstOrFail();
@@ -427,7 +431,7 @@ class PermissionUiVisibilityTest extends TestCase
                 'from-request' => [function () use ($requestRoute) {
                     $class = $requestRoute === 'stock-in-requests' ? StockInRequest::class : StockOutRequest::class;
                     $request = $this->request_($requestRoute, $class);
-                    $this->post(route("{$requestRoute}.complete", $request))->assertSessionMissing('error');
+                    $this->post(route("{$requestRoute}.complete", $request), ['lock_version' => $request->lock_version])->assertSessionMissing('error');
 
                     return route("{$requestRoute}.show", $request);
                 }, '//a[starts-with(@href, "'.route("{$route}.create").'?'.$requestKey.'=")]'],

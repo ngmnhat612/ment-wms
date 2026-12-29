@@ -12,10 +12,12 @@
 
   <x-ui.page-header>
     <x-slot:actions>
+      @can('employee.create')
       <button type="button" class="btn btn-primary" onclick="openEmployeeModal()">
         <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
         Thêm mới
       </button>
+      @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -137,21 +139,33 @@
                 </td>
 
                 <td class="text-center">
+                  @php
+                    $canEditEmp = auth()->user()->can('employee.edit');
+                    $canDeleteEmp = auth()->user()->can('employee.delete');
+                    $canManageAcc = $emp->account
+                        ? auth()->user()->can('account.edit')
+                        : auth()->user()->can('account.create');
+                  @endphp
+                  @if ($canEditEmp || $canManageAcc || $canDeleteEmp)
                   <x-ui.row-actions>
-
+                    @if ($canEditEmp)
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-edit-employee='@json($empPayload)'
                             title="Sửa hồ sơ" aria-label="Sửa hồ sơ">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                     </button>
+                    @endif
 
+                    @if ($canManageAcc)
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-edit-account='@json($accPayload)'
                             title="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}"
                             aria-label="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . ($emp->account ? 'cil-settings' : 'cil-user-plus')) }}"></use></svg>
                     </button>
+                    @endif
 
+                    @if ($canDeleteEmp)
                     <button type="button" class="btn btn-sm btn-outline-danger"
                             data-delete-emp-id="{{ $emp->id }}"
                             data-delete-emp-name="{{ $emp->name }}"
@@ -159,7 +173,11 @@
                             title="Xóa" aria-label="Xóa">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
                     </button>
+                    @endif
                   </x-ui.row-actions>
+                  @else
+                    <span class="text-body-secondary">-</span>
+                  @endif
                 </td>
               </tr>
             @empty

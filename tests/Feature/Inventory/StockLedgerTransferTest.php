@@ -293,7 +293,7 @@ class StockLedgerTransferTest extends TestCase
             ->assertJsonPath('serials.2.serial_number', 'SN-003');
 
         $export = app(StockLedgerService::class)->makeExport(['warehouse_id' => $this->warehouse->id]);
-        $this->assertSame(9, $export->query()->count());
+        $this->assertSame(3, $export->query()->get()->count());
 
         $noPerm = $this->memberOf('Kinh doanh', 'Nhân viên');
         $this->actingAs($noPerm)

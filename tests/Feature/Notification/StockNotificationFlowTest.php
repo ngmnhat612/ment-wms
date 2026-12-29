@@ -79,7 +79,7 @@ class StockNotificationFlowTest extends TestCase
 
         return $head + match ($prefix) {
             'stock-in-requests' => ['details' => [$detail + ['received_date' => '2026-12-18']]],
-            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0]]],
+            'stock-out-requests' => ['details' => [$detail + ['issue_date' => '2026-12-18', 'actual_qty' => 0, 'lot_number' => 1]]],
             'receipts' => ['receipt_date' => now()->toDateString(), 'code' => '', 'lines' => [$line]],
             'issues' => ['issue_date' => now()->toDateString(), 'code' => '', 'lines' => [['actual_qty' => 0, 'lot_number' => '1'] + $line]],
         };
@@ -94,11 +94,13 @@ class StockNotificationFlowTest extends TestCase
 
     private function perform(string $prefix, string $action, object $doc)
     {
+        $ver = ['lock_version' => $doc->fresh()->lock_version];
+
         return match ($action) {
-            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6)),
-            'cancelled' => $this->post(route("$prefix.cancel", $doc)),
-            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc)),
-            'deleted' => $this->delete(route("$prefix.destroy", $doc)),
+            'updated' => $this->put(route("$prefix.update", $doc), $this->payload($prefix, 6) + $ver),
+            'cancelled' => $this->post(route("$prefix.cancel", $doc), $ver),
+            'completed' => $this->post(route("$prefix.".($prefix === 'receipts' ? 'approve' : 'complete'), $doc), $ver),
+            'deleted' => $this->delete(route("$prefix.destroy", $doc), $ver),
         };
     }
 

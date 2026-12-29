@@ -185,12 +185,12 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ]);
 
         if ($sortCol) {
-            return $query->orderBy($sortCol, $sortDir)->orderByDesc('id');
+            return $query->orderBy($sortCol, $sortDir)->orderByRaw('MAX(stock_ledger.id) desc');
         }
 
         return $query
-            ->orderByDesc('transaction_date')
-            ->orderByDesc('id');
+            ->orderByRaw('MAX(stock_ledger.transaction_date) desc')
+            ->orderByRaw('MAX(stock_ledger.id) desc');
     }
 
     public function groupSerials(int $ledgerId): array

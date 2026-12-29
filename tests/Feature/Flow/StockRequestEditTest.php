@@ -39,12 +39,20 @@ class StockRequestEditTest extends TestCase
         $this->actingAs(Account::where('username', 'manager@warehouse.local')->firstOrFail());
         $warehouse = Warehouse::factory()->create();
 
+        $detail = [
+            $dateColumn => now()->toDateString(),
+            'product_code' => 'VT-EDIT-01',
+            'product_name' => 'Vật tư thử',
+            'uom_name' => 'Cái',
+            'quantity' => 5,
+        ];
+        if ($route === 'stock-out-requests') {
+            $detail['lot_number'] = 1;
+        }
+
         $this->post(route("$route.store"), [
             'warehouse_id' => $warehouse->id,
-            'details' => [[
-                $dateColumn => now()->toDateString(), 'product_name' => 'Vật tư thử',
-                'uom_name' => 'Cái', 'quantity' => 5,
-            ]],
+            'details' => [$detail],
         ])->assertSessionHasNoErrors();
         $request = $model::firstOrFail();
 
@@ -54,6 +62,7 @@ class StockRequestEditTest extends TestCase
         $row['quantity'] = '8';
         $this->put(route("$route.update", $request), [
             'warehouse_id' => $warehouse->id,
+            'lock_version' => $request->lock_version,
             'details' => [$row],
         ])->assertSessionHasNoErrors();
 

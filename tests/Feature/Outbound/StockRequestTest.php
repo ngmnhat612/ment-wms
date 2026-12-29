@@ -302,10 +302,8 @@ class StockRequestTest extends TestCase
         $this->asStaff();
         $this->get(route("{$k['prefix']}.show", [$k['param'] => $doc->id]))->assertOk()->assertSee($doc->code);
         $this->get(route('stock-requests.index'))->assertOk();
+        $this->get(route("{$k['prefix']}.create"))->assertOk();
 
-        $this->get(route("{$k['prefix']}.create"))->assertForbidden();
-        $this->post(route("{$k['prefix']}.store"), $this->payload($kind))->assertForbidden();
-        $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, ['note' => 'X']))->assertForbidden();
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]))->assertForbidden();
         $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]))->assertForbidden();
 

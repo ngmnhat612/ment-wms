@@ -16,7 +16,7 @@
       'stocktake' => 'Kiểm kê', 'adjustment' => 'Điều chỉnh tồn', 'inventory' => 'Tồn kho', 'ledger' => 'Nhật ký giao dịch',
       'report' => 'Báo cáo', 'project' => 'Dự án', 'product' => 'Vật tư', 'category' => 'Danh mục vật tư',
       'reorder_rule' => 'Min/Max', 'putaway_rule' => 'Gợi ý vị trí nhập', 'supplier' => 'Nhà cung cấp', 'location' => 'Vị trí kho',
-      'uom' => 'Đơn vị tính', 'brand' => 'Thương hiệu', 'department' => 'Bộ phận',
+      'uom' => 'Đơn vị tính', 'brand' => 'Thương hiệu', 'department' => 'Bộ phận', 'employee' => 'Nhân viên',
     ];
     $actions = [
       'view' => 'Xem', 'create' => 'Thêm', 'edit' => 'Sửa', 'delete' => 'Xóa', 'cancel' => 'Hủy', 'approve' => 'Duyệt',

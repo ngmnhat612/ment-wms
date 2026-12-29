@@ -61,15 +61,11 @@ class DashboardTest extends TestCase
             ->assertSee('Giao dịch gần đây');
     }
 
-    public function test_nhan_vien_also_sees_dashboard(): void
+    public function test_nhan_vien_kho_is_redirected_from_dashboard_to_home(): void
     {
         $this->actingAsRole('Nhân viên');
 
-        $this->get(route('dashboard'))
-            ->assertOk()
-            ->assertDontSee('Đang được phát triển')
-            ->assertSee('Việc cần làm hôm nay')
-            ->assertSee('Giao dịch gần đây');
+        $this->get(route('dashboard'))->assertRedirect(route('home'));
     }
 
     public function test_summary_has_expected_shape_on_empty_database(): void
