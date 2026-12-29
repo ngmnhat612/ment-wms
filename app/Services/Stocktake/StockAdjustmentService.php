@@ -197,7 +197,6 @@ class StockAdjustmentService
         });
 
         $adjustment->refresh();
-        $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Completed, $completed, (int) $completed->check_id);
 
         return $completed;
     }

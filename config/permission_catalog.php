@@ -69,7 +69,7 @@ return [
     'adjustment.view' => ['label' => 'Xem điều chỉnh tồn', 'default' => ['qlk', 'nvk']],
     'adjustment.create' => ['label' => 'Tạo phiếu điều chỉnh', 'default' => ['qlk', 'nvk']],
     'adjustment.edit' => ['label' => 'Sửa phiếu điều chỉnh', 'default' => ['qlk', 'nvk']],
-    'adjustment.complete' => ['label' => 'Hoàn thành phiếu điều chỉnh', 'default' => ['qlk']],
+    'adjustment.complete' => ['label' => 'Duyệt phiếu điều chỉnh', 'default' => ['qlk']],
     'adjustment.cancel' => ['label' => 'Hủy phiếu điều chỉnh', 'default' => ['qlk']],
     'inventory.view' => ['label' => 'Xem tồn kho', 'default' => ['qlk', 'nvk', 'ql', 'nv']],
     'inventory.relocate' => ['label' => 'Đổi vị trí tồn', 'default' => ['qlk']],

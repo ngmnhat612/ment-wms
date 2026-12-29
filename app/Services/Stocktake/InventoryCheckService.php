@@ -178,7 +178,6 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
-        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Started, $started);
 
         return $started;
     }
@@ -348,7 +347,6 @@ class InventoryCheckService
         });
 
         $inventoryCheck->refresh();
-        $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Completed, $completed);
 
         return $completed;
     }
