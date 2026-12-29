@@ -1,6 +1,7 @@
 @extends('reports.alerts._layout', [
     'heading' => 'Dưới định mức',
     'exportRoute' => 'reports.alerts.below_min.export',
+    'pdfRoute' => 'reports.alerts.below_min.pdf',
     'cells' => 'reports.alerts.cells.below_min',
     'emptyColspan' => 9,
 ])

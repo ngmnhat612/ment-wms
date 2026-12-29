@@ -17,7 +17,6 @@
 
 @section('content')
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu kiểm kê'">
   <x-slot:actions>
     <a href="{{ $isEdit ? route('stocktakes.show', $inventoryCheck) : route('stocktakes.index') }}" class="btn btn-outline-secondary">
@@ -37,7 +36,6 @@
     <x-ui.submission-token />
   @endif
 
-  {{-- THÔNG TIN PHIẾU --}}
   <x-ui.section-card title="Thông tin phiếu" class="mb-3">
     <div class="row g-3">
       <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $inventoryCheck->warehouse_id ?? $warehouses->first()?->id) }}">
@@ -90,7 +88,6 @@
     </div>
   </x-ui.section-card>
 
-  {{-- PHẠM VI: THEO KHU VỰC --}}
   <x-ui.section-card title="Vị trí kiểm kê" id="scope-area" class="mb-3 d-none">
     <x-slot:actions>
       <button type="button" class="btn btn-sm btn-primary" id="toggleLocationsBtn" onclick="toggleAllLocations()" title="Chọn tất cả" aria-label="Chọn tất cả">
@@ -119,7 +116,6 @@
     </div>
   </x-ui.section-card>
 
-  {{-- ACTIONS --}}
   <div class="d-flex justify-content-end gap-2">
     <button type="submit" class="btn btn-primary">
       Lưu

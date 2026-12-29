@@ -19,20 +19,20 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('stock_issue_id')
-                  ->references('id')->on('stock_issue')
-                  ->onDelete('cascade');
+                ->references('id')->on('stock_issue')
+                ->onDelete('cascade');
 
             $table->foreign('product_id')
-                  ->references('id')->on('products')
-                  ->onDelete('no action');
+                ->references('id')->on('products')
+                ->onDelete('no action');
 
             $table->foreign('uom_id')
-                  ->references('id')->on('uoms')
-                  ->onDelete('no action');
+                ->references('id')->on('uoms')
+                ->onDelete('no action');
 
             $table->foreign('sn_id')
-                  ->references('id')->on('sns')
-                  ->onDelete('no action');
+                ->references('id')->on('sns')
+                ->onDelete('no action');
         });
     }
 

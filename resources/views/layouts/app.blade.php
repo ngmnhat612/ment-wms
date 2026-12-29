@@ -20,7 +20,6 @@
 
                 <div class="container-fluid px-4 pb-4">
 
-                    {{-- Alert thông báo chung --}}
                     @if (session('success'))
                     <div class="alert alert-success alert-dismissible fade show" role="alert">
                         <svg class="icon me-2">
@@ -54,7 +53,6 @@
                     </div>
                     @endif
 
-                    {{-- Nội dung chính của từng trang --}}
                     @yield('content')
 
                 </div>
@@ -64,7 +62,6 @@
 
         @include('layouts.partials.footer')
 
-        {{-- Echo (Reverb): chỉ nạp ở trang đã đăng nhập --}}
         @vite('resources/js/app.js')
 
     </div>

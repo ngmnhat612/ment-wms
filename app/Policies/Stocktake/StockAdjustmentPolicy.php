@@ -2,9 +2,9 @@
 
 namespace App\Policies\Stocktake;
 
+use App\Enums\DocumentStatus;
 use App\Models\Master\Account;
 use App\Models\Stocktake\StockAdjustment;
-use App\Enums\DocumentStatus;
 
 class StockAdjustmentPolicy
 {

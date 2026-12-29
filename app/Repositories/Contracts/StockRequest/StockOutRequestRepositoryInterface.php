@@ -8,14 +8,10 @@ use Illuminate\Support\Collection;
 
 interface StockOutRequestRepositoryInterface
 {
-    /**
-     * $filters: search, status, date_from, date_to.
-     */
     public function paginate(array $filters, int $perPage = 20): LengthAwarePaginator;
 
     public function findWithDetails(int $id): ?StockOutRequest;
 
-    /** Khóa dòng phiếu yêu cầu xuất (lockForUpdate) và trả về bản đọc mới nhất. */
     public function lockForUpdate(int $id): ?StockOutRequest;
 
     public function create(array $headerData): StockOutRequest;
@@ -24,9 +20,6 @@ interface StockOutRequestRepositoryInterface
 
     public function delete(StockOutRequest $stockOutRequest): bool;
 
-    /**
-     * Xóa toàn bộ details cũ (nếu có) và tạo lại từ $detailRows.
-     */
     public function replaceDetails(StockOutRequest $stockOutRequest, array $detailRows): void;
 
     public function countByStatus(int $status): int;

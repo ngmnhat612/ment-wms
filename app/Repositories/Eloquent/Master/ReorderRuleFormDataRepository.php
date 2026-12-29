@@ -33,8 +33,8 @@ class ReorderRuleFormDataRepository implements ReorderRuleFormDataRepositoryInte
     public function allNonAdminEmployees(): Collection
     {
         return Employee::whereDoesntHave('account', function ($q) {
-                $q->role('Admin');
-            })
+            $q->role('Admin');
+        })
             ->orderBy('name')
             ->get(['id', 'code', 'name', 'status']);
     }
@@ -44,4 +44,3 @@ class ReorderRuleFormDataRepository implements ReorderRuleFormDataRepositoryInte
         return Warehouse::where('status', 1)->orderBy('id')->first(['id', 'code', 'name']);
     }
 }
-

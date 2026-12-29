@@ -17,7 +17,7 @@ class UpdatePutawayRuleRequest extends FormRequest
         $ruleId = $this->route('putaway_rule')?->id;
 
         return [
-            'product_id'  => [
+            'product_id' => [
                 'nullable',
                 'required_if:apply_on,product',
                 'exists:products,id',
@@ -34,19 +34,19 @@ class UpdatePutawayRuleRequest extends FormRequest
                     ->ignore($ruleId),
             ],
             'warehouse_id' => 'required|exists:warehouses,id',
-            'location_id'  => 'required|exists:locations,id',
-            'note'         => 'nullable|string|max:500',
-            'status'       => 'required|in:0,1',
+            'location_id' => 'required|exists:locations,id',
+            'note' => 'nullable|string|max:500',
+            'status' => 'required|in:0,1',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'warehouse_id.required'      => 'Vui lòng chọn kho.',
-            'location_id.required'       => 'Vui lòng chọn vị trí gợi ý.',
-            'location_id.exists'         => 'Vị trí không tồn tại.',
-            'status.required'            => 'Vui lòng chọn trạng thái.',
+            'warehouse_id.required' => 'Vui lòng chọn kho.',
+            'location_id.required' => 'Vui lòng chọn vị trí gợi ý.',
+            'location_id.exists' => 'Vị trí không tồn tại.',
+            'status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }
 

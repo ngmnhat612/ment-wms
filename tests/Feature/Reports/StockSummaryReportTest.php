@@ -21,15 +21,17 @@ use App\Services\StockMovement\StockReceiptService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class StockSummaryReportTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Warehouse $warehouse;
 
@@ -77,7 +79,7 @@ class StockSummaryReportTest extends TestCase
         ]);
     }
 
-    private function summary(array $filters = []): \Illuminate\Support\Collection
+    private function summary(array $filters = []): Collection
     {
         return $this->service()->stockSummary($filters + [
             'date_from' => '2026-12-01',
@@ -97,7 +99,7 @@ class StockSummaryReportTest extends TestCase
         $this->entry($p, LedgerDirection::Out, 30, '2026-11-30 23:59:59');
         $this->entry($p, LedgerDirection::In, 50, '2026-12-01 00:00:00');
         $this->entry($p, LedgerDirection::Out, 20, '2026-12-15 10:00:00');
-        $this->entry($p, LedgerDirection::In, 5, '2027-01-05 08:00:00'); // sau kỳ: không tính
+        $this->entry($p, LedgerDirection::In, 5, '2027-01-05 08:00:00');
 
         $row = $this->summary()->first();
 
@@ -112,14 +114,14 @@ class StockSummaryReportTest extends TestCase
     {
         $p = Product::factory()->create();
         $this->entry($p, LedgerDirection::In, 10, '2026-11-10 08:00:00');
-        $this->entry($p, LedgerDirection::Out, 4, '2026-12-10 08:00:00'); // sau kỳ tháng 11
+        $this->entry($p, LedgerDirection::Out, 4, '2026-12-10 08:00:00');
 
         $row = $this->summary(['date_from' => '2026-11-01', 'date_to' => '2026-11-30'])->first();
 
         $this->assertSame(0.0, $row->opening_qty);
         $this->assertSame(10.0, $row->in_qty);
         $this->assertSame(0.0, $row->out_qty);
-        $this->assertSame(10.0, $row->closing_qty); // tồn hiện tại là 6, không được dùng
+        $this->assertSame(10.0, $row->closing_qty);
     }
 
     public function test_rows_without_stock_or_movement_are_hidden_but_opening_only_rows_stay(): void
@@ -128,9 +130,9 @@ class StockSummaryReportTest extends TestCase
         $none = Product::factory()->create(['code' => 'NONE']);
         $zeroed = Product::factory()->create(['code' => 'ZEROED']);
 
-        $this->entry($carried, LedgerDirection::In, 8, '2026-11-01 08:00:00');   // chỉ có tồn đầu
+        $this->entry($carried, LedgerDirection::In, 8, '2026-11-01 08:00:00');
         $this->entry($zeroed, LedgerDirection::In, 5, '2026-11-01 08:00:00');
-        $this->entry($zeroed, LedgerDirection::Out, 5, '2026-11-02 08:00:00');   // về 0 trước kỳ
+        $this->entry($zeroed, LedgerDirection::Out, 5, '2026-11-02 08:00:00');
 
         $rows = $this->summary();
 
@@ -240,13 +242,12 @@ class StockSummaryReportTest extends TestCase
 
         Excel::fake();
         $this->get(route('reports.export', $query))->assertOk();
-        Excel::assertDownloaded('tong-hop-nxt-20261201-20261231.xlsx', function ($export) {
+        Excel::assertDownloaded('nhap-xuat-ton-20261201-20261231.xlsx', function ($export) {
             $rows = $export->array();
 
-            $this->assertSame(ReportService::EXPORT_HEADINGS, $export->headings());
+            $this->assertSame(['STT', 'Mã MenT', 'Tên vật tư', 'Danh mục', 'ĐVT', 'Tồn đầu', 'Nhập', 'Xuất', 'Tồn cuối'], $export->headings());
             $this->assertCount(1, $rows);
-            $this->assertSame(['P1', '=1+1'], array_slice($rows[0], 0, 2));
-            $this->assertSame($this->warehouse->name, $rows[0][3]);
+            $this->assertSame([1, 'P1', '=1+1'], array_slice($rows[0], 0, 3));
             $this->assertSame([100.0, 50.0, 20.0, 130.0], array_slice($rows[0], 5));
 
             return true;
@@ -264,12 +265,19 @@ class StockSummaryReportTest extends TestCase
         $response = $this->get(route('reports.export', ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']))->assertOk();
         $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
 
-        $this->assertSame('P1', $sheet->getCell('A2')->getValue());
-        $this->assertSame('s', $sheet->getCell('B2')->getDataType());
-        $this->assertEquals(100, $sheet->getCell('F2')->getValue());
-        $this->assertEquals(50, $sheet->getCell('G2')->getValue());
-        $this->assertEquals(20, $sheet->getCell('H2')->getValue());
-        $this->assertEquals(130, $sheet->getCell('I2')->getValue());
+        $this->assertSame('BÁO CÁO NHẬP - XUẤT - TỒN', $sheet->getCell('A1')->getValue());
+        $this->assertSame('STT', $sheet->getCell('A5')->getValue());
+        $this->assertSame('Mã MenT', $sheet->getCell('B5')->getValue());
+        $this->assertSame(1, (int) $sheet->getCell('A6')->getValue());
+        $this->assertSame('P1', $sheet->getCell('B6')->getValue());
+        $this->assertSame('s', $sheet->getCell('C6')->getDataType());
+        $this->assertEquals(100, $sheet->getCell('F6')->getValue());
+        $this->assertEquals(50, $sheet->getCell('G6')->getValue());
+        $this->assertEquals(20, $sheet->getCell('H6')->getValue());
+        $this->assertEquals(130, $sheet->getCell('I6')->getValue());
+
+        $this->assertStringContainsString('Tổng cộng', (string) $sheet->getCell('A7')->getValue());
+        $this->assertEquals(130, $sheet->getCell('I7')->getValue());
     }
 
     public function test_pdf_view_uses_a_font_with_vietnamese_glyphs(): void
@@ -282,7 +290,7 @@ class StockSummaryReportTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('DejaVu Sans', $html);
-        $this->assertStringContainsString('BÁO CÁO TỔNG HỢP NHẬP – XUẤT – TỒN', $html);
+        $this->assertStringContainsString('BÁO CÁO NHẬP - XUẤT - TỒN', $html);
         $this->assertStringContainsString('Tồn đầu', $html);
     }
 
@@ -297,10 +305,9 @@ class StockSummaryReportTest extends TestCase
 
         $this->assertStringStartsWith('%PDF', $pdf);
         $this->assertStringContainsString('DejaVuSans', $pdf);
-        $this->assertStringContainsString('tong-hop-nxt-20261201-20261231.pdf', (string) $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('nhap-xuat-ton-20261201-20261231.pdf', (string) $response->headers->get('content-disposition'));
     }
 
-    /** Tạo phiếu nhập/xuất Nháp gồm 1 dòng, 1 chi tiết (cùng cách với StockLedgerDocumentFlowTest). */
     private function document(string $table, string $dateColumn, string $model, Product $product, Lot $lot, Account $account, float $qty)
     {
         $id = DB::table($table)->insertGetId([

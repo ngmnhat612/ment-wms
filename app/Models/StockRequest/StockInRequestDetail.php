@@ -18,14 +18,14 @@ class StockInRequestDetail extends Model
     ];
 
     protected $casts = [
-        'received_date'       => 'date',
-        'qc_date'             => 'date',
-        'quantity'            => 'decimal:3',
-        'rejected_qty'        => 'decimal:3',
+        'received_date' => 'date',
+        'qc_date' => 'date',
+        'quantity' => 'decimal:3',
+        'rejected_qty' => 'decimal:3',
         'stock_in_request_id' => 'integer',
-        'lot_number'          => 'integer',
-        'qc_employee_id'      => 'integer',
-        'requester_id'        => 'integer',
+        'lot_number' => 'integer',
+        'qc_employee_id' => 'integer',
+        'requester_id' => 'integer',
     ];
 
     public function stockInRequest()

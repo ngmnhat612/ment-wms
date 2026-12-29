@@ -8,7 +8,6 @@ use App\Services\Notification\StockNotificationRecipients;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Notification;
 
-/** Laravel tự nhận listener này qua kiểu tham số của handle(), không đăng ký thêm. */
 class SendStockDocumentNotification implements ShouldQueue
 {
     public function __construct(private StockNotificationRecipients $recipients) {}

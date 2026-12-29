@@ -13,7 +13,6 @@ class WarehouseEmployeeSeeder extends Seeder
     {
         $warehouse = Warehouse::where('code', 'WH0001')->firstOrFail();
 
-        // Gán 4 nhân viên kho vào WH0001 (NV004 là bộ phận khác, vẫn truy cập vào kho được)
         $codes = ['NV0001', 'NV0002', 'NV0003', 'NV0004'];
 
         foreach ($codes as $code) {
@@ -22,13 +21,12 @@ class WarehouseEmployeeSeeder extends Seeder
             WarehouseEmployee::firstOrCreate(
                 [
                     'warehouse_id' => $warehouse->id,
-                    'employee_id'  => $employee->id,
+                    'employee_id' => $employee->id,
                 ],
                 ['is_primary' => true]
             );
         }
 
-        // Gán thủ kho NV002 làm manager của kho
         $thuKho = Employee::where('code', 'NV0002')->firstOrFail();
         $warehouse->update(['manager_id' => $thuKho->id]);
     }

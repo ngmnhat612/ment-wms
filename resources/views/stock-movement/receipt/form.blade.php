@@ -20,7 +20,6 @@ $isEdit = isset($receipt);
 $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.store');
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu nhập'">
     <x-slot:actions>
         <a href="{{ $isEdit ? route('receipts.show', $receipt->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
@@ -39,10 +38,9 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
         <x-ui.submission-token />
     @endif
 
-    {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">
         <div class="row g-3">
-            {{-- Loại nhập giữ mặc định = 1 (Từ nhà cung cấp), không hiển thị input --}}
+
             <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $receipt->warehouse_id ?? optional($warehouses->first())->id) }}">
 
             <div class="col-md-3">
@@ -85,7 +83,6 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
         </div>
     </x-ui.section-card>
 
-    {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="productDatalist">
         @foreach($products as $p)
         <option value="{{ $p->code }} - {{ $p->name }}"></option>
@@ -102,7 +99,6 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
         @endforeach
     </datalist>
 
-    {{-- ── CHI TIẾT PHIẾU ── --}}
     <x-ui.section-card title="Chi tiết phiếu" flush>
         <x-slot:actions>
             <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
@@ -135,9 +131,6 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                     <tbody id="detailBody">
 
                         @php
-                        // Mỗi hàng UI giờ = 1 LINE (không còn detail phẳng cũ).
-                        // Khi sửa phiếu: mỗi $receipt->lines là 1 hàng; serial_numbers
-                        // được ghép lại từ tất cả $line->details->serial (join bằng space).
                         $linesOld = old('lines');
                         if ($linesOld) {
                             $rows = collect($linesOld);
@@ -148,12 +141,12 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                         } else {
                             $rows = collect();
                         }
-                        @endphp
+@endphp
 
                         @foreach($rows as $i => $lineRow)
                         @php
                         if (is_array($lineRow)) {
-                            // Dữ liệu cũ (old input) sau khi validate lỗi - đã là FLAT lines[i]
+
                             $productId = $lineRow['product_id'] ?? '';
                             $product = $products->firstWhere('id', (int) $productId);
                             $tracking = (int) ($product?->tracking_type?->value ?? 1);
@@ -170,8 +163,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                             $note = $lineRow['note'] ?? '';
                             $expiryDate = $lineRow['expiry_date'] ?? '';
                         } else {
-                            // Dữ liệu từ phiếu đang sửa: $lineRow là 1 StockReceiptLine,
-                            // đã eager-load 'details.location/lot/serial/receiver' ở Repository.
+
                             $productId = $lineRow->product_id;
                             $product = $lineRow->product;
                             $tracking = (int) ($product?->tracking_type?->value ?? 1);
@@ -186,16 +178,15 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                             $receiverId = $firstDetail->receiver_id ?? '';
                             $snId = $lineRow->sn_id;
                             $lotNumber = $firstDetail->lot?->lot_number ?? '';
-                            // Ghép mọi serial của line này thành 1 chuỗi cách nhau space.
+
                             $serialNumbers = $lineRow->details->pluck('serial.serial_number')->filter()->implode(' ');
                             $subWarehouse = $firstDetail->sub_warehouse ?? '';
                             $note = $lineRow->note ?? '';
                             $expiryDate = $firstDetail->lot?->expiry_date?->format('Y-m-d') ?? '';
                         }
-                        @endphp
+@endphp
                         <tr>
-                            {{-- <input type="hidden" name="lines[{{ $i }}][expiry_date]" class="expiry-date-hidden"
-                                value="{{ $expiryDate }}"> --}}
+
                             <th scope="row" class="row-number text-center">{{ $i + 1 }}</th>
                             <td>
                                 <input type="hidden" name="lines[{{ $i }}][product_id]"
@@ -229,10 +220,11 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                                 @php $selLoc = $locations->firstWhere('id', (int) $locationId); @endphp
                                 <input type="hidden" name="lines[{{ $i }}][location_id]"
                                     class="location-id-hidden" value="{{ $locationId }}">
-                                <input type="text" class="form-control form-control-sm location-input" list="locationDatalist"
+                                <input type="text" class="form-control form-control-sm location-input" list="locationDatalist-{{ $i }}"
                                     value="{{ $selLoc ? $selLoc->code.($selLoc->name ? ' - '.$selLoc->name : '') : '' }}"
                                     placeholder="Nhập hoặc chọn" autocomplete="off"
                                     oninput="onLocationInput(this)" required>
+                                <datalist id="locationDatalist-{{ $i }}" class="location-datalist"></datalist>
                             </td>
                             <td>
                                 @php $selEmp = $employees->firstWhere('id', (int) $receiverId); @endphp
@@ -257,11 +249,7 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                                     @endforeach
                                 </select>
                             </td>
-                            {{-- Lot field: 1 lô dùng chung cho cả dòng (và mọi serial con).
-                                 old_lot_id: lot_id ĐANG GÁN cho dòng này TRƯỚC KHI sửa (chỉ có
-                                 giá trị ở chế độ Edit) - dùng để Service tái sử dụng lại đúng
-                                 Lô cũ nếu người dùng XÓA TRẮNG ô Lô (không phải sinh Lô mới),
-                                 tránh "nhảy cóc" số Lô khi không có gì thay đổi thực sự. --}}
+
                             <td>
                                 <input type="hidden"
                                     name="lines[{{ $i }}][old_lot_id]"
@@ -273,11 +261,11 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                                     placeholder="Tự động" min="1" step="1"
                                     oninput="clearFieldError(this)">
                             </td>
-                            {{-- Serial field: Multi Select (allowCreate) chuẩn CoreUI 5 --}}
+
                             <td>
                                 @php
                                     $initSerials = array_values(array_filter(explode(' ', trim((string) $serialNumbers))));
-                                @endphp
+@endphp
                                 <div class="serial-multi-select"
                                     id="serialMs-{{ $i }}"
                                     data-wms-multi-select
@@ -313,7 +301,6 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
                 </table>
             </div>
 
-            {{-- Empty state --}}
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
@@ -328,7 +315,6 @@ $action = $isEdit ? route('receipts.update', $receipt->id) : route('receipts.sto
         </x-slot:footer>
     </x-ui.section-card>
 
-    {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="receiptSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
@@ -353,35 +339,30 @@ const LOCATIONS = @json($locationsJson ?? []);
 const EMPLOYEES = @json($employeesJson ?? []);
 const SNS = @json($snsJson ?? []);
 
-// TRACKING constants (mirrors PHP TrackingType enum)
 const TRACKING_LOT = 1;
 const TRACKING_LOT_AND_SERIAL = 2;
 
 let rowIndex = <?php echo $rows->count(); ?>;
 let submitting = false;
 
-// ── Đếm số serial trong 1 chuỗi "SN0001 SN0002 ..." ────────────────
 function countSerials(str) {
     return (str || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
-// ── Áp tracking lên một <tr> ──────────────────────────────────────
 function applyTracking(tr, tracking) {
     const lotInput = tr.querySelector('.lot-input');
     const msEl = tr.querySelector('.serial-multi-select');
     const actualInput = tr.querySelector('.actual-qty-input');
     if (!lotInput || !msEl) return;
 
-    // Reset
     lotInput.classList.remove('is-invalid');
     msEl.classList.remove('is-invalid');
 
-    // Lô luôn mở, không bắt buộc - để trống sẽ tự sinh mã ở backend
     lotInput.placeholder = 'Tự động';
 
     switch (tracking) {
         case TRACKING_LOT:
-            // Khóa serial; actual_qty nhập tay bình thường
+
             setupSerialMs(tr, { disabled: true, placeholder: '-' })?.clear();
             if (actualInput) {
                 actualInput.readOnly = false;
@@ -390,7 +371,7 @@ function applyTracking(tr, tracking) {
             break;
 
         case TRACKING_LOT_AND_SERIAL:
-            // Mở serial; actual_qty giờ luôn = số serial đếm được, khóa không cho tự gõ
+
             setupSerialMs(tr, { disabled: false, placeholder: 'Nhập mã, nhấn Enter/Space' });
             bindSerialMsEvents(tr);
             if (actualInput) {
@@ -402,7 +383,6 @@ function applyTracking(tr, tracking) {
     }
 }
 
-// ── Tìm dữ liệu theo nhãn hiển thị (dùng cho input + datalist) ─────
 function findProductByLabel(label) {
     return PRODUCTS.find(p => `${p.code} - ${p.name}` === label);
 }
@@ -413,7 +393,34 @@ function findEmployeeByLabel(label) {
     return EMPLOYEES.find(e => `${e.code} - ${e.name}` === label);
 }
 
-// ── Khi gõ/chọn Tên vật tư ─────────────────────────────────────────
+function formatLocationLabel(l) {
+    return `${l.code}${l.name ? ' - ' + l.name : ''}`;
+}
+
+function renderLocationsForRow(tr, suggestedLocationId = null) {
+    const dl = tr.querySelector('.location-datalist');
+    if (!dl) return;
+    dl.innerHTML = '';
+
+    const suggestedId = suggestedLocationId ? String(suggestedLocationId) : null;
+    const ordered = suggestedId
+        ? [
+            ...LOCATIONS.filter(l => String(l.id) === suggestedId),
+            ...LOCATIONS.filter(l => String(l.id) !== suggestedId),
+        ]
+        : LOCATIONS;
+
+    ordered.forEach(l => {
+        const label = formatLocationLabel(l);
+        const isSuggested = suggestedId && String(l.id) === suggestedId;
+        const opt = document.createElement('option');
+        opt.value = isSuggested ? `${label} (Gợi ý)` : label;
+        opt.dataset.id = l.id;
+        opt.dataset.label = label;
+        dl.appendChild(opt);
+    });
+}
+
 function onProductInput(input) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.product-id-hidden');
@@ -430,6 +437,7 @@ function onProductInput(input) {
         tr.querySelector('.tskt-label').textContent = p.specification || '-';
 
         applyTracking(tr, parseInt(p.tracking) || TRACKING_LOT);
+        renderLocationsForRow(tr, p.suggested_location_id || null);
     } else {
         hidden.value = '';
         delete input.dataset.tracking;
@@ -438,25 +446,34 @@ function onProductInput(input) {
         tr.querySelector('.uom-hidden').value = '';
         tr.querySelector('.tskt-hidden').value = '';
         tr.querySelector('.tskt-label').textContent = '-';
+        renderLocationsForRow(tr, null);
     }
 }
 
-// ── Khi gõ/chọn Vị trí ───────────────────────────────────────────
 function onLocationInput(input) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.location-id-hidden');
-    const l = findLocationByLabel(input.value.trim());
+    const label = input.value.trim();
+    const dl = tr.querySelector('.location-datalist');
+    const opt = dl
+        ? [...dl.options].find(o => o.value === label || o.dataset.label === label)
+        : null;
+    const l = opt
+        ? LOCATIONS.find(item => String(item.id) === String(opt.dataset.id))
+        : findLocationByLabel(label);
 
     if (l) {
         hidden.value = l.id;
         input.classList.remove('is-invalid');
+        if (opt && opt.dataset.label && input.value !== opt.dataset.label) {
+            input.value = opt.dataset.label;
+        }
     } else {
         hidden.value = '';
-        input.classList.toggle('is-invalid', input.value.trim() !== '');
+        input.classList.toggle('is-invalid', label !== '');
     }
 }
 
-// ── Khi gõ/chọn Người nhận ─────────────────────────────────────────
 function onReceiverInput(input) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.receiver-id-hidden');
@@ -470,10 +487,6 @@ function onReceiverInput(input) {
         input.classList.toggle('is-invalid', input.value.trim() !== '');
     }
 }
-
-// ══════════════════════════════════════════════════════════════════
-// MULTI SELECT (Sê-ri) - nhập tự do, gõ mã rồi Enter/Space để tạo tag
-// ══════════════════════════════════════════════════════════════════
 
 function getSerialMs(tr) {
     const el = tr.querySelector('.serial-multi-select');
@@ -519,7 +532,6 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
-// ── Thêm dòng mới ──────────────────────────────────────────────────
 function rowTemplate(i) {
     const snOptions = SNS.map(s => {
         const label = s.name ? `${s.code} - ${s.name}` : s.code;
@@ -553,8 +565,9 @@ function rowTemplate(i) {
   </td>
   <td>
     <input type="hidden" name="lines[${i}][location_id]" class="location-id-hidden" value="">
-    <input type="text" class="form-control form-control-sm location-input" list="locationDatalist"
+    <input type="text" class="form-control form-control-sm location-input" list="locationDatalist-${i}"
            placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onLocationInput(this)" required>
+    <datalist id="locationDatalist-${i}" class="location-datalist"></datalist>
   </td>
   <td>
     <input type="hidden" name="lines[${i}][receiver_id]" class="receiver-id-hidden" value="">
@@ -605,6 +618,7 @@ function addRow() {
     document.getElementById('detailBody').insertAdjacentHTML('beforeend', rowTemplate(rowIndex++));
     const newRow = document.getElementById('detailBody').lastElementChild;
     if (newRow) {
+        renderLocationsForRow(newRow, null);
         setupSerialMs(newRow, { disabled: true, placeholder: '-' });
         bindSerialMsEvents(newRow);
     }
@@ -652,7 +666,6 @@ function clearFieldError(input) {
     }
 }
 
-// ── Client-side validate Lot/Serial (gương với StockReceiptRequest) ─
 function validateLotSerial() {
     const errors = [];
 
@@ -662,7 +675,6 @@ function validateLotSerial() {
         [lotInput, msEl].forEach(el => el?.classList.remove('is-invalid'));
     });
 
-    // ── Bước 1: Serial bắt buộc + actual_qty phải khớp số serial ────
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const productInput = tr.querySelector('.product-input');
         const tracking = parseInt(productInput?.dataset?.tracking) || TRACKING_LOT;
@@ -677,7 +689,6 @@ function validateLotSerial() {
             return;
         }
 
-        // Serial trùng NGAY TRONG chuỗi của chính dòng này
         const seenInRow = new Set();
         for (const s of serials) {
             if (seenInRow.has(s)) {
@@ -689,8 +700,7 @@ function validateLotSerial() {
         }
     });
 
-    // ── Bước 2: Serial trùng giữa các dòng khác nhau (cùng product) ──
-    const serialMap = {}; // { product_id: { serial_value: rowIndex } }
+    const serialMap = {}; 
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const productId = tr.querySelector('.product-id-hidden')?.value;
         const msEl = tr.querySelector('.serial-multi-select');
@@ -711,13 +721,12 @@ function validateLotSerial() {
         });
     });
 
-    // ── Bước 3: Số Lô trùng - chỉ trùng trong CÙNG 1 sản phẩm mới là lỗi ──
-    const lotNumberMap = {}; // { productId: { lotNumber: rowIndex } }
+    const lotNumberMap = {}; 
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const lotInput = tr.querySelector('.lot-input');
         const lotVal = lotInput?.value.trim();
         const productId = tr.querySelector('.product-id-hidden')?.value;
-        if (!lotVal || !productId) return; // để trống -> backend tự sinh, bỏ qua
+        if (!lotVal || !productId) return; 
 
         if (!lotNumberMap[productId]) lotNumberMap[productId] = {};
 
@@ -738,22 +747,15 @@ document.getElementById('receiptForm').addEventListener('submit', function(e) {
     if (errors.length) {
         e.preventDefault();
         const container = document.getElementById('lotSerialAlertContainer');
-        const ul = errors.map(msg => `<li>${msg}</li>`).join('');
-        container.innerHTML = `
-            <div class="alert alert-danger alert-dismissible mx-3 mt-3 mb-3" role="alert">
-                <strong>Vui lòng kiểm tra lại thông tin:</strong>
-                <ul class="mb-0 mt-1">${ul}</ul>
-                <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-            </div>`;
+        renderAlertList(container, 'Vui lòng kiểm tra lại thông tin:', errors);
         container.scrollIntoView({
             behavior: 'smooth',
             block: 'nearest'
         });
         document.querySelector('.lot-input.is-invalid, .serial-multi-select.is-invalid .wms-ms-search')?.focus();
-        return; // Có lỗi → dừng, KHÔNG disable nút
+        return; 
     }
 
-    // Không có lỗi Lot/Serial → mới cho phép disable nút và hiện "Đang lưu..."
     if (submitting) {
         e.preventDefault();
         return;
@@ -771,11 +773,14 @@ document.getElementById('receiptForm').addEventListener('submit', function(e) {
     });
 });
 
-// ── Init ──────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#detailBody tr').forEach(tr => {
         const productInput = tr.querySelector('.product-input');
-        if (productInput?.value) onProductInput(productInput);
+        if (productInput?.value) {
+            onProductInput(productInput);
+        } else {
+            renderLocationsForRow(tr, null);
+        }
 
         const msEl = tr.querySelector('.serial-multi-select');
         if (msEl) {
@@ -808,7 +813,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     input.addEventListener('input', syncHiddenId);
-    // Đồng bộ ngay khi load (trường hợp edit / old() đã có sẵn giá trị)
+
     syncHiddenId();
 })();
 </script>

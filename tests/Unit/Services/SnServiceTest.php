@@ -2,35 +2,36 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Sn;
-use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
+use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Master\SnService;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class SnServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private SnRepositoryInterface $repo;
+
     private SnLedgerRepositoryInterface $ledgerRepo;
+
     private CodeGeneratorService $codeGen;
+
     private SnService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo       = Mockery::mock(SnRepositoryInterface::class);
+        $this->repo = Mockery::mock(SnRepositoryInterface::class);
         $this->ledgerRepo = Mockery::mock(SnLedgerRepositoryInterface::class);
-        $this->codeGen    = Mockery::mock(CodeGeneratorService::class);
-        $this->service    = new SnService($this->repo, $this->ledgerRepo, $this->codeGen);
+        $this->codeGen = Mockery::mock(CodeGeneratorService::class);
+        $this->service = new SnService($this->repo, $this->ledgerRepo, $this->codeGen);
     }
-
-    // ===== CREATE =====
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -41,8 +42,7 @@ class SnServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'DA0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'DA0001'
                 && $data['name'] === 'Dự án A'
                 && $data['status'] === 1
             ))
@@ -77,8 +77,6 @@ class SnServiceTest extends TestCase
         $this->service->create(['name' => 'Dự án C', 'status' => 1]);
     }
 
-    // ===== UPDATE =====
-
     public function test_update_trims_code_but_does_not_uppercase_it(): void
     {
         $sn = Mockery::mock(Sn::class)->makePartial();
@@ -101,22 +99,19 @@ class SnServiceTest extends TestCase
 
         $this->repo->shouldReceive('update')
             ->once()
-            ->with($sn, Mockery::on(fn ($data) =>
-                $data['name'] === 'Dự án E'
+            ->with($sn, Mockery::on(fn ($data) => $data['name'] === 'Dự án E'
                 && $data['note'] === 'Ghi chú'
                 && $data['status'] === 0
             ))
             ->andReturn(true);
 
         $this->service->update($sn, [
-            'code'   => 'DA03',
-            'name'   => 'Dự án E',
-            'note'   => 'Ghi chú',
+            'code' => 'DA03',
+            'name' => 'Dự án E',
+            'note' => 'Ghi chú',
             'status' => 0,
         ]);
     }
-
-    // ===== DELETE =====
 
     public function test_delete_removes_sn_when_not_in_use(): void
     {

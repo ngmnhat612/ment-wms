@@ -17,13 +17,11 @@ class StockIssueLine extends Model
 
     protected $casts = [
         'stock_issue_id' => 'integer',
-        'product_id'     => 'integer',
-        'uom_id'         => 'integer',
-        'sn_id'          => 'integer',
-        'expected_qty'   => 'decimal:3',
+        'product_id' => 'integer',
+        'uom_id' => 'integer',
+        'sn_id' => 'integer',
+        'expected_qty' => 'decimal:3',
     ];
-
-    // ===== RELATIONSHIPS =====
 
     public function issue()
     {

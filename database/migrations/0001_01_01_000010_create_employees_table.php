@@ -20,8 +20,8 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('department_id')
-                  ->references('id')->on('departments')
-                  ->onDelete('set null');
+                ->references('id')->on('departments')
+                ->onDelete('set null');
         });
     }
 

@@ -1,15 +1,4 @@
-/**
- * WMS Autocomplete + Combobox (chuẩn CoreUI 5 Autocomplete).
- *
- * Tự động nâng cấp:
- *  1. <select data-wms-autocomplete>        -> Autocomplete + Combobox (strict)
- *  2. <input list="...Datalist">            -> Autocomplete + Combobox (free-text + chọn gợi ý,
- *                                              hỗ trợ 2 dòng khi <option value="Mã">Tên</option>,
- *                                              tự tắt popup datalist native của trình duyệt)
- *  3. <input class="chip-input-field" list> -> Popup gợi ý CoreUI 5 gắn vào CoreUI ChipInput
- *
- * Tự động phát hiện các dòng thêm động qua MutationObserver (addRow / AJAX datalist).
- */
+
 
 const instances = new WeakMap();
 let openInstance = null;
@@ -87,9 +76,6 @@ function readDatalistOptions(datalistId) {
     });
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 1. <select data-wms-autocomplete>
-// ═══════════════════════════════════════════════════════════════════════════
 class WmsSelectAutocomplete {
   constructor(select) {
     this.select = select;
@@ -376,9 +362,6 @@ class WmsSelectAutocomplete {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 2. <input list="..."> (nâng cấp toàn bộ datalist -> CoreUI 5 Autocomplete)
-// ═══════════════════════════════════════════════════════════════════════════
 class WmsDatalistAutocomplete {
   constructor(input) {
     this.input = input;
@@ -390,7 +373,6 @@ class WmsDatalistAutocomplete {
     this.filtered = [];
     this.emptyText = input.dataset.wmsEmptyText || 'Không tìm thấy kết quả';
 
-    // Tắt popup datalist native của trình duyệt nhưng giữ lại ID để đọc động
     input.dataset.wmsList = this.datalistId;
     input.removeAttribute('list');
     input.setAttribute('autocomplete', 'off');
@@ -558,7 +540,7 @@ class WmsDatalistAutocomplete {
     if (this.isChipField) {
       this.input.value = opt.value;
       this.close();
-      // Kích hoạt Enter để CoreUI ChipInput tạo chip qua đúng pipeline sự kiện của nó
+
       this.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       return;
     }
@@ -566,8 +548,13 @@ class WmsDatalistAutocomplete {
     this.input.value = opt.value;
     this.updateCleanerVisibility();
     this.close();
-    this.input.dispatchEvent(new Event('input', { bubbles: true }));
-    this.input.dispatchEvent(new Event('change', { bubbles: true }));
+    this._suppressInputOpen = true;
+    try {
+      this.input.dispatchEvent(new Event('input', { bubbles: true }));
+      this.input.dispatchEvent(new Event('change', { bubbles: true }));
+    } finally {
+      this._suppressInputOpen = false;
+    }
   }
 
   clear() {
@@ -605,8 +592,9 @@ class WmsDatalistAutocomplete {
       this.close();
     });
 
-    this.input.addEventListener('input', () => {
+    this.input.addEventListener('input', (e) => {
       this.updateCleanerVisibility();
+      if (this._suppressInputOpen || !e.isTrusted) return;
       if (!this.isOpen) {
         this.open(this.input.value);
       } else {

@@ -9,7 +9,6 @@
 
 @section('content')
 
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('receipt.create')
@@ -27,7 +26,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar :action="route('stock-movements.index')" :reset-url="route('stock-movements.index')">
@@ -96,7 +94,7 @@
                 $isReceipt = $movement->movement_type === 'receipt';
                 $showRoute = $isReceipt ? 'receipts.show' : 'issues.show';
                 $linkedRoute = $isReceipt ? 'stock-in-requests.show' : 'stock-out-requests.show';
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($movements->currentPage() - 1) * $movements->perPage() + $index + 1 }}

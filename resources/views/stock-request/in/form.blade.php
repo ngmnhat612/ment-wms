@@ -20,7 +20,6 @@ $isEdit = isset($stockInRequest);
 $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : route('stock-in-requests.store');
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu yêu cầu nhập'">
     <x-slot:actions>
         <a href="{{ $isEdit ? route('stock-in-requests.show', $stockInRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
@@ -39,10 +38,9 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
         <x-ui.submission-token />
     @endif
 
-    {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">
         <div class="row g-3">
-            {{-- Hiện chỉ có 1 kho, mặc định lấy kho đầu tiên, không hiển thị input --}}
+
             <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $stockInRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
             <div class="col-md-3">
                 <x-ui.form-field name="code" label="Mã phiếu" class="input-code" :value="$stockInRequest->code ?? ''"
@@ -61,7 +59,6 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
         </div>
     </x-ui.section-card>
 
-    {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="employeeDatalist">
         @foreach($employees as $e)
         <option value="{{ $e->code }} - {{ $e->name }}"></option>
@@ -74,7 +71,12 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
         @endforeach
     </datalist>
 
-    {{-- ── CHI TIẾT PHIẾU ── --}}
+    <datalist id="uomDatalist">
+        @foreach($uoms ?? [] as $u)
+        <option value="{{ $u->name }}"></option>
+        @endforeach
+    </datalist>
+
     <x-ui.section-card title="Chi tiết phiếu" flush>
         <x-slot:actions>
             <div class="d-flex gap-2">
@@ -99,7 +101,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                         <th class="col-min-120">Mã mới</th>
                         <th class="col-min-160">Tên vật tư <span class="text-danger">*</span></th>
                         <th class="col-min-160">TSKT</th>
-                        <th class="col-min-100">ĐVT <span class="text-danger">*</span></th>
+                        <th class="col-min-120">ĐVT <span class="text-danger">*</span></th>
                         <th class="col-min-100">Hãng</th>
                         <th class="col-min-100">SL <span class="text-danger">*</span></th>
                         <th class="col-min-100">Lô</th>
@@ -123,7 +125,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                         } else {
                             $rows = collect();
                         }
-                        @endphp
+@endphp
 
                         @foreach($rows as $i => $row)
                         @php
@@ -164,7 +166,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                         }
                         $selRequester = $employees->firstWhere('id', (int) $requesterId);
                         $selQcEmployee = $employees->firstWhere('id', (int) $qcEmployeeId);
-                        @endphp
+@endphp
                         <tr>
                             <th scope="row" class="text-center">{{ $i + 1 }}</th>
                             <td>
@@ -183,7 +185,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                                     oninput="onProductCodeInput(this)">
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm new-product-code-input"
+                                <input type="text" class="form-control form-control-sm input-code new-product-code-input"
                                     name="details[{{ $i }}][new_product_code]" value="{{ $newProductCode }}"
                                     maxlength="50" placeholder="Nhập" oninput="onNewProductCodeInput(this)"
                                     {{ $productCode !== '' ? 'readonly' : '' }}>
@@ -201,9 +203,9 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                                     {{ $productCode !== '' ? 'readonly' : '' }}>
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm uom-name-input"
+                                <input type="text" class="form-control form-control-sm uom-name-input" list="uomDatalist"
                                     name="details[{{ $i }}][uom_name]" value="{{ $uomName }}"
-                                    maxlength="50" placeholder="Nhập" required
+                                    maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off" required
                                     {{ $productCode !== '' ? 'readonly' : '' }}>
                             </td>
                             <td>
@@ -217,7 +219,7 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                                     min="0" step="1" required placeholder="0">
                             </td>
                             <td>
-                                <input type="number" class="form-control form-control-sm"
+                                <input type="number" class="form-control form-control-sm @error('details.'.$i.'.lot_number') is-invalid @enderror"
                                     name="details[{{ $i }}][lot_number]" value="{{ $lotNumber }}"
                                     min="1" step="1" placeholder="Nhập">
                             </td>
@@ -269,7 +271,6 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
                 </table>
             </div>
 
-            {{-- Empty state --}}
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
@@ -284,7 +285,6 @@ $action = $isEdit ? route('stock-in-requests.update', $stockInRequest->id) : rou
         </x-slot:footer>
     </x-ui.section-card>
 
-    {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="stockInRequestSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
@@ -420,6 +420,12 @@ function initProductRow(input) {
 }
 
 function onNewProductCodeInput(input) {
+    if (typeof sanitizeCodeInput === 'function') {
+        sanitizeCodeInput(input);
+    } else {
+        input.value = input.value.toUpperCase();
+    }
+
     const tr = input.closest('tr');
     const productCodeInput = tr.querySelector('.product-code-input');
 
@@ -451,7 +457,7 @@ function rowTemplate(i) {
     <input type="text" class="form-control form-control-sm product-code-input" list="productDatalist" name="details[${i}][product_code]" maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off" oninput="onProductCodeInput(this)">
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm new-product-code-input" name="details[${i}][new_product_code]" maxlength="50" placeholder="Nhập" oninput="onNewProductCodeInput(this)">
+    <input type="text" class="form-control form-control-sm input-code new-product-code-input" name="details[${i}][new_product_code]" maxlength="50" placeholder="Nhập" oninput="onNewProductCodeInput(this)">
   </td>
   <td>
     <input type="text" class="form-control form-control-sm product-name-input" name="details[${i}][product_name]" maxlength="200" placeholder="Nhập" required>
@@ -460,7 +466,7 @@ function rowTemplate(i) {
     <input type="text" class="form-control form-control-sm product-spec-input" name="details[${i}][product_specification]" maxlength="500" placeholder="Nhập">
   </td>
   <td>
-    <input type="text" class="form-control form-control-sm uom-name-input" name="details[${i}][uom_name]" maxlength="50" placeholder="Nhập" required>
+    <input type="text" class="form-control form-control-sm uom-name-input" list="uomDatalist" name="details[${i}][uom_name]" maxlength="50" placeholder="Nhập hoặc chọn" autocomplete="off" required>
   </td>
   <td>
     <input type="text" class="form-control form-control-sm" name="details[${i}][brand_name]" maxlength="200" placeholder="Nhập">

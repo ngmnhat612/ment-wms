@@ -13,14 +13,17 @@ use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/** In phiếu nhập/xuất kho: nội dung, quyền theo bộ phận Kho, không đổi dữ liệu. */
 class PrintSlipTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Account $admin;
 
@@ -86,15 +89,15 @@ class PrintSlipTest extends TestCase
         $account = Account::factory()->create([
             'employee_id' => Employee::factory()->create(['department_id' => $department->id])->id,
         ]);
-        $account->assignRole(\Spatie\Permission\Models\Role::where('name', '!=', 'Admin')->pluck('name')->all());
-        // Cấp riêng quyền xem, để kết quả chỉ còn phụ thuộc bộ phận.
+        $account->assignRole(Role::where('name', '!=', 'Admin')->pluck('name')->all());
+
         foreach (['receipt.view', 'issue.view'] as $permission) {
-            \Illuminate\Support\Facades\DB::table('account_permission_overrides')->insert([
-                'account_id'    => $account->id,
-                'permission_id' => \Spatie\Permission\Models\Permission::where('name', $permission)->value('id'),
-                'effect'        => 'allow',
-                'created_at'    => now(),
-                'updated_at'    => now(),
+            DB::table('account_permission_overrides')->insert([
+                'account_id' => $account->id,
+                'permission_id' => Permission::where('name', $permission)->value('id'),
+                'effect' => 'allow',
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
         }
 
@@ -112,7 +115,7 @@ class PrintSlipTest extends TestCase
             $product = Product::factory()->create();
             $line = $document->lines()->create([
                 'product_id' => $product->id, 'uom_id' => $product->uom_id, 'expected_qty' => $i,
-                'note' => "Ghi chú tiếng Việt rất dài số $i " . str_repeat('kiểm tra kỹ ', 20) . '.',
+                'note' => "Ghi chú tiếng Việt rất dài số $i ".str_repeat('kiểm tra kỹ ', 20).'.',
             ]);
             $line->details()->create(['actual_qty' => $i]);
         }

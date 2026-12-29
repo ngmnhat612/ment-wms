@@ -12,8 +12,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('parent_id')->nullable()->comment('Kho cha, hỗ trợ phân cấp');
             $table->unsignedBigInteger('manager_id')->nullable()->comment('Nhân viên quản lý kho');
-            // root_location_id sẽ được thêm FK sau khi tạo bảng locations
-            // (tránh circular FK: warehouses → locations → warehouses)
+
             $table->unsignedBigInteger('root_location_id')->nullable()->comment('Vị trí gốc của kho');
             $table->string('code', 50)->unique()->comment('Mã kho, tự sinh');
             $table->string('name', 200);
@@ -24,14 +23,13 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('parent_id')
-                  ->references('id')->on('warehouses')
-                  ->onDelete('no action');
+                ->references('id')->on('warehouses')
+                ->onDelete('no action');
 
             $table->foreign('manager_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('set null');
+                ->references('id')->on('employees')
+                ->onDelete('set null');
 
-            // FK root_location_id → locations sẽ được thêm bằng migration phụ sau
         });
     }
 

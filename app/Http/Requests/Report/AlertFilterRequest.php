@@ -8,7 +8,7 @@ class AlertFilterRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // Phân quyền bằng Gate trong controller.
+        return true;
     }
 
     public function rules(): array

@@ -3,17 +3,18 @@
 namespace Tests\Feature\Master;
 
 use App\Models\Master\Account;
-use App\Models\Master\Supplier;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Models\Master\Supplier;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class SupplierTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -26,6 +27,7 @@ class SupplierTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -36,7 +38,7 @@ class SupplierTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -48,12 +50,9 @@ class SupplierTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_supplier_index(): void
     {
@@ -75,10 +74,6 @@ class SupplierTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_view_supplier_index(): void
     {
         $this->actingAsAdmin();
@@ -95,7 +90,7 @@ class SupplierTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -119,8 +114,8 @@ class SupplierTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.supplier.store'), [
-            'code'   => 'NCC-01',
-            'name'   => 'Công ty A',
+            'code' => 'NCC-01',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -133,8 +128,8 @@ class SupplierTest extends TestCase
         Supplier::factory()->create(['code' => 'NCC0001']);
 
         $response = $this->post(route('master.supplier.store'), [
-            'code'   => 'NCC0001',
-            'name'   => 'Công ty A',
+            'code' => 'NCC0001',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -146,8 +141,8 @@ class SupplierTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
-            'email'  => 'khong-phai-email',
+            'name' => 'Công ty A',
+            'email' => 'khong-phai-email',
             'status' => 1,
         ]);
 
@@ -159,20 +154,20 @@ class SupplierTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'     => 'Công ty A',
+            'name' => 'Công ty A',
             'tax_code' => '0312345678',
-            'phone'    => '0909000111',
-            'email'    => 'lienhe@congtya.com',
-            'address'  => '123 Đường ABC, Q.1',
-            'note'     => 'Nhà cung cấp thân thiết',
-            'status'   => 1,
+            'phone' => '0909000111',
+            'email' => 'lienhe@congtya.com',
+            'address' => '123 Đường ABC, Q.1',
+            'note' => 'Nhà cung cấp thân thiết',
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.supplier.index'));
         $this->assertDatabaseHas('suppliers', [
-            'name'     => 'Công ty A',
+            'name' => 'Công ty A',
             'tax_code' => '0312345678',
-            'email'    => 'lienhe@congtya.com',
+            'email' => 'lienhe@congtya.com',
         ]);
     }
 
@@ -182,8 +177,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create(['name' => 'Công ty cũ']);
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => $supplier->code,
-            'name'   => 'Công ty mới',
+            'code' => $supplier->code,
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -191,18 +186,13 @@ class SupplierTest extends TestCase
         $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'name' => 'Công ty mới']);
     }
 
-    /**
-     * NOTE: khác với Uom (code required khi update) và khác cả Sn (bỏ trống code
-     * có thể gây lỗi rỗng do thiếu null-check), SupplierService::update() tự
-     * giữ nguyên $supplier->code hiện tại khi payload không có code.
-     */
     public function test_update_keeps_existing_code_when_code_is_omitted(): void
     {
         $this->actingAsAdmin();
         $supplier = Supplier::factory()->create(['code' => 'NCC0009']);
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'name'   => 'Công ty mới',
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -216,8 +206,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create();
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => 'NCC-02',
-            'name'   => 'Công ty mới',
+            'code' => 'NCC-02',
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -231,8 +221,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create(['code' => 'NCC0002']);
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => 'NCC0001',
-            'name'   => 'Công ty mới',
+            'code' => 'NCC0001',
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -245,9 +235,9 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create();
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => $supplier->code,
-            'name'   => 'Công ty mới',
-            'email'  => 'khong-phai-email',
+            'code' => $supplier->code,
+            'name' => 'Công ty mới',
+            'email' => 'khong-phai-email',
             'status' => 1,
         ]);
 
@@ -265,16 +255,12 @@ class SupplierTest extends TestCase
         $this->assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_supplier(): void
     {
         $this->actingAsQuanLy('Kho');
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -288,8 +274,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create(['name' => 'Công ty cũ']);
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => $supplier->code,
-            'name'   => 'Công ty mới',
+            'code' => $supplier->code,
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -308,16 +294,12 @@ class SupplierTest extends TestCase
         $this->assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_supplier(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -330,8 +312,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create();
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => $supplier->code,
-            'name'   => 'Công ty mới',
+            'code' => $supplier->code,
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 
@@ -353,23 +335,19 @@ class SupplierTest extends TestCase
         $this->actingAsQuanLy(null);
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_supplier(): void
     {
         $this->actingAsNhanVien();
 
         $response = $this->post(route('master.supplier.store'), [
-            'name'   => 'Công ty A',
+            'name' => 'Công ty A',
             'status' => 1,
         ]);
 
@@ -382,8 +360,8 @@ class SupplierTest extends TestCase
         $supplier = Supplier::factory()->create();
 
         $response = $this->put(route('master.supplier.update', $supplier), [
-            'code'   => $supplier->code,
-            'name'   => 'Công ty mới',
+            'code' => $supplier->code,
+            'name' => 'Công ty mới',
             'status' => 1,
         ]);
 

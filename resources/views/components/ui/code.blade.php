@@ -1,4 +1,4 @@
-{{-- Hiển thị mã chứng từ / mã vật tư chuẩn, tùy chọn bọc link. --}}
+
 @props(['value' => null, 'href' => null, 'empty' => '-'])
 
 @php

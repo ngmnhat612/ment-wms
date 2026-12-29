@@ -4,9 +4,6 @@ namespace App\Repositories\Contracts\Report;
 
 use Illuminate\Support\Collection;
 
-/**
- * Truy vấn chỉ đọc cho báo cáo cảnh báo. Chỉ tính tồn ở vị trí nội bộ.
- */
 interface AlertReportRepositoryInterface
 {
     public function belowMin(?int $warehouseId, array $categoryIds): Collection;

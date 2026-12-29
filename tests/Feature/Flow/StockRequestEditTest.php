@@ -16,7 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Gửi lại đúng những ô mà form Sửa hiển thị: thiếu ô nào là test đỏ. */
 class StockRequestEditTest extends TestCase
 {
     use RefreshDatabase;
@@ -42,9 +41,9 @@ class StockRequestEditTest extends TestCase
 
         $this->post(route("$route.store"), [
             'warehouse_id' => $warehouse->id,
-            'details'      => [[
+            'details' => [[
                 $dateColumn => now()->toDateString(), 'product_name' => 'Vật tư thử',
-                'uom_name'  => 'Cái', 'quantity' => 5,
+                'uom_name' => 'Cái', 'quantity' => 5,
             ]],
         ])->assertSessionHasNoErrors();
         $request = $model::firstOrFail();
@@ -55,17 +54,16 @@ class StockRequestEditTest extends TestCase
         $row['quantity'] = '8';
         $this->put(route("$route.update", $request), [
             'warehouse_id' => $warehouse->id,
-            'details'      => [$row],
+            'details' => [$row],
         ])->assertSessionHasNoErrors();
 
         $this->assertEquals(8, (float) $request->details()->firstOrFail()->quantity);
     }
 
-    /** @return array<string, string> giá trị các ô details[0][*] trong HTML */
     private function renderedRow(string $html): array
     {
         $dom = new DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8">' . $html);
+        @$dom->loadHTML('<?xml encoding="utf-8">'.$html);
         $row = [];
 
         foreach ($dom->getElementsByTagName('input') as $input) {

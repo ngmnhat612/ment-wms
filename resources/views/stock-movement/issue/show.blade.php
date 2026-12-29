@@ -10,7 +10,6 @@
 
 @section('content')
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$issue->code">
     <x-slot:badge>
         <x-ui.status-badge :status="$issue->status" />
@@ -47,12 +46,11 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-{{-- THÔNG TIN PHIẾU --}}
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value">{{ $issue->code }}</div>
+            <div class="wms-meta-value"><x-ui.code :value="$issue->code" /></div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Phiếu liên kết</span>
@@ -73,7 +71,6 @@
     </div>
 </x-ui.section-card>
 
-{{-- CHI TIẾT PHIẾU --}}
 <x-ui.section-card title="Chi tiết phiếu" flush>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -88,7 +85,7 @@
                     <th class="col-md">Vị trí</th>
                     <th class="col-md">Người nhận</th>
                     <th class="col-sm">SN</th>
-                    <th class="col-sm">Lô</th>
+                    <th class="text-center col-sm">Lô</th>
                     <th class="col-min-200">Sê-ri</th>
                     <th class="col-sm">Kho phụ</th>
                     <th class="col-min-120">Ghi chú</th>
@@ -109,7 +106,7 @@
                         $lotNumber = $firstDetail->lot_number_snapshot
                             ?? $firstDetail->lot?->lot_number
                             ?? '-';
-                    @endphp
+@endphp
                     <tr>
                         <th scope="row" class="text-center">{{ $i + 1 }}</th>
                         <td>
@@ -119,10 +116,8 @@
                         <td class="small">{{ $line->product?->specification ?? '-' }}</td>
                         <td class="small">{{ $line->uom?->name ?? '-' }}</td>
                         <td class="text-end">{{ format_qty($line->expected_qty) }}</td>
-                        <td class="text-end">
-                            <span class="{{ $actualQty < $line->expected_qty ? 'text-warning' : 'text-success' }}">
-                                {{ format_qty($actualQty) }}
-                            </span>
+                        <td class="text-end fw-semibold text-warning">
+                            {{ format_qty($actualQty) }}
                         </td>
                         <td>
                             @if ($firstDetail?->location)
@@ -141,11 +136,13 @@
                             @endif
                         </td>
                         <td><x-ui.code :value="$line->sn?->code" /></td>
-                        <td>
+                        <td class="text-center">
                             @if($tracking === 2 && $lotNumber === '-')
                                 <span class="text-danger small">Chưa có lot</span>
+                            @elseif($lotNumber !== '-')
+                                <span class="fw-medium">{{ $lotNumber }}</span>
                             @else
-                                <x-ui.code :value="$lotNumber !== '-' ? $lotNumber : null" />
+                                <span class="text-body-secondary">-</span>
                             @endif
                         </td>
                         <td class="small">
@@ -174,7 +171,6 @@
     </x-slot:footer>
 </x-ui.section-card>
 
-{{-- NÚT HỦY & MODAL XÁC NHẬN --}}
 @if($issue->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
     @can('cancel', $issue)

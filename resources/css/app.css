@@ -1,7 +1,4 @@
-/* ==========================================================================
-   MenT WMS — Application Stylesheet Entry (CoreUI 5.5.0 Native)
-   Nạp qua @vite('resources/css/app.css') trong layouts/partials/head.blade.php
-   ========================================================================== */
+
 
 @import './tokens.css';
 @import './breadcrumb.css';
@@ -9,8 +6,8 @@
 @import './autocomplete.css';
 @import './multi-select.css';
 @import './datagrid.css';
+@import './table-autofill.css';
 
-/* View transition mượt giữa các trang */
 @view-transition {
   navigation: auto;
 }
@@ -36,7 +33,6 @@
   display: none;
 }
 
-/* Logo thương hiệu ở sidebar và trang đăng nhập */
 .wms-brand-logo {
   height: 28px;
 }
@@ -45,12 +41,10 @@
   height: 76px;
 }
 
-/* Canh giữa logo gọn đẹp khi thu hẹp sidebar */
 .sidebar-narrow .sidebar-header {
   justify-content: center;
 }
 
-/* Mật độ form control & nút khớp với --cui-body-font-size (14px) */
 .form-control,
 .form-select,
 .input-group-text,
@@ -64,7 +58,6 @@
   font-size: 0.8125rem;
 }
 
-/* Căn thẳng hàng mọi cột số liệu WMS */
 .table td.text-end,
 .table th.text-end,
 .table tbody th[scope="row"],
@@ -73,7 +66,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Trang đang phát triển */
 .wms-empty-hero-icon {
   width: 80px;
   height: 80px;

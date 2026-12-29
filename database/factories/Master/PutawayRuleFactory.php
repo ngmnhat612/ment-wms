@@ -18,21 +18,18 @@ class PutawayRuleFactory extends Factory
     {
         return [
             'warehouse_id' => Warehouse::factory(),
-            'product_id'   => Product::factory(),
-            'category_id'  => null,
-            'location_id'  => Location::factory(),
-            'note'         => $this->faker->optional()->sentence(),
-            'status'       => ActiveStatus::Active->value,
+            'product_id' => Product::factory(),
+            'category_id' => null,
+            'location_id' => Location::factory(),
+            'note' => $this->faker->optional()->sentence(),
+            'status' => ActiveStatus::Active->value,
         ];
     }
 
-    /**
-     * Rule áp dụng theo danh mục thay vì theo vật tư cụ thể.
-     */
     public function forCategory(): static
     {
         return $this->state(fn () => [
-            'product_id'  => null,
+            'product_id' => null,
             'category_id' => Category::factory(),
         ]);
     }

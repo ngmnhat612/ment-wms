@@ -25,12 +25,12 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('stock_out_request_id')
-                  ->references('id')->on('stock_out_request')
-                  ->onDelete('cascade');
+                ->references('id')->on('stock_out_request')
+                ->onDelete('cascade');
 
             $table->foreign('receiver_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('no action');
+                ->references('id')->on('employees')
+                ->onDelete('no action');
         });
     }
 

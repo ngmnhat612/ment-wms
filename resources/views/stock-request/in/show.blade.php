@@ -10,7 +10,6 @@
 
 @section('content')
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$stockInRequest->code">
     <x-slot:badge>
         <x-ui.status-badge :status="$stockInRequest->status" />
@@ -33,6 +32,7 @@
         @if($stockInRequest->status === \App\Enums\DocumentStatus::Completed)
             @can('receipt.create')
             <a href="{{ route('receipts.create', ['stock_in_request_id' => $stockInRequest->id]) }}" class="btn btn-primary">
+                <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
                 Nhập
             </a>
             @endcan
@@ -44,12 +44,11 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-{{-- THÔNG TIN PHIẾU --}}
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value">{{ $stockInRequest->code }}</div>
+            <div class="wms-meta-value"><x-ui.code :value="$stockInRequest->code" /></div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Ngày yêu cầu</span>
@@ -62,7 +61,6 @@
     </div>
 </x-ui.section-card>
 
-{{-- CHI TIẾT PHIẾU --}}
 <x-ui.section-card title="Chi tiết phiếu" flush>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -78,7 +76,7 @@
                     <th>ĐVT</th>
                     <th>Hãng</th>
                     <th class="text-end">SL</th>
-                    <th>Lô</th>
+                    <th class="text-center col-sm">Lô</th>
                     <th>Ngày QC</th>
                     <th>Người QC</th>
                     <th>Kết quả QC</th>
@@ -100,7 +98,13 @@
                     <td class="small">{{ $detail->uom_name ?? '-' }}</td>
                     <td class="small">{{ $detail->brand_name ?? '-' }}</td>
                     <td class="text-end">{{ format_qty($detail->quantity) }}</td>
-                    <td><x-ui.code :value="$detail->lot_number" /></td>
+                    <td class="text-center">
+                        @if(filled($detail->lot_number))
+                            <span class="fw-medium">{{ $detail->lot_number }}</span>
+                        @else
+                            <span class="text-body-secondary">-</span>
+                        @endif
+                    </td>
                     <td class="small">{{ format_date($detail->qc_date) }}</td>
                     <td>
                         @if ($detail->qcEmployee)
@@ -136,7 +140,6 @@
     </x-slot:footer>
 </x-ui.section-card>
 
-{{-- NÚT HỦY --}}
 @if($stockInRequest->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
     @can('cancel', $stockInRequest)

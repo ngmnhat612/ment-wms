@@ -20,15 +20,17 @@ class StockLedgerPeriodSummaryTest extends TestCase
     use RefreshDatabase;
 
     private Warehouse $warehouse;
+
     private Location $location;
+
     private StockLedgerService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create();
-        $this->service   = app(StockLedgerService::class);
+        $this->location = Location::factory()->create();
+        $this->service = app(StockLedgerService::class);
     }
 
     private function entry(
@@ -41,16 +43,16 @@ class StockLedgerPeriodSummaryTest extends TestCase
         ?Warehouse $warehouse = null,
     ): void {
         StockLedger::create([
-            'warehouse_id'     => ($warehouse ?? $this->warehouse)->id,
-            'product_id'       => $product->id,
-            'location_id'      => ($location ?? $this->location)->id,
+            'warehouse_id' => ($warehouse ?? $this->warehouse)->id,
+            'product_id' => $product->id,
+            'location_id' => ($location ?? $this->location)->id,
             'transaction_type' => $type->value,
-            'direction'        => $direction->value,
-            'reference_id'     => 1,
-            'reference_type'   => 'test',
-            'reference_code'   => 'T1',
-            'quantity'         => $qty,
-            'balance_after'    => 0,
+            'direction' => $direction->value,
+            'reference_id' => 1,
+            'reference_type' => 'test',
+            'reference_code' => 'T1',
+            'quantity' => $qty,
+            'balance_after' => 0,
             'transaction_date' => $date,
         ]);
     }
@@ -64,11 +66,11 @@ class StockLedgerPeriodSummaryTest extends TestCase
     public function test_opening_in_out_and_closing_are_computed_per_period(): void
     {
         $p = Product::factory()->create();
-        $this->entry($p, LedgerDirection::In, 100, '2026-11-20 09:00:00');   // trước kỳ
-        $this->entry($p, LedgerDirection::Out, 30, '2026-11-30 23:59:59');   // trước kỳ
+        $this->entry($p, LedgerDirection::In, 100, '2026-11-20 09:00:00');
+        $this->entry($p, LedgerDirection::Out, 30, '2026-11-30 23:59:59');
         $this->entry($p, LedgerDirection::In, 50, '2026-12-01 00:00:00', LedgerTransactionType::Receipt);
         $this->entry($p, LedgerDirection::Out, 20, '2026-12-15 10:00:00', LedgerTransactionType::Issue);
-        $this->entry($p, LedgerDirection::In, 5, '2027-01-05 08:00:00');     // sau kỳ
+        $this->entry($p, LedgerDirection::In, 5, '2027-01-05 08:00:00');
 
         $row = $this->row($this->service->getPeriodSummary('2026-12-01', '2026-12-31'), $p);
 
@@ -104,9 +106,9 @@ class StockLedgerPeriodSummaryTest extends TestCase
     {
         $other = Warehouse::factory()->create();
         $moved = Product::factory()->create();
-        $old = Product::factory()->create();    // chỉ có tồn đầu
-        $future = Product::factory()->create(); // chỉ phát sinh sau kỳ
-        Product::factory()->create();           // không phát sinh
+        $old = Product::factory()->create();
+        $future = Product::factory()->create();
+        Product::factory()->create();
         $this->entry($moved, LedgerDirection::In, 10, '2026-12-02 08:00:00');
         $this->entry($old, LedgerDirection::In, 4, '2026-11-02 08:00:00', warehouse: $other);
         $this->entry($future, LedgerDirection::In, 9, '2027-01-02 08:00:00');

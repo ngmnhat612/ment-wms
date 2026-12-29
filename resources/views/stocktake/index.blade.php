@@ -9,7 +9,6 @@
 
 @section('content')
 
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('stocktake.create')
@@ -21,7 +20,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar :action="route('stocktakes.index')" :reset-url="route('stocktakes.index')">

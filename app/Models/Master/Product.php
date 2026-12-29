@@ -5,18 +5,19 @@ namespace App\Models\Master;
 use App\Enums\ActiveStatus;
 use App\Enums\StockRotation;
 use App\Enums\TrackingType;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Concerns\LogsMasterActivity;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Product extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'vật tư';
 
     protected $table = 'products';
@@ -38,14 +39,12 @@ class Product extends Model
     protected function casts(): array
     {
         return [
-            'tracking_type'       => TrackingType::class,
-            'stock_rotation'      => StockRotation::class,
+            'tracking_type' => TrackingType::class,
+            'stock_rotation' => StockRotation::class,
             'alert_before_expiry' => 'integer',
-            'status'              => ActiveStatus::class,
+            'status' => ActiveStatus::class,
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function category()
     {
@@ -67,8 +66,8 @@ class Product extends Model
         return $this->hasManyThrough(
             Serial::class,
             Lot::class,
-            'product_id', // FK trên lots
-            'lot_id',     // FK trên serials
+            'product_id',
+            'lot_id',
         );
     }
 
@@ -102,14 +101,10 @@ class Product extends Model
         return $this->hasMany(Product::class, 'parent_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeActive($query)
     {
         return $query->where('status', ActiveStatus::Active->value);
     }
-
-    // ===== HELPERS =====
 
     public function isLotTracked(): bool
     {
@@ -130,5 +125,4 @@ class Product extends Model
     {
         return $this->stock_rotation?->label() ?? '-';
     }
-
 }

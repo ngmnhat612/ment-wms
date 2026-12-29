@@ -6,5 +6,5 @@
   <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-upload') }}"></use></svg>
   Excel
 </button>
-{{-- Không đặt name để file không bị gửi kèm khi lưu phiếu --}}
+
 <input type="file" id="excelImportFile" class="d-none" accept=".xlsx,.xls">

@@ -44,6 +44,7 @@ class StockOutRequestRepository implements StockOutRequestRepositoryInterface
     public function update(StockOutRequest $stockOutRequest, array $headerData): StockOutRequest
     {
         $stockOutRequest->update($headerData);
+
         return $stockOutRequest->fresh();
     }
 
@@ -52,10 +53,6 @@ class StockOutRequestRepository implements StockOutRequestRepositoryInterface
         return (bool) $stockOutRequest->delete();
     }
 
-    /**
-     * Xóa toàn bộ details cũ rồi tạo lại mới, dùng khi sửa phiếu Draft
-     * (StockOutRequestService::update()).
-     */
     public function replaceDetails(StockOutRequest $stockOutRequest, array $detailRows): void
     {
         $stockOutRequest->details()->delete();
@@ -73,14 +70,14 @@ class StockOutRequestRepository implements StockOutRequestRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'YCX-' . now()->format('Ym') . '-';
-        $last = StockOutRequest::where('code', 'like', $prefix . '%')
+        $prefix = 'YCX-'.now()->format('Ym').'-';
+        $last = StockOutRequest::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function allForMovementList(array $filters): Collection

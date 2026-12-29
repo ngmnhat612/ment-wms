@@ -3,13 +3,14 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Uom extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'đơn vị tính';
 
     protected $table = 'uoms';
@@ -28,14 +29,10 @@ class Uom extends Model
         ];
     }
 
-    // ===== RELATIONSHIPS =====
-
     public function products()
     {
         return $this->hasMany(Product::class, 'uom_id');
     }
-
-    // ===== SCOPES =====
 
     public function scopeActive($query)
     {

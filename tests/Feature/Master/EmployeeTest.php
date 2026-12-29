@@ -24,6 +24,7 @@ class EmployeeTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -34,7 +35,7 @@ class EmployeeTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -46,6 +47,7 @@ class EmployeeTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -53,10 +55,6 @@ class EmployeeTest extends TestCase
     {
         return Department::create(['code' => 'KT', 'name' => 'Kế toán', 'status' => 1]);
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_employee_index(): void
     {
@@ -67,27 +65,23 @@ class EmployeeTest extends TestCase
     public function test_guest_cannot_store_update_or_destroy_employee(): void
     {
         $department = $this->makeDepartment();
-        $employee   = Employee::factory()->create(['department_id' => $department->id]);
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
 
         $this->post(route('master.employee.store'), [
-            'name'          => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ])->assertRedirect(route('login'));
 
         $this->put(route('master.employee.update', $employee), [
-            'name'          => 'X',
+            'name' => 'X',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ])->assertRedirect(route('login'));
 
         $this->delete(route('master.employee.destroy', $employee))
             ->assertRedirect(route('login'));
     }
-
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
 
     public function test_admin_can_view_employee_index(): void
     {
@@ -102,17 +96,14 @@ class EmployeeTest extends TestCase
 
     public function test_admin_can_create_employee_with_auto_generated_code(): void
     {
-        // Lưu ý: actingAsAdmin() tạo Account::factory(), và AccountFactory
-        // mặc định tự sinh kèm 1 Employee::factory() cho employee_id, nên
-        // bảng employees KHÔNG rỗng khi test này chạy. Vì vậy không thể
-        // assert code cố định là "NV0001" — chỉ assert đúng định dạng NV####.
+
         $this->actingAsAdmin();
         $department = $this->makeDepartment();
 
         $response = $this->post(route('master.employee.store'), [
-            'name'          => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.employee.index'));
@@ -134,7 +125,7 @@ class EmployeeTest extends TestCase
 
         $response = $this->post(route('master.employee.store'), [
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('name');
@@ -146,7 +137,7 @@ class EmployeeTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.employee.store'), [
-            'name'   => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'status' => 1,
         ]);
 
@@ -159,9 +150,9 @@ class EmployeeTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.employee.store'), [
-            'name'          => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'department_id' => 999999,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('department_id');
@@ -173,10 +164,10 @@ class EmployeeTest extends TestCase
         $department = $this->makeDepartment();
 
         $response = $this->post(route('master.employee.store'), [
-            'code'          => 'NV-01',
-            'name'          => 'Nguyễn Văn A',
+            'code' => 'NV-01',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('code');
@@ -189,10 +180,10 @@ class EmployeeTest extends TestCase
         Employee::factory()->create(['code' => 'NV0001']);
 
         $response = $this->post(route('master.employee.store'), [
-            'code'          => 'NV0001',
-            'name'          => 'Nguyễn Văn A',
+            'code' => 'NV0001',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('code');
@@ -202,12 +193,12 @@ class EmployeeTest extends TestCase
     {
         $this->actingAsAdmin();
         $department = $this->makeDepartment();
-        $employee   = Employee::factory()->create(['name' => 'Tên cũ', 'department_id' => $department->id]);
+        $employee = Employee::factory()->create(['name' => 'Tên cũ', 'department_id' => $department->id]);
 
         $response = $this->put(route('master.employee.update', $employee), [
-            'name'          => 'Tên mới',
+            'name' => 'Tên mới',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.employee.index'));
@@ -220,7 +211,7 @@ class EmployeeTest extends TestCase
         $employee = Employee::factory()->create();
 
         $response = $this->put(route('master.employee.update', $employee), [
-            'name'   => 'Tên mới',
+            'name' => 'Tên mới',
             'status' => 1,
         ]);
 
@@ -232,13 +223,13 @@ class EmployeeTest extends TestCase
     {
         $this->actingAsAdmin();
         $department = $this->makeDepartment();
-        $employee   = Employee::factory()->create(['department_id' => $department->id]);
-        $account    = Account::factory()->create(['employee_id' => $employee->id, 'status' => 1]);
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id, 'status' => 1]);
 
         $response = $this->put(route('master.employee.update', $employee), [
-            'name'          => $employee->name,
+            'name' => $employee->name,
             'department_id' => $department->id,
-            'status'        => 0,
+            'status' => 0,
         ]);
 
         $response->assertRedirect(route('master.employee.index'));
@@ -260,7 +251,7 @@ class EmployeeTest extends TestCase
     {
         $this->actingAsAdmin();
         $employee = Employee::factory()->create();
-        $account  = Account::factory()->create(['employee_id' => $employee->id, 'is_protected' => false]);
+        $account = Account::factory()->create(['employee_id' => $employee->id, 'is_protected' => false]);
 
         $response = $this->delete(route('master.employee.destroy', $employee));
 
@@ -282,10 +273,6 @@ class EmployeeTest extends TestCase
         $this->assertDatabaseHas('employees', ['id' => $employee->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ (luôn bị từ chối, kể cả trong phòng ban "Kho") =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_cannot_view_employee_index(): void
     {
         $this->actingAsQuanLy('Kho');
@@ -301,9 +288,9 @@ class EmployeeTest extends TestCase
         $department = $this->makeDepartment();
 
         $response = $this->post(route('master.employee.store'), [
-            'name'          => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -313,12 +300,12 @@ class EmployeeTest extends TestCase
     {
         $this->actingAsQuanLy('Kho');
         $department = $this->makeDepartment();
-        $employee   = Employee::factory()->create(['department_id' => $department->id]);
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
 
         $response = $this->put(route('master.employee.update', $employee), [
-            'name'          => 'Tên mới',
+            'name' => 'Tên mới',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -333,10 +320,6 @@ class EmployeeTest extends TestCase
 
         $response->assertForbidden();
     }
-
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
 
     public function test_nhan_vien_cannot_view_employee_index(): void
     {
@@ -353,9 +336,9 @@ class EmployeeTest extends TestCase
         $department = $this->makeDepartment();
 
         $response = $this->post(route('master.employee.store'), [
-            'name'          => 'Nguyễn Văn A',
+            'name' => 'Nguyễn Văn A',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -365,12 +348,12 @@ class EmployeeTest extends TestCase
     {
         $this->actingAsNhanVien();
         $department = $this->makeDepartment();
-        $employee   = Employee::factory()->create(['department_id' => $department->id]);
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
 
         $response = $this->put(route('master.employee.update', $employee), [
-            'name'          => 'Tên mới',
+            'name' => 'Tên mới',
             'department_id' => $department->id,
-            'status'        => 1,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();

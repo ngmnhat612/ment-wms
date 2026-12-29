@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/** Ma trận quyền đã chốt, kiểm qua route thật. */
 class PermissionMatrixTest extends TestCase
 {
     use RefreshDatabase, SeedsPermissionCatalog;
@@ -23,26 +22,26 @@ class PermissionMatrixTest extends TestCase
 
     public static function matrix(): array
     {
-        // route => [QL Kho, NV Kho, QL khác, NV khác]
+
         $rows = [
-            'receipts.create'                => [200, 200, 403, 403],
-            'issues.create'                  => [200, 200, 403, 403],
-            'stock-in-requests.create'       => [200, 403, 200, 403],
-            'stock-movements.index'          => [200, 200, 200, 200],
-            'stocktakes.index'               => [200, 200, 403, 403],
-            'stocktakes.create'              => [200, 403, 403, 403],
-            'inventory.index'                => [200, 200, 403, 403],
-            'inventory.ledger'               => [200, 200, 403, 403],
-            'inventory.ledger.export'        => [200, 403, 403, 403],
-            'reports.index'                  => [200, 200, 403, 403],
-            'reports.export'                 => [200, 403, 403, 403],
-            'reports.pdf'                    => [200, 403, 403, 403],
+            'receipts.create' => [200, 200, 403, 403],
+            'issues.create' => [200, 200, 403, 403],
+            'stock-in-requests.create' => [200, 403, 200, 403],
+            'stock-movements.index' => [200, 200, 200, 200],
+            'stocktakes.index' => [200, 200, 403, 403],
+            'stocktakes.create' => [200, 403, 403, 403],
+            'inventory.index' => [200, 200, 200, 200],
+            'inventory.ledger' => [200, 200, 403, 403],
+            'inventory.ledger.export' => [200, 403, 403, 403],
+            'reports.index' => [200, 200, 403, 403],
+            'reports.export' => [200, 403, 403, 403],
+            'reports.pdf' => [200, 403, 403, 403],
             'reports.alerts.below_min.export' => [200, 403, 403, 403],
-            'master.uom.index'               => [200, 403, 403, 403],
-            'master.department.index'        => [200, 403, 403, 403],
-            'master.warehouse.index'         => [403, 403, 403, 403],
-            'master.employee.index'          => [403, 403, 403, 403],
-            'activity-log.index'             => [403, 403, 403, 403],
+            'master.uom.index' => [200, 403, 403, 403],
+            'master.department.index' => [200, 403, 403, 403],
+            'master.warehouse.index' => [403, 403, 403, 403],
+            'master.employee.index' => [403, 403, 403, 403],
+            'activity-log.index' => [403, 403, 403, 403],
         ];
         $cases = [];
 
@@ -110,7 +109,8 @@ class PermissionMatrixTest extends TestCase
     {
         $this->actingAs($this->memberOf('Điện'))->get(route('stock-requests.index'))
             ->assertOk()
-            ->assertDontSee(route('inventory.index'))
+            ->assertSee(route('inventory.index'))
+            ->assertDontSee(route('inventory.ledger'))
             ->assertDontSee(route('reports.index'))
             ->assertDontSee(route('master.uom.index'))
             ->assertDontSee(route('stock-in-requests.create'));

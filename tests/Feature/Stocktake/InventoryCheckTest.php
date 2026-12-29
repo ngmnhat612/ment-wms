@@ -14,19 +14,15 @@ use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * B8 — Phiếu kiểm kê qua HTTP: tạo/sửa/bắt đầu/đếm/hoàn thành/hủy, đóng băng
- * và mở băng kho, validation, phân quyền. Controller thuộc A nên chỉ được
- * gọi; không sửa code A.
- */
 class InventoryCheckTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Account $admin;
 
@@ -42,16 +38,14 @@ class InventoryCheckTest extends TestCase
         $this->actingAs($this->admin);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
-
     private function payload(array $override = []): array
     {
         return array_replace([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
-            'purpose'      => 'Kiểm kê cuối năm',
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
+            'purpose' => 'Kiểm kê cuối năm',
         ], $override);
     }
 
@@ -79,16 +73,14 @@ class InventoryCheckTest extends TestCase
 
     private function actingAsManager(string $department): Account
     {
-        $dept     = Department::create(['code' => 'D' . (Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
+        $dept = Department::create(['code' => 'D'.(Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
         $employee = Employee::factory()->create(['department_id' => $dept->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
         return $account;
     }
-
-    // ── Tạo / sửa ────────────────────────────────────────────────────────
 
     public function test_store_creates_draft_with_lines_from_current_stock(): void
     {
@@ -142,9 +134,9 @@ class InventoryCheckTest extends TestCase
 
         $this->put(route('stocktakes.update', $check), $this->payload([
             'lock_version' => $check->lock_version,
-            'check_scope'  => InventoryCheckScope::ByArea->value,
+            'check_scope' => InventoryCheckScope::ByArea->value,
             'location_ids' => [$this->locA->id],
-            'purpose'      => 'Đã sửa',
+            'purpose' => 'Đã sửa',
         ]))->assertSessionHasNoErrors()->assertRedirect(route('stocktakes.show', $check));
 
         $this->assertSame(1, $check->details()->count());
@@ -156,8 +148,6 @@ class InventoryCheckTest extends TestCase
             ->assertRedirect(route('stocktakes.show', $check))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
     }
-
-    // ── Bắt đầu: đóng băng ───────────────────────────────────────────────
 
     public function test_start_freezes_whole_warehouse_and_blocks_stock_changes(): void
     {
@@ -185,11 +175,9 @@ class InventoryCheckTest extends TestCase
         $this->assertSame(1, $check->freezes()->count());
     }
 
-    // ── Đếm / hoàn thành / hủy: mở băng ──────────────────────────────────
-
     public function test_update_details_over_http_saves_counts_and_is_refused_on_draft(): void
     {
-        $check  = $this->createCheck();
+        $check = $this->createCheck();
         $detail = $check->details()->firstOrFail();
 
         $this->put(route('stocktakes.details.update', $check), ['details' => [['id' => $detail->id, 'actual_qty' => 6, 'lock_version' => $detail->lock_version]]])
@@ -253,8 +241,6 @@ class InventoryCheckTest extends TestCase
         app(StockService::class)->assertNotFrozen($this->warehouse->id, [$this->locA->id]);
         $this->addToAssertionCount(1);
     }
-
-    // ── Phân quyền ───────────────────────────────────────────────────────
 
     public function test_guest_is_redirected_to_login(): void
     {

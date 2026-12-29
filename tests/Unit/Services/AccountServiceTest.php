@@ -14,9 +14,10 @@ use Tests\TestCase;
 
 class AccountServiceTest extends TestCase
 {
-    use RefreshDatabase, MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, RefreshDatabase;
 
     private AccountRepositoryInterface $repo;
+
     private AccountService $service;
 
     protected function setUp(): void
@@ -24,11 +25,9 @@ class AccountServiceTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
 
-        $this->repo    = Mockery::mock(AccountRepositoryInterface::class);
+        $this->repo = Mockery::mock(AccountRepositoryInterface::class);
         $this->service = new AccountService($this->repo);
     }
-
-    // ===== CREATE =====
 
     public function test_create_throws_exception_when_employee_already_has_account(): void
     {
@@ -43,7 +42,7 @@ class AccountServiceTest extends TestCase
         $this->service->create($employee, [
             'username' => 'nva2',
             'password' => 'password123',
-            'role'     => 'Nhân viên',
+            'role' => 'Nhân viên',
         ]);
     }
 
@@ -53,8 +52,7 @@ class AccountServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['employee_id'] === $employee->id
+            ->with(Mockery::on(fn ($data) => $data['employee_id'] === $employee->id
                 && $data['username'] === 'nva'
                 && $data['status'] === 1
                 && password_verify('password123', $data['password'])
@@ -62,16 +60,14 @@ class AccountServiceTest extends TestCase
             ->andReturnUsing(fn ($data) => Account::create($data));
 
         $account = $this->service->create($employee, [
-            'username'       => 'nva',
-            'password'       => 'password123',
-            'role'           => 'Nhân viên',
+            'username' => 'nva',
+            'password' => 'password123',
+            'role' => 'Nhân viên',
             'account_status' => 1,
         ]);
 
         $this->assertTrue($account->hasRole('Nhân viên'));
     }
-
-    // ===== UPDATE =====
 
     public function test_update_hashes_new_password_when_provided(): void
     {
@@ -79,16 +75,15 @@ class AccountServiceTest extends TestCase
 
         $this->repo->shouldReceive('update')
             ->once()
-            ->with($account, Mockery::on(fn ($data) =>
-                $data['status'] === 0
+            ->with($account, Mockery::on(fn ($data) => $data['status'] === 0
                 && password_verify('newpass123', $data['password'])
             ))
             ->andReturn(true);
 
         $this->service->update($account, [
             'account_status' => 0,
-            'new_password'   => 'newpass123',
-            'role'           => 'Quản lý',
+            'new_password' => 'newpass123',
+            'role' => 'Quản lý',
         ]);
     }
 
@@ -98,19 +93,16 @@ class AccountServiceTest extends TestCase
 
         $this->repo->shouldReceive('update')
             ->once()
-            ->with($account, Mockery::on(fn ($data) =>
-                ! array_key_exists('password', $data) && $data['status'] === 1
+            ->with($account, Mockery::on(fn ($data) => ! array_key_exists('password', $data) && $data['status'] === 1
             ))
             ->andReturn(true);
 
         $this->service->update($account, [
             'account_status' => 1,
-            'new_password'   => '',
-            'role'           => 'Nhân viên',
+            'new_password' => '',
+            'role' => 'Nhân viên',
         ]);
     }
-
-    // ===== DELETE =====
 
     public function test_delete_throws_exception_when_account_is_protected(): void
     {
@@ -132,8 +124,6 @@ class AccountServiceTest extends TestCase
 
         $this->service->delete($account);
     }
-
-    // ===== DEACTIVATE =====
 
     public function test_deactivate_silently_skips_protected_account(): void
     {

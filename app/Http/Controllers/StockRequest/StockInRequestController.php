@@ -2,24 +2,26 @@
 
 namespace App\Http\Controllers\StockRequest;
 
+use App\Enums\ActiveStatus;
+use App\Enums\DocumentStatus;
 use App\Exceptions\DocumentConflictException;
+use App\Exports\StockRequestTemplateExport;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockRequest\StockInRequestRequest;
-use App\Enums\DocumentStatus;
 use App\Models\StockRequest\StockInRequest;
-use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Services\StockRequest\StockInRequestService;
 use App\Services\StockRequest\StockRequestExcelReader;
-use App\Exports\StockRequestTemplateExport;
-use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StockInRequestController extends Controller
 {
     use HandlesDocumentConflicts;
+
     public function __construct(
         private StockInRequestService $inRequestService,
         private StockInRequestRepositoryInterface $inRequestRepository,
@@ -40,7 +42,6 @@ class StockInRequestController extends Controller
         return Excel::download(new StockRequestTemplateExport(StockRequestExcelReader::IN_COLUMNS), 'mau-yeu-cau-nhap.xlsx');
     }
 
-    /** Đọc file Excel, trả dòng chi tiết để đổ vào form. Không ghi database. */
     public function import(Request $request, StockRequestExcelReader $reader)
     {
         Gate::authorize('create', StockInRequest::class);
@@ -67,7 +68,7 @@ class StockInRequestController extends Controller
 
         try {
             $stockInRequest = $this->inRequestService->create(
-                $request->only(['warehouse_id', 'code', 'note']),
+                $request->only(['warehouse_id', 'code', 'request_date', 'note']),
                 $request->input('details', [])
             );
         } catch (\DomainException $e) {
@@ -112,7 +113,7 @@ class StockInRequestController extends Controller
         try {
             $this->inRequestService->update(
                 $stockInRequest,
-                $request->only(['warehouse_id', 'note']),
+                $request->only(['warehouse_id', 'request_date', 'note']),
                 $request->input('details', []),
                 expectedVersion: $this->extractLockVersion($request),
                 requireVersion: true,
@@ -188,31 +189,31 @@ class StockInRequestController extends Controller
             ->with('success', "Đã hủy yêu cầu {$stockInRequest->code}.");
     }
 
-    /**
-     * Dữ liệu dropdown dùng chung cho create()/edit().
-     * Lấy qua Repository — không query DB trực tiếp trong Controller (Rule #1).
-     */
     private function formData(): array
     {
         $employees = $this->formDataRepository->activeEmployees();
-        $products  = $this->formDataRepository->activeProducts();
+        $products = $this->formDataRepository->activeProducts();
+        $uoms = $this->formDataRepository->uoms()
+            ->filter(fn ($u) => $u->status === ActiveStatus::Active)
+            ->values();
 
         return [
             'warehouses' => $this->formDataRepository->warehouses(),
-            'employees'  => $employees,
-            'products'   => $products,
+            'employees' => $employees,
+            'products' => $products,
+            'uoms' => $uoms,
 
             'employeesJson' => $employees->map(fn ($e) => [
-                'id'   => $e->id,
+                'id' => $e->id,
                 'code' => $e->code,
                 'name' => $e->name,
             ])->values(),
 
             'productsJson' => $products->map(fn ($p) => [
-                'code'          => $p->code,
-                'name'          => $p->name,
+                'code' => $p->code,
+                'name' => $p->name,
                 'specification' => $p->specification,
-                'uom_name'      => $p->uom->name ?? '',
+                'uom_name' => $p->uom->name ?? '',
             ])->values(),
         ];
     }

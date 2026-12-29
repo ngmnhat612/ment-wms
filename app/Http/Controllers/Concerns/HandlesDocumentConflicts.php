@@ -21,10 +21,6 @@ trait HandlesDocumentConflicts
         return (int) $raw;
     }
 
-    /**
-     * Kiểm tra token dùng một lần khi tạo phiếu (chống bấm đúp / gửi trùng).
-     * Trả về Response từ chối nếu token không hợp lệ / đã dùng; trả null nếu hợp lệ.
-     */
     protected function rejectDuplicateSubmission(Request $request, string $redirectUrl): JsonResponse|RedirectResponse|null
     {
         if (! $request->has(SubmissionToken::FIELD_NAME)) {
@@ -44,11 +40,6 @@ trait HandlesDocumentConflicts
         return redirect($redirectUrl)->with('error', $message);
     }
 
-    /**
-     * Phản hồi chuẩn khi gặp xung đột phiên bản (DocumentConflictException):
-     * - AJAX: HTTP 409 kèm reload_url.
-     * - Form: redirect giữ lại dữ liệu người dùng vừa nhập + link "Tải bản mới".
-     */
     protected function conflictResponse(
         Request $request,
         DocumentConflictException $e,
@@ -58,7 +49,7 @@ trait HandlesDocumentConflicts
     ): JsonResponse|RedirectResponse {
         if ($request->expectsJson()) {
             return response()->json([
-                'message'    => $e->getMessage(),
+                'message' => $e->getMessage(),
                 'reload_url' => $reloadUrl,
             ], 409);
         }

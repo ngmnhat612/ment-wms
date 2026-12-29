@@ -9,7 +9,6 @@
 
 @section('content')
 
-  {{-- HEADER + CARDS KPI --}}
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div class="d-flex flex-wrap align-items-stretch gap-3">
       <x-ui.stat-card variant="icon" label="Tổng nhập trong kỳ" :value="'+' . format_qty($totalIn ?? 0, 3, '0')" color="success" icon="cil-arrow-thick-bottom" />
@@ -25,7 +24,6 @@
     @endcan
   </div>
 
-  {{-- BẢNG + BỘ LỌC MẪU 2 --}}
   @php
     $todayStr = now()->toDateString();
     $weekStr  = now()->startOfWeek()->toDateString();
@@ -33,7 +31,7 @@
     $showWarehouse = ($warehouses ?? collect())->count() > 1;
     $hasExtraFilter = collect(['product_id', 'warehouse_id', 'location_id', 'transaction_type', 'causer_id', 'search'])
         ->contains(fn ($f) => filled(request($f)));
-  @endphp
+@endphp
 
   <div class="card">
     <div class="card-header">
@@ -146,7 +144,7 @@
             @php
               $isIn = $row->direction === \App\Enums\LedgerDirection::In;
               $before = \App\Models\Inventory\StockLedger::balanceBefore((float) $row->balance_after, (float) $row->quantity, $row->direction);
-            @endphp
+@endphp
             <tr>
               <th scope="row" class="text-center">{{ $ledgers->firstItem() + $loop->index }}</th>
               <td class="small text-body-secondary text-nowrap">
@@ -224,7 +222,6 @@
     <x-ui.pagination :paginator="$ledgers" label="giao dịch" />
   </div>
 
-  {{-- MODAL: XEM CHI TIẾT SÊ-RI --}}
   <div class="modal fade" id="ledgerSerialsModal" tabindex="-1" aria-labelledby="ledgerSerialsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">

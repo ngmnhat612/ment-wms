@@ -11,11 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class SnLedgerRepository implements SnLedgerRepositoryInterface
 {
-    /**
-     * Query nền cho nhánh NHẬP — gộp theo từng dòng phiếu nhập (stock_receipt_line),
-     * chuẩn hoá về đúng bộ cột dùng chung với nhánh XUẤT để UNION ALL được.
-     * Chỉ lấy phiếu Completed (DocumentStatus::Completed), bỏ qua Draft/Cancelled.
-     */
     private function receiptQuery(int $snId, ?string $search = null): Builder
     {
         return DB::table('stock_receipt_detail as d')
@@ -72,9 +67,6 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ]);
     }
 
-    /**
-     * Query nền cho nhánh XUẤT — gộp theo từng dòng phiếu xuất (stock_issue_line).
-     */
     private function issueQuery(int $snId, ?string $search = null): Builder
     {
         return DB::table('stock_issue_detail as d')
@@ -133,13 +125,13 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
 
     public function searchBySn(int $snId, array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        $direction = $filters['direction'] ?? null; // 'in' | 'out' | null
-        $search    = $filters['search'] ?? null;
-        $dateFrom  = $filters['date_from'] ?? null;
-        $dateTo    = $filters['date_to'] ?? null;
+        $direction = $filters['direction'] ?? null;
+        $search = $filters['search'] ?? null;
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
 
         $receipt = $this->receiptQuery($snId, $search);
-        $issue   = $this->issueQuery($snId, $search);
+        $issue = $this->issueQuery($snId, $search);
 
         if ($direction === 'in') {
             $union = $receipt;
@@ -153,19 +145,17 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
         $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
         $sortable = [
             'transaction_date' => 'ledger.transaction_date',
-            'reference_code'   => 'ledger.reference_code',
-            'product_code'     => 'ledger.product_code',
-            'product_name'     => 'ledger.product_name',
-            'specification'    => 'ledger.specification',
-            'uom_name'         => 'ledger.uom_name',
-            'quantity'         => 'ledger.quantity',
-            'receiver_name'    => 'ledger.receiver_name',
-            'lot_number'       => 'ledger.lot_number',
-            'purpose'          => 'ledger.purpose',
+            'reference_code' => 'ledger.reference_code',
+            'product_code' => 'ledger.product_code',
+            'product_name' => 'ledger.product_name',
+            'specification' => 'ledger.specification',
+            'uom_name' => 'ledger.uom_name',
+            'quantity' => 'ledger.quantity',
+            'receiver_name' => 'ledger.receiver_name',
+            'lot_number' => 'ledger.lot_number',
+            'purpose' => 'ledger.purpose',
         ];
 
-        // Bọc UNION làm subquery bằng fromSub() để binding của cả 2 nhánh
-        // UNION nằm đúng trong bindings['from'] trước bindings['where'].
         $query = DB::query()->fromSub($union, 'ledger')
             ->when($dateFrom, fn ($q) => $q->whereDate('ledger.transaction_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('ledger.transaction_date', '<=', $dateTo));
@@ -178,8 +168,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 ->orderByDesc('ledger.detail_id');
         }
 
-        $page    = request()->integer('page', 1);
-        $total   = (clone $query)->count();
+        $page = request()->integer('page', 1);
+        $total = (clone $query)->count();
         $results = $query->forPage($page, $perPage)->get();
 
         return new Paginator(
@@ -193,12 +183,12 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
 
     public function getLineSerials(int $snId, string $direction, int $lineId): array
     {
-        $isIn        = $direction === 'in';
+        $isIn = $direction === 'in';
         $detailTable = $isIn ? 'stock_receipt_detail' : 'stock_issue_detail';
-        $lineTable   = $isIn ? 'stock_receipt_line' : 'stock_issue_line';
+        $lineTable = $isIn ? 'stock_receipt_line' : 'stock_issue_line';
         $headerTable = $isIn ? 'stock_receipt' : 'stock_issue';
-        $lineFk      = $isIn ? 'stock_receipt_line_id' : 'stock_issue_line_id';
-        $headerFk    = $isIn ? 'stock_receipt_id' : 'stock_issue_id';
+        $lineFk = $isIn ? 'stock_receipt_line_id' : 'stock_issue_line_id';
+        $headerFk = $isIn ? 'stock_receipt_id' : 'stock_issue_id';
 
         $rows = DB::table("{$detailTable} as d")
             ->join("{$lineTable} as l", 'l.id', '=', "d.{$lineFk}")
@@ -223,8 +213,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
         return [
             'product_code' => $first?->product_code,
             'product_name' => $first?->product_name,
-            'lot_number'   => $first?->lot_number,
-            'serials'      => $rows
+            'lot_number' => $first?->lot_number,
+            'serials' => $rows
                 ->pluck('serial_number')
                 ->filter(fn ($s) => filled($s))
                 ->values()

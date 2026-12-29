@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('product.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar :action="route('master.product.index')" :reset-url="route('master.product.index')">
@@ -50,7 +47,9 @@
           </div>
         </div>
         <div class="col-md-4 col-xl-2">
-          <select class="form-select" name="category_id" aria-label="Danh mục" onchange="this.form.submit()">
+          <select class="form-select" name="category_id"
+                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Danh mục"
+                  aria-label="Danh mục" onchange="this.form.submit()">
             <option value="">Danh mục</option>
             @foreach ($categories as $cat)
               <option value="{{ $cat->id }}" @selected(request('category_id') == $cat->id)>{{ $cat->name }}</option>
@@ -157,7 +156,6 @@
 
   </div>
 
-  {{-- OFFCANVAS FORM --}}
   <div class="offcanvas offcanvas-end wms-offcanvas-wide" tabindex="-1" id="productOffcanvas">
     <div class="offcanvas-header border-bottom">
       <div class="d-flex align-items-center gap-3">
@@ -178,10 +176,8 @@
         @csrf
         <input type="hidden" name="_method" id="formMethod" value="POST">
 
-        {{-- ===== THÔNG TIN CƠ BẢN ===== --}}
         <div class="mb-3 fw-semibold text-primary border-bottom pb-1">Thông tin cơ bản</div>
 
-        {{-- Chế độ thường: Mã MenT --}}
         <div class="mb-3 d-block" id="codeWrap">
           <label class="form-label">Mã MenT</label>
           <input type="text" class="form-control text-uppercase"
@@ -193,7 +189,6 @@
           <div class="invalid-feedback" id="pCodeError"></div>
         </div>
 
-        {{-- Chế độ biến thể: Mã MenT gốc + Mã MenT biến thể (cùng hàng 50/50) --}}
         <div class="mb-3 d-none" id="variantCodeRow">
           <div class="row g-3">
             <div class="col-6" id="parentCodeWrap">
@@ -225,7 +220,6 @@
           </div>
         </div>
 
-        {{-- Chế độ thường: Tên --}}
         <div class="mb-3 d-block" id="nameNormalWrap">
           <label class="form-label">Tên <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="pName" name="name"
@@ -234,7 +228,6 @@
           <div class="invalid-feedback" id="pNameError"></div>
         </div>
 
-        {{-- Chế độ biến thể: Tên --}}
         <div class="mb-3 d-none" id="nameVariantWrap">
           <label class="form-label">Tên <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="pNameVariant" name="name"
@@ -243,7 +236,6 @@
           <div class="invalid-feedback" id="pNameVariantError"></div>
         </div>
 
-        {{-- Danh mục + ĐVT (khoá khi là biến thể) --}}
         <div class="mb-3">
           <label class="form-label">Danh mục <span class="text-danger" id="categoryRequired">*</span></label>
           <select class="form-select" id="pCategory" name="category_id"
@@ -252,10 +244,7 @@
             @foreach ($categories as $cat)
               <option value="{{ $cat->id }}">{{ $cat->name }}</option>
             @endforeach
-            {{-- Các danh mục KHÔNG active: ẩn mặc định (d-none), chỉ hiện khi
-                 JS cần gán cho product đang chỉnh sửa có category đã ngừng
-                 hoạt động (tránh mất lựa chọn khi mở form edit). Không hiện
-                 khi tạo mới. --}}
+
             @foreach ($categoriesAllIds as $cat)
               @if ($cat->status?->value !== \App\Enums\ActiveStatus::Active->value)
                 <option value="{{ $cat->id }}" class="d-none" data-inactive="1">
@@ -285,7 +274,6 @@
           <div class="form-text">Gõ tên ĐVT đã có để chọn nhanh, hoặc nhập tên mới để tự động tạo.</div>
         </div>
 
-        {{-- Ảnh --}}
         <div class="mb-3">
           <label class="form-label">Ảnh</label>
           <div class="d-flex gap-3 align-items-start">
@@ -320,7 +308,6 @@
           </div>
         </div>
 
-        {{-- ===== THÔNG SỐ KỸ THUẬT ===== --}}
         <div class="mb-3 fw-semibold text-primary border-bottom pb-1 mt-4">Thông số kỹ thuật</div>
 
         <div class="mb-3">
@@ -330,7 +317,6 @@
           <div class="form-text">Tối đa 500 ký tự</div>
         </div>
 
-        {{-- ===== QUẢN LÝ TỒN KHO ===== --}}
         <div class="mb-3 fw-semibold text-primary border-bottom pb-1 mt-4">Quản lý tồn kho</div>
 
         <div class="row g-3 mb-3">
@@ -385,9 +371,8 @@
             <div class="invalid-feedback" id="pMaxQtyError"></div>
             </div>
 
-          {{-- ===== Gợi ý vị trí ===== --}}
           <div class="col-12">
-            <label class="form-label">Gợi ý vị trí</label>
+            <label class="form-label">Gợi ý vị trí nhập</label>
             <input type="text" class="form-control" id="pLocationText"
                   placeholder="Nhập hoặc chọn"
                   list="locationDatalist" autocomplete="off"
@@ -405,7 +390,6 @@
           </div>
         </div>
 
-        {{-- ===== THÔNG TIN THÊM ===== --}}
         <div class="mb-3 fw-semibold text-primary border-bottom pb-1 mt-4">Thông tin thêm</div>
 
         <div class="mb-4">
@@ -436,7 +420,6 @@
     </div>
   </div>
 
-  {{-- MODAL XÁC NHẬN XÓA --}}
   <x-ui.delete-modal noun="vật tư" :base="url('master/product')" />
 
   <div id="imgPreviewPopup" class="wms-img-preview-popup">
@@ -454,10 +437,6 @@
   const routeBase         = '{{ url('master/product') }}';
 
   @php
-      // Map product data cho chế độ chỉnh sửa.
-      // Ưu tiên PutawayRule riêng của product; nếu chưa có, kế thừa ngầm
-      // vị trí từ PutawayRule của category (giống logic backend
-      // PutawayRuleService syncForNewProduct).
       $productsMapData = $products->mapWithKeys(function ($p) {
           $ownRule           = $p->putawayRule;
           $catRule           = $p->category?->putawayRule;
@@ -487,24 +466,17 @@
               'location_inherited' => $isInherited,
           ]];
       });
-  @endphp
+@endphp
 
-  // Map product data for edit mode
   const productsMap = @json($productsMapData);
 
   const locations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
   const uoms      = @json($uomsAllIds->map(fn($u) => ['id' => $u->id, 'name' => $u->name]));
 
-  // ===== HELPER: KHOÁ / MỞ DANH MỤC =====
-  // Dùng chung cho cả openForm() và nhánh khôi phục lỗi validate (update:)
-  // để tránh 2 nơi bị lệch logic như đã xảy ra trước đó.
   function lockCategoryForEdit(categoryId) {
     const catSelect = document.getElementById('pCategory');
     const catHidden = document.getElementById('pCategoryHidden');
 
-    // Nếu category_id không khớp option nào đang hiện (vì đã bị Ngừng hoạt
-    // động và bị ẩn mặc định), hiện tạm option đó lên để select vẫn hiển thị
-    // đúng tên thay vì bị mất/hiển thị rỗng.
     const matched = catSelect.querySelector(`option[value="${categoryId}"]`);
     if (matched && matched.dataset.inactive === '1') {
       matched.classList.remove('d-none');
@@ -521,8 +493,6 @@
     const catSelect = document.getElementById('pCategory');
     const catHidden = document.getElementById('pCategoryHidden');
 
-    // Ẩn lại toàn bộ option Ngưng hoạt động khi chuyển sang chế độ Tạo mới,
-    // đảm bảo Tạo mới chỉ có thể chọn category active.
     catSelect.querySelectorAll('option[data-inactive="1"]').forEach(opt => {
       opt.classList.add('d-none');
     });
@@ -533,11 +503,6 @@
     catHidden.value = '';
   }
 
-  // Set giá trị cho <select>, fallback về '' (option mặc định "- Chọn ... -")
-  // nếu giá trị không khớp option nào tồn tại - tránh hiển thị rỗng "lạ".
-  // Nếu option khớp nhưng đang bị ẩn (data-inactive="1", tức option của một
-  // bản ghi đã Ngưng hoạt động), hiện tạm option đó lên để vẫn hiển thị đúng
-  // giá trị đang chọn thay vì rơi về rỗng.
   function setSelectValueSafe(selectId, value) {
     const select  = document.getElementById(selectId);
     const matched = value !== '' ? select.querySelector(`option[value="${value}"]`) : null;
@@ -549,25 +514,16 @@
     select.value = matched ? value : '';
   }
 
-  // Gán giá trị cho ô ĐVT (text + datalist) khi mở form edit hoặc khôi phục
-  // old input: hiển thị TÊN vào ô text, giữ nguyên tên đó trong hidden field
-  // (name="uom_name") - không cần resolve id ở đây, Service sẽ tự làm khi
-  // submit. Cho phép hiển thị cả tên ĐVT đã Ngưng hoạt động (vẫn đang được
-  // product tham chiếu) vì $uomsAllIds đã bao gồm toàn bộ ĐVT.
   function setUomText(name) {
     document.getElementById('pUomText').value = name ?? '';
     document.getElementById('pUom').value      = name ?? '';
   }
 
-  // Hiện ghi chú nhỏ khi ô "Gợi ý vị trí" đang hiển thị giá trị KẾ THỪA từ
-  // danh mục (product chưa có PutawayRule riêng) - sửa và Lưu sẽ tạo rule
-  // riêng theo product, ghi đè giá trị kế thừa này.
   function toggleLocationInheritedHint(isInherited) {
     const hint = document.getElementById('pLocationInheritedHint');
     if (hint) hint.classList.toggle('d-none', !isInherited);
   }
 
-  // ===== MỞ FORM =====
   function openForm(id = null) {
     const offcanvasEl = document.getElementById('productOffcanvas');
     const offcanvas   = new coreui.OffCanvas(offcanvasEl);
@@ -582,15 +538,12 @@
     offcanvasEl.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
     offcanvasEl.querySelectorAll('.invalid-feedback').forEach(el => el.textContent = '');
 
-    // Xoá alert lỗi validate còn sót lại từ lần submit thất bại trước đó
     const oldAlert = form.querySelector('.alert-danger');
     if (oldAlert) oldAlert.remove();
 
-    // Reset toggle biến thể về chế độ thường mỗi lần mở form
     document.getElementById('pIsVariant').checked = false;
     toggleVariantMode(false);
 
-    // Ẩn toggle Biến thể khi chỉnh sửa (không cho phép chuyển loại)
     document.getElementById('variantToggleWrap').classList.toggle('d-none', !!id);
 
     codeInput.removeAttribute('readonly');
@@ -619,11 +572,9 @@
         showImagePreview(p.image_url, p.image_name);
       }
 
-      // Lock mã khi edit
       codeInput.setAttribute('readonly', true);
       codeInput.classList.add('bg-body-secondary');
 
-      // Lock danh mục khi edit
       lockCategoryForEdit(p.category_id);
 
     } else {
@@ -643,7 +594,6 @@
     setTimeout(() => document.getElementById('pName').focus(), 400);
   }
 
-  // ===== IMAGE PREVIEW =====
   function showImagePreview(src, fileName = '') {
       const img     = document.getElementById('imagePreview');
       const icon    = document.getElementById('imageIcon');
@@ -691,26 +641,21 @@
       }
   }
 
-  // ===== XÓA VẬT TƯ =====
-
-  // ===== AUTO UPPERCASE MÃ =====
   document.getElementById('pCode').addEventListener('input', function () {
     const pos = this.selectionStart;
     this.value = this.value.toUpperCase();
     this.setSelectionRange(pos, pos);
   });
 
-  // Ẩn/hiện theo FEFO (value = 2 nếu enum FEFO=2)
   document.getElementById('pRotation').addEventListener('change', function () {
     const wrap = document.getElementById('alertExpiryWrap');
     const input = document.getElementById('pAlertExpiry');
-    const isFEFO = this.value == '2'; // FEFO=2 theo enum hiện tại
+    const isFEFO = this.value == '2'; 
     wrap.classList.toggle('d-none', !isFEFO);
     input.required = isFEFO;
     if (!isFEFO) input.value = '';
   });
 
-  // ===== VALIDATION ERROR - MỞ LẠI OFFCANVAS =====
   document.addEventListener('DOMContentLoaded', function () {
     const pfa = (document.body.dataset.pfa || '').trim();
     if (!pfa) return;
@@ -728,7 +673,7 @@
     document.getElementById('productForm').insertAdjacentHTML('afterbegin', alertHtml);
 
     if (pfa === 'variant') {
-      // Mở lại form ở chế độ biến thể
+
       document.getElementById('productOffcanvasTitle').textContent = 'Thêm biến thể';
       document.getElementById('productForm').action = routeStoreVariant;
       document.getElementById('formMethod').value   = 'POST';
@@ -736,9 +681,6 @@
       document.getElementById('pIsVariant').checked = true;
       toggleVariantMode(true);
 
-      // Điền lại old input (sanitize lại vì gán thẳng .value không đi qua oninput
-      // -> nếu người dùng từng gõ ký tự đặc biệt bị backend từ chối, giá trị đó
-      // vẫn hiện nguyên khi mở lại nếu không lọc lại ở đây)
       document.getElementById('pParentCode').value  = @json(old('parent_code', ''));
       document.getElementById('pVariantCode').value = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
       document.getElementById('pNameVariant').value = @json(old('name', ''));
@@ -758,12 +700,9 @@
 
       document.getElementById('productOffcanvasTitle').textContent = 'Chỉnh sửa vật tư';
 
-      // Gọi toggleVariantMode TRƯỚC - nó sẽ tạm set action = routeStore,
-      // nhưng ta ghi đè lại đúng action/method NGAY SAU ĐÓ nên không ảnh hưởng.
       toggleVariantMode(false);
       document.getElementById('variantToggleWrap').classList.add('d-none');
 
-      // Set action/method ĐÚNG - phải nằm sau toggleVariantMode()
       document.getElementById('productForm').action = `${routeBase}/${id}`;
       document.getElementById('formMethod').value   = 'PUT';
 
@@ -795,7 +734,7 @@
       }
 
     } else {
-      // store thường fail
+
       document.getElementById('productOffcanvasTitle').textContent = 'Thêm vật tư';
       document.getElementById('productForm').action = routeStore;
       document.getElementById('formMethod').value   = 'POST';
@@ -835,16 +774,11 @@
     document.getElementById('nameNormalWrap').classList.toggle('d-none', isVariant);
     document.getElementById('nameVariantWrap').classList.toggle('d-none', !isVariant);
 
-    // Disable input ẩn để không bị submit (đặc biệt quan trọng vì
-    // pName và pNameVariant dùng chung name="name")
     document.getElementById('pCode').disabled        =  isVariant;
     document.getElementById('pName').disabled        =  isVariant;
     document.getElementById('pVariantCode').disabled = !isVariant;
     document.getElementById('pNameVariant').disabled = !isVariant;
     document.getElementById('pParentCode').disabled  = !isVariant;
-
-    // document.getElementById('pName').required        = !isVariant;
-    // document.getElementById('pNameVariant').required =  isVariant;
 
     const lock = ['pCategory', 'pUomText', 'pTracking', 'pRotation'];
     lock.forEach(id => {
@@ -858,7 +792,6 @@
     }
   }
 
-  // Khi blur khỏi ô Mã MenT gốc → fetch thông tin cha để điền sẵn
   async function fetchParentProduct() {
     const parentCodeEl = document.getElementById('pParentCode');
     const parentCode    = parentCodeEl.value.trim();
@@ -874,7 +807,7 @@
       const data = await res.json();
 
       if (!res.ok) {
-        // parent_code.exists: mã gốc không tồn tại trong hệ thống
+
         parentCodeEl.classList.add('is-invalid');
         document.getElementById('pParentCodeError').textContent =
           data.error || 'Mã MenT gốc không tồn tại trong hệ thống.';
@@ -888,8 +821,7 @@
 
       const nameVariantEl = document.getElementById('pNameVariant');
       nameVariantEl.value = nameVariantEl.value || data.name;
-      // Fetch cha thành công -> nếu ô Tên vừa được điền (hoặc đã có sẵn giá trị hợp lệ),
-      // xoá luôn viền đỏ/cảnh báo còn sót lại từ lần submit rỗng trước đó.
+
       if (nameVariantEl.value.trim()) {
         nameVariantEl.classList.remove('is-invalid');
         document.getElementById('pNameVariantError').textContent = '';
@@ -897,7 +829,6 @@
 
       document.getElementById('pSpec').value           = data.specification;
 
-      // Preview ảnh từ cha nếu có
       if (data.image_url) {
         showImagePreview(data.image_url);
       } else {
@@ -907,10 +838,6 @@
     } catch {}
   }
 
-  // ===== code.unique (AJAX, dùng lúc blur ở Mã MenT thường & Mã MenT biến thể) =====
-  // Không check khi field đang readonly (đang Sửa vật tư -> mã bị khoá, luôn là
-  // mã hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống
-  // sẽ tự sinh mã, không cần kiểm tra).
   async function checkProductCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -923,7 +850,7 @@
         `{{ route('master.product.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -933,7 +860,6 @@
     } catch {}
   }
 
-  // ===== min_qty <= max_qty (kiểm tra được ngay phía client, không cần AJAX) =====
   function validateMinMaxQty() {
     const minEl = document.getElementById('pMinQty');
     const maxEl = document.getElementById('pMaxQty');
@@ -945,11 +871,6 @@
     document.getElementById('pMinQtyError').textContent = '';
     document.getElementById('pMaxQtyError').textContent = '';
 
-    // KHÔNG được coi max == 0 là "không giới hạn" rồi bỏ qua check: 2 field này
-    // luôn có giá trị (mặc định "0", không để trống được), nên backend
-    // ('max_qty' => '...|gte:min_qty') LUÔN so sánh min-max kể cả khi max = 0.
-    // Ví dụ Min=100, Max=0 (chưa sửa Max) vẫn phải bị chặn ở đây, nếu không sẽ
-    // lọt xuống server và bị redirect back (reload).
     if (min > max) {
       maxEl.classList.add('is-invalid');
       document.getElementById('pMaxQtyError').textContent =
@@ -959,14 +880,10 @@
     return true;
   }
 
-  // ===== CHẶN SUBMIT LIÊN TỤC =====
   document.getElementById('productForm').addEventListener('submit', function (e) {
     resolveLocation();
     resolveUom();
 
-    // ===== VALIDATE THỦ CÔNG (form dùng novalidate để đồng bộ 1 kiểu message
-    // tiếng Việt cho mọi field, khớp với rule thật trong StoreProductRequest /
-    // StoreProductVariantRequest) =====
     const isVariant = document.getElementById('pIsVariant').checked;
     let firstInvalid = null;
 
@@ -1012,8 +929,6 @@
         markInvalid(uomTextEl, 'pUomError', 'Vui lòng nhập đơn vị tính.');
       }
 
-      // Cảnh báo trước hết hạn: chỉ bắt buộc khi chọn FEFO (đọc lại thuộc tính
-      // .required do listener 'change' của pRotation đã tự tính sẵn ở trên)
       const alertEl = document.getElementById('pAlertExpiry');
       clearInvalid(alertEl, 'pAlertExpiryError');
       if (alertEl.required && !alertEl.value) {
@@ -1027,19 +942,12 @@
       return;
     }
 
-    // min_qty <= max_qty: áp dụng cho cả 2 chế độ (StoreProductRequest và
-    // StoreProductVariantRequest đều có rule 'max_qty' => '...|gte:min_qty')
     if (!validateMinMaxQty()) {
       e.preventDefault();
       document.getElementById('pMaxQty').focus();
       return;
     }
 
-    // Nếu mã MenT / mã MenT gốc đang bị đánh dấu lỗi từ lần kiểm tra AJAX lúc
-    // blur trước đó (trùng mã / mã gốc không tồn tại) -> chặn, không cho submit
-    // trong lúc chưa sửa lại. Đây chỉ là lớp UX phụ - FormRequest phía backend
-    // vẫn là lớp chặn thật cuối cùng (vd: mã vừa bị người khác tạo trùng ngay
-    // trước khi submit thì AJAX blur không kịp bắt, backend vẫn sẽ chặn).
     const codeEl        = isVariant ? document.getElementById('pVariantCode') : document.getElementById('pCode');
     const parentCodeEl2 = document.getElementById('pParentCode');
     if (codeEl.classList.contains('is-invalid') || (isVariant && parentCodeEl2.classList.contains('is-invalid'))) {
@@ -1048,7 +956,6 @@
       return;
     }
 
-    // Nếu người dùng đã nhập text nhưng không khớp vị trí nào -> chặn submit
     const locationText = document.getElementById('pLocationText').value.trim();
     const locationId    = document.getElementById('pLocation').value;
     if (locationText && !locationId) {
@@ -1068,7 +975,6 @@
     label.textContent = 'Đang lưu...';
   });
 
-  // Reset lại nút khi đóng offcanvas (để lần mở sau vẫn hoạt động bình thường)
   document.getElementById('productOffcanvas').addEventListener('hidden.coreui.offcanvas', function () {
     const btn     = document.getElementById('productSubmitBtn');
     const spinner = document.getElementById('productSubmitSpinner');
@@ -1095,10 +1001,6 @@
     });
   });
 
-  // Đồng bộ giá trị gõ tay (pUomText) vào hidden field name="uom_name" gửi
-  // lên server. KHÁC resolveLocation(): không cần kiểm tra "tồn tại hay
-  // không" - ĐVT cho phép nhập tên MỚI, Service sẽ tự tạo khi lưu (giống
-  // cơ chế mã cha ở biến thể), nên tên nào cũng hợp lệ miễn không rỗng.
   function resolveUom() {
     const text = document.getElementById('pUomText').value.trim();
     document.getElementById('pUom').value = text;

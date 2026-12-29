@@ -7,8 +7,8 @@ use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustment;
 use App\Models\Stocktake\StockAdjustmentDetail;
-use Illuminate\Support\Collection;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
+use Illuminate\Support\Collection;
 
 class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
 {
@@ -32,21 +32,19 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
 
         $inserts = $checkDetails->map(fn ($detail) => [
             'stock_adjustment_id' => $adjustment->id,
-            'check_detail_id'     => $detail->id,
-            'product_id'          => $detail->product_id,
-            'system_location_id'  => $detail->system_location_id,
-            'actual_location_id'  => $detail->actual_location_id,
-            'lot_id'              => $detail->lot_id,
-            'serial_id'           => $detail->serial_id,
-            'uom_id'              => $detail->uom_id,
-            'system_qty'          => $detail->system_qty,
-            // Với kiểm kê "Theo vị trí" (check_type=Location), actual_qty không
-            // được nhập (NULL) vì chỉ kiểm tra vị trí, không đếm số lượng.
-            // Trường hợp này coi actual_qty = system_qty (không lệch số lượng).
-            'actual_qty'          => $detail->actual_qty ?? $detail->system_qty,
-            'note'                => null,
-            'created_at'          => $now,
-            'updated_at'          => $now,
+            'check_detail_id' => $detail->id,
+            'product_id' => $detail->product_id,
+            'system_location_id' => $detail->system_location_id,
+            'actual_location_id' => $detail->actual_location_id,
+            'lot_id' => $detail->lot_id,
+            'serial_id' => $detail->serial_id,
+            'uom_id' => $detail->uom_id,
+            'system_qty' => $detail->system_qty,
+
+            'actual_qty' => $detail->actual_qty ?? $detail->system_qty,
+            'note' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
         ])->all();
 
         if (! empty($inserts)) {
@@ -56,14 +54,14 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'DC-' . now()->format('Ym') . '-';
-        $last = StockAdjustment::where('code', 'like', $prefix . '%')
+        $prefix = 'DC-'.now()->format('Ym').'-';
+        $last = StockAdjustment::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function deleteDetails(StockAdjustment $adjustment): void

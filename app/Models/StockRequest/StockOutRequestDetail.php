@@ -16,12 +16,12 @@ class StockOutRequestDetail extends Model
     ];
 
     protected $casts = [
-        'issue_date'            => 'date',
-        'quantity'              => 'decimal:3',
-        'actual_qty'            => 'decimal:3',
-        'stock_out_request_id'  => 'integer',
-        'lot_number'            => 'integer',
-        'receiver_id'           => 'integer',
+        'issue_date' => 'date',
+        'quantity' => 'decimal:3',
+        'actual_qty' => 'decimal:3',
+        'stock_out_request_id' => 'integer',
+        'lot_number' => 'integer',
+        'receiver_id' => 'integer',
     ];
 
     public function stockOutRequest()

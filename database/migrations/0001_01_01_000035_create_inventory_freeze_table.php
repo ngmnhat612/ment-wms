@@ -19,16 +19,16 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('check_id')
-                  ->references('id')->on('inventory_check')
-                  ->onDelete('cascade');
+                ->references('id')->on('inventory_check')
+                ->onDelete('cascade');
 
             $table->foreign('warehouse_id')
-                  ->references('id')->on('warehouses')
-                  ->onDelete('no action');
+                ->references('id')->on('warehouses')
+                ->onDelete('no action');
 
             $table->foreign('frozen_by')
-                  ->references('id')->on('accounts')
-                  ->onDelete('no action');
+                ->references('id')->on('accounts')
+                ->onDelete('no action');
         });
     }
 

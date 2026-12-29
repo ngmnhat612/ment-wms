@@ -3,14 +3,15 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
+use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use App\Models\Concerns\LogsMasterActivity;
 
 class ReorderRule extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'quy tắc tái đặt hàng';
 
     protected $table = 'reorder_rules';
@@ -30,11 +31,9 @@ class ReorderRule extends Model
         return [
             'min_qty' => 'decimal:3',
             'max_qty' => 'decimal:3',
-            'status'  => ActiveStatus::class,
+            'status' => ActiveStatus::class,
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function product()
     {
@@ -46,25 +45,16 @@ class ReorderRule extends Model
         return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 
-    /**
-     * Người phụ trách theo dõi ngưỡng tồn này.
-     */
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id');
     }
-
-    // ===== SCOPES =====
 
     public function scopeActive($query)
     {
         return $query->where('status', ActiveStatus::Active->value);
     }
 
-    /**
-     * Scope: các rules đang dưới ngưỡng min_qty.
-     * Join với bảng stocks (tổng available_qty theo warehouse).
-     */
     public function scopeBelowMin($query)
     {
         return $query
@@ -77,22 +67,17 @@ class ReorderRule extends Model
                     ->groupBy('product_id', 'warehouse_id'),
                 's',
                 function ($join) {
-                    $join->on('s.product_id',   '=', 'reorder_rules.product_id')
-                         ->on('s.warehouse_id', '=', 'reorder_rules.warehouse_id');
+                    $join->on('s.product_id', '=', 'reorder_rules.product_id')
+                        ->on('s.warehouse_id', '=', 'reorder_rules.warehouse_id');
                 }
             )
             ->whereRaw('COALESCE(s.total_qty, 0) < reorder_rules.min_qty');
     }
 
-    // ===== HELPERS =====
-
-    /**
-     * Số lượng cần đặt thêm để đạt max_qty từ tồn hiện tại.
-     */
     public function getQtyToOrderAttribute(): float
     {
         $currentQty = DB::table('stocks')
-            ->where('product_id',   $this->product_id)
+            ->where('product_id', $this->product_id)
             ->where('warehouse_id', $this->warehouse_id)
             ->sum('available_qty');
 
@@ -104,7 +89,7 @@ class ReorderRule extends Model
     public function isBelowMin(): bool
     {
         $currentQty = DB::table('stocks')
-            ->where('product_id',   $this->product_id)
+            ->where('product_id', $this->product_id)
             ->where('warehouse_id', $this->warehouse_id)
             ->sum('available_qty');
 

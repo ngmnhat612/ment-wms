@@ -5,7 +5,7 @@
     <span class="text-body-secondary">-</span>
   @endif
 </td>
-<td class="text-end">{{ format_qty($row->qty) }}</td>
+<td class="text-end fw-semibold">{{ format_qty($row->qty) }}</td>
 <td>{{ format_date($row->expiry_date) }}</td>
 <td class="text-center">
   @if ($row->days_left <= 0)

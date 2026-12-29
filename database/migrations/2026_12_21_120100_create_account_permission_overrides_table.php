@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('permission_id')->constrained('permissions')->cascadeOnDelete();
             $table->string('effect', 10)->comment('allow | deny');
             $table->string('reason', 500)->nullable();
-            // Không đặt FK: tránh SQL Server báo nhiều đường cascade tới accounts.
+
             $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
 

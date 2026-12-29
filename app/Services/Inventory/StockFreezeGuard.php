@@ -9,28 +9,11 @@ use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\InventoryFreeze;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Kiểm tra kho/vị trí có đang bị đóng băng để kiểm kê hay không (A9).
- *
- * Chỉ ĐỌC dữ liệu của module kiểm kê (inventory_freeze, inventory_check_detail);
- * không sửa nghiệp vụ Stocktake. Được StockService gọi trước mọi thao tác
- * làm thay đổi tồn kho, nên không thể đi vòng qua bằng cách gọi trực tiếp service.
- *
- * Quy tắc phạm vi:
- *  - Phiếu kiểm kê "Toàn kho" còn băng: chặn MỌI vị trí của kho đó.
- *  - Phiếu kiểm kê "Theo khu vực" còn băng: chỉ chặn các vị trí có trong
- *    chi tiết phiếu (và vị trí con cháu của chúng).
- */
 class StockFreezeGuard
 {
-    /**
-     * @param  array<int, int|null>  $locationIds  Các vị trí mà giao dịch chạm tới (nguồn + đích).
-     * @throws StockFrozenException
-     */
     public function assertNotFrozen(int $warehouseId, array $locationIds): void
     {
-        // Khóa dòng kho trong transaction để một phiếu kiểm kê bắt đầu đồng
-        // thời (nếu cũng khóa dòng kho này) phải chờ giao dịch đang chạy.
+
         if (DB::transactionLevel() > 0) {
             Warehouse::query()->whereKey($warehouseId)->lockForUpdate()->first();
         }
@@ -70,13 +53,6 @@ class StockFreezeGuard
         }
     }
 
-    /**
-     * Vị trí bị băng của một phiếu "Theo khu vực": các vị trí đã đóng băng
-     * (inventory_freeze_detail, gồm cả vị trí trống) cùng toàn bộ con cháu.
-     * Đóng băng tạo trước khi có dữ liệu này thì dùng chi tiết phiếu kiểm kê.
-     *
-     * @return int[]
-     */
     private function frozenLocationIds(InventoryFreeze $freeze): array
     {
         $base = $freeze->details()

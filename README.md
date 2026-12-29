@@ -3,11 +3,22 @@
 Hệ thống quản lý kho cho công ty MENT Automation.
 Laravel 12 · Blade + CoreUI 5 · SQL Server · Vite · Laravel Reverb.
 
+## Tính năng chính
+
+- **Danh mục & Cấu hình kho**: Vật tư (biến thể, quản lý Lô / Lô+Sê-ri, quy tắc xuất FIFO / FEFO / Chỉ định), Danh mục, ĐVT, Thương hiệu, Nhà cung cấp, Vị trí kho dạng cây, Dự án (SN) kèm lịch sử nhập/xuất & chi tiết Sê-ri, Quy tắc Min/Max, Gán gợi ý vị trí nhập (ưu tiên Theo vật tư > Theo danh mục).
+- **Nghiệp vụ kho**:
+  - Yêu cầu nhập kho / xuất kho: nhập liệu dạng bảng có auto-fill kéo ô, import/tải mẫu Excel, tự động tạo Vật tư mới & ĐVT mới khi hoàn thành Yêu cầu nhập, chuyển trực tiếp sang Phiếu nhập/xuất.
+  - Phiếu nhập / Phiếu xuất: gợi ý vị trí nhập theo quy tắc, sắp xếp Lô tự động theo FIFO/FEFO, giữ chỗ tồn kho khi Nháp, kiểm soát xung đột đồng thời (`lock_version`), in phiếu A4 ngang.
+  - Kiểm kê & Điều chỉnh tồn kho: đóng băng khu vực kiểm kê, đối chiếu số lượng/vị trí/sê-ri, xuất chênh lệch Excel, tạo & duyệt phiếu điều chỉnh.
+- **Tồn kho & Nhật ký giao dịch**: Tồn kho hiện tại (gộp theo vật tư/vị trí/lô, modal xem Sê-ri, đổi vị trí nhanh) và Nhật ký giao dịch (lọc đa chiều, gộp dòng sê-ri, xuất Excel).
+- **Báo cáo**: Nhập - Xuất - Tồn và 3 báo cáo cảnh báo (Dưới định mức, Tồn đọng, Sắp hết hạn), hỗ trợ xuất **Excel** và **PDF** đầy đủ.
+- **Phân quyền & Kiểm toán**: Phân quyền theo Chức vụ × Bộ phận + ghi đè theo từng tài khoản (mặc định tất cả bộ phận đều xem được Tồn kho hiện tại), Nhật ký hệ thống, Thông báo realtime qua Reverb.
+
 ## 1. Yêu cầu
 
 | Phần mềm | Ghi chú |
 | --- | --- |
-| PHP 8.2 trở lên | Extension: `curl`, `dom`, `fileinfo`, `gd`, `mbstring`, `openssl`, `xml`, `zip` |
+| PHP 8.2.37 trở lên (khuyến nghị 8.3/8.4 cho production) | Extension: `curl`, `dom`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_sqlite` (cho test), `xml`, `zip` |
 | Composer 2 | |
 | Node.js 20.19+ hoặc 22.12+ | Kèm npm |
 | SQL Server + SSMS | Bản Developer hoặc Express đều được |
@@ -66,7 +77,7 @@ DB_TRUST_SERVER_CERTIFICATE=true
 Với SQL Server Express dùng instance có tên, thử `DB_HOST=localhost\SQLEXPRESS`
 và để trống `DB_PORT=`.
 
-### 2.4. Tạo bảng và dữ liệu mẫu
+### 2.4. Tạo bảng và dữ liệu mẫu (demo đầy đủ các luồng)
 
 ```bash
 php artisan migrate --seed
@@ -74,6 +85,15 @@ php artisan storage:link
 ```
 
 `storage:link` để hiển thị ảnh vật tư.
+
+Lệnh `--seed` chạy toàn bộ seeder (an toàn khi chạy lại, không nhân bản dữ liệu), bao gồm dữ liệu demo cho tất cả các luồng:
+- Cảnh báo **Dưới định mức** (`DEMO-DUOIMIN`, `DEMO-HETHANG`), **Tồn đọng** (`DEMO-DONG`), **Sắp hết hạn / FEFO** (`DEMO-CANDATE`).
+- Vật tư đa lô **FIFO** (`DEMO-FIFO`) và **Sê-ri** (`DEMO-SERIAL`) gắn dự án `Kho_CK` (có sẵn lịch sử nhập/xuất & modal chi tiết Sê-ri).
+- Quy tắc **Gợi ý vị trí nhập** (Theo danh mục `DD` → `Khu A`, ưu tiên Theo vật tư `DEMO-SERIAL` → `Khu B`).
+- **Yêu cầu Nhập/Xuất** ở cả trạng thái **Hoàn thành** (sẵn sàng bấm `+ Nhập` / `+ Xuất`) và **Nháp** (có dòng `Mã mới` `DEMO-NEW-01` + ĐVT mới để demo tự tạo vật tư).
+- **Phiếu Nhập/Xuất Nháp** (demo Sửa / In phiếu / Duyệt) và **Kiểm kê + Điều chỉnh tồn kho**.
+
+*(Nếu DB đã có dữ liệu sẵn và chỉ muốn nạp thêm dữ liệu luồng demo: `php artisan db:seed --class=DemoWorkflowSeeder`.)*
 
 ### 2.5. Build giao diện
 
@@ -104,17 +124,17 @@ trên Windows**. Trên Windows hãy chạy từng lệnh như trên.
 
 Đăng nhập bằng tên đăng nhập:
 
-| Tên đăng nhập | Mật khẩu | Vai trò |
+| Tên đăng nhập | Mật khẩu | Vai trò / Bộ phận |
 | --- | --- | --- |
 | `admin@warehouse.local` | `Admin@1234` | Admin |
-| `manager@warehouse.local` | `Test@1234` | Quản lý |
-| `employee@warehouse.local` | `Test@1234` | Nhân viên |
-| `otheremployee@warehouse.local` | `Test@1234` | Nhân viên |
+| `manager@warehouse.local` | `Test@1234` | Quản lý, bộ phận Kho |
+| `employee@warehouse.local` | `Test@1234` | Nhân viên, bộ phận Kho |
+| `otheremployee@warehouse.local` | `Test@1234` | Nhân viên, bộ phận Kho |
 | `electricmanager@warehouse.local` | `Test@1234` | Quản lý, bộ phận Điện |
 | `electricemployee@warehouse.local` | `Test@1234` | Nhân viên, bộ phận Điện |
 | `nodepartment@warehouse.local` | `Test@1234` | Nhân viên, chưa có bộ phận |
 
-> Đây là tài khoản chỉ để phát triển. Không dùng các mật khẩu này trên máy chủ thật.
+> Đây là tài khoản chỉ để phát triển/demo nội bộ. Không dùng các mật khẩu này trên máy chủ công khai.
 
 ## 4. Thông báo realtime (tùy chọn)
 
@@ -141,6 +161,7 @@ php artisan test
 ```
 
 Một số test mở trang cần bản build, thiếu sẽ lỗi `Vite manifest not found`.
+Có thể chạy riêng test toàn bộ luồng demo: `php artisan test tests/Feature/Flow/DemoWorkflowTest.php`.
 
 ## 6. Sau khi `git pull`
 
@@ -149,15 +170,22 @@ composer install
 npm install
 php artisan migrate
 php artisan db:seed --class=PermissionCatalogSeeder   # khi có quyền mới
+php artisan permission:cache-reset
 npm run build
 php artisan queue:restart
 ```
 
-## 7. Triển khai máy chủ
+## 7. Triển khai máy chủ & Bảo mật
 
-Đặt `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` đúng tên miền.
+### Checklist cấu hình `.env` trên server
 
-Các tiến trình phải chạy thường trực:
+- Đặt `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `APP_URL` đúng tên miền.
+- Khi chạy HTTPS: đặt `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`.
+- Trỏ DocumentRoot của web server vào thư mục `public/` (không để lộ `.env`, `storage/`, `vendor/`).
+- Đổi mật khẩu tài khoản `admin@warehouse.local` (và tắt/xóa các tài khoản mẫu nếu mở public).
+- Ứng dụng đã gắn sẵn `SecurityHeaders` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`). Lưu ý trong `bootstrap/app.php` đang bật `trustProxies(at: '*')` cho môi trường đứng sau reverse proxy (Nginx/Cloudflare/PaaS); nếu chạy trực tiếp không qua proxy, hãy thu hẹp lại IP proxy tin cậy.
+
+### Các tiến trình chạy thường trực
 
 | Lệnh | Nếu không chạy |
 | --- | --- |

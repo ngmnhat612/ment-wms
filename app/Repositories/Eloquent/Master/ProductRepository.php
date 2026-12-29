@@ -23,24 +23,24 @@ class ProductRepository implements ProductRepositoryInterface
 
         $query = Product::with(['category', 'uom']);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
-        if (!empty($filters['search_spec'])) {
+        if (! empty($filters['search_spec'])) {
             $searchSpec = $filters['search_spec'];
             $query->where('specification', 'like', "%{$searchSpec}%");
         }
 
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
         }
 
-        if (!empty($filters['tracking_type'])) {
+        if (! empty($filters['tracking_type'])) {
             $query->where('tracking_type', $filters['tracking_type']);
         }
 
@@ -49,8 +49,8 @@ class ProductRepository implements ProductRepositoryInterface
         }
 
         $sortable = ['code', 'name', 'specification'];
-        $sortReq  = $filters['sort'] ?? '';
-        $sortDir  = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
+        $sortReq = $filters['sort'] ?? '';
+        $sortDir = in_array($filters['dir'] ?? '', ['asc', 'desc'], true) ? $filters['dir'] : 'desc';
 
         if ($sortReq === 'uom') {
             $query->orderBy(
@@ -106,21 +106,21 @@ class ProductRepository implements ProductRepositoryInterface
     public function barcodeExists(string $barcode, ?int $excludeId = null): bool
     {
         return Product::where('barcode', $barcode)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Product::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 
     public function allRootActive(): Collection
     {
         return Product::select('id', 'code', 'name')
-            // ->where('status', ActiveStatus::Active)
+
             ->whereNull('parent_id')
             ->orderBy('code')
             ->get();

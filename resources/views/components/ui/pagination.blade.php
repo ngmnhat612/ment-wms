@@ -1,5 +1,4 @@
-{{-- Chân card phân trang. Dùng cuối card danh sách: <x-ui.pagination :paginator="$products" label="vật tư" />
-     Mặc định 20 dòng/trang (đặt ở repository, không đặt trong view). Tự giữ query tìm kiếm/lọc/sắp xếp. --}}
+
 @props(['paginator', 'label' => 'dòng'])
 
 @if ($paginator->total() > 0)

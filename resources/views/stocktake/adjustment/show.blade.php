@@ -26,7 +26,6 @@
   $canCancel   = $status === \App\Enums\DocumentStatus::Draft;
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$adjustment->code">
   <x-slot:badge>
     <x-ui.status-badge :status="$status" />
@@ -54,12 +53,11 @@
   </x-slot:actions>
 </x-ui.page-header>
 
-{{-- THÔNG TIN PHIẾU --}}
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
   <div class="row g-3">
     <div class="col-md-3">
       <span class="wms-meta-label">Mã phiếu</span>
-      <div class="wms-meta-value">{{ $adjustment->code }}</div>
+      <div class="wms-meta-value"><x-ui.code :value="$adjustment->code" /></div>
     </div>
     <div class="col-md-3">
       <span class="wms-meta-label">Từ phiếu kiểm kê</span>
@@ -78,7 +76,6 @@
   </div>
 </x-ui.section-card>
 
-{{-- BẢNG CHÊNH LỆCH --}}
 <x-ui.section-card title="Chi tiết phiếu" flush class="mb-3">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
@@ -87,7 +84,7 @@
           <th class="text-center col-idx">#</th>
           <th>Vật tư</th>
           <th class="col-sm">ĐVT</th>
-          <th class="col-sm">Lô</th>
+          <th class="text-center col-sm">Lô</th>
           <th class="col-min-180">Sê-ri</th>
           <th class="col-md">Vị trí hệ thống</th>
           <th class="col-md">Vị trí thực tế</th>
@@ -110,7 +107,7 @@
             ? ($isPlus ? 'table-success' : 'table-danger')
             : ($hasLocationDiff ? 'table-warning' : '');
           $serials  = $group->pluck('serial.serial_number')->filter()->values();
-        @endphp
+@endphp
         <tr class="{{ $rowClass }}">
           <th scope="row" class="text-center">{{ $loop->iteration }}</th>
           <td>

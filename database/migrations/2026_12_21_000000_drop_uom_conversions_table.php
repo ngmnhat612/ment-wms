@@ -4,7 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Bỏ chức năng Quy đổi ĐVT (mới có CRUD, chưa được dùng ở đâu).
 return new class extends Migration
 {
     public function up(): void

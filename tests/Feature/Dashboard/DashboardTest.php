@@ -14,12 +14,13 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -93,20 +94,20 @@ class DashboardTest extends TestCase
         Carbon::setTestNow('2026-12-18 10:00:00');
 
         $warehouse = Warehouse::factory()->create();
-        $location  = Location::factory()->create();
-        $product   = Product::factory()->create();
+        $location = Location::factory()->create();
+        $product = Product::factory()->create();
 
         StockLedger::create([
-            'warehouse_id'     => $warehouse->id,
-            'product_id'       => $product->id,
-            'location_id'      => $location->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'location_id' => $location->id,
             'transaction_type' => LedgerTransactionType::Receipt->value,
-            'direction'        => LedgerDirection::In->value,
-            'reference_id'     => 1,
-            'reference_type'   => 'test',
-            'reference_code'   => 'T1',
-            'quantity'         => 10,
-            'balance_after'    => 10,
+            'direction' => LedgerDirection::In->value,
+            'reference_id' => 1,
+            'reference_type' => 'test',
+            'reference_code' => 'T1',
+            'quantity' => 10,
+            'balance_after' => 10,
             'transaction_date' => '2026-12-18 09:00:00',
         ]);
 

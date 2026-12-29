@@ -19,8 +19,6 @@ class AccountController extends Controller
         private readonly AccountService $accountService,
     ) {}
 
-    // ===== CHECK USERNAME (AJAX, dùng lúc blur ở form Thêm tài khoản) =====
-
     public function checkUsername(Request $request): JsonResponse
     {
         Gate::authorize('create', Account::class);
@@ -36,11 +34,6 @@ class AccountController extends Controller
         return response()->json(['exists' => $exists]);
     }
 
-    // ===== STORE =====
-
-    /**
-     * Tạo tài khoản mới cho nhân viên chưa có account.
-     */
     public function store(StoreAccountRequest $request, Employee $employee): RedirectResponse
     {
         Gate::authorize('create', Account::class);
@@ -60,11 +53,6 @@ class AccountController extends Controller
             ->with('success', "Đã tạo tài khoản cho nhân viên \"{$employee->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
-    /**
-     * Đổi vai trò, trạng thái hoặc reset mật khẩu.
-     */
     public function update(UpdateAccountRequest $request, Employee $employee): RedirectResponse
     {
         $account = $employee->account()->firstOrFail();
@@ -78,11 +66,6 @@ class AccountController extends Controller
             ->with('success', "Đã cập nhật tài khoản của \"{$employee->name}\" thành công.");
     }
 
-    // ===== DESTROY =====
-
-    /**
-     * Xóa tài khoản (giữ lại hồ sơ nhân viên).
-     */
     public function destroy(Employee $employee): RedirectResponse
     {
         $account = $employee->account()->firstOrFail();

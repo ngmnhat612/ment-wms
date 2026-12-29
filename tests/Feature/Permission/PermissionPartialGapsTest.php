@@ -19,7 +19,6 @@ use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/** A21: bổ sung bằng chứng cho REQ-PERM-099, 103, REQ-SEC-006, 019. */
 class PermissionPartialGapsTest extends TestCase
 {
     use BuildsStocktakeFixtures, RefreshDatabase, SeedsPermissionCatalog;
@@ -38,23 +37,19 @@ class PermissionPartialGapsTest extends TestCase
         $this->actingAs($this->admin);
     }
 
-    // ── REQ-PERM-099 / TC-PERM-011 ───────────────────────────────────────
-
     public function test_second_account_for_an_employee_is_not_saved(): void
     {
         $employee = Employee::factory()->create();
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
-        $total    = Account::count();
-        $payload  = [
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
+        $total = Account::count();
+        $payload = [
             'username' => 'thu.hai', 'password' => 'Test@1234', 'password_confirmation' => 'Test@1234',
             'role' => 'Nhân viên', 'account_status' => 1,
         ];
 
-        // Chính nhân viên đó: bị chặn ở bước kiểm dữ liệu.
         $this->post(route('master.employee.account.store', $employee), ['employee_id' => $employee->id] + $payload)
             ->assertSessionHasErrors('employee_id');
 
-        // employee_id trong body là người khác: service vẫn chặn theo URL.
         $other = Employee::factory()->create();
         $this->post(route('master.employee.account.store', $employee), ['employee_id' => $other->id] + $payload)
             ->assertSessionHas('error');
@@ -63,11 +58,9 @@ class PermissionPartialGapsTest extends TestCase
         $this->assertSame([$account->id], Account::where('employee_id', $employee->id)->pluck('id')->all());
     }
 
-    // ── REQ-PERM-103 / TC-PERM-015 ───────────────────────────────────────
-
     public function test_protected_account_is_unchanged_after_forbidden_requests(): void
     {
-        $employee  = Employee::factory()->create();
+        $employee = Employee::factory()->create();
         $protected = Account::factory()->create(['employee_id' => $employee->id, 'is_protected' => true]);
         $protected->assignRole('Admin');
         $before = $protected->fresh()->getAttributes();
@@ -83,29 +76,24 @@ class PermissionPartialGapsTest extends TestCase
         $this->assertSame(['Admin'], $protected->fresh()->getRoleNames()->all());
     }
 
-    // ── REQ-SEC-006 / TC-SEC-006 ─────────────────────────────────────────
-
     public function test_update_through_another_stocktake_is_not_found(): void
     {
-        $check      = $this->completedCheck();
+        $check = $this->completedCheck();
         $adjustment = $this->draftAdjustment($check);
-        // Phiếu kiểm kê thứ hai: nhân bản, vì hệ thống không cho kiểm lại khu vực còn chênh lệch.
-        $other       = $check->replicate();
+
+        $other = $check->replicate();
         $other->code = 'KK-KHAC';
         $other->save();
-        $before     = $this->snapshot($adjustment);
-        $payload    = $this->adjustmentPayload($check, 'Đã sửa');
+        $before = $this->snapshot($adjustment);
+        $payload = $this->adjustmentPayload($check, 'Đã sửa');
 
         $this->put(route('stocktakes.adjustment.update', [$other, $adjustment]), $payload)->assertNotFound();
         $this->assertSame($before, $this->snapshot($adjustment));
 
-        // Đối chứng: cùng dữ liệu, đúng phiếu kiểm kê thì sửa được.
         $this->put(route('stocktakes.adjustment.update', [$check, $adjustment]), $payload)
             ->assertSessionHas('success');
         $this->assertSame('Đã sửa', $adjustment->fresh()->note);
     }
-
-    // ── REQ-SEC-019 / TC-SEC-019 ─────────────────────────────────────────
 
     public static function remainingRoutes(): array
     {
@@ -129,11 +117,10 @@ class PermissionPartialGapsTest extends TestCase
         $this->call($method, $url)->assertForbidden()->assertSessionHasNoErrors();
     }
 
-    /** @return array{0: string, 1: string} */
     private function target(string $name): array
     {
         $document = function (string $prefix, string $model): array {
-            $record = new $model();
+            $record = new $model;
             $record->forceFill([
                 'code' => 'CT01', 'warehouse_id' => $this->warehouse->id, 'created_by' => $this->admin->id,
             ]);
@@ -169,11 +156,10 @@ class PermissionPartialGapsTest extends TestCase
         return route($name, [$check, $this->draftAdjustment($check)]);
     }
 
-    /** Phiếu kiểm kê hoàn thành, lệch 3 so với tồn hệ thống. */
     private function completedCheck(): InventoryCheck
     {
         $service = app(InventoryCheckService::class);
-        $check   = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
         $service->updateDetails($check, [['id' => $check->details()->firstOrFail()->id, 'actual_qty' => 7]]);
 
         return $service->complete($check);
@@ -183,8 +169,8 @@ class PermissionPartialGapsTest extends TestCase
     {
         return [
             'adjustment_date' => now()->toDateString(),
-            'note'            => $note,
-            'detail_ids'      => $check->details()->pluck('id')->all(),
+            'note' => $note,
+            'detail_ids' => $check->details()->pluck('id')->all(),
         ];
     }
 

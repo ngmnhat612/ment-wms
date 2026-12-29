@@ -1,15 +1,4 @@
-/**
- * WMS Data Grid (chuẩn CoreUI 5 Data Grid — Free / MIT).
- *
- * Tự động nâng cấp toàn bộ bảng dữ liệu trong <div class="table-responsive">
- * trên mọi trang (loại trừ bảng trong modal/offcanvas hoặc gắn data-wms-datagrid="false"):
- *  - Sticky Header (cố định tiêu đề khi cuộn dọc)
- *  - Column Resizing (kéo giãn độ rộng cột, nhấp đúp để đặt lại)
- *  - Column Header Action Menu (⋮): Sắp xếp tăng/giảm/bỏ sắp xếp, Ghim trái/phải/bỏ ghim, Ẩn cột
- *  - Nút icon Hiển thị & ghim cột tự gắn bên trái ngoài cùng của card-header / bộ lọc
- *  - Tự lưu cấu hình (ẩn/hiện, ghim, độ rộng cột) vào localStorage theo từng trang
- *  - Tự cập nhật dòng mới khi form thêm dòng động (MutationObserver trên tbody)
- */
+
 
 const instances = new WeakMap();
 let activePopover = null;
@@ -141,7 +130,7 @@ class WmsDataGridInstance {
     try {
       localStorage.setItem(key, JSON.stringify(this.state));
     } catch (e) {
-      // ignore quota errors
+
     }
   }
 
@@ -183,21 +172,19 @@ class WmsDataGridInstance {
     this.colsBtn.addEventListener('click', () => this.toggleColumnsPopover());
 
     const card = this.shell.closest('.card');
-    // 1. Ưu tiên bên trái ngoài cùng của .wms-filter-layout trong card-header
+
     const headerFilterLayout = card?.querySelector(':scope > .card-header .wms-filter-layout');
     if (headerFilterLayout && !headerFilterLayout.querySelector(':scope > .wms-dg-col-toggle-btn')) {
       headerFilterLayout.prepend(this.colsBtn);
       return;
     }
 
-    // 2. Nếu có .wms-filter-layout ngay phía trên bảng trong card-body (vd. stocktake/show)
     const bodyFilterLayout = card?.querySelector(':scope > .card-body .wms-filter-layout');
     if (bodyFilterLayout && !bodyFilterLayout.querySelector(':scope > .wms-dg-col-toggle-btn')) {
       bodyFilterLayout.prepend(this.colsBtn);
       return;
     }
 
-    // 3. Nếu là section-card có tiêu đề trong card-header -> gắn sát trái tiêu đề
     const cardHeader = card?.querySelector(':scope > .card-header');
     if (cardHeader && !cardHeader.querySelector('.wms-dg-col-toggle-btn')) {
       this.colsBtn.classList.add('btn-sm');
@@ -211,7 +198,6 @@ class WmsDataGridInstance {
       return;
     }
 
-    // 4. Fallback: thanh gọn căn trái ngay trên bảng
     const bar = document.createElement('div');
     bar.className = 'wms-dg-fallback-bar';
     this.colsBtn.classList.add('btn-sm');
@@ -239,7 +225,6 @@ class WmsDataGridInstance {
     return `Cột ${idx + 1}`;
   }
 
-  // ── Column Header Action Menu (⋮) — chuẩn CoreUI Data Grid ─────────────
   attachColumnMenus() {
     this.headers.forEach((th, idx) => {
       th.classList.add('has-col-menu');
@@ -364,7 +349,6 @@ class WmsDataGridInstance {
     });
   }
 
-  // ── Column Resizing ────────────────────────────────────────────────────
   attachResizers() {
     this.headers.forEach((th, idx) => {
       const handle = document.createElement('div');
@@ -413,7 +397,6 @@ class WmsDataGridInstance {
     });
   }
 
-  // ── Apply State ────────────────────────────────────────────────────────
   applyAllState() {
     this.applyWidths();
     this.applyVisibility();
@@ -521,7 +504,6 @@ class WmsDataGridInstance {
     this.viewport.classList.toggle('is-scrolled-end', maxScroll - sl > 1);
   }
 
-  // ── Popovers ───────────────────────────────────────────────────────────
   openPopover(triggerBtn, contentBuilder) {
     if (activePopover && activePopover.trigger === triggerBtn) {
       closeActivePopover();

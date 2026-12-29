@@ -20,18 +20,17 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('product_id')
-                  ->references('id')->on('products')
-                  ->onDelete('cascade');
+                ->references('id')->on('products')
+                ->onDelete('cascade');
 
             $table->foreign('warehouse_id')
-                  ->references('id')->on('warehouses')
-                  ->onDelete('cascade');
+                ->references('id')->on('warehouses')
+                ->onDelete('cascade');
 
             $table->foreign('employee_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('set null');
+                ->references('id')->on('employees')
+                ->onDelete('set null');
 
-            // Mỗi (product + warehouse) chỉ có 1 reorder rule
             $table->unique(['product_id', 'warehouse_id'], 'reorder_rules_product_warehouse_unique');
 
             $table->index(['status', 'product_id']);

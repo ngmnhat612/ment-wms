@@ -4,10 +4,12 @@ namespace Tests\Feature\ActivityLog;
 
 use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckType;
+use App\Models\Master\Department;
 use App\Models\Master\Employee;
+use App\Rules\ReservedWarehouseDepartmentName;
 use App\Services\Master\WarehouseEmployeeService;
-use App\Services\Stocktake\StockAdjustmentService;
 use App\Services\Stocktake\InventoryCheckService;
+use App\Services\Stocktake\StockAdjustmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
@@ -20,7 +22,7 @@ class ActivityLogStocktakeTest extends TestCase
     public function test_stocktake_start_count_and_cancel_are_logged(): void
     {
         $this->buildFixtures();
-        $check   = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
         $service = app(InventoryCheckService::class);
 
         $service->updateDetails($check, [['id' => $check->details()->value('id'), 'actual_qty' => 8]]);
@@ -31,7 +33,6 @@ class ActivityLogStocktakeTest extends TestCase
         $this->assertSame(['created', 'started', 'frozen', 'counted', 'cancelled', 'unfrozen'], $this->sortFreeze($events));
     }
 
-    /** Thứ tự hủy phiếu / mở khóa kho không quan trọng. */
     private function sortFreeze(array $events): array
     {
         $tail = array_splice($events, -2);
@@ -43,14 +44,14 @@ class ActivityLogStocktakeTest extends TestCase
     public function test_adjustment_create_and_update_log_their_lines_once(): void
     {
         $this->buildFixtures();
-        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
-        $checks   = app(InventoryCheckService::class);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $checks = app(InventoryCheckService::class);
         $detailId = $check->details()->value('id');
         $checks->updateDetails($check, [['id' => $detailId, 'actual_qty' => 8]]);
         $checks->complete($check->fresh());
         Activity::query()->delete();
 
-        $service    = app(StockAdjustmentService::class);
+        $service = app(StockAdjustmentService::class);
         $adjustment = $service->create($check->fresh(), ['adjustment_date' => now()->toDateString()], [$detailId]);
 
         $log = Activity::query()->sole();
@@ -68,12 +69,12 @@ class ActivityLogStocktakeTest extends TestCase
         $this->buildFixtures();
         $check = app(InventoryCheckService::class)->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
         ]);
-        $khoDept = \App\Models\Master\Department::firstOrCreate(
-            ['name' => \App\Rules\ReservedWarehouseDepartmentName::NAME],
+        $khoDept = Department::firstOrCreate(
+            ['name' => ReservedWarehouseDepartmentName::NAME],
             ['code' => 'KHO', 'status' => 1],
         );
         $employee = Employee::factory()->create(['department_id' => $khoDept->id]);
@@ -91,7 +92,7 @@ class ActivityLogStocktakeTest extends TestCase
     {
         $this->buildFixtures();
         $service = app(InventoryCheckService::class);
-        $header  = [
+        $header = [
             'warehouse_id' => $this->warehouse->id, 'check_scope' => InventoryCheckScope::ByArea->value,
             'check_type' => InventoryCheckType::Quantity->value, 'check_date' => now()->toDateString(),
         ];
@@ -109,8 +110,8 @@ class ActivityLogStocktakeTest extends TestCase
     {
         $this->buildFixtures();
         $service = app(WarehouseEmployeeService::class);
-        $data    = fn () => ['warehouse_id' => $this->warehouse->id, 'employee_id' => Employee::factory()->create()->id, 'is_primary' => true];
-        $first   = $service->assign($data());
+        $data = fn () => ['warehouse_id' => $this->warehouse->id, 'employee_id' => Employee::factory()->create()->id, 'is_primary' => true];
+        $first = $service->assign($data());
         Activity::query()->delete();
 
         $service->assign($data());

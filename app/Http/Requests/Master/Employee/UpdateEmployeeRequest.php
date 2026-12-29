@@ -14,22 +14,22 @@ class UpdateEmployeeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'          => 'required|string|max:200',
-            'phone_number'  => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
+            'name' => 'required|string|max:200',
+            'phone_number' => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
             'department_id' => 'nullable|integer|exists:departments,id',
-            'note'          => 'nullable|string|max:500',
-            'status'        => 'required|in:0,1',
+            'note' => 'nullable|string|max:500',
+            'status' => 'required|in:0,1',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required'           => 'Vui lòng nhập họ tên.',
-            'name.max'                => 'Họ tên không quá 200 ký tự.',
-            'phone_number.regex'      => 'Số điện thoại không hợp lệ.',
-            'department_id.exists'    => 'Bộ phận không hợp lệ.',
-            'status.required'         => 'Vui lòng chọn trạng thái.',
+            'name.required' => 'Vui lòng nhập họ tên.',
+            'name.max' => 'Họ tên không quá 200 ký tự.',
+            'phone_number.regex' => 'Số điện thoại không hợp lệ.',
+            'department_id.exists' => 'Bộ phận không hợp lệ.',
+            'status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }
 }

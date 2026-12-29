@@ -19,18 +19,8 @@
 @section('content')
 
 @php
-  // $adjustment chỉ tồn tại khi Sửa (isset($adjustment) đã kiểm tra ở
-  // $isEdit phía trên); ở màn Tạo mới biến này chưa từng được khai báo.
-  // Khai báo mặc định null tại đây để các closure use($adjustment) bên
-  // dưới không bị lỗi "Undefined variable $adjustment" ngay khi định
-  // nghĩa closure (PHP validate use() ngay tại thời điểm khai báo, kể cả
-  // khi nhánh code dùng tới biến đó không bao giờ chạy).
   $adjustment ??= null;
 
-  // Chênh lệch cần điều chỉnh: SỐ LƯỢNG (diff_qty != 0) HOẶC VỊ TRÍ
-  // (actual_location_id đã kiểm khác system_location_id). 1 dòng có thể
-  // vừa lệch cả 2 (kiểm kê check_type=Cả 2) - được xử lý đồng thời khi
-  // Lưu (xem StockAdjustmentService::complete()).
   $allDiffDetails = $inventoryCheck->details->filter(function ($d) {
     $hasQtyDiff = (float) $d->diff_qty !== 0.0;
     $hasLocationDiff = $d->actual_location_id !== null
@@ -39,23 +29,12 @@
     return $hasQtyDiff || $hasLocationDiff;
   });
 
-  // NHẤT QUÁN ĐIỀU CHỈNH: loại khỏi danh sách chọn các dòng đã bị khóa
-  // bởi phiếu điều chỉnh KHÁC (locked_by_adjustment_id != null và khác
-  // $adjustment đang sửa) - tránh chọn trùng 1 dòng chênh lệch ở nhiều
-  // phiếu. Khi đang Sửa ($isEdit), các dòng đang thuộc CHÍNH phiếu này
-  // vẫn hiển thị bình thường để có thể bỏ chọn/giữ nguyên.
   $diffDetails = $allDiffDetails->filter(function ($d) use ($isEdit, $adjustment) {
     if ($d->locked_by_adjustment_id === null) return true;
     if ($isEdit && $d->locked_by_adjustment_id === $adjustment->id) return true;
     return false;
   });
 
-  // Khóa cột "Vị trí thực tế" / "Tồn thực tế" theo LOẠI phiếu kiểm kê gốc
-  // (InventoryCheckType) - chỉ cho sửa tay cột tương ứng với những gì đã
-  // thực sự được kiểm kê:
-  //  - Quantity (chỉ kiểm số lượng)  -> khoá Vị trí thực tế (không kiểm vị trí)
-  //  - Location (chỉ kiểm vị trí)    -> khoá Tồn thực tế (không kiểm số lượng)
-  //  - Both (kiểm cả 2)              -> mở cả 2 cột
   $lockActualLocation = $inventoryCheck->check_type === \App\Enums\InventoryCheckType::Quantity;
   $lockActualQty      = $inventoryCheck->check_type === \App\Enums\InventoryCheckType::Location;
 
@@ -79,7 +58,6 @@
   }
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu điều chỉnh'">
   <x-slot:actions>
     <a href="{{ $isEdit ? route('stocktakes.adjustment.show', [$inventoryCheck, $adjustment]) : route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">
@@ -91,12 +69,7 @@
 <x-ui.form-errors class="mb-4" />
 
 @if($diffDetails->isEmpty())
-  {{-- Trường hợp này KHÔNG còn xảy ra trong luồng thông thường -
-       StockAdjustmentController::create() đã kiểm tra và redirect về
-       trang show kèm thông báo flash TRƯỚC KHI render view này (xem
-       $hasQtyDiff/$hasLocationDiff ở đó). Giữ lại nhánh rẽ này chỉ như
-       một lớp an toàn tối thiểu, phòng code Controller bị sửa sai sau
-       này khiến view vẫn được render dù không có dòng nào để chọn. --}}
+
 @else
 
 <form method="POST"
@@ -110,7 +83,6 @@
     <x-ui.submission-token />
   @endif
 
-  {{-- THÔNG TIN CHUNG --}}
   <x-ui.section-card title="Thông tin phiếu" class="mb-3">
     <div class="row g-3">
       <div class="col-sm-3">
@@ -134,7 +106,6 @@
     </div>
   </x-ui.section-card>
 
-  {{-- CHỌN DÒNG CHÊNH LỆCH --}}
   <x-ui.section-card title="Chi tiết phiếu" flush class="mb-3">
     <x-slot:actions>
       <button type="button" class="btn btn-sm btn-primary" id="toggleDetailsBtn" onclick="toggleAllDetails()" title="Chọn tất cả" aria-label="Chọn tất cả">
@@ -156,7 +127,7 @@
               <th class="text-center col-idx">#</th>
               <th class="col-min-160">Vật tư</th>
               <th class="col-sm">ĐVT</th>
-              <th class="col-sm">Lô</th>
+              <th class="text-center col-sm">Lô</th>
               <th class="col-min-200">Sê-ri <span class="lot-serial-hint text-body-secondary fw-normal small"></span></th>
               <th class="col-md">Vị trí hệ thống</th>
               <th class="col-md">Vị trí thực tế</th>
@@ -179,26 +150,11 @@
                 ? in_array($d->id, old('detail_ids', $selectedDetailIds))
                 : in_array($d->id, old('detail_ids', []));
 
-              // Nhóm gộp Lô+Sê-ri (serial_id null + tracking Lô+Sê-ri) - KHÔNG
-              // còn loại trừ theo hasQtyDiff như trước: Tồn thực tế giờ có
-              // thể được sửa tay ngay trên form, khiến 1 dòng ban đầu chỉ
-              // lệch vị trí thuần túy (hasQtyDiff=false) trở thành có chênh
-              // lệch số lượng sau khi người dùng gõ. Khung chip sê-ri luôn
-              // được render sẵn (ẩn/hiện + required-count tính lại bằng JS
-              // - xem recalcRowState() trong script bên dưới).
-              //
-              // NGOẠI LỆ: phiếu kiểm kê theo VỊ TRÍ ($lockActualQty=true)
-              // không hề kiểm số lượng, nên Tồn thực tế bị khoá cứng
-              // (không sửa được - xem input actual-qty-input bên dưới) và
-              // KHÔNG BAO GIỜ phát sinh chênh lệch số lượng thật. Do đó
-              // không cần (và không được) bắt chọn/nhập sê-ri ở đây - ẩn
-              // hẳn khối chip, coi như dòng không thuộc nhóm Lô+Sê-ri.
               $isLotSerialGroup = ! $lockActualQty
                 && is_null($d->serial_id)
                 && $d->product?->tracking_type?->value === \App\Enums\TrackingType::LotAndSerial->value;
               $requiredSerialCount = $isLotSerialGroup ? (int) abs($diff) : 0;
-              // Nạp options cho CẢ 2 chiều (thiếu/thừa) vì dấu diff có thể
-              // đổi theo actual_qty mới do người dùng nhập.
+
               $lotSerialOptions    = $isLotSerialGroup ? ($availableSerials[$d->lot_id] ?? []) : [];
 
               $preselectedExisting = old('existing_serial_ids.' . $d->id, $previouslySelectedExisting[$d->id] ?? []);
@@ -210,14 +166,10 @@
               $actualQtyOld       = old('actual_qty.' . $d->id, $actualQtyDefault);
               $actualLocationOld  = old('actual_location_id.' . $d->id, $d->actual_location_id);
 
-              // Màu dòng: ưu tiên hiển thị theo chênh lệch số lượng (xanh
-              // thừa / đỏ thiếu) nếu có; nếu chỉ lệch vị trí thuần túy thì
-              // dùng màu cam (warning) để phân biệt rõ đây là loại điều
-              // chỉnh khác (chuyển vị trí, không đổi số lượng).
               $rowClass = $hasQtyDiff
                 ? ($isPlus ? 'table-success' : 'table-danger')
                 : 'table-warning';
-            @endphp
+@endphp
             <tr class="{{ $rowClass }}">
               <th scope="row" class="text-center">{{ $index + 1 }}</th>
               <td>
@@ -243,7 +195,7 @@
                     ])->values()->all();
                     $existingValues = array_values(array_map('strval', $preselectedExisting));
                     $newValues = array_values(array_filter(array_map('strval', $preenteredNew)));
-                  @endphp
+@endphp
                   <div class="serial-mode-existing {{ $diff < 0 ? '' : 'd-none' }}" data-detail-id="{{ $d->id }}">
                     <div class="serial-multi-select"
                          id="serialMsExisting_{{ $d->id }}"
@@ -376,7 +328,6 @@
       </div>
   </x-ui.section-card>
 
-  {{-- ACTIONS --}}
   <div class="d-flex justify-content-end gap-2">
     <a href="{{ $isEdit ? route('stocktakes.adjustment.show', [$inventoryCheck, $adjustment]) : route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">Hủy</a>
     <button type="submit" class="btn btn-primary">
@@ -413,12 +364,6 @@
       btn.dataset.state = '';
     }
   }
-
-  // ══════════════════════════════════════════════════════════════════
-  // MULTI SELECT (Sê-ri) - chuẩn CoreUI 5 Multi Select
-  //  - mode="existing" (chênh lệch âm)  -> chọn từ danh sách sê-ri tồn
-  //  - mode="new" (chênh lệch dương)    -> nhập mã sê-ri mới tự do
-  // ══════════════════════════════════════════════════════════════════
 
   function getSerialMs(el) {
     return el ? window.WmsMultiSelect?.getOrCreateInstance(el) : null;
@@ -468,22 +413,6 @@
     }
   }
 
-  // ══════════════════════════════════════════════════════════════════
-  // TỒN THỰC TẾ / VỊ TRÍ THỰC TẾ SỬA TAY - tính lại động
-  //
-  // Khi người dùng gõ lại "Tồn thực tế" (actual-qty-input), chênh lệch
-  // (diff) của dòng đó phải tính lại NGAY trên client để:
-  //  1. Cập nhật cột "Chênh lệch" hiển thị (số + màu).
-  //  2. Đổi màu dòng (xanh thừa / đỏ thiếu / cam chỉ lệch vị trí).
-  //  3. Với dòng gộp Lô+Sê-ri: BẬT đúng khối chip cần dùng (existing nếu
-  //     thiếu, new nếu thừa) và cập nhật lại data-required-count =
-  //     abs(diff mới) - số sê-ri cần chọn/nhập đổi theo NGAY LẬP TỨC,
-  //     không đợi submit mới biết sai.
-  // Toàn bộ tính toán này CHỈ có tác dụng UX (validate lại đầy đủ ở
-  // server trong StockAdjustmentService::applyActualOverrides() +
-  // expandLotSerialDetails() - không tin dữ liệu client).
-  // ══════════════════════════════════════════════════════════════════
-
   function recalcRowState(detailId) {
     const qtyInput = document.getElementById('actualQty_' + detailId);
     if (!qtyInput) return;
@@ -494,7 +423,6 @@
     const diff = validQty - systemQty;
     const hasQtyDiff = Math.abs(diff) > 0.0001;
 
-    // ── Cột "Chênh lệch" (2 dòng: số lượng + Lệch vị trí) ──────────
     const locSelect = document.querySelector('.actual-location-input[data-detail-id="' + detailId + '"]');
     const systemLocId = locSelect?.dataset.systemLocation || '';
     const hasLocationDiff = Boolean(locSelect && systemLocId !== '' && locSelect.value !== '' && String(locSelect.value) !== String(systemLocId));
@@ -525,7 +453,6 @@
       }
     }
 
-    // ── Màu dòng (chuẩn Design System) ──────────────────────────────
     if (row) {
       row.classList.remove('table-success', 'table-danger', 'table-warning');
       if (hasQtyDiff) {
@@ -535,7 +462,6 @@
       }
     }
 
-    // ── Khối Multi Select Lô+Sê-ri (nếu dòng thuộc nhóm này) ────────
     const existingBlock = document.querySelector('.serial-mode-existing[data-detail-id="' + detailId + '"]');
     const newBlock = document.querySelector('.serial-mode-new[data-detail-id="' + detailId + '"]');
     if (existingBlock && newBlock) {
@@ -581,11 +507,6 @@
           recalcRowState(detailId);
         }
 
-        // Chỉ cho sửa Vị trí thực tế / Tồn thực tế khi dòng đang được chọn
-        // VÀ loại phiếu kiểm kê gốc cho phép sửa cột đó (data-locked="1"
-        // nghĩa là cột này bị khoá vĩnh viễn theo InventoryCheckType - xem
-        // $lockActualLocation/$lockActualQty ở đầu file Blade - không bao
-        // giờ được mở lại dù dòng có được tick chọn hay không).
         const qtyInput = document.getElementById('actualQty_' + detailId);
         const locSelect = document.querySelector('.actual-location-input[data-detail-id="' + detailId + '"]');
         if (qtyInput) qtyInput.disabled = !this.checked || qtyInput.dataset.locked === '1';

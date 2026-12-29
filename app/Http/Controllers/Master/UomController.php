@@ -19,30 +19,24 @@ class UomController extends Controller
         private readonly UomService $uomService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Uom::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
             }
         }
 
-        $uoms        = $this->uomService->search($filters);
-        $totalCount  = $this->uomService->totalCount();
+        $uoms = $this->uomService->search($filters);
+        $totalCount = $this->uomService->totalCount();
         $activeCount = $this->uomService->activeCount();
 
         return view('master.uom.index', compact('uoms', 'totalCount', 'activeCount'));
     }
-
-    // ===== STORE =====
 
     public function store(StoreUomRequest $request): RedirectResponse
     {
@@ -63,8 +57,6 @@ class UomController extends Controller
             ->with('success', "Đã thêm đơn vị tính \"{$request->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateUomRequest $request, Uom $uom): RedirectResponse
     {
         Gate::authorize('update', $uom);
@@ -83,8 +75,6 @@ class UomController extends Controller
             ->route('master.uom.index')
             ->with('success', "Đã cập nhật đơn vị tính \"{$uom->name}\" thành công.");
     }
-
-    // ===== DESTROY =====
 
     public function destroy(Uom $uom): RedirectResponse
     {
@@ -105,14 +95,12 @@ class UomController extends Controller
             ->with('success', "Đã xóa đơn vị tính \"{$name}\" thành công.");
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Uom::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 

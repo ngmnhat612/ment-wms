@@ -11,6 +11,7 @@ use App\Models\Master\Department;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
+use App\Models\Master\WarehouseEmployee;
 use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
 use App\Models\StockRequest\StockInRequest;
@@ -34,7 +35,6 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/** TC-PERM-017, TC-SEC-005, 007..010, 012..014, 016 và 4 route nhập Excel của PR #83. */
 class PermissionSecurityTest extends TestCase
 {
     use RefreshDatabase;
@@ -49,12 +49,10 @@ class PermissionSecurityTest extends TestCase
         ]);
     }
 
-    // ── Admin cuối cùng (REQ-PERM-105, REQ-SEC-016) ──
-
     public function test_tc_perm_017_tc_sec_016_only_admin_cannot_be_locked_or_deleted(): void
     {
         $admin = $this->user('admin');
-        // Bỏ cờ bảo vệ để thấy các lớp chặn còn lại có tự đứng được không.
+
         $admin->update(['is_protected' => false]);
         $employee = $admin->employee;
         $this->assertSame(1, Account::role('Admin')->count());
@@ -66,7 +64,7 @@ class PermissionSecurityTest extends TestCase
             ->assertForbidden();
         $this->delete(route('master.employee.account.destroy', $employee))->assertForbidden();
         $this->put(route('master.employee.update', $employee), [
-            // Form trên main còn bắt buộc bộ phận (BUG-003), nên gửi kèm một bộ phận.
+
             'name' => $employee->name, 'status' => 0, 'department_id' => Department::value('id'),
         ])->assertSessionHas('error');
         $this->delete(route('master.employee.destroy', $employee))->assertSessionHas('error');
@@ -78,8 +76,6 @@ class PermissionSecurityTest extends TestCase
         $this->assertTrue($admin->hasRole('Admin'));
     }
 
-    // ── Route (REQ-SEC-005, 007) ──
-
     public function test_tc_sec_005_suggest_putaway_route_is_gone(): void
     {
         $this->assertFalse(Route::has('receipts.suggest-putaway'));
@@ -87,14 +83,12 @@ class PermissionSecurityTest extends TestCase
 
     public function test_tc_sec_007_assign_counter_is_declared_once(): void
     {
-        // Đọc mã nguồn vì bộ định tuyến tự gộp khai báo trùng.
+
         $source = file_get_contents(base_path('routes/web.php'));
 
         $this->assertSame(1, substr_count($source, "'stocktakes/{stocktake}/assign-counter'"));
         $this->assertTrue(Route::has('stocktakes.assign-counter'));
     }
-
-    // ── Tự leo quyền (REQ-SEC-008..010) ──
 
     public function test_tc_sec_008_staff_cannot_change_permissions(): void
     {
@@ -130,7 +124,6 @@ class PermissionSecurityTest extends TestCase
             'name' => $employee->name, 'status' => 1, 'department_id' => $newDepartment,
         ])->assertForbidden();
 
-        // Hồ sơ cá nhân: trường thừa bị bỏ qua, kể cả ID của người khác.
         $this->patch(route('profile.update'), [
             'name' => 'Tên mới', 'role' => 'Admin', 'department_id' => $newDepartment,
             'employee_id' => $other->id, 'id' => $other->id,
@@ -142,8 +135,6 @@ class PermissionSecurityTest extends TestCase
         $this->assertSame(['Nhân viên'], $staff->fresh()->roles()->pluck('name')->all());
         $this->assertSame($otherName, $other->fresh()->name);
     }
-
-    // ── Endpoint JSON (REQ-SEC-012) ──
 
     private const JSON_ENDPOINTS = [
         'master.uom.checkCode', 'master.category.checkCode', 'master.supplier.checkCode',
@@ -181,8 +172,6 @@ class PermissionSecurityTest extends TestCase
         $this->assertStringNotContainsString('bí mật', (string) json_encode($response->json(), JSON_UNESCAPED_UNICODE));
     }
 
-    // ── Xuất file (REQ-SEC-013) ──
-
     public static function exports(): array
     {
         $map = [
@@ -207,7 +196,6 @@ class PermissionSecurityTest extends TestCase
         $parameters = $name === 'stocktakes.export-discrepancy' ? [$this->startedStocktake()] : [];
         $url = route($name, $parameters);
 
-        // Đối chứng: đủ quyền thì tải được file.
         $this->actingAs($manager)->get($url)->assertOk()->assertHeader('content-disposition');
 
         foreach ($permissions as $permission) {
@@ -217,14 +205,11 @@ class PermissionSecurityTest extends TestCase
             $this->override($manager, $permission, 'allow');
         }
 
-        // Nhân viên Kho (mặc định không có quyền xuất) và người chưa có bộ phận.
         foreach (['employee', 'nodepartment'] as $denied) {
             $this->actingAs($this->user($denied))->get($url)
                 ->assertForbidden()->assertHeaderMissing('content-disposition');
         }
     }
-
-    // ── Đổi ID (REQ-SEC-014) ──
 
     public function test_tc_sec_014_changing_ids_gives_no_extra_access(): void
     {
@@ -259,8 +244,6 @@ class PermissionSecurityTest extends TestCase
             $this->permissionTables(), $target->fresh()->getAttributes(), $issue->fresh()->getAttributes()]);
     }
 
-    // ── Nhập Excel của PR #83 ──
-
     public static function imports(): array
     {
         return [
@@ -289,8 +272,6 @@ class PermissionSecurityTest extends TestCase
         $this->assertSame($before, $counts());
     }
 
-    // ── Helper ──
-
     private function user(string $name): Account
     {
         return Account::where('username', "{$name}@warehouse.local")->firstOrFail();
@@ -317,9 +298,14 @@ class PermissionSecurityTest extends TestCase
     private function excel(array $columns): UploadedFile
     {
         $row = array_map(fn ($key) => ['quantity' => 1, 'product_name' => 'Ốc', 'uom_name' => 'Cái'][$key] ?? null, array_keys($columns));
-        $export = new class([array_column(array_values($columns), 0), $row]) implements FromArray {
+        $export = new class([array_column(array_values($columns), 0), $row]) implements FromArray
+        {
             public function __construct(private array $data) {}
-            public function array(): array { return $this->data; }
+
+            public function array(): array
+            {
+                return $this->data;
+            }
         };
 
         return UploadedFile::fake()->createWithContent('a.xlsx', Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
@@ -380,13 +366,13 @@ class PermissionSecurityTest extends TestCase
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $check = InventoryCheck::latest('id')->firstOrFail();
         $counter = $this->user('employee')->employee;
-        \App\Models\Master\WarehouseEmployee::firstOrCreate(['warehouse_id' => $receipt->warehouse_id, 'employee_id' => $counter->id]);
+        WarehouseEmployee::firstOrCreate(['warehouse_id' => $receipt->warehouse_id, 'employee_id' => $counter->id]);
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->lock_version,
             'detail_ids' => $check->details()->pluck('id')->all(), 'employee_id' => $counter->id,
         ])->assertSessionMissing('error');
         $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionMissing('error');
-        // Đếm lệch so với tồn để có dòng chênh lệch cho việc xuất file.
+
         $detail = $check->details()->firstOrFail();
         $this->put(route('stocktakes.details.update', $check), [
             'details' => [['id' => $detail->id, 'actual_qty' => 3, 'lock_version' => $detail->lock_version]],

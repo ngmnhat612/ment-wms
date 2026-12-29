@@ -6,11 +6,6 @@ use Spatie\Activitylog\Contracts\Activity;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
-/**
- * A4: nhật ký chứng từ. Đổi trạng thái được ghi thành hành động nghiệp vụ
- * (duyệt, hoàn thành, hủy, bắt đầu) thay vì "Cập nhật" chung chung.
- * Model khai báo $activityNoun và $activityAttributes.
- */
 trait LogsDocumentActivity
 {
     use LogsActivity;
@@ -25,7 +20,7 @@ trait LogsDocumentActivity
             ->setDescriptionForEvent(fn (string $event) => $this->activityDescription(match ($event) {
                 'created' => 'Tạo',
                 'deleted' => 'Xóa',
-                default   => 'Cập nhật',
+                default => 'Cập nhật',
             }));
     }
 
@@ -36,10 +31,10 @@ trait LogsDocumentActivity
         }
 
         $action = match ($this->status->name) {
-            'Completed'  => [$this->completedEvent(), $this->completedEvent() === 'approved' ? 'Duyệt' : 'Hoàn thành'],
-            'Cancelled'  => ['cancelled', 'Hủy'],
+            'Completed' => [$this->completedEvent(), $this->completedEvent() === 'approved' ? 'Duyệt' : 'Hoàn thành'],
+            'Cancelled' => ['cancelled', 'Hủy'],
             'InProgress' => ['started', 'Bắt đầu'],
-            default      => null,
+            default => null,
         };
 
         if ($action) {
@@ -55,7 +50,7 @@ trait LogsDocumentActivity
 
     public function activityLabel(): string
     {
-        return (string) ($this->activityCode() ?? '#' . $this->getKey());
+        return (string) ($this->activityCode() ?? '#'.$this->getKey());
     }
 
     public function activityCode(): ?string

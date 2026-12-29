@@ -16,12 +16,12 @@ use Database\Seeders\EmployeeSeeder;
 use Database\Seeders\PermissionCatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
-/** A11: kiểm tra input. */
 class InputValidationTest extends TestCase
 {
     use RefreshDatabase;
@@ -43,7 +43,7 @@ class InputValidationTest extends TestCase
         $this->mock(WarehouseService::class, function ($mock) {
             $mock->shouldReceive('update')->andThrow(new RuntimeException('Lỗi nghiệp vụ thử'));
             $mock->shouldReceive('search')->andReturn(
-                \App\Models\Master\Warehouse::query()->paginate()
+                Warehouse::query()->paginate()
             );
         });
         $index = route('master.warehouse.index');
@@ -64,11 +64,11 @@ class InputValidationTest extends TestCase
         $this->withSession(['_old_input' => ['id' => 7, 'name' => 'x']]);
 
         foreach (['brand' => 'brandFormId', 'warehouse' => 'whFormId'] as $module => $field) {
-            if (! \Illuminate\Support\Facades\Route::has("master.$module.index")) {
+            if (! Route::has("master.$module.index")) {
                 continue;
             }
             $this->get(route("master.$module.index"))->assertOk()
-                ->assertSee('id="' . $field . '" value="7"', false);
+                ->assertSee('id="'.$field.'" value="7"', false);
         }
     }
 
@@ -82,7 +82,7 @@ class InputValidationTest extends TestCase
     {
         $cases = [
             'phone_number' => (new StoreEmployeeRequest)->rules()['phone_number'],
-            'phone'        => (new StoreSupplierRequest)->rules()['phone'],
+            'phone' => (new StoreSupplierRequest)->rules()['phone'],
         ];
         $cases['warehouse'] = (new StoreWarehouseRequest)->rules()['phone'];
 

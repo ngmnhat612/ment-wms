@@ -13,34 +13,33 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Số liệu trang Dashboard: trả lời "hôm nay cần xử lý gì, và kho có gì bất thường?".
- * Truy vấn cố định theo lô, không N+1; không cộng tổng số lượng của vật tư khác ĐVT.
- */
 class DashboardService
 {
-    public const CHART_DAYS       = 30;
-    public const RECENT_LIMIT     = 20;
-    public const TASK_LIST_LIMIT  = 5;
+    public const CHART_DAYS = 30;
+
+    public const RECENT_LIMIT = 20;
+
+    public const TASK_LIST_LIMIT = 5;
+
     public const ALERT_LIST_LIMIT = 5;
 
     public function __construct(private readonly ReorderAlertService $alerts) {}
 
     public function getSummary(): array
     {
-        $now            = Carbon::now();
-        $monthStart     = $now->copy()->startOfMonth()->toDateString();
+        $now = Carbon::now();
+        $monthStart = $now->copy()->startOfMonth()->toDateString();
         $prevMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString();
-        $prevMonthEnd   = $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString();
-        $today          = $now->toDateString();
+        $prevMonthEnd = $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString();
+        $today = $now->toDateString();
 
         $receiptStats = $this->documentStats('stock_receipt', 'receipt_date', $monthStart, $today, $prevMonthStart, $prevMonthEnd);
-        $issueStats   = $this->documentStats('stock_issue', 'issue_date', $monthStart, $today, $prevMonthStart, $prevMonthEnd);
-        $inReqDraft   = $this->draftCount('stock_in_request');
-        $outReqDraft  = $this->draftCount('stock_out_request');
-        $checkStats   = $this->stocktakeStats();
+        $issueStats = $this->documentStats('stock_issue', 'issue_date', $monthStart, $today, $prevMonthStart, $prevMonthEnd);
+        $inReqDraft = $this->draftCount('stock_in_request');
+        $outReqDraft = $this->draftCount('stock_out_request');
+        $checkStats = $this->stocktakeStats();
 
-        $belowMinAll   = $this->alerts->belowMin();
+        $belowMinAll = $this->alerts->belowMin();
         $nearExpiryAll = $this->alerts->nearExpiry();
         $slowMovingAll = $this->alerts->slowMoving();
 
@@ -55,46 +54,45 @@ class DashboardService
 
         return [
             'generated_at' => $now,
-            'period'       => [
+            'period' => [
                 'month_from' => $monthStart,
-                'today'      => $today,
+                'today' => $today,
                 'chart_days' => self::CHART_DAYS,
-                'slow_days'  => (int) config('reports.slow_moving_days'),
+                'slow_days' => (int) config('reports.slow_moving_days'),
             ],
             'tasks' => [
-                'receipts_draft'       => $receiptStats['draft'],
-                'issues_draft'         => $issueStats['draft'],
-                'requests_draft'       => $inReqDraft + $outReqDraft,
-                'stocktakes_open'      => $checkStats['draft'] + $checkStats['adjusting'],
-                'stocktakes_draft'     => $checkStats['draft'],
-                'stocktakes_progress'  => $checkStats['in_progress'],
+                'receipts_draft' => $receiptStats['draft'],
+                'issues_draft' => $issueStats['draft'],
+                'requests_draft' => $inReqDraft + $outReqDraft,
+                'stocktakes_open' => $checkStats['draft'] + $checkStats['adjusting'],
+                'stocktakes_draft' => $checkStats['draft'],
+                'stocktakes_progress' => $checkStats['in_progress'],
                 'stocktakes_adjusting' => $checkStats['adjusting'],
-                'receipt_items'        => $this->draftDocuments('stock_receipt', 'receipt_date'),
-                'issue_items'          => $this->draftDocuments('stock_issue', 'issue_date'),
-                'request_items'        => $this->draftRequests(),
-                'stocktake_items'      => $this->pendingStocktakes(),
+                'receipt_items' => $this->draftDocuments('stock_receipt', 'receipt_date'),
+                'issue_items' => $this->draftDocuments('stock_issue', 'issue_date'),
+                'request_items' => $this->draftRequests(),
+                'stocktake_items' => $this->pendingStocktakes(),
             ],
             'alerts' => [
-                'below_min_count'   => $belowMinAll->count(),
-                'out_of_stock_count'=> $belowMinAll->filter(fn ($r) => (float) $r->qty <= 0)->count(),
+                'below_min_count' => $belowMinAll->count(),
+                'out_of_stock_count' => $belowMinAll->filter(fn ($r) => (float) $r->qty <= 0)->count(),
                 'near_expiry_count' => $nearExpiryAll->count(),
-                'expired_count'     => $nearExpiryAll->filter(fn ($r) => (int) $r->days_left < 0)->count(),
+                'expired_count' => $nearExpiryAll->filter(fn ($r) => (int) $r->days_left < 0)->count(),
                 'slow_moving_count' => $slowMovingAll->count(),
-                'below_min_items'   => $belowMinSorted->take(self::ALERT_LIST_LIMIT)->values(),
+                'below_min_items' => $belowMinSorted->take(self::ALERT_LIST_LIMIT)->values(),
                 'near_expiry_items' => $nearExpiryAll->take(self::ALERT_LIST_LIMIT)->values(),
                 'slow_moving_items' => $slowMovingAll->take(self::ALERT_LIST_LIMIT)->values(),
             ],
             'cards' => [
-                'products'  => $activeProducts,
-                'pending'   => $receiptStats['draft'] + $issueStats['draft'],
+                'products' => $activeProducts,
+                'pending' => $receiptStats['draft'] + $issueStats['draft'],
                 'below_min' => $belowMinAll->count(),
             ],
-            'movement'   => $this->movement(),
-            'recent'     => $this->recent(),
+            'movement' => $this->movement(),
+            'recent' => $this->recent(),
         ];
     }
 
-    /** @return array{draft: int, this_month: int, prev_month: int} */
     private function documentStats(
         string $table,
         string $dateColumn,
@@ -103,7 +101,7 @@ class DashboardService
         string $prevMonthStart,
         string $prevMonthEnd,
     ): array {
-        $draft     = DocumentStatus::Draft->value;
+        $draft = DocumentStatus::Draft->value;
         $completed = DocumentStatus::Completed->value;
 
         $row = DB::table($table)
@@ -116,7 +114,7 @@ class DashboardService
             ->first();
 
         return [
-            'draft'      => (int) ($row->draft_cnt ?? 0),
+            'draft' => (int) ($row->draft_cnt ?? 0),
             'this_month' => (int) ($row->month_cnt ?? 0),
             'prev_month' => (int) ($row->prev_cnt ?? 0),
         ];
@@ -129,7 +127,6 @@ class DashboardService
             ->count();
     }
 
-    /** @return array{draft: int, in_progress: int, adjusting: int} */
     private function stocktakeStats(): array
     {
         $row = DB::table('inventory_check')
@@ -146,9 +143,9 @@ class DashboardService
             ->first();
 
         return [
-            'draft'       => (int) ($row->draft_cnt ?? 0),
+            'draft' => (int) ($row->draft_cnt ?? 0),
             'in_progress' => (int) ($row->progress_cnt ?? 0),
-            'adjusting'   => (int) ($row->adjusting_cnt ?? 0),
+            'adjusting' => (int) ($row->adjusting_cnt ?? 0),
         ];
     }
 
@@ -198,11 +195,10 @@ class DashboardService
             ->get();
     }
 
-    /** Nhập/xuất theo ngày trong CHART_DAYS ngày gần nhất (vị trí nội bộ, theo direction). */
     private function movement(): array
     {
         $from = Carbon::today()->subDays(self::CHART_DAYS - 1);
-        $day  = $this->dayExpression('stock_ledger.transaction_date');
+        $day = $this->dayExpression('stock_ledger.transaction_date');
 
         $rows = DB::table('stock_ledger')
             ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
@@ -215,18 +211,17 @@ class DashboardService
 
         $labels = $in = $out = [];
         for ($i = 0; $i < self::CHART_DAYS; $i++) {
-            $date     = $from->copy()->addDays($i);
+            $date = $from->copy()->addDays($i);
             $labels[] = $date->format('d/m');
-            $key      = $date->toDateString();
+            $key = $date->toDateString();
 
-            $in[]  = (float) $rows->first(fn ($r) => $r->day === $key && (int) $r->direction === LedgerDirection::In->value)?->qty;
+            $in[] = (float) $rows->first(fn ($r) => $r->day === $key && (int) $r->direction === LedgerDirection::In->value)?->qty;
             $out[] = (float) $rows->first(fn ($r) => $r->day === $key && (int) $r->direction === LedgerDirection::Out->value)?->qty;
         }
 
         return ['labels' => $labels, 'in' => $in, 'out' => $out];
     }
 
-    /** Biểu thức lấy ngày (chuỗi Y-m-d) theo từng loại DB. */
     private function dayExpression(string $column): string
     {
         return DB::getDriverName() === 'sqlsrv'

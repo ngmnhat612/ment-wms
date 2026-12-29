@@ -16,7 +16,6 @@ class ProfileTest extends TestCase
     {
         parent::setUp();
 
-        // Layout dùng @vite; public/build không được commit nên bỏ qua manifest khi test.
         $this->withoutVite();
     }
 
@@ -26,8 +25,6 @@ class ProfileTest extends TestCase
 
         return Account::factory()->create(['employee_id' => $emp->id]);
     }
-
-    // ===== ROUTE / GIAO DIỆN =====
 
     public function test_profile_routes_have_expected_names_and_paths(): void
     {
@@ -63,13 +60,11 @@ class ProfileTest extends TestCase
         $html = $this->actingAs($account)->get(route('profile.edit'))->getContent();
 
         $this->assertMatchesRegularExpression(
-            '#<a class="dropdown-item" href="' . preg_quote(route('profile.edit'), '#') . '">\s*<svg[^>]*>.*?</svg>\s*Cài đặt#s',
+            '#<a class="dropdown-item" href="'.preg_quote(route('profile.edit'), '#').'">\s*<svg[^>]*>.*?</svg>\s*Cài đặt#s',
             $html
         );
-        $this->assertStringNotContainsString(route('under-construction') . '">', $html);
+        $this->assertStringNotContainsString(route('under-construction').'">', $html);
     }
-
-    // ===== CẬP NHẬT HỒ SƠ =====
 
     public function test_user_can_update_name_and_phone(): void
     {
@@ -101,14 +96,14 @@ class ProfileTest extends TestCase
     public function test_update_does_not_touch_other_fields(): void
     {
         $account = $this->makeAccount(['note' => 'Ghi chú gốc']);
-        $before  = $account->employee;
+        $before = $account->employee;
 
         $this->actingAs($account)->patch(route('profile.update'), [
-            'name'          => 'Tên Mới',
+            'name' => 'Tên Mới',
             'department_id' => 999,
-            'status'        => 0,
-            'note'          => 'Bị sửa',
-            'username'      => 'hacker',
+            'status' => 0,
+            'note' => 'Bị sửa',
+            'username' => 'hacker',
         ]);
 
         $employee = $account->employee->fresh();
@@ -120,13 +115,13 @@ class ProfileTest extends TestCase
 
     public function test_cannot_update_another_users_profile_by_changing_ids(): void
     {
-        $me    = $this->makeAccount(['name' => 'Tôi']);
+        $me = $this->makeAccount(['name' => 'Tôi']);
         $other = $this->makeAccount(['name' => 'Người Khác']);
 
         $this->actingAs($me)->patch(route('profile.update'), [
-            'name'        => 'Tên Mới',
-            'id'          => $other->id,
-            'account_id'  => $other->id,
+            'name' => 'Tên Mới',
+            'id' => $other->id,
+            'account_id' => $other->id,
             'employee_id' => $other->employee_id,
         ])->assertSessionHasNoErrors();
 

@@ -19,20 +19,15 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * A10 — Kiểm kê vận hành: giao người đếm, lọc, in phiếu, xuất Excel chênh lệch,
- * cảnh báo dòng chưa đếm. Chỉ gọi Service/Repository của B, không sửa.
- *
- * Fixture: kho có 2 dòng tồn: 10 tại vị trí A, 5 tại vị trí B (vật tư khác).
- */
 class StocktakeOpsTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -46,8 +41,6 @@ class StocktakeOpsTest extends TestCase
         $this->actingAs($admin);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
-
     private function service(): InventoryCheckService
     {
         return app(InventoryCheckService::class);
@@ -56,32 +49,30 @@ class StocktakeOpsTest extends TestCase
     private function addSecondStockLine(): void
     {
         $product = Product::factory()->create();
-        $lot     = Lot::create(['product_id' => $product->id, 'lot_code' => 'L' . $product->id, 'lot_number' => $product->id]);
+        $lot = Lot::create(['product_id' => $product->id, 'lot_code' => 'L'.$product->id, 'lot_number' => $product->id]);
 
         Stock::create([
-            'warehouse_id'        => $this->warehouse->id,
-            'product_id'          => $product->id,
-            'lot_id'              => $lot->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $product->id,
+            'lot_id' => $lot->id,
             'current_location_id' => $this->locB->id,
-            'quantity'            => 5,
-            'reserved_qty'        => 0,
+            'quantity' => 5,
+            'reserved_qty' => 0,
         ]);
     }
 
-    /** Phiếu Nháp có 2 dòng (tồn 10 và 5), chưa gán người kiểm. */
     private function draftCheck(InventoryCheckType $type = InventoryCheckType::Quantity): InventoryCheck
     {
         $this->addSecondStockLine();
 
         return $this->service()->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => $type->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => $type->value,
+            'check_date' => now()->toDateString(),
         ], [])->load('details');
     }
 
-    /** Phiếu Đang kiểm kê có 2 dòng (tồn 10 và 5). */
     private function startedCheck(InventoryCheckType $type = InventoryCheckType::Quantity): InventoryCheck
     {
         $this->addSecondStockLine();
@@ -98,10 +89,10 @@ class StocktakeOpsTest extends TestCase
     {
         $department = Department::firstOrCreate(
             ['name' => $departmentName],
-            ['code' => 'BP-' . Str::upper(Str::random(4)), 'status' => 1]
+            ['code' => 'BP-'.Str::upper(Str::random(4)), 'status' => 1]
         );
         $employee = Employee::factory()->create([
-            'name'          => $name,
+            'name' => $name,
             'department_id' => $department->id,
         ]);
         $employee->warehouses()->attach($this->warehouse->id);
@@ -109,7 +100,6 @@ class StocktakeOpsTest extends TestCase
         return $employee;
     }
 
-    /** Đếm: dòng tồn 10 đếm được $qty10, dòng tồn 5 đếm được $qty5. */
     private function countLines(InventoryCheck $check, float $qty10, float $qty5): void
     {
         $this->service()->updateDetails($check, [
@@ -118,19 +108,17 @@ class StocktakeOpsTest extends TestCase
         ]);
     }
 
-    // ── Giao người kiểm ───────────────────────────────────────────────────
-
     public function test_manager_assigns_counter_to_selected_lines_only(): void
     {
-        $check    = $this->draftCheck();
+        $check = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->lock_version,
-            'detail_ids'   => [$this->line($check, 10)->id],
-            'employee_id'  => $employee->id,
+            'detail_ids' => [$this->line($check, 10)->id],
+            'employee_id' => $employee->id,
         ])->assertRedirect(route('stocktakes.show', $check))
-          ->assertSessionHas('success');
+            ->assertSessionHas('success');
 
         $this->assertSame($employee->id, (int) $this->line($check, 10)->assignment_id);
         $this->assertNull($this->line($check, 5)->assignment_id);
@@ -138,15 +126,15 @@ class StocktakeOpsTest extends TestCase
 
     public function test_empty_employee_unassigns_counter(): void
     {
-        $check    = $this->draftCheck();
+        $check = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
-        $line     = $this->line($check, 10);
+        $line = $this->line($check, 10);
         $this->service()->assignCounter($check, [$line->id], $employee->id);
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->fresh()->lock_version,
-            'detail_ids'   => [$line->id],
-            'employee_id'  => '',
+            'detail_ids' => [$line->id],
+            'employee_id' => '',
         ])->assertSessionHas('success');
 
         $this->assertNull($line->fresh()->assignment_id);
@@ -154,14 +142,14 @@ class StocktakeOpsTest extends TestCase
 
     public function test_employee_outside_warehouse_is_rejected(): void
     {
-        $check    = $this->draftCheck();
+        $check = $this->draftCheck();
         $outsider = Employee::factory()->create();
-        $line     = $this->line($check, 10);
+        $line = $this->line($check, 10);
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->lock_version,
-            'detail_ids'   => [$line->id],
-            'employee_id'  => $outsider->id,
+            'detail_ids' => [$line->id],
+            'employee_id' => $outsider->id,
         ])->assertSessionHas('error');
 
         $this->assertNull($line->fresh()->assignment_id);
@@ -182,8 +170,8 @@ class StocktakeOpsTest extends TestCase
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->fresh()->lock_version,
-            'detail_ids'   => [$this->line($check, 10)->id],
-            'employee_id'  => $employee->id,
+            'detail_ids' => [$this->line($check, 10)->id],
+            'employee_id' => $employee->id,
         ])->assertSessionHas('error');
 
         $this->countLines($check, 10, 5);
@@ -191,8 +179,8 @@ class StocktakeOpsTest extends TestCase
 
         $this->post(route('stocktakes.assign-counter', $check), [
             'lock_version' => $check->fresh()->lock_version,
-            'detail_ids'   => [$this->line($check, 10)->id],
-            'employee_id'  => $employee->id,
+            'detail_ids' => [$this->line($check, 10)->id],
+            'employee_id' => $employee->id,
         ])->assertSessionHas('error');
     }
 
@@ -212,7 +200,7 @@ class StocktakeOpsTest extends TestCase
     public function test_user_without_manage_permission_cannot_assign_but_can_view_and_print(): void
     {
         $check = $this->draftCheck();
-        $this->actingAs($this->memberOf('Kho')); // Nhân viên Kho
+        $this->actingAs($this->memberOf('Kho'));
 
         $this->post(route('stocktakes.assign-counter', $check), ['detail_ids' => [1]])->assertForbidden();
 
@@ -231,14 +219,12 @@ class StocktakeOpsTest extends TestCase
         $this->get(route('stocktakes.show', $draft))->assertOk()->assertDontSee('Giao người kiểm');
     }
 
-    // ── Lọc / dữ liệu trang chi tiết ─────────────────────────────────────
-
     public function test_filters_by_assignee_none_and_only_diff(): void
     {
-        $check    = $this->draftCheck();
+        $check = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
-        $line10   = $this->line($check, 10);
-        $line5    = $this->line($check, 5);
+        $line10 = $this->line($check, 10);
+        $line5 = $this->line($check, 5);
         $this->service()->assignCounter($check, [$line10->id], $employee->id);
 
         $all = $this->get(route('stocktakes.show', $check))->viewData('visibleDetails');
@@ -252,20 +238,20 @@ class StocktakeOpsTest extends TestCase
 
         $this->service()->assignCounter($check, [$line5->id], $employee->id);
         $this->service()->start($check);
-        $this->countLines($check, 7, 5); // dòng tồn 10 lệch (-3), dòng tồn 5 khớp
+        $this->countLines($check, 7, 5);
 
         $onlyDiff = $this->get(route('stocktakes.show', [$check, 'only_diff' => 1]))->viewData('visibleDetails');
         $this->assertSame([$line10->id], $onlyDiff->pluck('id')->all());
 
-        $this->get(route('stocktakes.show', [$check, 'assignee' => 'abc']))->assertOk(); // giá trị lạ: bỏ qua, không lỗi
+        $this->get(route('stocktakes.show', [$check, 'assignee' => 'abc']))->assertOk();
     }
 
     public function test_show_passes_warehouse_scoped_options(): void
     {
-        $check      = $this->startedCheck();
-        $inside     = $this->employeeInWarehouse('Nguyen Van A', 'Kho');
-        $otherDept  = $this->employeeInWarehouse('Le Cung Ung', 'Cung ứng');
-        $outsider   = Employee::factory()->create();
+        $check = $this->startedCheck();
+        $inside = $this->employeeInWarehouse('Nguyen Van A', 'Kho');
+        $otherDept = $this->employeeInWarehouse('Le Cung Ung', 'Cung ứng');
+        $outsider = Employee::factory()->create();
 
         $response = $this->get(route('stocktakes.show', $check));
 
@@ -273,7 +259,7 @@ class StocktakeOpsTest extends TestCase
         $this->assertContains($inside->id, $employeeIds);
         $this->assertNotContains($otherDept->id, $employeeIds);
         $this->assertNotContains($outsider->id, $employeeIds);
-        $response->assertSee($inside->code . ' - ' . $inside->name);
+        $response->assertSee($inside->code.' - '.$inside->name);
 
         $locationIds = $response->viewData('locationOptions')->pluck('id')->all();
         $this->assertEqualsCanonicalizing([$this->locA->id, $this->locB->id, $this->locC->id], $locationIds);
@@ -297,12 +283,10 @@ class StocktakeOpsTest extends TestCase
     {
         $check = $this->startedCheck(InventoryCheckType::Location);
 
-        // Chưa chọn vị trí thực tế: chưa hoàn thành được
         $this->post(route('stocktakes.complete', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('error');
 
-        // Xác nhận "đúng vị trí" (= vị trí hệ thống) cho mọi dòng
         $rows = $check->details()->get()->map(fn ($d) => [
-            'id'                 => $d->id,
+            'id' => $d->id,
             'actual_location_id' => $d->system_location_id,
         ])->all();
         $this->service()->updateDetails($check, $rows);
@@ -311,13 +295,11 @@ class StocktakeOpsTest extends TestCase
         $this->assertSame(InventoryCheckStatus::Completed, $check->fresh()->status);
     }
 
-    // ── In phiếu ─────────────────────────────────────────────────────────
-
     public function test_print_sheet_hides_system_qty_by_default_and_filters_by_assignee(): void
     {
-        $check    = $this->draftCheck();
+        $check = $this->draftCheck();
         $employee = $this->employeeInWarehouse('Nguyen Van A');
-        $other    = $this->employeeInWarehouse('Tran Van B');
+        $other = $this->employeeInWarehouse('Tran Van B');
         $this->service()->assignCounter($check, [$this->line($check, 10)->id], $employee->id);
         $this->service()->assignCounter($check, [$this->line($check, 5)->id], $other->id);
         $this->service()->start($check);
@@ -336,16 +318,14 @@ class StocktakeOpsTest extends TestCase
         $this->assertCount(1, $response->viewData('details'));
     }
 
-    // ── Xuất Excel chênh lệch ────────────────────────────────────────────
-
     public function test_export_rejects_draft_check(): void
     {
         Excel::fake();
         $draft = $this->service()->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
         ], []);
 
         $this->get(route('stocktakes.export-discrepancy', $draft))->assertSessionHas('error');
@@ -355,7 +335,7 @@ class StocktakeOpsTest extends TestCase
     {
         Excel::fake();
         $check = $this->startedCheck();
-        $this->countLines($check, 10, 5); // khớp hết
+        $this->countLines($check, 10, 5);
 
         $this->get(route('stocktakes.export-discrepancy', $check))->assertSessionHas('error');
     }
@@ -364,19 +344,19 @@ class StocktakeOpsTest extends TestCase
     {
         Excel::fake();
         $check = $this->startedCheck();
-        $this->countLines($check, 7, 5); // chỉ dòng tồn 10 lệch (-3)
+        $this->countLines($check, 7, 5);
 
         $this->get(route('stocktakes.export-discrepancy', $check))->assertOk();
 
         Excel::assertDownloaded(
-            'chenh-lech-kiem-ke-' . Str::slug($check->code) . '.xlsx',
+            'chenh-lech-kiem-ke-'.Str::slug($check->code).'.xlsx',
             function (StocktakeDiscrepancyExport $export) {
                 $rows = $export->array();
 
                 return count($rows) === 1
-                    && (float) $rows[0][9] === 10.0     // tồn hệ thống
-                    && (float) $rows[0][10] === 7.0     // tồn thực tế
-                    && (float) $rows[0][11] === -3.0    // chênh lệch
+                    && (float) $rows[0][9] === 10.0
+                    && (float) $rows[0][10] === 7.0
+                    && (float) $rows[0][11] === -3.0
                     && $rows[0][12] === 'Thiếu';
             }
         );

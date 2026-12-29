@@ -10,7 +10,6 @@
 
 @section('content')
 
-  {{-- HEADER --}}
   <x-ui.page-header :title="$sn->name">
     <x-slot:badge>
       <x-ui.code :value="$sn->code" />
@@ -21,7 +20,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG + BỘ LỌC MẪU 2 --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar
@@ -88,7 +86,7 @@
                   ? route('receipts.show', $row->document_id)
                   : route('issues.show', $row->document_id);
                 $hasSerials = (int) ($row->serial_count ?? 0) > 0;
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ $ledgers->firstItem() + $loop->index }}
@@ -152,7 +150,6 @@
     <x-ui.pagination :paginator="$ledgers" label="dòng" />
   </div>
 
-  {{-- MODAL: XEM CHI TIẾT SÊ-RI --}}
   <div class="modal fade" id="snSerialsModal" tabindex="-1" aria-labelledby="snSerialsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">

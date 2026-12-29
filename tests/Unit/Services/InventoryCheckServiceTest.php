@@ -9,6 +9,7 @@ use App\Models\Inventory\Lot;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Product;
 use App\Models\Stocktake\InventoryCheck;
+use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 use App\Services\Stocktake\InventoryCheckService;
@@ -16,16 +17,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * B8 — InventoryCheckService chạy trên SQLite in-memory với repository và
- * StockService thật (không mock): tạo phiếu, đóng băng/mở băng khi bắt đầu,
- * hoàn thành, hủy, ghi số liệu đếm. Các quy tắc "dòng chưa đếm" chi tiết
- * nằm ở InventoryCheckCompleteTest (B10), không lặp lại ở đây.
- */
 class InventoryCheckServiceTest extends TestCase
 {
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -42,25 +37,24 @@ class InventoryCheckServiceTest extends TestCase
     {
         return [
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => $scope->value,
-            'check_type'   => $type->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => $scope->value,
+            'check_type' => $type->value,
+            'check_date' => now()->toDateString(),
         ];
     }
 
-    /** Thêm một vật tư có tồn ở vị trí $locationId của kho test. */
     private function addStock(int $locationId, float $qty = 4): Stock
     {
         $product = Product::factory()->create();
-        $lot     = Lot::create(['product_id' => $product->id, 'lot_code' => 'LX' . $product->id, 'lot_number' => 1]);
+        $lot = Lot::create(['product_id' => $product->id, 'lot_code' => 'LX'.$product->id, 'lot_number' => 1]);
 
         return Stock::create([
-            'warehouse_id'        => $this->warehouse->id,
-            'product_id'          => $product->id,
-            'lot_id'              => $lot->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $product->id,
+            'lot_id' => $lot->id,
             'current_location_id' => $locationId,
-            'quantity'            => $qty,
-            'reserved_qty'        => 0,
+            'quantity' => $qty,
+            'reserved_qty' => 0,
         ]);
     }
 
@@ -68,8 +62,6 @@ class InventoryCheckServiceTest extends TestCase
     {
         return $check->freezes()->whereNull('unfrozen_at')->first();
     }
-
-    // ── create ───────────────────────────────────────────────────────────
 
     public function test_create_entire_warehouse_makes_draft_with_lines_from_stock_and_no_freeze(): void
     {
@@ -97,8 +89,7 @@ class InventoryCheckServiceTest extends TestCase
         $this->assertSame(1, $check->details()->count());
         $this->assertSame($this->product->id, (int) $check->details()->first()->product_id);
 
-        // Vị trí trống (C) vẫn được lưu để đóng băng.
-        $selected = app(\App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface::class)->selectedLocationIds($check);
+        $selected = app(InventoryCheckRepositoryInterface::class)->selectedLocationIds($check);
         $this->assertEqualsCanonicalizing([$this->locA->id, $this->locC->id], $selected);
     }
 
@@ -143,8 +134,6 @@ class InventoryCheckServiceTest extends TestCase
         }
     }
 
-    // ── start: đóng băng ─────────────────────────────────────────────────
-
     public function test_start_moves_to_in_progress_and_freezes_the_whole_warehouse(): void
     {
         $check = $this->service()->create($this->header(), []);
@@ -159,7 +148,6 @@ class InventoryCheckServiceTest extends TestCase
         $this->assertSame(1, $freeze->details()->count());
         $this->assertNull($freeze->details()->first()->location_id, 'Toàn kho: một dòng location_id rỗng.');
 
-        // Hệ quả thực tế: tồn kho không còn ghi được.
         $this->expectException(StockFrozenException::class);
         app(StockService::class)->assertNotFrozen($this->warehouse->id, [$this->locA->id]);
     }
@@ -182,7 +170,7 @@ class InventoryCheckServiceTest extends TestCase
         try {
             $guard->assertNotFrozen($this->warehouse->id, [$this->locC->id]);
         } finally {
-            // Vị trí B không nằm trong khu vực nên không bị chặn.
+
             $guard->assertNotFrozen($this->warehouse->id, [$this->locB->id]);
         }
     }
@@ -203,11 +191,9 @@ class InventoryCheckServiceTest extends TestCase
         $this->assertSame(1, $check->freezes()->count());
     }
 
-    // ── updateDetails ────────────────────────────────────────────────────
-
     public function test_update_details_is_rejected_for_draft_check(): void
     {
-        $check  = $this->service()->create($this->header(), []);
+        $check = $this->service()->create($this->header(), []);
         $detail = $check->details()->firstOrFail();
 
         try {
@@ -222,7 +208,7 @@ class InventoryCheckServiceTest extends TestCase
 
     public function test_update_details_saves_clears_and_keeps_values_and_ignores_foreign_lines(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Both);
+        $check = $this->makeStartedCheck(InventoryCheckType::Both);
         $detail = $check->details()->firstOrFail();
 
         $this->service()->updateDetails($check, [
@@ -234,18 +220,14 @@ class InventoryCheckServiceTest extends TestCase
         $this->assertSame($this->locB->id, (int) $detail->actual_location_id);
         $this->assertEquals(-2, $detail->diff_qty);
 
-        // Không gửi key actual_qty: giữ nguyên số lượng, vẫn đổi vị trí.
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_location_id' => $this->locC->id]]);
         $detail->refresh();
         $this->assertEquals(8, $detail->actual_qty);
         $this->assertSame($this->locC->id, (int) $detail->actual_location_id);
 
-        // Gửi chuỗi rỗng: xóa số lượng đã đếm.
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => '']]);
         $this->assertNull($detail->fresh()->actual_qty);
     }
-
-    // ── complete / cancel: mở băng ───────────────────────────────────────
 
     public function test_complete_requires_in_progress_status(): void
     {

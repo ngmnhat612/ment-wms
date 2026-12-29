@@ -2,10 +2,10 @@
 
 namespace App\Models\Inventory;
 
+use App\Enums\LotSerialStatus;
+use App\Models\Master\Brand;
 use App\Models\Master\Product;
 use App\Models\Master\Supplier;
-use App\Models\Master\Brand;
-use App\Enums\LotSerialStatus;
 use Illuminate\Database\Eloquent\Model;
 
 class Lot extends Model
@@ -28,18 +28,16 @@ class Lot extends Model
     protected function casts(): array
     {
         return [
-            'received_date'    => 'date',
+            'received_date' => 'date',
             'manufacture_date' => 'date',
-            'expiry_date'      => 'date',
-            'status'           => LotSerialStatus::class,
-            'product_id'       => 'integer',
-            'supplier_id'      => 'integer',
-            'brand_id'         => 'integer',
-            'lot_number'       => 'integer',
+            'expiry_date' => 'date',
+            'status' => LotSerialStatus::class,
+            'product_id' => 'integer',
+            'supplier_id' => 'integer',
+            'brand_id' => 'integer',
+            'lot_number' => 'integer',
         ];
     }
-
-    // ===== RELATIONSHIPS =====
 
     public function product()
     {
@@ -66,8 +64,6 @@ class Lot extends Model
         return $this->hasMany(Stock::class, 'lot_id');
     }
 
-    // ===== SCOPES =====
-
     public function scopeInStock($query)
     {
         return $query->where('status', LotSerialStatus::InStock);
@@ -76,10 +72,8 @@ class Lot extends Model
     public function scopeExpiringSoon($query, int $days = 30)
     {
         return $query->whereNotNull('expiry_date')
-                     ->whereBetween('expiry_date', [now(), now()->addDays($days)]);
+            ->whereBetween('expiry_date', [now(), now()->addDays($days)]);
     }
-
-    // ===== HELPERS =====
 
     public function isExpired(): bool
     {

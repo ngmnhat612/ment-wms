@@ -4,8 +4,8 @@ namespace App\Repositories\Eloquent\Master;
 
 use App\Models\Master\Account;
 use App\Models\Master\Employee;
-use App\Rules\ReservedWarehouseDepartmentName;
 use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
+use App\Rules\ReservedWarehouseDepartmentName;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -15,16 +15,16 @@ class EmployeeRepository implements EmployeeRepositoryInterface
     {
         $query = Employee::with(['account', 'department']);
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%")
-                  ->orWhere('phone_number', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%")
+                    ->orWhere('phone_number', 'like', "%{$search}%");
             });
         }
 
-        if (!empty($filters['department_id'])) {
+        if (! empty($filters['department_id'])) {
             $query->where('department_id', $filters['department_id']);
         }
 
@@ -55,7 +55,7 @@ class EmployeeRepository implements EmployeeRepositoryInterface
             );
         } else {
             $sortable = ['code', 'name', 'note'];
-            $sortBy   = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
+            $sortBy = in_array($sortReq, $sortable, true) ? $sortReq : 'created_at';
             $query->orderBy($sortBy, $sortDir);
         }
 
@@ -100,7 +100,7 @@ class EmployeeRepository implements EmployeeRepositoryInterface
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
         return Employee::where('code', $code)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->exists();
     }
 

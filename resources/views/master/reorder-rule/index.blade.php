@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('reorder_rule.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.reorder-rule.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -74,7 +71,7 @@
                     'note' => $rule->note ?? '',
                     'status' => $rule->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
@@ -129,7 +126,6 @@
     <x-ui.pagination :paginator="$rules" label="quy tắc" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="ruleModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -138,7 +134,6 @@
           <input type="hidden" name="_method" id="formMethod" value="POST">
           <input type="hidden" name="id" id="rId" value="{{ old('id') }}">
 
-          {{-- warehouse_id luôn là kho mặc định, ẩn không hiển thị --}}
           <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
 
           <div class="modal-header">
@@ -154,9 +149,7 @@
                     <input type="text" class="form-control" id="rProductText"
                         placeholder="Nhập hoặc chọn"
                         list="productDatalist" autocomplete="off">
-                    {{-- Datalist render sẵn (chỉ active) - JS sẽ ghi đè nội dung
-                        động qua refreshDatalists() mỗi khi mở modal, thêm đúng 1
-                        option Ngưng hoạt động nếu đó là giá trị hiện tại của rule --}}
+
                     <datalist id="productDatalist">
                         @foreach ($products as $p)
                             <option value="{{ $p->code }} - {{ $p->name }}"></option>
@@ -208,8 +201,7 @@
                     <input type="text" class="form-control" id="rEmployeeText"
                         placeholder="Nhập hoặc chọn"
                         list="employeeDatalist" autocomplete="off">
-                    {{-- Datalist render sẵn (chỉ active) - JS sẽ ghi đè nội dung
-                        động qua refreshDatalists() mỗi khi mở modal --}}
+
                     <datalist id="employeeDatalist">
                         @foreach ($employees as $emp)
                             <option value="{{ $emp->name }} ({{ $emp->code }})"></option>
@@ -263,16 +255,11 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="quy tắc của" :base="url('master/reorder-rule')" />
 
 @endsection
 
 @php
-  // Tính trước dữ liệu JS cho datalist "Chỉnh sửa" (active + inactive) ở đây,
-  // vì @json() trải trên 1 dòng dài với toán tử ?-> lồng trong closure khiến
-  // Blade's directive parser (paren-counter, không phải tokenizer PHP thật)
-  // bị lệch khi đếm ngoặc và báo lỗi "Unclosed '[' does not match ')'".
   $allProductsJs = $allProducts->map(function ($p) {
       return [
           'id'       => $p->id,
@@ -298,23 +285,14 @@
   const routeStore = '{{ route('master.reorder-rule.store') }}';
   const routeBase  = '{{ url('master/reorder-rule') }}';
 
-  // Danh sách gốc - chỉ active. Đây là những gì được phép chọn khi TẠO MỚI,
-  // và cũng là nền cho danh sách được phép chọn khi CHỈNH SỬA.
   const products  = @json($products->map(fn($p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name]));
   const employees = @json($employees->map(fn($e) => ['id' => $e->id, 'code' => $e->code, 'name' => $e->name]));
 
-  // Danh sách đầy đủ (kể cả Ngưng hoạt động) - CHỈ dùng để tra cứu tên/mã của
-  // 1 item cụ thể (item đang được gán sẵn cho rule khi mở form Chỉnh sửa).
-  // Không dùng để hiển thị toàn bộ lựa chọn, để tránh cho phép gán MỚI một
-  // vật tư/người phụ trách khác đang Ngưng hoạt động.
   const allProducts  = @json($allProductsJs);
   const allEmployees = @json($allEmployeesJs);
 
   const hasServerErrors = {{ $errors->any() ? 'true' : 'false' }};
 
-  // ID của vật tư / người phụ trách hiện đang gán cho rule đang mở (nếu đang
-  // Ngưng hoạt động) - item DUY NHẤT được phép giữ nguyên trong lựa chọn dù
-  // đã Ngưng hoạt động. Reset về null mỗi khi mở modal.
   let currentInactiveProductId  = null;
   let currentInactiveEmployeeId = null;
 
@@ -328,9 +306,6 @@
     return inactive ? `${base} - Ngưng hoạt động` : base;
   }
 
-  // Pool được phép CHỌN cho vật tư: active-only, cộng thêm đúng 1 item đang
-  // Ngưng hoạt động nếu đó là item hiện tại của rule (để không mất lựa chọn
-  // đang có sẵn khi mở form Chỉnh sửa).
   function allowedProductPool() {
     if (currentInactiveProductId == null) return products;
     const extra = allProducts.find(p => p.id == currentInactiveProductId);
@@ -405,8 +380,6 @@
     document.getElementById('rMaxQtyError').textContent   = '';
   }
 
-  // Cập nhật lại nội dung datalist theo pool được phép chọn hiện tại - chạy
-  // lại mỗi khi mở modal, vì "item inactive được phép" thay đổi theo rule.
   function refreshDatalists() {
     const prodDatalist = document.getElementById('productDatalist');
     prodDatalist.innerHTML = allowedProductPool().map(p => {
@@ -437,9 +410,6 @@
     resolveEmployee(false);
   });
 
-  // ─── Validate Min/Max khi TẠO MỚI: chỉ cần 1 trong 2 ô có giá trị khác 0
-  // là được lưu. Báo lỗi CHỈ khi submit và CẢ HAI ô cùng bằng 0 (mặc định);
-  // nhập lại bất kỳ ô nào (Min hoặc Max) đều xoá lỗi ở cả 2 ô ngay lập tức.
   function clearMinMaxValidation() {
     document.getElementById('rMinQty').classList.remove('is-invalid');
     document.getElementById('rMaxQty').classList.remove('is-invalid');
@@ -461,9 +431,6 @@
 
     document.getElementById('rId').value = id ?? '';
 
-    // Xác định vật tư/người phụ trách hiện tại của rule có đang Ngưng hoạt
-    // động không - nếu có, đây là item DUY NHẤT được "mở khoá" tạm thời để
-    // vẫn hiển thị đúng, các item inactive khác vẫn không được chọn.
     const isProductInactive  = productId != null && !products.some(p => p.id == productId);
     const isEmployeeInactive = employeeId != null && !employees.some(e => e.id == employeeId);
     currentInactiveProductId  = isProductInactive  ? productId  : null;
@@ -509,7 +476,6 @@
     openModal(item.id, item.product_id, item.employee_id, item.min_qty, item.max_qty, item.note, item.status);
   });
 
-
   @if ($errors->any())
     openModal(
       {{ old('id') ?? 'null' }},
@@ -534,10 +500,6 @@
     @endforeach
   @endif
 
-  // Map tên field trả về từ server -> {input, error} tương ứng trên form,
-  // để hiển thị lỗi server (vd: "Vật tư này đã được gán quy tắc.",
-  // "Ngưỡng tối thiểu không được vượt quá ngưỡng tối đa.") ngay tại chỗ,
-  // giống hệt cách hiển thị lỗi client, không cần reload/redirect trang.
   const serverFieldMap = {
     product_id:  { input: 'rProductText', error: 'rProductError' },
     employee_id: { input: 'rEmployeeText', error: 'rEmployeeError' },
@@ -555,8 +517,6 @@
       if (err)   err.textContent = errors[field][0];
     });
 
-    // min_qty/max_qty dùng chung 1 cặp ô - nếu lỗi chỉ trả về ở max_qty
-    // (vd. rule gte), vẫn tô đỏ luôn ô Min để người dùng thấy rõ cặp liên quan.
     if (errors.max_qty && !errors.min_qty) {
       document.getElementById('rMinQty').classList.add('is-invalid');
     }
@@ -576,8 +536,6 @@
         return;
     }
 
-    // Chỉ bắt buộc Min/Max khác 0 khi TẠO MỚI (rId rỗng). Khi CHỈNH SỬA
-    // không áp dụng ràng buộc này.
     const isCreate = !document.getElementById('rId').value;
     if (isCreate) {
       const minEl = document.getElementById('rMinQty');
@@ -605,14 +563,14 @@
     label.textContent = 'Đang lưu...';
 
     fetch(form.action, {
-      method: 'POST', // luôn POST thật; _method=PUT được Laravel spoof qua field ẩn
+      method: 'POST', 
       headers: {
         'Accept': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
       },
       body: new FormData(form),
-      redirect: 'manual', // không để fetch tự follow + "tiêu thụ" flash message;
-                           // để chính trình duyệt điều hướng ở bước cuối
+      redirect: 'manual', 
+
     })
       .then(async (res) => {
         if (res.status === 422) {
@@ -621,9 +579,7 @@
           return;
         }
         if (res.status === 0 || (res.status >= 300 && res.status < 400)) {
-          // Thành công: server yêu cầu redirect (kèm flash 'success' trong
-          // session). Để chính trình duyệt điều hướng tới đó, giữ nguyên
-          // vẹn flash message thay vì để fetch() tự follow và tiêu thụ nó.
+
           window.location.href = routeIndex;
           return;
         }
@@ -639,7 +595,6 @@
         label.textContent = 'Lưu';
       });
   });
-
 
   document.getElementById('ruleModal').addEventListener('shown.coreui.modal', function () {
     document.getElementById('rProductText').focus();

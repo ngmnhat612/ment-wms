@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/** TC-PERM-031, 032, 034..037, 041, 049, 050 (PQ mục 5). Phần JavaScript thử tay. */
 class PermissionScreenExtraTest extends TestCase
 {
     use RefreshDatabase;
@@ -58,7 +57,7 @@ class PermissionScreenExtraTest extends TestCase
 
                 $boxes = $this->checkboxes($html);
                 $label = "{$roleName} - {$department->name}";
-                // Quyền không có ô sẽ bị gỡ âm thầm khi bấm Lưu.
+
                 $this->assertEqualsCanonicalizing($editable, array_keys($boxes), $label);
                 $this->assertEqualsCanonicalizing(
                     array_values(array_intersect($service->current($role, $department), $editable)),
@@ -68,7 +67,6 @@ class PermissionScreenExtraTest extends TestCase
             }
         }
 
-        // Ép role Admin lên URL cũng không chọn được.
         $admin = Role::findByName('Admin')->id;
         $html = $this->get(route('permissions.defaults', ['role_id' => $admin]))->assertOk()->getContent();
         $this->assertStringNotContainsString('<option value="'.$admin.'" selected', $html);
@@ -145,7 +143,6 @@ class PermissionScreenExtraTest extends TestCase
         $save(['report.export' => 'allow', 'receipt.create' => 'deny'])->assertSessionHasNoErrors();
         $this->assertEquals(['report.export' => 'allow', 'receipt.create' => 'deny'], $this->overrides($account));
 
-        // "Mặc định" gửi giá trị rỗng và xóa đúng dòng đó.
         $save(['report.export' => '', 'receipt.create' => 'deny'])->assertSessionHasNoErrors();
         $this->assertSame(['receipt.create' => 'deny'], $this->overrides($account));
 
@@ -162,7 +159,6 @@ class PermissionScreenExtraTest extends TestCase
 
         $html = $this->get(route('permissions.account', $account))->assertOk()->getContent();
 
-        // quyền => [mặc định, quyền riêng, trạng thái]
         foreach ([
             'report.export' => ['Không', 'allow', 'Hoạt động'],
             'receipt.create' => ['Có', 'deny', 'Ngưng'],
@@ -225,8 +221,6 @@ class PermissionScreenExtraTest extends TestCase
         $this->assertStringNotContainsString('activitylog:clean', $commands);
     }
 
-    // ── Helper ──
-
     private function user(string $name): Account
     {
         return Account::where('username', "{$name}@warehouse.local")->firstOrFail();
@@ -239,7 +233,6 @@ class PermissionScreenExtraTest extends TestCase
             ->where('o.account_id', $account->id)->pluck('o.effect', 'p.name')->all();
     }
 
-    /** @return array<string, bool> quyền => đã tick */
     private function checkboxes(string $html): array
     {
         preg_match_all('/<input[^>]*name="permissions\[\]" value="([^"]+)"[^>]*?>/s', $html, $matches, PREG_SET_ORDER);

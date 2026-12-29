@@ -16,14 +16,14 @@ class ActivityLogRepository implements ActivityLogRepositoryInterface
 
     public function paginate(array $f, int $perPage = 20): LengthAwarePaginator
     {
-        $like = fn (string $v) => '%' . addcslashes($v, '%_\\') . '%';
+        $like = fn (string $v) => '%'.addcslashes($v, '%_\\').'%';
 
         $sortCol = ($f['sort'] ?? null) === 'created_at' ? 'created_at' : null;
         $sortDir = ($f['dir'] ?? null) === 'asc' ? 'asc' : 'desc';
 
         $query = ActivityLog::query()
             ->with('causer.employee')
-            // So sánh theo khoảng thời gian (không dùng whereDate) để tận dụng index.
+
             ->when($f['date_from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', Carbon::parse($v)->startOfDay()))
             ->when($f['date_to'] ?? null, fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->addDay()->startOfDay()))
             ->when($f['causer_id'] ?? null, fn ($q, $v) => $q

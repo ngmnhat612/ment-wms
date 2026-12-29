@@ -26,7 +26,6 @@ use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/** A12: thao tác ghi bị chặn ở server (403) và dữ liệu không đổi. */
 class PermissionWriteActionTest extends TestCase
 {
     use BuildsStocktakeFixtures, RefreshDatabase, SeedsPermissionCatalog;
@@ -84,12 +83,10 @@ class PermissionWriteActionTest extends TestCase
         $receipt = StockReceipt::query()->sole();
         $issue = StockIssue::query()->sole();
 
-        // Nhân viên Kho: không được duyệt phiếu nhập, không được hoàn thành phiếu xuất
         $this->actingAs($this->memberOf('Kho'));
         $this->post(route('receipts.approve', $receipt))->assertForbidden();
         $this->post(route('issues.complete', $issue))->assertForbidden();
 
-        // Bộ phận khác: không tạo, sửa, hủy được, kể cả khi gửi dữ liệu hợp lệ
         $this->actingAs($this->memberOf('Điện', 'Quản lý'));
         $this->post(route('receipts.store'), $receiptData)->assertForbidden();
         $this->put(route('receipts.update', $receipt), $receiptData)->assertForbidden();
@@ -130,7 +127,6 @@ class PermissionWriteActionTest extends TestCase
         $this->actingAs($this->memberOf('Điện'));
 
         $this->getJson(route('issues.stock-locations', $product))->assertForbidden();
-        $this->getJson(route('inventory.lotSerials', ['product_id' => $product->id]))->assertForbidden();
         $this->getJson(route('master.uom.checkCode', ['code' => 'X']))->assertForbidden();
         $this->getJson(route('master.warehouse.checkCode', ['code' => 'X']))->assertForbidden();
     }
@@ -141,15 +137,16 @@ class PermissionWriteActionTest extends TestCase
         $staff = $this->memberOf('Điện');
         $overrides = app(PermissionOverrideService::class);
 
-        $this->actingAs($staff)->get(route('inventory.index'))->assertForbidden();
+        $this->actingAs($staff)->get(route('inventory.index'))->assertOk();
+        $this->actingAs($staff)->get(route('inventory.ledger'))->assertForbidden();
 
         $this->actingAs($admin);
-        $overrides->apply($admin, $staff, ['inventory.view' => 'allow'], 'Thử cấp');
-        $this->actingAs($staff->fresh())->get(route('inventory.index'))->assertOk();
+        $overrides->apply($admin, $staff, ['ledger.view' => 'allow'], 'Thử cấp');
+        $this->actingAs($staff->fresh())->get(route('inventory.ledger'))->assertOk();
 
         $this->actingAs($admin);
-        $overrides->apply($admin, $staff, ['inventory.view' => 'deny'], 'Thử chặn');
-        $this->actingAs($staff->fresh())->get(route('inventory.index'))->assertForbidden();
+        $overrides->apply($admin, $staff, ['ledger.view' => 'deny'], 'Thử chặn');
+        $this->actingAs($staff->fresh())->get(route('inventory.ledger'))->assertForbidden();
     }
 
     private function actingAsAdmin(): Account

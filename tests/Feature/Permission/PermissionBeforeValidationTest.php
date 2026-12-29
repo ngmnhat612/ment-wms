@@ -26,12 +26,10 @@ use ReflectionMethod;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/** A12: không có quyền thì nhận 403 kể cả khi dữ liệu gửi lên sai. */
 class PermissionBeforeValidationTest extends TestCase
 {
     use RefreshDatabase, SeedsPermissionCatalog;
 
-    /** Đăng nhập và hồ sơ của chính mình, không cần quyền. */
     private const OPEN_TO_ALL = ['profile.update', null];
 
     protected function setUp(): void
@@ -81,7 +79,6 @@ class PermissionBeforeValidationTest extends TestCase
             $route = Route::getRoutes()->getByName($name);
             $method = $route->methods()[0];
 
-            // Route có tham số cần bản ghi thật, xem test cập nhật bên dưới.
             if ($route->parameterNames() !== []) {
                 continue;
             }
@@ -129,7 +126,6 @@ class PermissionBeforeValidationTest extends TestCase
         $staff = $this->memberOf('Kho', 'Quản lý');
         $this->actingAs($admin);
 
-        // Dòng cấp riêng còn lại từ trước cũng bị bỏ qua.
         DB::table('account_permission_overrides')->insert([
             'account_id' => $staff->id,
             'permission_id' => DB::table('permissions')->where('name', 'activity_log.view')->value('id'),

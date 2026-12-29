@@ -19,16 +19,12 @@ class BrandController extends Controller
         private readonly BrandService $brandService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Brand::class);
 
         $filters = $request->only(['search', 'status', 'sort', 'dir']);
 
-        // Chặn input tìm kiếm quá dài (phòng trường hợp gọi trực tiếp qua URL,
-        // bỏ qua giới hạn maxlength phía frontend)
         foreach (['search'] as $key) {
             if (isset($filters[$key])) {
                 $filters[$key] = mb_substr($filters[$key], 0, 200);
@@ -39,8 +35,6 @@ class BrandController extends Controller
 
         return view('master.brand.index', compact('brands'));
     }
-
-    // ===== STORE =====
 
     public function store(StoreBrandRequest $request): RedirectResponse
     {
@@ -61,8 +55,6 @@ class BrandController extends Controller
             ->with('success', "Đã thêm thương hiệu \"{$request->name}\" thành công.");
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateBrandRequest $request, Brand $brand): RedirectResponse
     {
         Gate::authorize('update', $brand);
@@ -81,8 +73,6 @@ class BrandController extends Controller
             ->route('master.brand.index')
             ->with('success', "Đã cập nhật thương hiệu \"{$brand->name}\" thành công.");
     }
-
-    // ===== DESTROY =====
 
     public function destroy(Brand $brand): RedirectResponse
     {
@@ -103,14 +93,12 @@ class BrandController extends Controller
             ->with('success', "Đã xóa thương hiệu \"{$name}\" thành công.");
     }
 
-    // ===== CHECK CODE (AJAX, dùng lúc blur ở form Thêm/Sửa) =====
-
     public function checkCode(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Brand::class);
 
         $request->validate([
-            'code'       => 'required|string|max:20',
+            'code' => 'required|string|max:20',
             'exclude_id' => 'nullable|integer',
         ]);
 

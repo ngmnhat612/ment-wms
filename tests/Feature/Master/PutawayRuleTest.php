@@ -12,12 +12,13 @@ use App\Models\Master\PutawayRule;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class PutawayRuleTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -30,6 +31,7 @@ class PutawayRuleTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -40,7 +42,7 @@ class PutawayRuleTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -52,34 +54,31 @@ class PutawayRuleTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
 
     private function productRulePayload(?Warehouse $warehouse = null, ?Product $product = null, ?Location $location = null): array
     {
         return [
-            'apply_on'     => 'product',
-            'product_id'   => ($product ?? Product::factory()->create())->id,
+            'apply_on' => 'product',
+            'product_id' => ($product ?? Product::factory()->create())->id,
             'warehouse_id' => ($warehouse ?? Warehouse::factory()->create())->id,
-            'location_id'  => ($location ?? Location::factory()->create())->id,
-            'status'       => 1,
+            'location_id' => ($location ?? Location::factory()->create())->id,
+            'status' => 1,
         ];
     }
 
     private function categoryRulePayload(?Warehouse $warehouse = null, ?Category $category = null, ?Location $location = null): array
     {
         return [
-            'apply_on'     => 'category',
-            'category_id'  => ($category ?? Category::factory()->create())->id,
+            'apply_on' => 'category',
+            'category_id' => ($category ?? Category::factory()->create())->id,
             'warehouse_id' => ($warehouse ?? Warehouse::factory()->create())->id,
-            'location_id'  => ($location ?? Location::factory()->create())->id,
-            'status'       => 1,
+            'location_id' => ($location ?? Location::factory()->create())->id,
+            'status' => 1,
         ];
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_putaway_rule_index(): void
     {
@@ -100,10 +99,6 @@ class PutawayRuleTest extends TestCase
         $this->delete(route('master.putaway-rule.destroy', $rule))
             ->assertRedirect(route('login'));
     }
-
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
 
     public function test_admin_can_view_putaway_rule_index(): void
     {
@@ -126,7 +121,7 @@ class PutawayRuleTest extends TestCase
         $response->assertRedirect(route('master.putaway-rule.index'));
         $response->assertSessionHas('success');
         $this->assertDatabaseHas('putaway_rules', [
-            'product_id'  => $product->id,
+            'product_id' => $product->id,
             'category_id' => null,
         ]);
     }
@@ -141,7 +136,7 @@ class PutawayRuleTest extends TestCase
         $response->assertRedirect(route('master.putaway-rule.index'));
         $this->assertDatabaseHas('putaway_rules', [
             'category_id' => $category->id,
-            'product_id'  => null,
+            'product_id' => null,
         ]);
     }
 
@@ -204,7 +199,7 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
+        $product = Product::factory()->create();
         PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
 
         $response = $this->post(route('master.putaway-rule.store'), $this->productRulePayload($warehouse, $product));
@@ -216,7 +211,7 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $category  = Category::factory()->create();
+        $category = Category::factory()->create();
         PutawayRule::factory()->forCategory()->create(['warehouse_id' => $warehouse->id, 'category_id' => $category->id]);
 
         $response = $this->post(route('master.putaway-rule.store'), $this->categoryRulePayload($warehouse, $category));
@@ -228,7 +223,7 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $product = Product::factory()->create();
-        PutawayRule::factory()->create(['product_id' => $product->id]); // ở kho khác
+        PutawayRule::factory()->create(['product_id' => $product->id]);
 
         $response = $this->post(route('master.putaway-rule.store'), $this->productRulePayload(product: $product));
 
@@ -236,16 +231,12 @@ class PutawayRuleTest extends TestCase
         $this->assertDatabaseCount('putaway_rules', 2);
     }
 
-    /**
-     * Master data xóa cứng (bảng putaway_rules không có deleted_at), nên sau khi
-     * xóa có thể tạo lại đúng warehouse + product đó như một bản ghi mới.
-     */
     public function test_store_creates_new_rule_when_same_target_previously_deleted(): void
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
-        $oldRule   = PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
+        $product = Product::factory()->create();
+        $oldRule = PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
         $oldRule->delete();
 
         $newLocation = Location::factory()->create();
@@ -256,52 +247,47 @@ class PutawayRuleTest extends TestCase
         $this->assertDatabaseCount('putaway_rules', 1);
         $this->assertDatabaseHas('putaway_rules', [
             'warehouse_id' => $warehouse->id,
-            'product_id'   => $product->id,
-            'location_id'  => $newLocation->id,
+            'product_id' => $product->id,
+            'location_id' => $newLocation->id,
         ]);
     }
 
     public function test_admin_can_update_putaway_rule(): void
     {
         $this->actingAsAdmin();
-        $rule        = PutawayRule::factory()->create();
+        $rule = PutawayRule::factory()->create();
         $newLocation = Location::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'location_id'  => $newLocation->id,
-            'status'       => 1,
+            'location_id' => $newLocation->id,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.putaway-rule.index'));
         $this->assertDatabaseHas('putaway_rules', ['id' => $rule->id, 'location_id' => $newLocation->id]);
     }
 
-    /**
-     * NOTE: UpdatePutawayRuleRequest tự suy ra apply_on từ bản ghi hiện có
-     * ($rule->product_id ? 'product' : 'category') trong prepareForValidation(),
-     * bỏ qua apply_on/category_id người dùng cố gửi lên -> KHÔNG thể đổi loại rule qua update.
-     */
     public function test_update_ignores_attempt_to_change_rule_type_from_product_to_category(): void
     {
         $this->actingAsAdmin();
-        $rule     = PutawayRule::factory()->create(); // rule theo product
+        $rule = PutawayRule::factory()->create();
         $category = Category::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'apply_on'     => 'category', // cố tình gửi sai, sẽ bị ghi đè
-            'category_id'  => $category->id, // cố tình gửi kèm, sẽ bị merge về null
-            'product_id'   => $rule->product_id,
+            'apply_on' => 'category',
+            'category_id' => $category->id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'location_id'  => $rule->location_id,
-            'status'       => 1,
+            'location_id' => $rule->location_id,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.putaway-rule.index'));
         $this->assertDatabaseHas('putaway_rules', [
-            'id'          => $rule->id,
-            'product_id'  => $rule->product_id,
+            'id' => $rule->id,
+            'product_id' => $rule->product_id,
             'category_id' => null,
         ]);
     }
@@ -312,9 +298,9 @@ class PutawayRuleTest extends TestCase
         $rule = PutawayRule::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'status'       => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('location_id');
@@ -324,15 +310,15 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
+        $product = Product::factory()->create();
         PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
         $rule = PutawayRule::factory()->create(['warehouse_id' => $warehouse->id]);
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $product->id,
+            'product_id' => $product->id,
             'warehouse_id' => $warehouse->id,
-            'location_id'  => $rule->location_id,
-            'status'       => 1,
+            'location_id' => $rule->location_id,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('product_id');
@@ -349,10 +335,6 @@ class PutawayRuleTest extends TestCase
         $this->assertDatabaseMissing('putaway_rules', ['id' => $rule->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_putaway_rule(): void
     {
         $this->actingAsQuanLy('Kho');
@@ -366,14 +348,14 @@ class PutawayRuleTest extends TestCase
     public function test_quan_ly_in_kho_department_can_update_putaway_rule(): void
     {
         $this->actingAsQuanLy('Kho');
-        $rule        = PutawayRule::factory()->create();
+        $rule = PutawayRule::factory()->create();
         $newLocation = Location::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'location_id'  => $newLocation->id,
-            'status'       => 1,
+            'location_id' => $newLocation->id,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.putaway-rule.index'));
@@ -391,10 +373,6 @@ class PutawayRuleTest extends TestCase
         $this->assertDatabaseMissing('putaway_rules', ['id' => $rule->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_putaway_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
@@ -410,10 +388,10 @@ class PutawayRuleTest extends TestCase
         $rule = PutawayRule::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'location_id'  => $rule->location_id,
-            'status'       => 1,
+            'location_id' => $rule->location_id,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();
@@ -438,10 +416,6 @@ class PutawayRuleTest extends TestCase
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_putaway_rule(): void
     {
         $this->actingAsNhanVien();
@@ -457,10 +431,10 @@ class PutawayRuleTest extends TestCase
         $rule = PutawayRule::factory()->create();
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'location_id'  => $rule->location_id,
-            'status'       => 1,
+            'location_id' => $rule->location_id,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();

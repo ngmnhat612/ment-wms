@@ -10,7 +10,7 @@
 
 <header class="header header-sticky p-0 mb-4">
   <div class="container-fluid px-4">
-    {{-- Breadcrumb nằm cùng hàng trên header --}}
+
     <nav class="d-none d-md-flex" aria-label="breadcrumb">
       <ol class="breadcrumb my-0">
         @if(request()->routeIs('home'))
@@ -25,7 +25,7 @@
     </nav>
 
     <ul class="header-nav ms-auto">
-      {{-- Thông báo (resources/js/notifications.js) --}}
+
       <li class="nav-item dropdown" id="notificationBell"
           data-account="{{ auth()->id() }}"
           data-base="{{ rtrim(url('/'), '/') }}"
@@ -54,7 +54,6 @@
         <div class="vr h-100 mx-2 text-body text-opacity-75"></div>
       </li>
 
-      {{-- Avatar + dropdown tài khoản chuẩn CoreUI --}}
       <li class="nav-item dropdown">
         <a class="nav-link py-0 pe-0" href="#" role="button" data-coreui-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Tài khoản">
           <div class="avatar avatar-md bg-primary text-white fw-semibold">
@@ -93,7 +92,6 @@
   </div>
 </header>
 
-{{-- Form logout - đặt ngoài header để tránh lồng form --}}
 <form id="logoutForm" method="POST" action="{{ route('logout') }}" class="d-none">
   @csrf
 </form>

@@ -15,13 +15,13 @@ class ActivityLogFilterRequest extends FormRequest
     {
         return [
             'date_from' => ['nullable', 'date'],
-            'date_to'   => ['nullable', 'date', 'after_or_equal:date_from'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'causer_id' => ['nullable', 'integer'],
-            'module'    => ['nullable', 'in:document,stocktake,master,account,auth'],
-            'event'     => ['nullable', 'string', 'max:30'],
-            'search'    => ['nullable', 'string', 'max:50'],
-            'sort'      => ['nullable', 'string', 'in:created_at'],
-            'dir'       => ['nullable', 'string', 'in:asc,desc'],
+            'module' => ['nullable', 'in:document,stocktake,master,account,auth'],
+            'event' => ['nullable', 'string', 'max:30'],
+            'search' => ['nullable', 'string', 'max:50'],
+            'sort' => ['nullable', 'string', 'in:created_at'],
+            'dir' => ['nullable', 'string', 'in:asc,desc'],
         ];
     }
 }

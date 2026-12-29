@@ -3,13 +3,14 @@
 namespace App\Models\Master;
 
 use App\Enums\ActiveStatus;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Sn extends Model
 {
     use HasFactory, LogsMasterActivity;
+
     protected string $activityNoun = 'serial';
 
     protected $table = 'sns';
@@ -27,10 +28,6 @@ class Sn extends Model
             'status' => ActiveStatus::class,
         ];
     }
-
-    // ===== RELATIONSHIPS =====
-
-    // ===== SCOPES =====
 
     public function scopeActive($query)
     {

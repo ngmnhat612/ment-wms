@@ -10,12 +10,13 @@ use App\Models\Master\ReorderRule;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class ReorderRuleTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -28,6 +29,7 @@ class ReorderRuleTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -38,7 +40,7 @@ class ReorderRuleTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -50,24 +52,21 @@ class ReorderRuleTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
 
     private function rulePayload(?Product $product = null, ?Warehouse $warehouse = null, ?Employee $employee = null): array
     {
         return [
-            'product_id'   => ($product ?? Product::factory()->create())->id,
+            'product_id' => ($product ?? Product::factory()->create())->id,
             'warehouse_id' => ($warehouse ?? Warehouse::factory()->create())->id,
-            'employee_id'  => ($employee ?? Employee::factory()->create())->id,
-            'min_qty'      => 10,
-            'max_qty'      => 50,
-            'status'       => 1,
+            'employee_id' => ($employee ?? Employee::factory()->create())->id,
+            'min_qty' => 10,
+            'max_qty' => 50,
+            'status' => 1,
         ];
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_reorder_rule_index(): void
     {
@@ -83,21 +82,17 @@ class ReorderRuleTest extends TestCase
             ->assertRedirect(route('login'));
 
         $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => 1,
-            'max_qty'      => 2,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => 1,
+            'max_qty' => 2,
+            'status' => 1,
         ])->assertRedirect(route('login'));
 
         $this->delete(route('master.reorder-rule.destroy', $rule))
             ->assertRedirect(route('login'));
     }
-
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
 
     public function test_admin_can_view_reorder_rule_index(): void
     {
@@ -121,8 +116,8 @@ class ReorderRuleTest extends TestCase
         $response->assertSessionHas('success');
         $this->assertDatabaseHas('reorder_rules', [
             'product_id' => $product->id,
-            'min_qty'    => 10,
-            'max_qty'    => 50,
+            'min_qty' => 10,
+            'max_qty' => 50,
         ]);
     }
 
@@ -175,7 +170,7 @@ class ReorderRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
+        $product = Product::factory()->create();
         ReorderRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
 
         $response = $this->post(route('master.reorder-rule.store'), $this->rulePayload($product, $warehouse));
@@ -187,7 +182,7 @@ class ReorderRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $product = Product::factory()->create();
-        ReorderRule::factory()->create(['product_id' => $product->id]); // ở kho khác
+        ReorderRule::factory()->create(['product_id' => $product->id]);
 
         $response = $this->post(route('master.reorder-rule.store'), $this->rulePayload($product));
 
@@ -195,16 +190,12 @@ class ReorderRuleTest extends TestCase
         $this->assertDatabaseCount('reorder_rules', 2);
     }
 
-    /**
-     * Master data xóa cứng (bảng reorder_rules không có deleted_at), nên sau khi
-     * xóa có thể tạo lại đúng product + warehouse đó như một bản ghi mới.
-     */
     public function test_store_creates_new_rule_when_same_target_previously_deleted(): void
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
-        $oldRule   = ReorderRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
+        $product = Product::factory()->create();
+        $oldRule = ReorderRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
         $oldRule->delete();
 
         $newEmployee = Employee::factory()->create();
@@ -219,11 +210,11 @@ class ReorderRuleTest extends TestCase
         $response->assertRedirect(route('master.reorder-rule.index'));
         $this->assertDatabaseCount('reorder_rules', 1);
         $this->assertDatabaseHas('reorder_rules', [
-            'product_id'   => $product->id,
+            'product_id' => $product->id,
             'warehouse_id' => $warehouse->id,
-            'employee_id'  => $newEmployee->id,
-            'min_qty'      => 20,
-            'max_qty'      => 80,
+            'employee_id' => $newEmployee->id,
+            'min_qty' => 20,
+            'max_qty' => 80,
         ]);
     }
 
@@ -233,12 +224,12 @@ class ReorderRuleTest extends TestCase
         $rule = ReorderRule::factory()->create(['min_qty' => 5, 'max_qty' => 20]);
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => 15,
-            'max_qty'      => 60,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => 15,
+            'max_qty' => 60,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
@@ -251,12 +242,12 @@ class ReorderRuleTest extends TestCase
         $rule = ReorderRule::factory()->create();
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => 50,
-            'max_qty'      => 10,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => 50,
+            'max_qty' => 10,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('max_qty');
@@ -266,17 +257,17 @@ class ReorderRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $warehouse = Warehouse::factory()->create();
-        $product   = Product::factory()->create();
+        $product = Product::factory()->create();
         ReorderRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
         $rule = ReorderRule::factory()->create(['warehouse_id' => $warehouse->id]);
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $product->id,
+            'product_id' => $product->id,
             'warehouse_id' => $warehouse->id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => $rule->min_qty,
-            'max_qty'      => $rule->max_qty,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => $rule->min_qty,
+            'max_qty' => $rule->max_qty,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors('product_id');
@@ -292,10 +283,6 @@ class ReorderRuleTest extends TestCase
         $response->assertRedirect(route('master.reorder-rule.index'));
         $this->assertDatabaseMissing('reorder_rules', ['id' => $rule->id]);
     }
-
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
 
     public function test_quan_ly_in_kho_department_can_create_reorder_rule(): void
     {
@@ -313,12 +300,12 @@ class ReorderRuleTest extends TestCase
         $rule = ReorderRule::factory()->create(['min_qty' => 5, 'max_qty' => 20]);
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => 15,
-            'max_qty'      => 60,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => 15,
+            'max_qty' => 60,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
@@ -336,10 +323,6 @@ class ReorderRuleTest extends TestCase
         $this->assertDatabaseMissing('reorder_rules', ['id' => $rule->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài Kho được thao tác Min/Max; không có phòng ban thì bị từ chối =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_can_create_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
@@ -355,12 +338,12 @@ class ReorderRuleTest extends TestCase
         $rule = ReorderRule::factory()->create();
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => $rule->min_qty,
-            'max_qty'      => $rule->max_qty,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => $rule->min_qty,
+            'max_qty' => $rule->max_qty,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
@@ -385,10 +368,6 @@ class ReorderRuleTest extends TestCase
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_reorder_rule(): void
     {
         $this->actingAsNhanVien();
@@ -404,12 +383,12 @@ class ReorderRuleTest extends TestCase
         $rule = ReorderRule::factory()->create();
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
-            'product_id'   => $rule->product_id,
+            'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
-            'employee_id'  => $rule->employee_id,
-            'min_qty'      => $rule->min_qty,
-            'max_qty'      => $rule->max_qty,
-            'status'       => 1,
+            'employee_id' => $rule->employee_id,
+            'min_qty' => $rule->min_qty,
+            'max_qty' => $rule->max_qty,
+            'status' => 1,
         ]);
 
         $response->assertForbidden();

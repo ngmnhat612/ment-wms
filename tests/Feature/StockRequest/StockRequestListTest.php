@@ -12,15 +12,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/**
- * Luồng danh sách gộp Yêu cầu nhập/xuất: lọc theo loại, trạng thái, từ khóa và sắp xếp.
- */
 class StockRequestListTest extends TestCase
 {
     use RefreshDatabase;
     use SeedsPermissionCatalog;
 
     private Account $admin;
+
     private Warehouse $warehouse;
 
     protected function setUp(): void
@@ -40,15 +38,15 @@ class StockRequestListTest extends TestCase
     {
         $inReq = app(StockInRequestService::class)->create([
             'warehouse_id' => $this->warehouse->id,
-            'code'         => 'YCN-LIST-001',
-            'note'         => 'Yêu cầu nhập A',
+            'code' => 'YCN-LIST-001',
+            'note' => 'Yêu cầu nhập A',
         ], [['product_name' => 'Ốc vít', 'quantity' => 5, 'received_date' => now()->toDateString()]]);
         app(StockInRequestService::class)->complete($inReq);
 
         $outReq = app(StockOutRequestService::class)->create([
             'warehouse_id' => $this->warehouse->id,
-            'code'         => 'YCX-LIST-001',
-            'note'         => 'Yêu cầu xuất B',
+            'code' => 'YCX-LIST-001',
+            'note' => 'Yêu cầu xuất B',
         ], [['product_name' => 'Bulong', 'quantity' => 3, 'issue_date' => now()->toDateString()]]);
 
         $this->get(route('stock-requests.index'))

@@ -1,12 +1,5 @@
 <?php
 
-/*
- * Danh mục quyền hệ thống. Đồng bộ xuống DB: php artisan db:seed --class=PermissionCatalogSeeder
- *
- * default: nhóm được cấp mặc định. qlk = Quản lý Kho, nvk = Nhân viên Kho,
- *          ql = Quản lý bộ phận khác, nv = Nhân viên bộ phận khác. Admin luôn toàn quyền.
- * admin_only: không cấp được cho người không phải Admin.
- */
 return [
     'project.view' => ['label' => 'Xem dự án', 'default' => ['qlk', 'nvk', 'ql', 'nv']],
     'project.create' => ['label' => 'Thêm dự án', 'default' => ['qlk']],
@@ -78,7 +71,7 @@ return [
     'adjustment.edit' => ['label' => 'Sửa phiếu điều chỉnh', 'default' => ['qlk']],
     'adjustment.complete' => ['label' => 'Hoàn thành phiếu điều chỉnh', 'default' => ['qlk']],
     'adjustment.cancel' => ['label' => 'Hủy phiếu điều chỉnh', 'default' => ['qlk']],
-    'inventory.view' => ['label' => 'Xem tồn kho', 'default' => ['qlk', 'nvk']],
+    'inventory.view' => ['label' => 'Xem tồn kho', 'default' => ['qlk', 'nvk', 'ql', 'nv']],
     'inventory.relocate' => ['label' => 'Đổi vị trí tồn', 'default' => ['qlk']],
     'ledger.view' => ['label' => 'Xem nhật ký giao dịch', 'default' => ['qlk', 'nvk']],
     'ledger.export' => ['label' => 'Xuất nhật ký giao dịch', 'default' => ['qlk']],

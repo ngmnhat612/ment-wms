@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class StockDocumentNotificationTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private function event(
         int $actorId,
@@ -33,10 +34,10 @@ class StockDocumentNotificationTest extends TestCase
     public function test_only_active_warehouse_managers_other_than_actor_receive(): void
     {
         $manager = $this->memberOf('Kho', 'Quản lý');
-        $second  = $this->memberOf('Kho', 'Quản lý');
-        $actor   = $this->memberOf('Kho', 'Quản lý');
+        $second = $this->memberOf('Kho', 'Quản lý');
+        $actor = $this->memberOf('Kho', 'Quản lý');
 
-        $this->memberOf('Kho');                  // Nhân viên Kho
+        $this->memberOf('Kho');
         $this->memberOf('Điện', 'Quản lý');
         $this->memberOf('Điện');
         $this->memberOf('Kho', 'Quản lý')->update(['status' => ActiveStatus::Inactive]);
@@ -53,10 +54,10 @@ class StockDocumentNotificationTest extends TestCase
     {
         $cases = [];
         $kinds = [
-            'stock_in_request'  => ['Yêu cầu Nhập', '/stock-in-requests/7'],
+            'stock_in_request' => ['Yêu cầu Nhập', '/stock-in-requests/7'],
             'stock_out_request' => ['Yêu cầu Xuất', '/stock-out-requests/7'],
-            'receipt'           => ['Phiếu nhập', '/receipts/7'],
-            'issue'             => ['Phiếu xuất', '/issues/7'],
+            'receipt' => ['Phiếu nhập', '/receipts/7'],
+            'issue' => ['Phiếu xuất', '/issues/7'],
         ];
         $actions = ['created' => 'tạo', 'updated' => 'sửa', 'cancelled' => 'hủy', 'completed' => 'hoàn thành', 'deleted' => 'xóa'];
 
@@ -78,7 +79,7 @@ class StockDocumentNotificationTest extends TestCase
     {
         $event = $this->event(1, StockDocumentKind::from($kind), StockDocumentAction::from($action));
 
-        $data = (new StockDocumentNotification($event))->toArray(new Account());
+        $data = (new StockDocumentNotification($event))->toArray(new Account);
 
         $this->assertSame($message, $data['message']);
         $this->assertSame($url, $data['url']);
@@ -88,7 +89,7 @@ class StockDocumentNotificationTest extends TestCase
     public function test_event_sends_one_notification_per_recipient_on_both_channels(): void
     {
         $manager = $this->memberOf('Kho', 'Quản lý');
-        $staff   = $this->memberOf('Kho');
+        $staff = $this->memberOf('Kho');
         Notification::fake();
 
         event($this->event($staff->id));
@@ -126,10 +127,9 @@ class StockDocumentNotificationTest extends TestCase
 
     public function test_broken_reverb_keeps_database_copy_for_every_recipient(): void
     {
-        $first  = $this->memberOf('Kho', 'Quản lý');
+        $first = $this->memberOf('Kho', 'Quản lý');
         $second = $this->memberOf('Kho', 'Quản lý');
 
-        // Cổng 1 không có ai nghe: mọi lần broadcast đều lỗi thật, hàng đợi là sync.
         config([
             'broadcasting.default' => 'reverb',
             'broadcasting.connections.reverb' => [

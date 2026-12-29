@@ -1,10 +1,4 @@
-{{--
-    Form lọc Mẫu 2 (GET, dạng lưới). Dùng cho trang có từ 4 bộ lọc trở lên
-    (Vật tư, Tồn kho, Nhật ký, Yêu cầu, Nhập/Xuất, Kiểm kê, Báo cáo, Nhật ký hệ thống).
-    - Slot mặc định: các ô lọc bọc trong col-*.
-    - Slot actions (tùy chọn): nút thêm bên phải nhóm nút lọc (vd. Xuất Excel, Xuất PDF).
-    - Slot extra (tùy chọn): dòng phụ dưới lưới lọc (vd. nút chọn nhanh Hôm nay / Tuần này / Tháng này).
---}}
+
 @props(['title' => null, 'action' => null, 'resetUrl' => null, 'active' => null])
 
 @php

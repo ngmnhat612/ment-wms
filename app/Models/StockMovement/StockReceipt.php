@@ -3,24 +3,24 @@
 namespace App\Models\StockMovement;
 
 use App\Enums\DocumentStatus;
+use App\Models\Concerns\LogsDocumentActivity;
 use App\Models\Master\Account;
 use App\Models\Master\Warehouse;
 use App\Models\StockRequest\StockInRequest;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Concerns\LogsDocumentActivity;
 
 class StockReceipt extends Model
 {
     use LogsDocumentActivity;
 
     protected string $activityNoun = 'phiếu nhập kho';
+
     protected array $activityAttributes = ['code', 'status', 'warehouse_id', 'stock_in_request_id', 'receipt_date', 'note'];
 
     protected function completedEvent(): string
     {
         return 'approved';
     }
-
 
     protected $table = 'stock_receipt';
 
@@ -34,16 +34,14 @@ class StockReceipt extends Model
     ];
 
     protected $casts = [
-        'receipt_date'        => 'date',
-        'status'              => DocumentStatus::class,
-        'warehouse_id'        => 'integer',
+        'receipt_date' => 'date',
+        'status' => DocumentStatus::class,
+        'warehouse_id' => 'integer',
         'stock_in_request_id' => 'integer',
-        'created_by'          => 'integer',
-        'approved_by'         => 'integer',
-        'lock_version'        => 'integer',
+        'created_by' => 'integer',
+        'approved_by' => 'integer',
+        'lock_version' => 'integer',
     ];
-
-    // ===== RELATIONSHIPS =====
 
     public function warehouse()
     {
@@ -65,8 +63,8 @@ class StockReceipt extends Model
         return $this->hasManyThrough(
             StockReceiptDetail::class,
             StockReceiptLine::class,
-            'stock_receipt_id',      // FK trên stock_receipt_line trỏ về stock_receipt
-            'stock_receipt_line_id', // FK trên stock_receipt_detail trỏ về stock_receipt_line
+            'stock_receipt_id',
+            'stock_receipt_line_id',
             'id',
             'id'
         );
@@ -82,8 +80,6 @@ class StockReceipt extends Model
         return $this->belongsTo(Account::class, 'approved_by');
     }
 
-    // ===== SCOPES =====
-
     public function scopeDraft($query)
     {
         return $query->where('status', DocumentStatus::Draft);
@@ -98,5 +94,4 @@ class StockReceipt extends Model
     {
         return $query->where('status', DocumentStatus::Cancelled);
     }
-
 }

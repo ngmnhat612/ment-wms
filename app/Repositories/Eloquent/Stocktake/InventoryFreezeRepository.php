@@ -2,9 +2,9 @@
 
 namespace App\Repositories\Eloquent\Stocktake;
 
+use App\Models\Master\Warehouse;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
-use App\Models\Master\Warehouse;
 use App\Models\Stocktake\InventoryFreeze;
 use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
 
@@ -32,7 +32,7 @@ class InventoryFreezeRepository implements InventoryFreezeRepositoryInterface
         foreach ($rows as $row) {
             $freeze->details()->create([
                 'freeze_scope' => $row['freeze_scope'],
-                'location_id'  => $row['location_id'],
+                'location_id' => $row['location_id'],
             ]);
         }
     }

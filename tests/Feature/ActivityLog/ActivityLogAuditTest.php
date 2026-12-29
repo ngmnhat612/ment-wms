@@ -8,11 +8,11 @@ use App\Models\Master\Account;
 use App\Models\Master\Category;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
+use App\Models\Master\Warehouse;
+use App\Models\StockRequest\StockInRequest;
 use App\Services\Master\AccountService;
 use App\Services\StockMovement\StockIssueService;
 use App\Services\StockMovement\StockReceiptService;
-use App\Models\Master\Warehouse;
-use App\Models\StockRequest\StockInRequest;
 use App\Services\StockRequest\StockInRequestService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,7 +114,7 @@ class ActivityLogAuditTest extends TestCase
         Activity::query()->delete();
 
         $user->update(['status' => ActiveStatus::Inactive]);
-        // Tài khoản đã khóa bị đăng xuất ngay, nên đổi mật khẩu bằng một tài khoản khác.
+
         $this->actingAs($other)->put(route('password.update'), [
             'current_password' => 'password',
             'password' => 'mat-khau-moi-123',
@@ -150,11 +150,11 @@ class ActivityLogAuditTest extends TestCase
 
     public function test_receipt_and_issue_line_edits_and_approval_are_logged(): void
     {
-        $admin     = $this->admin();
+        $admin = $this->admin();
         $warehouse = Warehouse::factory()->create();
-        $location  = Location::factory()->create(['warehouse_id' => $warehouse->id]);
-        $product   = Product::factory()->create(['tracking_type' => 1]);
-        $line      = fn (int $qty, array $extra = []) => [[
+        $location = Location::factory()->create(['warehouse_id' => $warehouse->id]);
+        $product = Product::factory()->create(['tracking_type' => 1]);
+        $line = fn (int $qty, array $extra = []) => [[
             'product_id' => $product->id, 'uom_id' => $product->uom_id, 'location_id' => $location->id,
             'expected_qty' => $qty, 'actual_qty' => $qty, 'lot_number' => '1',
         ] + $extra];
@@ -164,9 +164,9 @@ class ActivityLogAuditTest extends TestCase
             [StockIssueService::class, 'issue_date', 'complete', 'completed', 4],
         ] as [$class, $date, $finish, $event, $qty]) {
             $service = app($class);
-            $header  = ['warehouse_id' => $warehouse->id, 'code' => "P-{$event}", $date => '2026-12-21', 'created_by' => $admin->id];
-            $doc     = $service->create($header, $line($qty));
-            $lotId   = $doc->details()->first()->lot_id;
+            $header = ['warehouse_id' => $warehouse->id, 'code' => "P-{$event}", $date => '2026-12-21', 'created_by' => $admin->id];
+            $doc = $service->create($header, $line($qty));
+            $lotId = $doc->details()->first()->lot_id;
             $created = Activity::query()->where('subject_type', $doc::class)->where('subject_id', $doc->id)->sole();
             $this->assertSame('created', $created->event);
             $this->assertSame('LO1', $created->properties['attributes']['lines'][0]['details'][0]['lot_id']);
@@ -178,7 +178,7 @@ class ActivityLogAuditTest extends TestCase
             $service->update($doc->fresh(), $header, $line($qty - 1, ['lot_id' => $lotId]));
             $this->assertSame(['updated'], $this->events());
             $this->get(route('activity-log.show', Activity::query()->value('id')))
-                ->assertOk()->assertSee('SL thực tế: ' . ($qty - 1));
+                ->assertOk()->assertSee('SL thực tế: '.($qty - 1));
 
             $service->{$finish}($doc->fresh());
             $this->assertSame(['updated', $event], $this->events());

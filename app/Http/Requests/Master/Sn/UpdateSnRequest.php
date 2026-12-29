@@ -16,9 +16,9 @@ class UpdateSnRequest extends FormRequest
         $snId = $this->route('sn')?->id;
 
         return [
-            'name'   => "required|string|max:200",
-            'code'   => "nullable|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:sns,code,{$snId}",
-            'note'   => 'nullable|string|max:500',
+            'name' => 'required|string|max:200',
+            'code' => "nullable|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:sns,code,{$snId}",
+            'note' => 'nullable|string|max:500',
             'status' => 'required|in:0,1',
         ];
     }
@@ -26,8 +26,8 @@ class UpdateSnRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.required'   => 'Vui lòng nhập tên dự án.',
-            'name.max'        => 'Tên dự án không được vượt quá 200 ký tự.',
+            'name.required' => 'Vui lòng nhập tên dự án.',
+            'name.max' => 'Tên dự án không được vượt quá 200 ký tự.',
             'status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }

@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Enums\LocationType;
 use App\Models\Master\Location;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
@@ -12,26 +11,25 @@ use Illuminate\Database\Eloquent\Collection;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class LocationServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private LocationRepositoryInterface $repo;
+
     private CodeGeneratorService $codeGen;
+
     private LocationService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(LocationRepositoryInterface::class);
+        $this->repo = Mockery::mock(LocationRepositoryInterface::class);
         $this->codeGen = Mockery::mock(CodeGeneratorService::class);
-        $this->service  = new LocationService($this->repo, $this->codeGen);
+        $this->service = new LocationService($this->repo, $this->codeGen);
     }
-
-    // =========================================================
-    // ===== CREATE =====
-    // =========================================================
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -42,8 +40,7 @@ class LocationServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'VT0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'VT0001'
                 && $data['name'] === 'Kệ A1'
                 && $data['type'] === LocationType::Internal->value
                 && $data['status'] === 1
@@ -74,12 +71,12 @@ class LocationServiceTest extends TestCase
         $this->repo->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($data) => $data['parent_id'] === 5))
-            ->andReturn(new Location());
+            ->andReturn(new Location);
 
         $this->service->create([
-            'name'      => 'Kệ A1',
-            'status'    => 1,
-            'type'      => LocationType::Internal->value,
+            'name' => 'Kệ A1',
+            'status' => 1,
+            'type' => LocationType::Internal->value,
             'parent_id' => 5,
         ]);
     }
@@ -91,12 +88,12 @@ class LocationServiceTest extends TestCase
         $this->repo->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($data) => $data['parent_id'] === null))
-            ->andReturn(new Location());
+            ->andReturn(new Location);
 
         $this->service->create([
-            'name'   => 'Vị trí ảo',
+            'name' => 'Vị trí ảo',
             'status' => 1,
-            'type'   => LocationType::Virtual->value,
+            'type' => LocationType::Virtual->value,
         ]);
     }
 
@@ -109,16 +106,12 @@ class LocationServiceTest extends TestCase
         $this->expectExceptionMessage('Vị trí ảo (Virtual) không thể có vị trí cha.');
 
         $this->service->create([
-            'name'      => 'Vị trí ảo',
-            'status'    => 1,
-            'type'      => LocationType::Virtual->value,
+            'name' => 'Vị trí ảo',
+            'status' => 1,
+            'type' => LocationType::Virtual->value,
             'parent_id' => 5,
         ]);
     }
-
-    // =========================================================
-    // ===== UPDATE =====
-    // =========================================================
 
     public function test_update_normalizes_code_and_returns_fresh_model(): void
     {
@@ -132,10 +125,10 @@ class LocationServiceTest extends TestCase
             ->andReturn(true);
 
         $result = $this->service->update($location, [
-            'code'   => ' kea1 ',
-            'name'   => 'Kệ A1',
+            'code' => ' kea1 ',
+            'name' => 'Kệ A1',
             'status' => 1,
-            'type'   => LocationType::Internal->value,
+            'type' => LocationType::Internal->value,
         ]);
 
         $this->assertSame($location, $result);
@@ -152,10 +145,10 @@ class LocationServiceTest extends TestCase
         $this->expectExceptionMessage('Vị trí ảo (Virtual) không thể có vị trí cha.');
 
         $this->service->update($location, [
-            'code'      => 'VT0002',
-            'name'      => 'Vị trí ảo',
-            'status'    => 1,
-            'type'      => LocationType::Virtual->value,
+            'code' => 'VT0002',
+            'name' => 'Vị trí ảo',
+            'status' => 1,
+            'type' => LocationType::Virtual->value,
             'parent_id' => 5,
         ]);
     }
@@ -172,10 +165,10 @@ class LocationServiceTest extends TestCase
         $this->expectExceptionMessage('Không thể chọn chính vị trí này làm vị trí cha.');
 
         $this->service->update($location, [
-            'code'      => 'KEA1',
-            'name'      => 'Kệ A1',
-            'status'    => 1,
-            'type'      => LocationType::Internal->value,
+            'code' => 'KEA1',
+            'name' => 'Kệ A1',
+            'status' => 1,
+            'type' => LocationType::Internal->value,
             'parent_id' => 10,
         ]);
     }
@@ -196,10 +189,10 @@ class LocationServiceTest extends TestCase
         $this->expectExceptionMessage('Không thể chọn vị trí con làm vị trí cha.');
 
         $this->service->update($location, [
-            'code'      => 'KEA1',
-            'name'      => 'Kệ A1',
-            'status'    => 1,
-            'type'      => LocationType::Internal->value,
+            'code' => 'KEA1',
+            'name' => 'Kệ A1',
+            'status' => 1,
+            'type' => LocationType::Internal->value,
             'parent_id' => 21,
         ]);
     }
@@ -216,16 +209,12 @@ class LocationServiceTest extends TestCase
             ->andReturn(true);
 
         $this->service->update($location, [
-            'code'   => 'VT0002',
-            'name'   => 'Vị trí ảo',
+            'code' => 'VT0002',
+            'name' => 'Vị trí ảo',
             'status' => 1,
-            'type'   => LocationType::Virtual->value,
+            'type' => LocationType::Virtual->value,
         ]);
     }
-
-    // =========================================================
-    // ===== DELETE =====
-    // =========================================================
 
     public function test_delete_removes_location_when_no_children_root_or_usage(): void
     {
@@ -288,10 +277,6 @@ class LocationServiceTest extends TestCase
 
         $service->delete($location);
     }
-
-    // =========================================================
-    // ===== TREE =====
-    // =========================================================
 
     public function test_get_tree_roots_returns_only_locations_without_parent(): void
     {

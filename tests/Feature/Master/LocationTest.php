@@ -10,12 +10,13 @@ use App\Models\Master\Location;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class LocationTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -28,6 +29,7 @@ class LocationTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -38,7 +40,7 @@ class LocationTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -50,12 +52,9 @@ class LocationTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Nhân viên');
         $this->actingAs($account);
+
         return $account;
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_view_location_index(): void
     {
@@ -77,10 +76,6 @@ class LocationTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
-
     public function test_admin_can_view_location_index(): void
     {
         $this->actingAsAdmin();
@@ -97,7 +92,7 @@ class LocationTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.location.store'), [
-            'name'   => 'Kệ A1',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -121,8 +116,8 @@ class LocationTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.location.store'), [
-            'code'   => 'VT-01',
-            'name'   => 'Kệ A1',
+            'code' => 'VT-01',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -135,8 +130,8 @@ class LocationTest extends TestCase
         Location::factory()->create(['code' => 'VT0001']);
 
         $response = $this->post(route('master.location.store'), [
-            'code'   => 'VT0001',
-            'name'   => 'Kệ A1',
+            'code' => 'VT0001',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -149,9 +144,9 @@ class LocationTest extends TestCase
         $parent = Location::factory()->create();
 
         $response = $this->post(route('master.location.store'), [
-            'name'      => 'Vị trí ảo',
-            'status'    => 1,
-            'type'      => LocationType::Virtual->value,
+            'name' => 'Vị trí ảo',
+            'status' => 1,
+            'type' => LocationType::Virtual->value,
             'parent_id' => $parent->id,
         ]);
 
@@ -166,8 +161,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create(['name' => 'Vị trí cũ']);
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => $location->code,
-            'name'   => 'Vị trí mới',
+            'code' => $location->code,
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 
@@ -181,8 +176,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create();
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => 'VT-02',
-            'name'   => 'Vị trí mới',
+            'code' => 'VT-02',
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 
@@ -196,8 +191,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create(['code' => 'VT0002']);
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => 'VT0001',
-            'name'   => 'Vị trí mới',
+            'code' => 'VT0001',
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 
@@ -208,12 +203,12 @@ class LocationTest extends TestCase
     {
         $this->actingAsAdmin();
         $parent = Location::factory()->create();
-        $child  = Location::factory()->withParent($parent)->create();
+        $child = Location::factory()->withParent($parent)->create();
 
         $response = $this->put(route('master.location.update', $parent), [
-            'code'      => $parent->code,
-            'name'      => $parent->name,
-            'status'    => 1,
+            'code' => $parent->code,
+            'name' => $parent->name,
+            'status' => 1,
             'parent_id' => $child->id,
         ]);
 
@@ -250,9 +245,9 @@ class LocationTest extends TestCase
         $this->actingAsAdmin();
         $location = Location::factory()->create();
         Warehouse::create([
-            'code'             => 'KHO001',
-            'name'             => 'Kho tổng',
-            'status'           => 1,
+            'code' => 'KHO001',
+            'name' => 'Kho tổng',
+            'status' => 1,
             'root_location_id' => $location->id,
         ]);
 
@@ -263,16 +258,12 @@ class LocationTest extends TestCase
         $this->assertDatabaseHas('locations', ['id' => $location->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng ban "Kho" (được phép) =====
-    // =========================================================
-
     public function test_quan_ly_in_kho_department_can_create_location(): void
     {
         $this->actingAsQuanLy('Kho');
 
         $response = $this->post(route('master.location.store'), [
-            'name'   => 'Kệ A1',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -286,8 +277,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create(['name' => 'Vị trí cũ']);
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => $location->code,
-            'name'   => 'Vị trí mới',
+            'code' => $location->code,
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 
@@ -306,16 +297,12 @@ class LocationTest extends TestCase
         $this->assertDatabaseMissing('locations', ['id' => $location->id]);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng ban "Kho" / không có phòng ban (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_location(): void
     {
         $this->actingAsQuanLy('Kế toán');
 
         $response = $this->post(route('master.location.store'), [
-            'name'   => 'Kệ A1',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -328,8 +315,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create();
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => $location->code,
-            'name'   => 'Vị trí mới',
+            'code' => $location->code,
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 
@@ -351,23 +338,19 @@ class LocationTest extends TestCase
         $this->actingAsQuanLy(null);
 
         $response = $this->post(route('master.location.store'), [
-            'name'   => 'Kệ A1',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN (luôn bị từ chối) =====
-    // =========================================================
-
     public function test_nhan_vien_cannot_create_location(): void
     {
         $this->actingAsNhanVien();
 
         $response = $this->post(route('master.location.store'), [
-            'name'   => 'Kệ A1',
+            'name' => 'Kệ A1',
             'status' => 1,
         ]);
 
@@ -380,8 +363,8 @@ class LocationTest extends TestCase
         $location = Location::factory()->create();
 
         $response = $this->put(route('master.location.update', $location), [
-            'code'   => $location->code,
-            'name'   => 'Vị trí mới',
+            'code' => $location->code,
+            'name' => 'Vị trí mới',
             'status' => 1,
         ]);
 

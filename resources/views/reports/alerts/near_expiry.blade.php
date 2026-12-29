@@ -1,6 +1,7 @@
 @extends('reports.alerts._layout', [
     'heading' => 'Sắp hết hạn',
     'exportRoute' => 'reports.alerts.near_expiry.export',
+    'pdfRoute' => 'reports.alerts.near_expiry.pdf',
     'cells' => 'reports.alerts.cells.near_expiry',
     'emptyColspan' => 9,
 ])

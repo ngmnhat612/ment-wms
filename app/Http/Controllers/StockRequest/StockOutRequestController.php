@@ -2,29 +2,39 @@
 
 namespace App\Http\Controllers\StockRequest;
 
+use App\Enums\DocumentStatus;
 use App\Exceptions\DocumentConflictException;
+use App\Exports\StockRequestTemplateExport;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockRequest\StockOutRequestRequest;
-use App\Enums\DocumentStatus;
 use App\Models\StockRequest\StockOutRequest;
-use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
 use App\Repositories\Contracts\StockMovement\StockMovementFormDataRepositoryInterface;
+use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
+use App\Services\StockMovement\StockIssueService;
 use App\Services\StockRequest\StockOutRequestService;
 use App\Services\StockRequest\StockRequestExcelReader;
-use App\Exports\StockRequestTemplateExport;
-use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StockOutRequestController extends Controller
 {
     use HandlesDocumentConflicts;
+
     public function __construct(
         private StockOutRequestService $outRequestService,
         private StockOutRequestRepositoryInterface $outRequestRepository,
         private StockMovementFormDataRepositoryInterface $formDataRepository,
+        private StockIssueService $issueService,
     ) {}
+
+    public function stockLots(int $productId)
+    {
+        Gate::authorize('viewAny', StockOutRequest::class);
+
+        return response()->json($this->issueService->getAvailableStockForIssue($productId));
+    }
 
     public function create()
     {
@@ -40,7 +50,6 @@ class StockOutRequestController extends Controller
         return Excel::download(new StockRequestTemplateExport(StockRequestExcelReader::OUT_COLUMNS), 'mau-yeu-cau-xuat.xlsx');
     }
 
-    /** Đọc file Excel, trả dòng chi tiết để đổ vào form. Không ghi database. */
     public function import(Request $request, StockRequestExcelReader $reader)
     {
         Gate::authorize('create', StockOutRequest::class);
@@ -67,7 +76,7 @@ class StockOutRequestController extends Controller
 
         try {
             $stockOutRequest = $this->outRequestService->create(
-                $request->only(['warehouse_id', 'code', 'note']),
+                $request->only(['warehouse_id', 'code', 'request_date', 'note']),
                 $request->input('details', [])
             );
         } catch (\DomainException $e) {
@@ -112,7 +121,7 @@ class StockOutRequestController extends Controller
         try {
             $this->outRequestService->update(
                 $stockOutRequest,
-                $request->only(['warehouse_id', 'note']),
+                $request->only(['warehouse_id', 'request_date', 'note']),
                 $request->input('details', []),
                 expectedVersion: $this->extractLockVersion($request),
                 requireVersion: true,
@@ -188,31 +197,30 @@ class StockOutRequestController extends Controller
             ->with('success', "Đã hủy yêu cầu {$stockOutRequest->code}.");
     }
 
-    /**
-     * Dữ liệu dropdown dùng chung cho create()/edit().
-     * Lấy qua Repository — không query DB trực tiếp trong Controller (Rule #1).
-     */
     private function formData(): array
     {
         $employees = $this->formDataRepository->activeEmployees();
-        $products  = $this->formDataRepository->activeProducts();
+        $products = $this->formDataRepository->activeProducts();
+        $sns = $this->formDataRepository->sns();
 
         return [
             'warehouses' => $this->formDataRepository->warehouses(),
-            'employees'  => $employees,
-            'products'   => $products,
+            'employees' => $employees,
+            'products' => $products,
+            'sns' => $sns,
 
             'employeesJson' => $employees->map(fn ($e) => [
-                'id'   => $e->id,
+                'id' => $e->id,
                 'code' => $e->code,
                 'name' => $e->name,
             ])->values(),
 
             'productsJson' => $products->map(fn ($p) => [
-                'code'          => $p->code,
-                'name'          => $p->name,
+                'id' => $p->id,
+                'code' => $p->code,
+                'name' => $p->name,
                 'specification' => $p->specification,
-                'uom_name'      => $p->uom->name ?? '',
+                'uom_name' => $p->uom->name ?? '',
                 'tracking_type' => $p->tracking_type?->value ?? 1,
             ])->values(),
         ];

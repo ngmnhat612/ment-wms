@@ -1,14 +1,9 @@
-/* ==========================================================================
-   MenT WMS — Reusable Component & Utility Classes (CoreUI 5 Native)
-   Tất cả màu sắc, viền và bo góc đều tham chiếu biến --cui-* của CoreUI 5.5.0.
-   ========================================================================== */
 
-/* Pagination */
+
 .ui-pagination .pagination {
   margin-bottom: 0;
 }
 
-/* Badge trạng thái chuẩn subtle theo CoreUI */
 .badge[class*="-subtle"] {
   font-weight: 600;
 }
@@ -17,9 +12,6 @@
   color: var(--cui-warning-text-emphasis) !important;
 }
 
-/* Bố cục bộ lọc 2 cột trong card-header:
-   - Cột 1 (.wms-filter-fields): chứa các trường lọc, tự xuống dòng bên trong khi có nhiều trường.
-   - Cột 2 (.wms-filter-actions): chứa nhóm nút lọc, luôn giữ bên phải (không xuống hàng) và căn giữa trên dưới. */
 .wms-filter-layout {
   display: flex;
   flex-wrap: nowrap;
@@ -41,7 +33,6 @@
   gap: 0.5rem;
 }
 
-/* Thanh lọc Mẫu 1: gọn 1 dòng trong cột filter */
 .wms-inline-filter {
   display: flex;
   flex-wrap: wrap;
@@ -69,9 +60,6 @@
   flex: 1 1 170px;
 }
 
-/* Độ rộng cột bảng theo tỷ lệ (co giãn hợp lý khi phóng to / thu nhỏ):
-   - Cột tiện ích (#, Ảnh, Trạng thái, Thao tác): ôm gọn nội dung (width: 1%; white-space: nowrap).
-   - Cột dữ liệu (.col-sm / md / lg / xl): chia theo tỷ lệ % kết hợp min-width (rem). */
 .table .col-idx { width: 1%; min-width: 2.75rem; white-space: nowrap; }
 .table .col-xs { width: 1%; min-width: 4rem; white-space: nowrap; }
 .table .col-sm { width: 8%; min-width: 5.5rem; }
@@ -95,12 +83,10 @@
 .col-min-220 { min-width: 220px; }
 .col-min-260 { min-width: 260px; }
 
-/* Cắt chữ gọn trong ô ghi chú / mục đích */
 .cell-truncate { max-width: 180px; }
 .cell-truncate-lg { max-width: 240px; }
 .cell-truncate-xl { max-width: 280px; }
 
-/* Ô nhập mã chứng từ / mã danh mục (font hệ thống bình thường, viết hoa) */
 .input-code {
   text-transform: uppercase;
 }
@@ -115,13 +101,11 @@
   overflow-y: auto;
 }
 
-/* Ghi chú nhỏ trong ô bảng */
 .wms-cell-sub {
   font-size: 0.75rem;
   line-height: 1.35;
 }
 
-/* Ảnh đại diện vật tư & phóng to */
 .product-thumb {
   width: 48px;
   height: 48px;
@@ -167,8 +151,6 @@
   pointer-events: none;
 }
 
-/* Offcanvas cỡ vừa (tương đương chuẩn md = 500px của CoreUI;
-   không dùng class .offcanvas-md vì trong CoreUI 5 đó là breakpoint responsive). */
 .wms-offcanvas-wide {
   --cui-offcanvas-width: 500px;
   width: 500px;
@@ -190,7 +172,6 @@
   font-size: 0.6rem;
 }
 
-/* Small file input kiểu CoreUI (hiển thị được tên ảnh cũ khi chỉnh sửa + tự cắt ...) */
 .wms-file-input {
   flex: 1 1 auto;
   min-width: 0;
@@ -230,7 +211,6 @@
   object-fit: contain;
 }
 
-/* Nút thao tác hàng trong bảng */
 .wms-row-actions {
   display: inline-flex;
   align-items: center;
@@ -238,7 +218,6 @@
   gap: 0.25rem;
 }
 
-/* Nhãn đọc tĩnh trên trang chi tiết chứng từ (đồng bộ font, cỡ chữ, màu với .form-label khi Chỉnh sửa) */
 .wms-meta-label {
   display: block;
   font-size: var(--cui-body-font-size);
@@ -252,13 +231,11 @@
   color: var(--cui-body-color);
 }
 
-/* Bảng nhật ký giữ xuống dòng */
 .text-wrap-pre {
   white-space: pre-wrap;
   font-family: inherit;
 }
 
-/* Thẻ số liệu chuẩn CoreUI Free Widget Card */
 .wms-stat-card {
   transition: transform 0.12s ease, filter 0.12s ease;
 }
@@ -267,7 +244,6 @@
   filter: brightness(0.97);
 }
 
-/* Chuông thông báo ở header */
 .notification-badge {
   position: absolute;
   top: 0;
@@ -284,7 +260,6 @@
   overflow-y: auto;
 }
 
-/* Container Toast thông báo realtime góc dưới phải (CoreUI 5 Toasts) */
 .wms-toast-container {
   z-index: 1090;
 }
@@ -295,7 +270,6 @@
   flex-shrink: 0;
 }
 
-/* Màn hình hẹp: chuông không nằm sát mép phải nên canh menu theo header */
 @media (max-width: 575.98px) {
   #notificationBell {
     position: static;
@@ -307,10 +281,14 @@
   }
 }
 
-/* Màn hình hẹp / tablet: phân trang tự wrap gọn */
 @media (max-width: 767.98px) {
   .ui-pagination {
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+}
+
+.invalid-feedback {
+  white-space: normal;
+  text-align: left;
 }

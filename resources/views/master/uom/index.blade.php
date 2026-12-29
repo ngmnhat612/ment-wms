@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('uom.create')
@@ -23,7 +21,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.uom.index')" :fields="['search', 'status']">
       <div class="input-group wms-filter-search">
@@ -69,7 +66,7 @@
                     'note' => $uom->note ?? '',
                     'status' => $uom->status->value,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($uoms->currentPage() - 1) * $uoms->perPage() + $index + 1 }}
@@ -114,7 +111,6 @@
     <x-ui.pagination :paginator="$uoms" label="đơn vị tính" />
   </div>
 
-  {{-- ===== MODAL TẠO / SỬA ===== --}}
   <div class="modal fade" id="uomModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -193,7 +189,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL XÁC NHẬN XÓA ===== --}}
   <x-ui.delete-modal noun="đơn vị tính" :base="url('master/uom')" />
 
 @endsection
@@ -214,7 +209,6 @@
     document.getElementById('uomName').value = name;
     document.getElementById('uomNote').value = note;
     document.getElementById(status == 1 ? 'uomStatusActive' : 'uomStatusInactive').checked = true;
-
 
     if (id) {
       title.textContent = 'Chỉnh sửa đơn vị tính';
@@ -247,17 +241,12 @@
     openModal(item.id, item.code, item.name, item.note, item.status);
   });
 
-
   document.getElementById('uomCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
     document.getElementById('uomCodeError').textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
-  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
-  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
-  // tự sinh mã, không cần kiểm tra).
   async function checkUomCodeUnique(inputEl, errorId) {
     const code = inputEl.value.trim();
 
@@ -270,7 +259,7 @@
         `{{ route('master.uom.checkCode') }}?code=${encodeURIComponent(code)}`,
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
       );
-      if (!res.ok) return; // lỗi mạng/server: để backend chặn thật lúc submit
+      if (!res.ok) return; 
       const data = await res.json();
 
       if (data.exists) {
@@ -281,9 +270,7 @@
   }
 
   @if ($errors->any())
-      // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-      // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-      // trước khi openModal() gọi setModalFormId().
+
       document.addEventListener('DOMContentLoaded', function () {
         openModal(
             {{ old('id') ?: 'null' }},
@@ -316,7 +303,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('uomSubmitBtn');
     const spinner = document.getElementById('uomSubmitSpinner');
     const label   = document.getElementById('uomSubmitLabel');
@@ -326,7 +312,6 @@
     label.textContent = 'Đang lưu...';
   });
 
-  // Reset khi đóng modal (để lần mở sau vẫn hoạt động)
   document.getElementById('uomModal').addEventListener('hidden.coreui.modal', function () {
     const btn     = document.getElementById('uomSubmitBtn');
     const spinner = document.getElementById('uomSubmitSpinner');

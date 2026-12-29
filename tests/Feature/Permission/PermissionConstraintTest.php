@@ -14,8 +14,6 @@ use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
 use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
-use App\Models\StockRequest\StockInRequest;
-use App\Models\StockRequest\StockOutRequest;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
 use App\Services\Inventory\StockService;
@@ -31,16 +29,16 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
-/** TC-PERM-012..014, 018..024, 026, 027, 042 và TC-REG-002 (PQ chú thích 1-3). */
 class PermissionConstraintTest extends TestCase
 {
     use RefreshDatabase;
 
     private Warehouse $warehouse;
+
     private Location $location;
+
     private Product $product;
 
     protected function setUp(): void
@@ -52,11 +50,9 @@ class PermissionConstraintTest extends TestCase
             EmployeeSeeder::class, AccountSeeder::class,
         ]);
         $this->warehouse = Warehouse::factory()->create();
-        $this->location  = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->product   = Product::factory()->create(['tracking_type' => 1]);
+        $this->location = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->product = Product::factory()->create(['tracking_type' => 1]);
     }
-
-    // ── Tài khoản, nhân viên (REQ-PERM-100..102, 130) ──
 
     public function test_tc_perm_012_employee_has_zero_or_one_department(): void
     {
@@ -91,7 +87,6 @@ class PermissionConstraintTest extends TestCase
         $this->actingAs($manager)->get(route('permissions.defaults'))->assertForbidden();
         $this->actingAs($this->user('admin'))->get(route('permissions.defaults'))->assertOk();
 
-        // Đổi role là đủ, không phụ thuộc tên đăng nhập hay cờ is_protected.
         $manager->syncRoles(['Admin']);
         app(PermissionResolver::class)->flush();
         $this->assertFalse((bool) $manager->fresh()->is_protected);
@@ -131,8 +126,6 @@ class PermissionConstraintTest extends TestCase
         $this->assertFalse($this->can($promoted, 'stock_request.create'));
     }
 
-    // ── Sửa/hủy phiếu không còn Nháp (REQ-PERM-106..109) ──
-
     public static function lockedDocuments(): array
     {
         $cases = [];
@@ -171,7 +164,6 @@ class PermissionConstraintTest extends TestCase
         }
         $this->assertSame($before, $this->snapshot($document));
 
-        // Có thêm quyền duyệt/hoàn thành: qua được Policy, Service vẫn chặn theo trạng thái.
         $this->override($staff, $gate, 'allow');
         $send()->assertRedirect()->assertSessionHas('error');
         $this->assertSame($before, $this->snapshot($document));
@@ -198,8 +190,6 @@ class PermissionConstraintTest extends TestCase
         return ['phiếu nhập' => ['receipts'], 'phiếu xuất' => ['issues']];
     }
 
-    // ── In phiếu (REQ-PERM-110, 111) ──
-
     #[DataProvider('documentTypes')]
     public function test_tc_perm_022_023_print_needs_view_and_warehouse_department(string $type): void
     {
@@ -221,8 +211,6 @@ class PermissionConstraintTest extends TestCase
         $this->override($this->user('employee'), $view, 'deny');
         $this->actingAs($this->user('employee'))->get($url)->assertForbidden();
     }
-
-    // ── Route (REQ-PERM-114, 115) ──
 
     public function test_tc_perm_026_brand_routes_are_hidden(): void
     {
@@ -249,8 +237,6 @@ class PermissionConstraintTest extends TestCase
         $expect('deny', 'allow', 403);
         $expect('allow', 'allow', 200);
     }
-
-    // ── Hồi quy giữ chỗ của PR #79 (REQ-REG-002) ──
 
     public static function countedQuantities(): array
     {
@@ -326,8 +312,6 @@ class PermissionConstraintTest extends TestCase
         $this->assertSame($to->id, (int) Stock::firstOrFail()->current_location_id);
         $this->assertStock(10, 0);
     }
-
-    // ── Helper ──
 
     private function user(string $name): Account
     {
@@ -419,7 +403,6 @@ class PermissionConstraintTest extends TestCase
         return $this->issue(2);
     }
 
-    /** Toàn bộ dữ liệu một lần sửa/hủy có thể đụng tới. */
     private function snapshot(StockReceipt|StockIssue $document): string
     {
         $document = $document->fresh();

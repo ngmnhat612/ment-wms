@@ -2,23 +2,25 @@
 
 namespace App\Services\Concerns;
 
+use App\Models\Inventory\Lot;
+use App\Models\Inventory\Serial;
+use App\Models\Master\Employee;
+use App\Models\Master\Sn;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
-/** A4: một lần lưu phiếu (đầu phiếu + dòng hàng) chỉ sinh đúng một bản ghi nhật ký. */
 trait AuditsDocumentChanges
 {
     private static array $auditNames = [
-        'lot_id'         => [\App\Models\Inventory\Lot::class, 'lot_code'],
-        'serial_id'      => [\App\Models\Inventory\Serial::class, 'serial_number'],
-        'sn_id'          => [\App\Models\Master\Sn::class, 'code'],
-        'receiver_id'    => [\App\Models\Master\Employee::class, 'unique_name'],
-        'requester_id'   => [\App\Models\Master\Employee::class, 'unique_name'],
-        'qc_employee_id' => [\App\Models\Master\Employee::class, 'unique_name'],
+        'lot_id' => [Lot::class, 'lot_code'],
+        'serial_id' => [Serial::class, 'serial_number'],
+        'sn_id' => [Sn::class, 'code'],
+        'receiver_id' => [Employee::class, 'unique_name'],
+        'requester_id' => [Employee::class, 'unique_name'],
+        'qc_employee_id' => [Employee::class, 'unique_name'],
     ];
 
-    /** Phải gọi bên trong DB::transaction để rollback thì không còn nhật ký. */
     private function auditedUpdate(Model $document, string $relation, Closure $mutate): void
     {
         $before = $this->auditSnapshot($document, $relation);
@@ -50,7 +52,6 @@ trait AuditsDocumentChanges
         }
     }
 
-    /** Tạo phiếu: một bản ghi "Tạo" gồm cả đầu phiếu và dòng hàng. Gọi trong DB::transaction. */
     private function auditedCreate(string $relation, Closure $create): Model
     {
         $document = activity()->withoutLogs($create);
@@ -84,7 +85,6 @@ trait AuditsDocumentChanges
         return Arr::only($fresh->attributesToArray(), $fresh->activityAttributes()) + [$relation => $rows];
     }
 
-    /** Bỏ khóa cha vì dòng được xóa rồi tạo lại mỗi lần lưu. */
     private function auditRow(Model $row): array
     {
         $keys = array_filter(
@@ -96,7 +96,7 @@ trait AuditsDocumentChanges
 
         foreach (self::$auditNames as $field => [$model, $column]) {
             if (! empty($data[$field])) {
-                // Chụp tên ngay lúc ghi: lô, sê-ri có thể bị xóa khi sửa hoặc hủy phiếu.
+
                 $data[$field] = $model::query()->whereKey($data[$field])->value($column) ?? "#{$data[$field]}";
             }
         }

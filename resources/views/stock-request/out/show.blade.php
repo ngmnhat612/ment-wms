@@ -10,7 +10,6 @@
 
 @section('content')
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$stockOutRequest->code">
     <x-slot:badge>
         <x-ui.status-badge :status="$stockOutRequest->status" />
@@ -33,6 +32,7 @@
         @if($stockOutRequest->status === \App\Enums\DocumentStatus::Completed)
             @can('issue.create')
             <a href="{{ route('issues.create', ['stock_out_request_id' => $stockOutRequest->id]) }}" class="btn btn-primary">
+                <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
                 Xuất
             </a>
             @endcan
@@ -44,12 +44,11 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-{{-- THÔNG TIN PHIẾU --}}
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
     <div class="row g-3">
         <div class="col-md-3">
             <span class="wms-meta-label">Mã phiếu</span>
-            <div class="wms-meta-value">{{ $stockOutRequest->code }}</div>
+            <div class="wms-meta-value"><x-ui.code :value="$stockOutRequest->code" /></div>
         </div>
         <div class="col-md-3">
             <span class="wms-meta-label">Ngày yêu cầu</span>
@@ -62,7 +61,6 @@
     </div>
 </x-ui.section-card>
 
-{{-- CHI TIẾT PHIẾU --}}
 <x-ui.section-card title="Chi tiết phiếu" flush>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -77,7 +75,7 @@
                     <th class="text-end">Thực xuất</th>
                     <th>Người nhận</th>
                     <th>Mã dự án</th>
-                    <th>Lô</th>
+                    <th class="text-center col-sm">Lô</th>
                     <th>Sê-ri</th>
                     <th>Ghi chú</th>
                 </tr>
@@ -93,7 +91,7 @@
                     <td class="text-end">{{ format_qty($detail->quantity) }}</td>
                     <td class="text-end">
                         @if($detail->actual_qty !== null)
-                            <span class="{{ (float) $detail->actual_qty < (float) $detail->quantity ? 'text-warning' : 'text-success' }}">
+                            <span class="fw-semibold text-warning">
                                 {{ format_qty($detail->actual_qty) }}
                             </span>
                         @else
@@ -109,7 +107,13 @@
                         @endif
                     </td>
                     <td><x-ui.code :value="$detail->sn_code" /></td>
-                    <td><x-ui.code :value="$detail->lot_number" /></td>
+                    <td class="text-center">
+                        @if(filled($detail->lot_number))
+                            <span class="fw-medium">{{ $detail->lot_number }}</span>
+                        @else
+                            <span class="text-body-secondary">-</span>
+                        @endif
+                    </td>
                     <td><x-ui.code :value="$detail->serial_number" /></td>
                     <td class="small">{{ $detail->note ?? '-' }}</td>
                 </tr>
@@ -127,7 +131,6 @@
     </x-slot:footer>
 </x-ui.section-card>
 
-{{-- NÚT HỦY --}}
 @if($stockOutRequest->status === \App\Enums\DocumentStatus::Draft)
 <div class="d-flex gap-2 justify-content-end mt-3">
     @can('cancel', $stockOutRequest)

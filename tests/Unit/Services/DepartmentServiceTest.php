@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Department;
 use App\Repositories\Contracts\Master\DepartmentRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
@@ -10,24 +9,25 @@ use App\Services\Master\DepartmentService;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class DepartmentServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private DepartmentRepositoryInterface $repo;
+
     private CodeGeneratorService $codeGen;
+
     private DepartmentService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(DepartmentRepositoryInterface::class);
+        $this->repo = Mockery::mock(DepartmentRepositoryInterface::class);
         $this->codeGen = Mockery::mock(CodeGeneratorService::class);
         $this->service = new DepartmentService($this->repo, $this->codeGen);
     }
-
-    // ===== CREATE =====
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -38,8 +38,7 @@ class DepartmentServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'BP0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'BP0001'
                 && $data['name'] === 'Kho'
                 && $data['status'] === 1
             ))
@@ -62,8 +61,6 @@ class DepartmentServiceTest extends TestCase
         $this->service->create(['code' => ' kho ', 'name' => 'Kho', 'status' => 1]);
     }
 
-    // ===== UPDATE =====
-
     public function test_update_normalizes_code_and_returns_fresh_model(): void
     {
         $department = Mockery::mock(Department::class)->makePartial();
@@ -78,8 +75,6 @@ class DepartmentServiceTest extends TestCase
 
         $this->assertSame($department, $result);
     }
-
-    // ===== DELETE =====
 
     public function test_delete_removes_department_when_not_in_use(): void
     {

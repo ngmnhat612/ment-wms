@@ -14,30 +14,26 @@ use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Tests\TestCase;
 
-/**
- * CategoryService phụ thuộc PutawayRuleService (đồng bộ vị trí gợi ý), Warehouse
- * (defaultWarehouseId) và khóa ngoại (guardNotInUse) nên dùng DB thật,
- * giống PutawayRuleServiceTest / ProductServiceTest.
- */
 class CategoryServiceTest extends TestCase
 {
-    use RefreshDatabase, MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, RefreshDatabase;
 
     private CategoryRepositoryInterface $repo;
+
     private CodeGeneratorService $codeGen;
+
     private PutawayRuleService $putaway;
+
     private CategoryService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(CategoryRepositoryInterface::class);
+        $this->repo = Mockery::mock(CategoryRepositoryInterface::class);
         $this->codeGen = Mockery::mock(CodeGeneratorService::class);
         $this->putaway = Mockery::mock(PutawayRuleService::class);
         $this->service = new CategoryService($this->repo, $this->codeGen, $this->putaway);
     }
-
-    // ===== CREATE =====
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -48,8 +44,7 @@ class CategoryServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'DM0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'DM0001'
                 && $data['name'] === 'Nhóm A'
                 && $data['status'] === 1
             ))
@@ -90,8 +85,6 @@ class CategoryServiceTest extends TestCase
         $this->service->create(['name' => 'Nhóm A', 'status' => 1, 'location_id' => '3']);
     }
 
-    // ===== UPDATE =====
-
     public function test_update_normalizes_code_and_returns_fresh_model(): void
     {
         Warehouse::factory()->create();
@@ -129,8 +122,6 @@ class CategoryServiceTest extends TestCase
         $this->service->update($category, ['code' => 'DM0002', 'name' => 'Nhóm B', 'status' => 1, 'location_id' => '9']);
     }
 
-    // ===== DELETE =====
-
     public function test_delete_removes_category_when_not_used(): void
     {
         $category = Category::factory()->create();
@@ -140,7 +131,7 @@ class CategoryServiceTest extends TestCase
 
         $this->service->delete($category);
 
-        $this->addToAssertionCount(1); // không ném lỗi
+        $this->addToAssertionCount(1);
     }
 
     public function test_delete_throws_exception_when_category_used_by_products(): void

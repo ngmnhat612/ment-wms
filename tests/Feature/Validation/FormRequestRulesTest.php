@@ -5,7 +5,6 @@ namespace Tests\Feature\Validation;
 use App\Models\Master\Department;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\PresenceVerifierInterface;
@@ -14,11 +13,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use Tests\TestCase;
 
-/**
- * A11 tiêu chí 2.6: mỗi quy tắc trong FormRequest có test sai (và test biên hợp lệ cho max/min).
- * Bảng table() ghi cố định quy tắc mong đợi: xóa hoặc nới quy tắc trong request thì test đỏ.
- * unique/exists dùng presence verifier giả nên không cần dữ liệu.
- */
 class FormRequestRulesTest extends TestCase
 {
     use RefreshDatabase;
@@ -426,7 +420,6 @@ class FormRequestRulesTest extends TestCase
                 $validator->passes();
                 $failed = array_merge([], ...array_values($validator->failed()));
 
-                // Rule::enum() báo lỗi theo tên lớp.
                 $this->assertArrayHasKey($rule === 'enum' ? Enum::class : Str::studly($rule), $failed, $label);
                 if ($table !== null) {
                     $this->assertContains($table, $asked->tables, $label);
@@ -480,14 +473,11 @@ class FormRequestRulesTest extends TestCase
         $this->assertTrue(Validator::make(['name' => 'Kho lạnh'], $rules)->passes());
     }
 
-    // ── Helper ──
-
     private function rulesOf(string $request): array
     {
         return $this->requestOf("App\\Http\\Requests\\$request")->rules();
     }
 
-    /** Không gọi constructor: một số request nhận service qua constructor. */
     private function requestOf(string $class, array $data = []): object
     {
         $request = (new ReflectionClass($class))->newInstanceWithoutConstructor();
@@ -510,26 +500,25 @@ class FormRequestRulesTest extends TestCase
         return $data;
     }
 
-    /** Trả về [dữ liệu sai, bảng DB quy tắc phải hỏi tới]. */
     private function badCase(string $field, string $rule, ?string $param, bool $numeric): array
     {
         $value = match ($rule) {
-            'string'          => 123,
+            'string' => 123,
             'integer', 'numeric' => 'abc',
             'array', 'boolean' => 'abc',
-            'date'            => 'khong-phai-ngay',
-            'date_format'     => '22/12/2026',
-            'email'           => 'sai-email',
-            'regex'           => '!#',
-            'in', 'enum'      => '999',
-            'exists'          => '999999',
-            'confirmed'       => 'abcdefgh1',
-            'unique'          => 'TRUNG',
-            'max'             => $numeric ? $param + 1 : str_repeat('a', $param + 1),
-            // Ngay dưới mức tối thiểu: 0 → -1, 0.001 → 0, 1 → 0.
-            'min'             => $param == 0 ? -1 : ($param < 1 ? 0 : $param - 1),
-            'image', 'mimes'  => UploadedFile::fake()->create('a.txt', 1, 'text/plain'),
-            default           => null,
+            'date' => 'khong-phai-ngay',
+            'date_format' => '22/12/2026',
+            'email' => 'sai-email',
+            'regex' => '!#',
+            'in', 'enum' => '999',
+            'exists' => '999999',
+            'confirmed' => 'abcdefgh1',
+            'unique' => 'TRUNG',
+            'max' => $numeric ? $param + 1 : str_repeat('a', $param + 1),
+
+            'min' => $param == 0 ? -1 : ($param < 1 ? 0 : $param - 1),
+            'image', 'mimes' => UploadedFile::fake()->create('a.txt', 1, 'text/plain'),
+            default => null,
         };
 
         if ($rule === 'max' && str_ends_with($field, 'image')) {
@@ -537,7 +526,7 @@ class FormRequestRulesTest extends TestCase
         }
 
         if ($rule === 'required') {
-            // Dòng con: phải có dòng cha thì quy tắc mới chạy.
+
             $data = str_contains($field, '.*.') ? [Str::before($field, '.*') => [['x' => 1]]] : [];
 
             return [$data, null];

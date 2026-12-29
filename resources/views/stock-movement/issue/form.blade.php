@@ -20,7 +20,6 @@ $isEdit = isset($issue);
 $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
 @endphp
 
-{{-- HEADER --}}
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu xuất'">
     <x-slot:actions>
         <a href="{{ $isEdit ? route('issues.show', $issue->id) : route('stock-movements.index') }}" class="btn btn-outline-secondary">
@@ -39,10 +38,9 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
         <x-ui.submission-token />
     @endif
 
-    {{-- ── THÔNG TIN PHIẾU ── --}}
     <x-ui.section-card title="Thông tin phiếu" class="mb-3">
         <div class="row g-3">
-            {{-- Kho xuất giữ mặc định là kho đầu tiên, không hiển thị input --}}
+
             <input type="hidden" name="warehouse_id" value="{{ old('warehouse_id', $issue->warehouse_id ?? $prefillRequest->warehouse_id ?? optional($warehouses->first())->id) }}">
 
             <div class="col-md-3">
@@ -85,31 +83,18 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
         </div>
     </x-ui.section-card>
 
-    {{-- Datalist dùng chung cho các ô gõ-để-tìm bên dưới --}}
     <datalist id="productDatalist">
         @foreach($products as $p)
         <option value="{{ $p->code }} - {{ $p->name }}"></option>
         @endforeach
     </datalist>
-    {{--
-        Lưu ý: KHÔNG còn datalist "locationDatalist" dùng chung nữa.
-        Vị trí giờ phụ thuộc vào vật tư đã chọn ở từng dòng (chỉ hiển thị
-        vị trí mà vật tư đó đang có tồn kho khả dụng), nên mỗi dòng có
-        datalist riêng (class="location-datalist"), được nạp bằng AJAX
-        khi người dùng chọn vật tư - xem hàm loadLocationsForRow() bên dưới.
 
-        Luồng phụ thuộc đầy đủ: Vật tư -> Vị trí -> Lô (bắt buộc) -> Sê-ri
-        (nếu có). Chỉ khi đã chọn ĐẾN Lô thì dòng mới được "giữ chỗ"
-        (reserved_qty) khi Lưu - xem StockIssueService::reserveLines() và
-        StockIssueRequest::withValidator() ở backend.
-    --}}
     <datalist id="employeeDatalist">
         @foreach($employees as $e)
         <option value="{{ $e->code }} - {{ $e->name }}"></option>
         @endforeach
     </datalist>
 
-    {{-- ── CHI TIẾT PHIẾU ── --}}
     <x-ui.section-card title="Chi tiết phiếu" flush>
         <x-slot:actions>
             <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
@@ -142,9 +127,6 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                     <tbody id="detailBody">
 
                         @php
-                        // Mỗi hàng UI giờ = 1 LINE (không còn detail phẳng cũ).
-                        // Khi sửa phiếu: mỗi $issue->lines là 1 hàng; serial_numbers
-                        // được ghép lại từ tất cả $line->details->serial (join bằng space).
                         $linesOld = old('lines');
                         if ($linesOld) {
                             $rows = collect($linesOld);
@@ -155,19 +137,19 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                         } else {
                             $rows = collect();
                         }
-                        @endphp
+@endphp
 
                         @foreach($rows as $i => $lineRow)
                         @php
                         if (is_array($lineRow)) {
-                            // Dữ liệu cũ (old input) sau khi validate lỗi - đã là FLAT lines[i]
+
                             $productId = $lineRow['product_id'] ?? '';
                             $product = $products->firstWhere('id', (int) $productId);
                             $tracking = (int) ($product?->tracking_type?->value ?? 1);
                             $uomId = $lineRow['uom_id'] ?? ($product->uom_id ?? '');
                             $uomName = $product->uom?->name ?? '-';
-                            $expectedQty = isset($lineRow['expected_qty']) ? $lineRow['expected_qty'] + 0 : '';
-                            $actualQty = isset($lineRow['actual_qty']) ? $lineRow['actual_qty'] + 0 : '';
+                            $expectedQty = is_numeric($lineRow['expected_qty'] ?? null) ? $lineRow['expected_qty'] + 0 : '';
+                            $actualQty = is_numeric($lineRow['actual_qty'] ?? null) ? $lineRow['actual_qty'] + 0 : '';
                             $locationId = $lineRow['location_id'] ?? '';
                             $receiverId = $lineRow['receiver_id'] ?? '';
                             $snId = $lineRow['sn_id'] ?? '';
@@ -177,8 +159,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                             $subWarehouse = $lineRow['sub_warehouse'] ?? '';
                             $note = $lineRow['note'] ?? '';
                         } else {
-                            // Dữ liệu từ phiếu đang sửa: $lineRow là 1 StockIssueLine,
-                            // đã eager-load 'details.location/lot/serial/receiver' ở Repository.
+
                             $productId = $lineRow->product_id;
                             $product = $lineRow->product;
                             $tracking = (int) ($product?->tracking_type?->value ?? 1);
@@ -194,16 +175,15 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                             $snId = $lineRow->sn_id;
                             $lotId = $firstDetail->lot_id ?? '';
                             $lotNumber = $firstDetail->lot?->lot_number ?? '';
-                            // Ghép mọi serial của line này thành 1 chuỗi cách nhau space.
+
                             $serialNumbers = $lineRow->details->pluck('serial.serial_number')->filter()->implode(' ');
                             $subWarehouse = $firstDetail->sub_warehouse ?? '';
                             $note = $lineRow->note ?? '';
                         }
-                        // Nhãn vị trí hiện tại (dùng để hiển thị sẵn trong ô input,
-                        // kể cả trước khi datalist theo vật tư được nạp xong qua AJAX).
+
                         $selLoc = ($locations ?? collect())->firstWhere('id', (int) $locationId);
                         $selLocLabel = $selLoc ? $selLoc->code.($selLoc->name ? ' - '.$selLoc->name : '') : '';
-                        @endphp
+@endphp
                         <tr>
                             <th scope="row" class="text-center">{{ $i + 1 }}</th>
                             <td>
@@ -269,7 +249,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                                     @endforeach
                                 </select>
                             </td>
-                            {{-- Lot field: datalist phụ thuộc Vị trí đã chọn (Vị trí -> Lô) --}}
+
                             <td>
                                 <input type="hidden" name="lines[{{ $i }}][lot_id]"
                                     class="lot-id-hidden" value="{{ $lotId }}">
@@ -287,7 +267,7 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                                     $hasLotSelected = $tracking !== 1 && $lotId;
                                     $serialPlaceholder = $hasLotSelected ? 'Chọn sê-ri' : '-';
                                     $initSerials = array_values(array_filter(explode(' ', trim((string) $serialNumbers))));
-                                @endphp
+@endphp
                                 <div class="serial-multi-select"
                                     id="serialMs-{{ $i }}"
                                     data-wms-multi-select
@@ -323,7 +303,6 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
                 </table>
             </div>
 
-            {{-- Empty state --}}
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
                 <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
                     <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
@@ -338,7 +317,6 @@ $action = $isEdit ? route('issues.update', $issue->id) : route('issues.store');
         </x-slot:footer>
     </x-ui.section-card>
 
-    {{-- ── NÚT LƯU ── --}}
     <div class="d-flex gap-2 justify-content-end mt-3">
         @if(!$isEdit)
         <button type="submit" id="issueSubmitBtnNew" class="btn btn-outline-primary" name="action" value="save_and_new">
@@ -362,25 +340,17 @@ const PRODUCTS = @json($productsJson);
 const EMPLOYEES = @json($employeesJson ?? []);
 const SNS = @json($snsJson ?? []);
 
-// URL AJAX lấy danh sách Vị trí đang có tồn khả dụng cho 1 vật tư.
-// Ví dụ route: Route::get('issues/stock-locations/{product}', [StockIssueController::class, 'stockLocations'])->name('issues.stock-locations');
 const STOCK_LOCATIONS_URL_BASE = "{{ route('issues.stock-locations', ['product' => '__PRODUCT_ID__']) }}{{ $isEdit ? '?issue_id=' . $issue->id : '' }}";
 
-// TRACKING constants (mirrors PHP TrackingType enum: chỉ còn 2 giá trị)
 const TRACKING_LOT = 1;
 const TRACKING_LOT_AND_SERIAL = 2;
 
 let rowIndex = <?php echo $rows->count(); ?>;
 let submitting = false;
 
-// ── Đếm số serial trong 1 chuỗi "SN0001 SN0002 ..." ────────────────
 function countSerials(str) {
     return (str || '').trim().split(/\s+/).filter(Boolean).length;
 }
-
-// ══════════════════════════════════════════════════════════════════
-// MULTI SELECT (Sê-ri) - chuẩn CoreUI 5 Multi Select (chọn từ danh sách)
-// ══════════════════════════════════════════════════════════════════
 
 function getSerialMs(tr) {
     const el = tr.querySelector('.serial-multi-select');
@@ -418,7 +388,6 @@ function bindSerialMsEvents(tr) {
     });
 }
 
-// ── Áp tracking lên một <tr> ──────────────────────────────────────
 function applyTracking(tr, tracking) {
     const lotInput = tr.querySelector('.lot-input');
     const msEl = tr.querySelector('.serial-multi-select');
@@ -457,7 +426,6 @@ function applyTracking(tr, tracking) {
     }
 }
 
-// ── Tìm dữ liệu theo nhãn hiển thị (dùng cho input + datalist) ─────
 function findProductByLabel(label) {
     return PRODUCTS.find(p => `${p.code} - ${p.name}` === label);
 }
@@ -465,11 +433,6 @@ function findEmployeeByLabel(label) {
     return EMPLOYEES.find(e => `${e.code} - ${e.name}` === label);
 }
 
-// ── Nạp danh sách Vị trí có tồn khả dụng cho 1 dòng, theo vật tư ───
-// Chỉ hiển thị các vị trí mà vật tư đó đang có tồn kho (available_qty > 0),
-// lấy từ API GET issues/stock-locations/{productId}.
-// rawStockCache[productId] = TOÀN BỘ flat rows (location + lot + serial),
-// dùng chung cho cả 3 tầng Vị trí -> Lô -> Sê-ri (chỉ gọi API 1 lần / vật tư).
 const rawStockCache = {};
 
 async function fetchStockRows(productId) {
@@ -502,12 +465,6 @@ async function loadLocationsForRow(tr, productId) {
 
     const rows = await fetchStockRows(productId);
 
-    // Cộng dồn available_qty theo location_id - CHỈ TÍNH 1 LẦN cho mỗi cặp
-    // (location_id, lot_id), vì khi sản phẩm là Lô+Sê-ri, API trả về NHIỀU
-    // dòng cho CÙNG 1 Lô (mỗi Serial 1 dòng), nhưng available_qty ở mỗi dòng
-    // là giá trị CHUNG của cả Lô (StockIssueService::getAvailableStockForIssue()
-    // gán available_qty của Lô cho mọi dòng serial "bung" ra từ Lô đó) - nếu
-    // cộng theo từng dòng sẽ bị nhân available_qty lên N lần (N = số serial).
     const availableByLocation = {};
     const seenLotKeys = new Set();
     rows.forEach(row => {
@@ -531,8 +488,7 @@ async function loadLocationsForRow(tr, productId) {
         const avail = availableByLocation[row.location_id] || 0;
         const label = `${row.location_code}${row.location_name ? ' - ' + row.location_name : ''}`;
         const opt = document.createElement('option');
-        // Hiện sẵn tồn khả dụng trong gợi ý, giúp người dùng chọn đúng Vị
-        // trí có đủ hàng ngay từ đầu, không phải thử-sai.
+
         opt.value = `${label} (còn ${avail.toLocaleString('vi-VN', { maximumFractionDigits: 3 })})`;
         opt.dataset.id = row.location_id;
         opt.dataset.label = label;
@@ -540,8 +496,6 @@ async function loadLocationsForRow(tr, productId) {
         dl.appendChild(opt);
     });
 
-    // Lưu bảng tồn khả dụng theo vị trí ngay trên <tr> để tái dùng khi
-    // validate mà không cần gọi lại AJAX.
     tr.dataset.availableByLocation = JSON.stringify(availableByLocation);
 
     if (previousLabel) {
@@ -578,7 +532,7 @@ function checkAvailableQtyForRow(tr) {
     let availableByLot = {};
     try {
         availableByLot = JSON.parse(tr.dataset.availableByLot || '{}');
-    } catch (e) { /* ignore */ }
+    } catch (e) {  }
 
     const rawAvailable = availableByLot[lotId];
 
@@ -588,11 +542,6 @@ function checkAvailableQtyForRow(tr) {
         return true;
     }
 
-    // Trừ đi phần các DÒNG KHÁC trong CÙNG phiếu đã giữ chỗ trên cùng
-    // Lô này - vì availableByLot lấy nguyên từ API (tồn kho thật trong
-    // DB), chưa biết các dòng khác trên form đang "định" xuất bao nhiêu
-    // từ chính Lô đó. Nếu không trừ, 2 dòng cùng Vật tư + cùng Lô sẽ mỗi
-    // dòng đều thấy "còn đủ" dù cộng lại đã vượt tồn thật.
     let usedByOtherRows = 0;
     document.querySelectorAll('#detailBody tr').forEach(otherTr => {
         if (otherTr === tr) return;
@@ -633,7 +582,6 @@ function bindAvailableQtyWatchers(tr) {
     lotInput?.addEventListener('change', checkAvailableQtyForAllRows);
 }
 
-// ── Nạp danh sách Lô có tồn tại 1 Vị trí cụ thể (Vị trí -> Lô) ─────
 async function loadLotsForRow(tr, productId, locationId) {
     const dl = tr.querySelector('.lot-datalist');
     const lotInput = tr.querySelector('.lot-input');
@@ -653,12 +601,6 @@ async function loadLotsForRow(tr, productId, locationId) {
 
     const rows = await fetchStockRows(productId);
 
-    // Cộng dồn available_qty theo lot_id trong ĐÚNG Vị trí đã chọn - CHỈ
-    // TÍNH 1 LẦN mỗi lot_id, vì 1 Lô có thể "bung" thành nhiều dòng serial
-    // trong rows nhưng available_qty ở mỗi dòng là giá trị CHUNG của cả Lô,
-    // không phải phần đóng góp riêng của từng serial (xem giải thích ở
-    // loadLocationsForRow()). Cộng theo từng dòng sẽ nhân available_qty lên
-    // N lần (N = số serial của Lô đó).
     const availableByLot = {};
     const seenSerialRows = new Set();
     rows.forEach(row => {
@@ -677,23 +619,32 @@ async function loadLotsForRow(tr, productId, locationId) {
         return true;
     });
 
+    const formatShortDate = (ymd) => {
+        if (!ymd || typeof ymd !== 'string') return '';
+        const [y, m, d] = ymd.split('-');
+        return (y && m && d) ? `${d}/${m}/${y.slice(-2)}` : '';
+    };
+
     lotsInLocation.forEach(row => {
         const avail = availableByLot[row.lot_id] || 0;
         const opt = document.createElement('option');
-        // Hiện sẵn tồn khả dụng trong gợi ý, giúp người dùng chọn đúng Lô
-        // có đủ hàng ngay từ đầu, không phải thử-sai (giống cách Vị trí
-        // đang làm). Value gộp chung "(còn X)" chỉ tồn tại lúc chọn từ
-        // dropdown - onLotInput() sẽ tách lại về số Lô sạch (dataset.label)
-        // trước khi ghi vào input, nên không submit nhầm chuỗi có hậu tố.
-        opt.value = `${row.lot_number} (còn ${avail.toLocaleString('vi-VN', { maximumFractionDigits: 3 })})`;
+        const rotation = Number(row.stock_rotation) || 1;
+        let display = String(row.lot_number);
+
+        if (rotation === 1 && row.received_date) {
+            display = `${row.lot_number} (Nhập ${formatShortDate(row.received_date)})`;
+        } else if (rotation === 2 && row.expiry_date) {
+            display = `${row.lot_number} (Hạn ${formatShortDate(row.expiry_date)})`;
+        }
+
+        opt.value = display;
+        opt.textContent = `Còn ${avail.toLocaleString('vi-VN', { maximumFractionDigits: 3 })}`;
         opt.dataset.id = row.lot_id;
         opt.dataset.label = row.lot_number;
         opt.dataset.available = avail;
         dl.appendChild(opt);
     });
 
-    // Lưu bảng tồn khả dụng theo lô ngay trên <tr> để tái dùng khi validate
-    // mà không cần gọi lại AJAX.
     tr.dataset.availableByLot = JSON.stringify(availableByLot);
 
     if (previousLabel) {
@@ -705,7 +656,6 @@ async function loadLotsForRow(tr, productId, locationId) {
     }
 }
 
-// ── Nạp danh sách Sê-ri có tồn trong 1 Lô cụ thể (Lô -> Sê-ri) ─────
 async function loadSerialsForRow(tr, productId, locationId, lotId) {
     const ms = getSerialMs(tr);
     if (!ms) return;
@@ -725,12 +675,10 @@ async function loadSerialsForRow(tr, productId, locationId, lotId) {
             && row.serial_number)
         .map(row => row.serial_number);
 
-    // Giữ lại cả các sê-ri đã chọn (nếu đang sửa phiếu xuất đã giữ chỗ)
     const merged = [...new Set([...ms.getValues(), ...validSerials])];
     ms.setOptions(merged);
 }
 
-// ── Khi gõ/chọn Tên vật tư ─────────────────────────────────────────
 async function onProductInput(input, preserveSelection = false) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.product-id-hidden');
@@ -759,14 +707,11 @@ async function onProductInput(input, preserveSelection = false) {
         await loadLocationsForRow(tr, null);
     }
 
-    // Đổi vật tư -> Vị trí/Lô/Sê-ri đã chọn trước đó không còn ý nghĩa, xóa hết.
-    // Bỏ qua khi đang khởi tạo trang (dữ liệu cũ từ server cần được giữ nguyên).
     if (!preserveSelection) {
         clearLocationSelection(tr);
     }
 }
 
-// ── Khi gõ/chọn Vị trí ───────────────────────────────────────────
 function onLocationInput(input) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.location-id-hidden');
@@ -790,7 +735,6 @@ function onLocationInput(input) {
     loadLotsForRow(tr, productId, hidden.value || null);
 }
 
-// ── Khi gõ/chọn Lô ─────────────────────────────────────────────────
 function onLotInput(input) {
     clearFieldError(input);
     const tr = input.closest('tr');
@@ -806,17 +750,13 @@ function onLotInput(input) {
     if (opt) {
         hidden.value = opt.dataset.id;
         input.classList.remove('is-invalid');
-        // opt.value gộp chung "(còn X)" để hiện trong gợi ý dropdown, nhưng
-        // giá trị THẬT submit làm lot_number phải sạch - ghi lại đúng số Lô
-        // (dataset.label) vào ô input ngay khi người dùng vừa chọn xong.
+
         input.value = opt.dataset.label;
     } else {
         hidden.value = '';
         input.classList.toggle('is-invalid', label !== '');
     }
 
-    // Đổi Lô -> Sê-ri đã chọn trước đó không còn hợp lệ. Chỉ mở khóa
-    // ChipInput lại khi đã có Lô hợp lệ; luôn xóa hết chip cũ.
     const tracking = parseInt(tr.querySelector('.product-input')?.dataset?.tracking) || TRACKING_LOT;
     if (tracking === TRACKING_LOT_AND_SERIAL) {
         setupSerialMs(tr, {
@@ -830,7 +770,6 @@ function onLotInput(input) {
     checkAvailableQtyForRow(tr);
 }
 
-// ── Xóa lựa chọn Vị trí + Lô + Sê-ri (khi đổi Vật tư) ──────────────
 function clearLocationSelection(tr) {
     const locInput = tr.querySelector('.location-input');
     const locHidden = tr.querySelector('.location-id-hidden');
@@ -842,7 +781,6 @@ function clearLocationSelection(tr) {
     clearLotSelection(tr);
 }
 
-// ── Xóa lựa chọn Lô + Sê-ri (khi đổi Vị trí) ───────────────────────
 function clearLotSelection(tr) {
     const lotInput = tr.querySelector('.lot-input');
     const lotHidden = tr.querySelector('.lot-id-hidden');
@@ -861,7 +799,6 @@ function clearLotSelection(tr) {
     }
 }
 
-// ── Khi gõ/chọn Người nhận ─────────────────────────────────────────
 function onReceiverInput(input) {
     const tr = input.closest('tr');
     const hidden = tr.querySelector('.receiver-id-hidden');
@@ -884,7 +821,6 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
-// ── Thêm dòng mới ──────────────────────────────────────────────────
 function rowTemplate(i) {
     const snOptions = SNS.map(s => {
         const label = s.name ? `${s.code} - ${s.name}` : s.code;
@@ -1019,7 +955,6 @@ function clearFieldError(el) {
     }
 }
 
-// ── Client-side validate Lot/Serial (gương với StockIssueRequest) ─
 function validateLotSerial() {
     const errors = [];
 
@@ -1029,7 +964,6 @@ function validateLotSerial() {
         [lotInput, msEl].forEach(el => el?.classList.remove('is-invalid'));
     });
 
-    // ── Bước 1: Serial bắt buộc ───────────────────────────────────
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const productInput = tr.querySelector('.product-input');
         const tracking = parseInt(productInput?.dataset?.tracking) || TRACKING_LOT;
@@ -1044,8 +978,7 @@ function validateLotSerial() {
         }
     });
 
-    // ── Bước 2: Serial trùng giữa các dòng khác nhau (cùng product) ──
-    const serialMap = {}; // { product_id: { serial_value: rowIndex } }
+    const serialMap = {}; 
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const productId = tr.querySelector('.product-id-hidden')?.value;
         const msEl = tr.querySelector('.serial-multi-select');
@@ -1066,19 +999,17 @@ function validateLotSerial() {
         });
     });
 
-    // ── Bước 3: Lô bắt buộc phải được chọn (giữ chỗ theo Lô) ───────────
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         const lotHidden = tr.querySelector('.lot-id-hidden');
         const lotInput = tr.querySelector('.lot-input');
         const productInput = tr.querySelector('.product-input');
-        if (!productInput?.value.trim()) return; // dòng chưa nhập vật tư, bỏ qua ở bước này
+        if (!productInput?.value.trim()) return; 
         if (!lotHidden?.value) {
             lotInput?.classList.add('is-invalid');
             errors.push(`Dòng ${i + 1}: Vui lòng chọn <strong>Lô</strong> để giữ chỗ.`);
         }
     });
 
-    // ── Bước 4: Số lượng Xuất không được vượt tồn khả dụng của Lô đã chọn ──
     document.querySelectorAll('#detailBody tr').forEach((tr, i) => {
         if (!checkAvailableQtyForRow(tr)) {
             errors.push(`Dòng ${i + 1}: Số lượng <strong>Xuất</strong> vượt quá tồn khả dụng của Lô đã chọn.`);
@@ -1093,22 +1024,15 @@ document.getElementById('issueForm').addEventListener('submit', function(e) {
     if (errors.length) {
         e.preventDefault();
         const container = document.getElementById('lotSerialAlertContainer');
-        const ul = errors.map(msg => `<li>${msg}</li>`).join('');
-        container.innerHTML = `
-            <div class="alert alert-danger alert-dismissible mx-3 mt-3 mb-3" role="alert">
-                <strong>Vui lòng kiểm tra lại thông tin:</strong>
-                <ul class="mb-0 mt-1">${ul}</ul>
-                <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-            </div>`;
+        renderAlertList(container, 'Vui lòng kiểm tra lại thông tin:', errors);
         container.scrollIntoView({
             behavior: 'smooth',
             block: 'nearest'
         });
         document.querySelector('.lot-input.is-invalid, .serial-multi-select.is-invalid .wms-ms-search')?.focus();
-        return; // Có lỗi → dừng, KHÔNG disable nút
+        return; 
     }
 
-    // Không có lỗi Lot/Serial → mới cho phép disable nút và hiện "Đang lưu..."
     if (submitting) {
         e.preventDefault();
         return;
@@ -1126,7 +1050,6 @@ document.getElementById('issueForm').addEventListener('submit', function(e) {
     });
 });
 
-// ── Init ──────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#detailBody tr').forEach(async (tr) => {
         bindAvailableQtyWatchers(tr);
@@ -1180,7 +1103,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     input.addEventListener('input', syncHiddenId);
-    // Đồng bộ ngay khi load (trường hợp edit / old() đã có sẵn giá trị)
+
     syncHiddenId();
 })();
 </script>

@@ -13,18 +13,13 @@ use App\Models\StockRequest\StockOutRequest;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
-/**
- * B8 — Yêu cầu nhập/xuất kho (StockInRequest, StockOutRequest): vòng đời
- * Nháp → Hoàn thành/Hủy, validation và phân quyền qua HTTP. Phiếu yêu cầu là
- * chứng từ khai báo, không ghi tồn kho: mọi test đều kiểm tra bảng `stocks`
- * không bị đụng tới.
- */
 class StockRequestTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Warehouse $warehouse;
 
@@ -35,8 +30,6 @@ class StockRequestTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->warehouse = Warehouse::factory()->create();
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────
 
     private function asAdmin(): Account
     {
@@ -49,9 +42,9 @@ class StockRequestTest extends TestCase
 
     private function asManager(string $department): Account
     {
-        $dept     = Department::create(['code' => 'D' . (Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
+        $dept = Department::create(['code' => 'D'.(Department::query()->count() + 1), 'name' => $department, 'status' => 1]);
         $employee = Employee::factory()->create(['department_id' => $dept->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -66,24 +59,23 @@ class StockRequestTest extends TestCase
         return $account;
     }
 
-    /** Cấu hình từng loại phiếu để dùng chung một bộ test. */
     private function kind(string $kind): array
     {
         return $kind === 'out'
             ? [
-                'model'  => StockOutRequest::class,
+                'model' => StockOutRequest::class,
                 'prefix' => 'stock-out-requests',
-                'param'  => 'stock_out_request',
-                'detail' => ['issue_date' => '2026-12-18', 'product_code' => 'VT01', 'product_name' => 'Vật tư 1', 'quantity' => 5, 'actual_qty' => 0],
-                'table'  => 'stock_out_request',
+                'param' => 'stock_out_request',
+                'detail' => ['issue_date' => '2026-12-18', 'product_code' => 'VT01', 'product_name' => 'Vật tư 1', 'quantity' => 5, 'actual_qty' => 0, 'lot_number' => 1],
+                'table' => 'stock_out_request',
                 'detail_table' => 'stock_out_request_detail',
             ]
             : [
-                'model'  => StockInRequest::class,
+                'model' => StockInRequest::class,
                 'prefix' => 'stock-in-requests',
-                'param'  => 'stock_in_request',
+                'param' => 'stock_in_request',
                 'detail' => ['received_date' => '2026-12-18', 'product_code' => 'VT01', 'product_name' => 'Vật tư 1', 'quantity' => 5],
-                'table'  => 'stock_in_request',
+                'table' => 'stock_in_request',
                 'detail_table' => 'stock_in_request_detail',
             ];
     }
@@ -92,8 +84,8 @@ class StockRequestTest extends TestCase
     {
         return array_replace([
             'warehouse_id' => $this->warehouse->id,
-            'note'         => 'Ghi chú test',
-            'details'      => [$this->kind($kind)['detail']],
+            'note' => 'Ghi chú test',
+            'details' => [$this->kind($kind)['detail']],
         ], $override);
     }
 
@@ -116,8 +108,6 @@ class StockRequestTest extends TestCase
     {
         return ['xuất kho' => ['out'], 'nhập kho' => ['in']];
     }
-
-    // ── Tạo phiếu ────────────────────────────────────────────────────────
 
     #[DataProvider('kinds')]
     public function test_admin_creates_draft_request_with_generated_code_and_details(string $kind): void
@@ -173,13 +163,11 @@ class StockRequestTest extends TestCase
         $this->assertSame(1, $k['model']::query()->count());
     }
 
-    // ── Sửa phiếu ────────────────────────────────────────────────────────
-
     #[DataProvider('kinds')]
     public function test_update_replaces_details_while_draft(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $d1 = $k['detail'];
@@ -187,8 +175,8 @@ class StockRequestTest extends TestCase
 
         $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, [
             'lock_version' => $doc->lock_version,
-            'note'         => 'Đã sửa',
-            'details'      => [$d1, $d2],
+            'note' => 'Đã sửa',
+            'details' => [$d1, $d2],
         ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route("{$k['prefix']}.show", [$k['param'] => $doc->id]));
@@ -201,13 +189,13 @@ class StockRequestTest extends TestCase
     public function test_update_is_refused_after_completion_and_keeps_data(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version]);
 
         $this->put(route("{$k['prefix']}.update", [$k['param'] => $doc->id]), $this->payload($kind, [
             'lock_version' => $doc->fresh()->lock_version,
-            'note'         => 'Sửa lén',
+            'note' => 'Sửa lén',
         ]))
             ->assertRedirect(route("{$k['prefix']}.edit", [$k['param'] => $doc->id]))
             ->assertSessionHas('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
@@ -216,13 +204,11 @@ class StockRequestTest extends TestCase
         $this->assertSame(1, $this->detailCount($kind, $doc->id));
     }
 
-    // ── Hoàn thành / Hủy / Xóa ───────────────────────────────────────────
-
     #[DataProvider('kinds')]
     public function test_complete_moves_draft_to_completed_without_touching_stock(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])
@@ -232,7 +218,6 @@ class StockRequestTest extends TestCase
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
         $this->assertSame(0, Stock::query()->count());
 
-        // Hoàn thành lần hai bị từ chối, trạng thái giữ nguyên.
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->fresh()->lock_version])
             ->assertSessionHas('error', 'Chỉ có thể hoàn thành phiếu ở trạng thái Nháp.');
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
@@ -242,7 +227,7 @@ class StockRequestTest extends TestCase
     public function test_cancel_draft_then_cannot_cancel_again_or_complete(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->post(route("{$k['prefix']}.cancel", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version])->assertSessionHas('success');
@@ -260,7 +245,7 @@ class StockRequestTest extends TestCase
     public function test_completed_request_cannot_be_cancelled(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
         $this->post(route("{$k['prefix']}.complete", [$k['param'] => $doc->id]), ['lock_version' => $doc->lock_version]);
 
@@ -269,8 +254,6 @@ class StockRequestTest extends TestCase
 
         $this->assertSame(DocumentStatus::Completed, $doc->fresh()->status);
     }
-
-    // ── Phân quyền ───────────────────────────────────────────────────────
 
     #[DataProvider('kinds')]
     public function test_guest_is_redirected_to_login(string $kind): void
@@ -286,7 +269,7 @@ class StockRequestTest extends TestCase
     public function test_warehouse_manager_can_create_and_complete(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->asManager('Kho');
@@ -299,7 +282,7 @@ class StockRequestTest extends TestCase
     public function test_manager_of_other_department_can_write(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->asManager('Kế toán');
@@ -313,7 +296,7 @@ class StockRequestTest extends TestCase
     public function test_staff_can_view_but_not_write(string $kind): void
     {
         $this->asAdmin();
-        $k   = $this->kind($kind);
+        $k = $this->kind($kind);
         $doc = $this->makeDraft($kind);
 
         $this->asStaff();

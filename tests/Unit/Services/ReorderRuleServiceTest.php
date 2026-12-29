@@ -4,46 +4,42 @@ namespace Tests\Unit\Services;
 
 use App\Models\Master\ReorderRule;
 use App\Models\Master\Warehouse;
-use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
 use App\Repositories\Contracts\Master\ReorderRuleFormDataRepositoryInterface;
+use App\Repositories\Contracts\Master\ReorderRuleRepositoryInterface;
 use App\Services\Master\ReorderRuleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Tests\TestCase;
 
-/**
- * Dùng RefreshDatabase (như PutawayRuleServiceTest) vì defaultWarehouseId() gọi thẳng
- * Warehouse::query()->value('id') trên Eloquent, không đi qua repository nên cần DB thật.
- */
 class ReorderRuleServiceTest extends TestCase
 {
-    use RefreshDatabase, MockeryPHPUnitIntegration;
+    use MockeryPHPUnitIntegration, RefreshDatabase;
 
     private ReorderRuleRepositoryInterface $repo;
+
     private ReorderRuleFormDataRepositoryInterface $formData;
+
     private ReorderRuleService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo     = Mockery::mock(ReorderRuleRepositoryInterface::class);
+        $this->repo = Mockery::mock(ReorderRuleRepositoryInterface::class);
         $this->formData = Mockery::mock(ReorderRuleFormDataRepositoryInterface::class);
-        $this->service  = new ReorderRuleService($this->repo, $this->formData);
+        $this->service = new ReorderRuleService($this->repo, $this->formData);
     }
-
-    // ===== CREATE =====
 
     public function test_create_passes_data_straight_to_repository(): void
     {
         $data = [
-            'product_id'   => 2,
+            'product_id' => 2,
             'warehouse_id' => 1,
-            'employee_id'  => 4,
-            'min_qty'      => 10,
-            'max_qty'      => 50,
-            'note'         => null,
-            'status'       => 1,
+            'employee_id' => 4,
+            'min_qty' => 10,
+            'max_qty' => 50,
+            'note' => null,
+            'status' => 1,
         ];
 
         $this->repo->shouldReceive('create')->once()->with($data)->andReturn(new ReorderRule($data));
@@ -52,8 +48,6 @@ class ReorderRuleServiceTest extends TestCase
 
         $this->assertEquals(50, $result->max_qty);
     }
-
-    // ===== UPDATE =====
 
     public function test_update_passes_data_straight_to_repository(): void
     {
@@ -69,12 +63,6 @@ class ReorderRuleServiceTest extends TestCase
         $this->assertSame($rule, $result);
     }
 
-    // ===== DELETE =====
-
-    /**
-     * NOTE: khác Uom/Supplier (kiểm tra ràng buộc trước khi xóa), delete() ở đây
-     * gọi thẳng repository, không kiểm tra gì thêm — giống pattern của Sn/PutawayRule.
-     */
     public function test_delete_calls_repository_delete_directly_without_dependency_check(): void
     {
         $rule = new ReorderRule(['min_qty' => 1]);
@@ -83,10 +71,8 @@ class ReorderRuleServiceTest extends TestCase
 
         $this->service->delete($rule);
 
-        $this->assertTrue(true); // không throw
+        $this->assertTrue(true);
     }
-
-    // ===== SYNC FOR PRODUCT (được gọi từ ProductService khi thêm/sửa vật tư) =====
 
     public function test_sync_for_product_updates_existing_rule_min_max_only(): void
     {
@@ -105,8 +91,7 @@ class ReorderRuleServiceTest extends TestCase
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn(null);
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['product_id'] === 2
+            ->with(Mockery::on(fn ($data) => $data['product_id'] === 2
                 && $data['warehouse_id'] === 1
                 && $data['employee_id'] === null
                 && $data['min_qty'] === 0
@@ -117,13 +102,6 @@ class ReorderRuleServiceTest extends TestCase
         $this->service->syncForProduct(2, 1, 0, 0);
     }
 
-    // ===== DELETE FOR PRODUCT =====
-
-    /**
-     * NOTE: khác PutawayRuleService::deleteForProduct() (gọi thẳng Eloquent),
-     * ReorderRuleService::deleteForProduct() đi qua repository->deleteByProduct()
-     * nên mock thuần được, không cần DB thật.
-     */
     public function test_delete_for_product_delegates_to_repository(): void
     {
         $this->repo->shouldReceive('deleteByProduct')->once()->with(7);
@@ -133,18 +111,6 @@ class ReorderRuleServiceTest extends TestCase
         $this->assertTrue(true);
     }
 
-    // ===== DEFAULT WAREHOUSE ID =====
-
-    /**
-     * NOTE: defaultWarehouseId() cache kết quả vào `static $id` bên trong method
-     * (không phải property của instance) -> giá trị này được CHIA SẺ giữa mọi lần
-     * gọi trong cùng 1 process PHP, kể cả từ các instance/test khác. Cả 2 test dưới
-     * đây phải chạy @runInSeparateProcess để không bị nhiễu bởi cache của nhau.
-     */
-
-    /**
-     * @runInSeparateProcess
-     */
     public function test_default_warehouse_id_returns_first_warehouse_id(): void
     {
         $warehouse = Warehouse::factory()->create();
@@ -152,9 +118,6 @@ class ReorderRuleServiceTest extends TestCase
         $this->assertSame($warehouse->id, $this->service->defaultWarehouseId());
     }
 
-    /**
-     * @runInSeparateProcess
-     */
     public function test_default_warehouse_id_throws_when_no_warehouse_exists(): void
     {
         $this->expectException(\RuntimeException::class);

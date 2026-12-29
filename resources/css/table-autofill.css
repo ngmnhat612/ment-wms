@@ -1,0 +1,60 @@
+
+
+.wms-af-handle {
+  position: fixed;
+  z-index: 1055;
+  width: 9px;
+  height: 9px;
+  background-color: var(--cui-primary);
+  border: 1.5px solid var(--cui-body-bg);
+  border-radius: 1.5px;
+  box-shadow: 0 0 0 1px rgba(var(--cui-primary-rgb), 0.35);
+  cursor: crosshair;
+  display: none;
+  pointer-events: auto;
+  transition: transform 0.1s ease;
+}
+
+.wms-af-handle:hover,
+.wms-af-handle.is-dragging {
+  transform: scale(1.25);
+}
+
+body.wms-af-dragging {
+  cursor: crosshair !important;
+  user-select: none !important;
+}
+
+#detailTable tbody td.wms-af-source {
+  box-shadow: inset 0 0 0 2px var(--cui-primary);
+}
+
+#detailTable tbody td.wms-af-target {
+  background-color: rgba(var(--cui-primary-rgb), 0.1) !important;
+  box-shadow: inset 2px 0 0 var(--cui-primary), inset -2px 0 0 var(--cui-primary);
+}
+
+#detailTable tbody td.wms-af-target-first {
+  box-shadow: inset 2px 2px 0 var(--cui-primary), inset -2px 0 0 var(--cui-primary);
+}
+
+#detailTable tbody td.wms-af-target-last {
+  box-shadow: inset 2px 0 0 var(--cui-primary), inset -2px -2px 0 var(--cui-primary);
+}
+
+#detailTable tbody td.wms-af-target-first.wms-af-target-last {
+  box-shadow: inset 0 0 0 2px var(--cui-primary);
+}
+
+#detailTable tbody td.wms-af-filled {
+  animation: wmsAfFlash 0.45s ease;
+}
+
+@keyframes wmsAfFlash {
+  0% {
+    background-color: rgba(var(--cui-primary-rgb), 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}

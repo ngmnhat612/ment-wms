@@ -11,12 +11,13 @@ use App\Models\Master\Uom;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class ProductTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -30,6 +31,7 @@ class ProductTest extends TestCase
         $account = Account::factory()->create();
         $account->assignRole('Admin');
         $this->actingAs($account);
+
         return $account;
     }
 
@@ -40,7 +42,7 @@ class ProductTest extends TestCase
             : null;
 
         $employee = Employee::factory()->create(['department_id' => $department?->id]);
-        $account  = Account::factory()->create(['employee_id' => $employee->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 
@@ -51,24 +53,21 @@ class ProductTest extends TestCase
     {
         $account = $this->memberOf('Kế toán');
         $this->actingAs($account);
+
         return $account;
     }
 
     private function validPayload(array $overrides = []): array
     {
         return array_merge([
-            'name'           => 'Ốc vít M8',
-            'category_id'    => $overrides['category_id'] ?? Category::factory()->create()->id,
+            'name' => 'Ốc vít M8',
+            'category_id' => $overrides['category_id'] ?? Category::factory()->create()->id,
             'uom_name' => 'Cái',
-            'tracking_type'  => 1,
+            'tracking_type' => 1,
             'stock_rotation' => 1,
-            'status'         => 1,
+            'status' => 1,
         ], $overrides);
     }
-
-    // =========================================================
-    // ===== GUEST =====
-    // =========================================================
 
     public function test_guest_cannot_store_update_or_destroy_product(): void
     {
@@ -83,10 +82,6 @@ class ProductTest extends TestCase
         $this->delete(route('master.product.destroy', $product))
             ->assertRedirect(route('login'));
     }
-
-    // =========================================================
-    // ===== ADMIN =====
-    // =========================================================
 
     public function test_admin_can_view_product_index(): void
     {
@@ -103,11 +98,11 @@ class ProductTest extends TestCase
     {
         $this->actingAsAdmin();
         $category = Category::factory()->create(['code' => 'DMOC01']);
-        $uom      = Uom::factory()->create();
+        $uom = Uom::factory()->create();
 
         $response = $this->post(route('master.product.store'), $this->validPayload([
             'category_id' => $category->id,
-            'uom_id'      => $uom->id,
+            'uom_id' => $uom->id,
         ]));
 
         $response->assertRedirect(route('master.product.index'));
@@ -120,10 +115,10 @@ class ProductTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.product.store'), [
-            'name'           => 'Ốc vít M8',
-            'tracking_type'  => 1,
+            'name' => 'Ốc vít M8',
+            'tracking_type' => 1,
             'stock_rotation' => 1,
-            'status'         => 1,
+            'status' => 1,
         ]);
 
         $response->assertSessionHasErrors(['category_id', 'uom_name']);
@@ -134,8 +129,8 @@ class ProductTest extends TestCase
         $this->actingAsAdmin();
 
         $response = $this->post(route('master.product.store'), $this->validPayload([
-            'stock_rotation' => 2, // FEFO
-            // thiếu alert_before_expiry
+            'stock_rotation' => 2,
+
         ]));
 
         $response->assertSessionHasErrors('alert_before_expiry');
@@ -183,8 +178,6 @@ class ProductTest extends TestCase
         $this->actingAsAdmin();
         $product = Product::factory()->create();
 
-        // Lưu ý: ProductRepository::hasStock() hiện luôn trả về false (xem ghi chú đầu bài),
-        // nên xóa luôn thành công bất kể tồn kho thật — test này phản ánh đúng hành vi hiện tại.
         $response = $this->delete(route('master.product.destroy', $product));
 
         $response->assertRedirect(route('master.product.index'));
@@ -195,34 +188,30 @@ class ProductTest extends TestCase
     {
         $this->actingAsAdmin();
         $parent = Product::factory()->create([
-            'code'           => 'DD1234',
-            'tracking_type'  => 2,
+            'code' => 'DD1234',
+            'tracking_type' => 2,
             'stock_rotation' => 1,
-            'status'         => 1,
+            'status' => 1,
         ]);
 
         $response = $this->post(route('master.product.storeVariant'), [
-            'parent_code'    => 'DD1234',
-            'name'           => 'Dây điện - Đỏ',
-            'tracking_type'  => 1, // sẽ bị ghi đè bởi giá trị kế thừa từ cha
+            'parent_code' => 'DD1234',
+            'name' => 'Dây điện - Đỏ',
+            'tracking_type' => 1,
             'stock_rotation' => 1,
-            'status'         => 1,
+            'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.product.index'));
         $this->assertDatabaseHas('products', [
-            'code'          => 'DD1234.1',
-            'parent_id'     => $parent->id,
-            'category_id'   => $parent->category_id,
-            'uom_id'        => $parent->uom_id,
-            'tracking_type' => 2, // kế thừa từ cha, không phải giá trị gửi lên
+            'code' => 'DD1234.1',
+            'parent_id' => $parent->id,
+            'category_id' => $parent->category_id,
+            'uom_id' => $parent->uom_id,
+            'tracking_type' => 2,
         ]);
-        $this->assertDatabaseHas('products', ['id' => $parent->id, 'status' => 0]); // cha bị ngưng hoạt động
+        $this->assertDatabaseHas('products', ['id' => $parent->id, 'status' => 0]);
     }
-
-    // =========================================================
-    // ===== QUẢN LÝ - thuộc phòng "Kho" (được phép) =====
-    // =========================================================
 
     public function test_quan_ly_in_kho_department_can_create_product(): void
     {
@@ -234,10 +223,6 @@ class ProductTest extends TestCase
         $this->assertDatabaseHas('products', ['name' => 'Ốc vít M8']);
     }
 
-    // =========================================================
-    // ===== QUẢN LÝ - ngoài phòng "Kho" (bị từ chối) =====
-    // =========================================================
-
     public function test_quan_ly_outside_kho_department_cannot_create_product(): void
     {
         $this->actingAsQuanLy('Kế toán');
@@ -247,13 +232,9 @@ class ProductTest extends TestCase
         $response->assertForbidden();
     }
 
-    // =========================================================
-    // ===== NHÂN VIÊN =====
-    // =========================================================
-
     public function test_nhan_vien_can_view_product_index(): void
     {
-        // ProductPolicy::viewAny() trả về true không điều kiện — khác Uom, mọi role đều xem được
+
         $this->actingAsNhanVien();
 
         $response = $this->get(route('master.product.index'));

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Stocktake;
 
+use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckStatus;
 use App\Enums\InventoryCheckType;
 use App\Models\Master\Department;
@@ -11,14 +12,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Stocktake\Concerns\BuildsStocktakeFixtures;
 use Tests\TestCase;
 
-/**
- * B10 — complete() chặn dòng chưa đếm; kiểm tra vị trí thực tế; hàm cho A10
- * (assignCounter, getDiscrepancyDetails).
- */
 class InventoryCheckCompleteTest extends TestCase
 {
-    use RefreshDatabase;
     use BuildsStocktakeFixtures;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -48,7 +45,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_complete_succeeds_once_every_line_is_counted(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
         $detail = $check->details()->firstOrFail();
 
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => 10]]);
@@ -60,7 +57,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_counted_as_zero_is_counted(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
         $detail = $check->details()->firstOrFail();
 
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => 0]]);
@@ -70,7 +67,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_location_check_needs_actual_location_not_quantity(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Location);
+        $check = $this->makeStartedCheck(InventoryCheckType::Location);
         $detail = $check->details()->firstOrFail();
 
         try {
@@ -87,7 +84,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_both_check_needs_quantity_and_location(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Both);
+        $check = $this->makeStartedCheck(InventoryCheckType::Both);
         $detail = $check->details()->firstOrFail();
 
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => 10]]);
@@ -106,7 +103,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_actual_location_in_another_warehouse_is_rejected(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Location);
+        $check = $this->makeStartedCheck(InventoryCheckType::Location);
         $detail = $check->details()->firstOrFail();
 
         $this->expectException(\DomainException::class);
@@ -119,12 +116,12 @@ class InventoryCheckCompleteTest extends TestCase
     {
         $check = $this->service()->create([
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => \App\Enums\InventoryCheckScope::EntireWarehouse->value,
-            'check_type'   => InventoryCheckType::Quantity->value,
-            'check_date'   => now()->toDateString(),
+            'check_scope' => InventoryCheckScope::EntireWarehouse->value,
+            'check_type' => InventoryCheckType::Quantity->value,
+            'check_date' => now()->toDateString(),
         ], []);
-        $detail   = $check->details()->firstOrFail();
-        $kho      = Department::firstOrCreate(['name' => 'Kho'], ['code' => 'BP0001', 'status' => 1]);
+        $detail = $check->details()->firstOrFail();
+        $kho = Department::firstOrCreate(['name' => 'Kho'], ['code' => 'BP0001', 'status' => 1]);
         $employee = Employee::factory()->create(['department_id' => $kho->id]);
         $employee->warehouses()->attach($this->warehouse->id);
 
@@ -137,8 +134,8 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_assign_counter_rejects_employee_outside_the_warehouse(): void
     {
-        $check    = $this->makeStartedCheck(InventoryCheckType::Quantity);
-        $detail   = $check->details()->firstOrFail();
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $detail = $check->details()->firstOrFail();
         $outsider = Employee::factory()->create();
 
         $this->expectException(\DomainException::class);
@@ -148,7 +145,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_assign_counter_rejects_completed_check(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Quantity);
+        $check = $this->makeStartedCheck(InventoryCheckType::Quantity);
         $detail = $check->details()->firstOrFail();
         $this->service()->updateDetails($check, [['id' => $detail->id, 'actual_qty' => 10]]);
         $done = $this->service()->complete($check);
@@ -160,7 +157,7 @@ class InventoryCheckCompleteTest extends TestCase
 
     public function test_get_discrepancy_details_filters_by_type(): void
     {
-        $check  = $this->makeStartedCheck(InventoryCheckType::Both);
+        $check = $this->makeStartedCheck(InventoryCheckType::Both);
         $detail = $check->details()->firstOrFail();
 
         $this->assertCount(0, $this->service()->getDiscrepancyDetails($check), 'Chưa đếm thì chưa có chênh lệch.');

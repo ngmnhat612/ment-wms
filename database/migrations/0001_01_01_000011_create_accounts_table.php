@@ -19,11 +19,10 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('employee_id')
-                  ->references('id')->on('employees')
-                  ->onDelete('cascade');
+                ->references('id')->on('employees')
+                ->onDelete('cascade');
         });
 
-        // Bảng sessions — dùng cho database session driver
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->foreignId('user_id')->nullable()->index();

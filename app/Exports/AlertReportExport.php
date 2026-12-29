@@ -3,19 +3,36 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
-class AlertReportExport extends DefaultValueBinder implements FromArray, ShouldAutoSize, WithCustomValueBinder, WithHeadings
+class AlertReportExport extends BaseReportExport implements FromArray, WithColumnFormatting, WithCustomStartCell, WithEvents
 {
     public function __construct(
         private readonly array $headings,
         private readonly array $rows,
+        private readonly string $sheetTitle = 'Cảnh báo',
+        private readonly string $reportTitle = 'BÁO CÁO CẢNH BÁO TỒN KHO',
+        private readonly string $metaLine = '',
+        private readonly string $summaryLine = '',
+        private readonly array $columnFormats = [],
+        private readonly array $centerColumns = ['A'],
+        private readonly array $rightColumns = [],
     ) {}
+
+    public function startCell(): string
+    {
+        return 'A5';
+    }
+
+    public function title(): string
+    {
+        return $this->sheetTitle;
+    }
 
     public function headings(): array
     {
@@ -27,15 +44,54 @@ class AlertReportExport extends DefaultValueBinder implements FromArray, ShouldA
         return $this->rows;
     }
 
-    /** Chuỗi luôn ghi dạng text để Excel không chạy như công thức. */
-    public function bindValue(Cell $cell, mixed $value): bool
+    public function columnFormats(): array
     {
-        if (is_string($value)) {
-            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+        return $this->columnFormats;
+    }
 
-            return true;
-        }
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+                $lastCol = Coordinate::stringFromColumnIndex(count($this->headings));
+                $dataCount = count($this->rows);
+                $lastRow = 5 + $dataCount;
 
-        return parent::bindValue($cell, $value);
+                $meta = trim($this->metaLine);
+                $meta = ($meta !== '' ? $meta.'   |   ' : '').'Thời gian xuất: '.now()->format('d/m/Y H:i');
+                $summary = $this->summaryLine !== '' ? $this->summaryLine : "Tổng số dòng cảnh báo: {$dataCount}";
+
+                $this->applyReportSheetChrome(
+                    $sheet,
+                    $lastCol,
+                    $lastRow,
+                    $this->reportTitle,
+                    $meta,
+                    $summary,
+                );
+
+                if ($dataCount > 0) {
+                    $sheet->getStyle("A6:{$lastCol}{$lastRow}")
+                        ->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+
+                    foreach ($this->centerColumns as $col) {
+                        $sheet->getStyle("{$col}6:{$col}{$lastRow}")
+                            ->getAlignment()
+                            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                    }
+
+                    foreach ($this->rightColumns as $col) {
+                        $sheet->getStyle("{$col}6:{$col}{$lastRow}")
+                            ->getAlignment()
+                            ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                        $sheet->getStyle("{$col}6:{$col}{$lastRow}")
+                            ->getFont()
+                            ->setBold(true);
+                    }
+                }
+            },
+        ];
     }
 }

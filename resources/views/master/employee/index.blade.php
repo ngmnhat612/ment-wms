@@ -10,8 +10,6 @@
 
 @section('content')
 
-
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       <button type="button" class="btn btn-primary" onclick="openEmployeeModal()">
@@ -21,7 +19,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG NHÂN VIÊN --}}
   <div class="card">
     <x-ui.inline-filter :action="route('master.employee.index')" :fields="['search', 'department_id', 'status']">
       <div class="input-group wms-filter-search">
@@ -92,7 +89,7 @@
                         'status' => $emp->account->status->value ?? 1,
                     ] : null,
                 ];
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($employees->currentPage() - 1) * $employees->perPage() + $index + 1 }}
@@ -111,7 +108,6 @@
                 </td>
                 <td class="small">{{ $emp->department->name ?? '-' }}</td>
 
-                {{-- Vai trò --}}
                 <td class="small">
                   @if ($emp->account)
                     @php $roleName = $emp->account->getRoleNames()->first(); @endphp
@@ -121,7 +117,6 @@
                   @endif
                 </td>
 
-                {{-- Tài khoản --}}
                 <td class="small">
                   @if ($emp->account)
                     <span class="text-body text-decoration-none">
@@ -133,27 +128,23 @@
                   @endif
                 </td>
 
-                {{-- Ghi chú --}}
                 <td class="small" title="{{ $emp->note }}">
                   {{ truncate_text($emp->note) }}
                 </td>
 
-                {{-- Trạng thái nhân viên --}}
                 <td class="text-center">
                   <x-ui.status-badge :status="$emp->status" />
                 </td>
 
-                {{-- Thao tác --}}
                 <td class="text-center">
                   <x-ui.row-actions>
-                    {{-- Sửa hồ sơ --}}
+
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-edit-employee='@json($empPayload)'
                             title="Sửa hồ sơ" aria-label="Sửa hồ sơ">
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
                     </button>
 
-                    {{-- Tài khoản --}}
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-edit-account='@json($accPayload)'
                             title="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}"
@@ -161,7 +152,6 @@
                       <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . ($emp->account ? 'cil-settings' : 'cil-user-plus')) }}"></use></svg>
                     </button>
 
-                    {{-- Xóa --}}
                     <button type="button" class="btn btn-sm btn-outline-danger"
                             data-delete-emp-id="{{ $emp->id }}"
                             data-delete-emp-name="{{ $emp->name }}"
@@ -187,7 +177,6 @@
     <x-ui.pagination :paginator="$employees" label="nhân viên" />
   </div>
 
-  {{-- ===== MODAL: HỒ SƠ NHÂN VIÊN ===== --}}
   <div class="modal fade" id="employeeModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -237,9 +226,7 @@
                       {{ $dept->name }}
                     </option>
                   @endforeach
-                  {{-- Các bộ phận KHÔNG active: ẩn mặc định, chỉ hiện khi JS
-                       cần gán cho nhân viên đang chỉnh sửa có bộ phận đã
-                       ngưng hoạt động. --}}
+
                   @foreach ($departmentsAllIds as $dept)
                     @if ($dept->status?->value !== \App\Enums\ActiveStatus::Active->value)
                       <option value="{{ $dept->id }}" class="d-none" data-inactive="1"
@@ -305,7 +292,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL: TÀI KHOẢN (dùng chung Thêm/Sửa) ===== --}}
   <div class="modal fade" id="accountModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -416,7 +402,6 @@
     </div>
   </div>
 
-  {{-- ===== MODAL: XÓA NHÂN VIÊN ===== --}}
   <x-ui.delete-modal noun="nhân viên" :base="url('master/employee')">
     <p class="text-danger small mt-1">Hành động này không thể hoàn tác.</p>
     <p id="deleteAccountWarning" class="text-warning small mt-1 d-none">
@@ -430,13 +415,8 @@
 <script>
   const routeStore   = '{{ route('master.employee.store') }}';
   const routeBase    = '{{ url('master/employee') }}';
-  const routeAccBase = '{{ url('master/employee') }}'; // /{id}/account
+  const routeAccBase = '{{ url('master/employee') }}'; 
 
-  // ===== VALIDATE THỦ CÔNG (thay cho required, vì form trong .modal đã bị
-  // gán novalidate ở footer.blade.php để đồng bộ lỗi qua server). Các form ở
-  // đây tự xoá hết .invalid-feedback mỗi lần mở lại modal (xem openEmployeeModal/
-  // openAccountModal) nên helper này tạo lại div nếu cần, thay vì giả định nó
-  // luôn tồn tại sẵn trong HTML. =====
   function showFieldError(el, msg) {
     el.classList.add('is-invalid');
     let feedback = el.nextElementSibling;
@@ -452,7 +432,6 @@
     el.classList.remove('is-invalid');
   }
 
-  // ===== HỒ SƠ NHÂN VIÊN =====
   function openEmployeeModal(id = null, code = '', name = '', phone = '', departmentId = null, note = '', status = 1, keepErrors = false) {
     const modal   = new coreui.Modal(document.getElementById('employeeModal'));
     const form    = document.getElementById('employeeForm');
@@ -470,8 +449,6 @@
     document.getElementById('empName').value       = name;
     document.getElementById('empPhone').value      = phone;
 
-    // Nếu department_id khớp option đang ẩn (Bộ phận đã Ngưng hoạt động),
-    // hiện tạm option đó để vẫn hiển thị đúng tên thay vì rơi về rỗng.
     const deptSelect = document.getElementById('empDepartment');
     const deptMatched = departmentId ? deptSelect.querySelector(`option[value="${departmentId}"]`) : null;
     if (deptMatched && deptMatched.dataset.inactive === '1') {
@@ -504,7 +481,6 @@
     setTimeout(() => (id ? document.getElementById('empName') : codeEl).focus(), 300);
   }
 
-  // Auto viết hoa mã NV
   document.getElementById('empCode').addEventListener('input', function () {
     sanitizeCodeInput(this);
     this.classList.remove('is-invalid');
@@ -512,10 +488,6 @@
     if (errEl) errEl.textContent = '';
   });
 
-  // ===== code.unique (AJAX, dùng lúc blur ở ô Mã) =====
-  // Không check khi field đang readonly (đang Sửa -> mã bị khoá, luôn là mã
-  // hiện tại của chính nó nên không thể trùng) hoặc khi để trống (hệ thống sẽ
-  // tự sinh mã, không cần kiểm tra).
   async function checkEmployeeCodeUnique(inputEl, errorId) {
   const code = inputEl.value.trim();
 
@@ -550,10 +522,6 @@
   }
 }
 
-    // Giống showFieldError/clearFieldError nhưng nhắm theo id cố định (errorId)
-    // thay vì nextElementSibling, vì #empCodeError nằm trong div .col-sm-4 bọc
-    // ngoài input chứ không phải sibling trực tiếp -> insertAdjacentElement
-    // afterend vẫn đặt đúng chỗ vì cấu trúc HTML hiện tại đặt nó ngay sau input.
     function showFieldErrorEl(inputEl, errorId, msg) {
     let el = document.getElementById(errorId);
     if (!el) {
@@ -571,12 +539,10 @@
     }
 
   @if ($errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status']))
-    // Bọc trong DOMContentLoaded để đảm bảo resources/js/crud-modal-helpers.js
-    // (build qua Vite dạng module, luôn chạy sau khi HTML parse xong) đã sẵn sàng
-    // trước khi openEmployeeModal() gọi setModalFormId().
+
     document.addEventListener('DOMContentLoaded', function () {
       openEmployeeModal(
-      //   null,
+
         {{ old('id') ?: 'null' }},
         '{{ old("code") }}',
         '{{ addslashes(old("name")) }}',
@@ -584,7 +550,7 @@
         {{ old("department_id") ? old("department_id") : 'null' }},
         '{{ addslashes(old("note")) }}',
         {{ old("status", 1) }},
-        true   {{-- keepErrors --}}
+        true   
       );
     });
   @endif
@@ -594,9 +560,8 @@
       $errEmployeeId = old('employee_id') ?? request()->route('employee')?->id;
       $errEmployee   = $errEmployeeId ? \App\Models\Master\Employee::with('account.roles')->find($errEmployeeId) : null;
       $errAccount    = $errEmployee?->account;
-    @endphp
-    // Bọc trong DOMContentLoaded để đảm bảo module Vite đã sẵn sàng trước khi
-    // openAccountModal() chạy (nhất quán với openEmployeeModal() ở trên).
+@endphp
+
     document.addEventListener('DOMContentLoaded', function () {
       openAccountModal(
         {{ $errEmployeeId ?? 'null' }},
@@ -612,7 +577,7 @@
           null
         @endif
         ,
-        true   {{-- keepErrors --}}
+        true   
       );
     });
   @endif
@@ -648,7 +613,6 @@
       return;
     }
 
-    // ===== CHẶN SUBMIT LIÊN TỤC =====
     const btn     = document.getElementById('empSubmitBtn');
     const spinner = document.getElementById('empSubmitSpinner');
     const label   = document.getElementById('empSubmitLabel');
@@ -668,7 +632,6 @@
     label.textContent = 'Lưu';
   });
 
-  // ===== TÀI KHOẢN (dùng chung Thêm/Sửa) =====
   function openAccountModal(empId, empName, empCode, account = null, keepErrors = false) {
     const modalEl = document.getElementById('accountModal');
     const modal   = coreui.Modal.getOrCreateInstance(modalEl);
@@ -748,9 +711,6 @@
     btnEl.classList.toggle('btn-secondary', !isShowing);
   }
 
-  // ===== username.unique (AJAX, dùng lúc blur ở ô Tên đăng nhập) =====
-  // Không check khi field đang disabled (đang Sửa tài khoản -> username bị khoá)
-  // hoặc khi để trống.
   async function checkAccountUsernameUnique(inputEl, errorId) {
     const username = inputEl.value.trim();
     const isCreate = document.getElementById('accMethod')?.value === 'POST';
@@ -808,31 +768,25 @@
       firstInvalid = firstInvalid || el;
     };
 
-    // Tên đăng nhập: chỉ bắt buộc khi Thêm mới (khi Sửa, field bị disable/đổi tên)
     if (isCreate && !userEl.value.trim()) {
       markInvalid(userEl, 'Vui lòng nhập tên đăng nhập.');
     } else if (isCreate && !/^[a-z0-9@_.]+$/.test(userEl.value.trim())) {
-      // Phòng vệ thêm: bình thường sanitizeUsernameInput() đã lọc ký tự ngay
-      // lúc gõ nên trường hợp này hiếm khi xảy ra (vd: giá trị bị set bằng
-      // JS khác, autofill trình duyệt...). Khớp rule 'regex' trong StoreAccountRequest.
+
       markInvalid(userEl, 'Tên đăng nhập chỉ được chứa chữ thường, số và các ký tự @ _ .');
     }
 
-    // Mật khẩu: bắt buộc khi Thêm mới; khi Sửa được phép để trống (không đổi mật khẩu)
     if (isCreate && !passEl.value) {
       markInvalid(passEl, 'Vui lòng nhập mật khẩu.');
     } else if (passEl.value && passEl.value.length < 8) {
       markInvalid(passEl, 'Mật khẩu phải có ít nhất 8 ký tự.');
     }
 
-    // Xác nhận mật khẩu: bắt buộc khớp nếu có nhập mật khẩu
     if (passEl.value && passEl.value !== passConfirmEl.value) {
       markInvalid(passConfirmEl, 'Xác nhận mật khẩu không khớp.');
     } else if (isCreate && !passConfirmEl.value) {
       markInvalid(passConfirmEl, 'Vui lòng xác nhận mật khẩu.');
     }
 
-    // Vai trò: luôn bắt buộc (cả Thêm lẫn Sửa)
     if (!roleEl.value) {
       markInvalid(roleEl, 'Vui lòng chọn vai trò.');
     }
@@ -844,7 +798,6 @@
     }
   });
 
-  // ===== XÓA NHÂN VIÊN & ỦY QUYỀN SỰ KIỆN BẢNG =====
   function toggleAccountWarning(hasAccount) {
     document.getElementById('deleteAccountWarning').classList.toggle('d-none', !hasAccount);
   }

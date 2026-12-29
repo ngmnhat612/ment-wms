@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Services;
 
-use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 use App\Models\Master\Supplier;
 use App\Repositories\Contracts\Master\SupplierRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
@@ -10,24 +9,25 @@ use App\Services\Master\SupplierService;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
+use Tests\Unit\Services\Concerns\StubsForeignKeyUsage;
 
 class SupplierServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration, StubsForeignKeyUsage;
 
     private SupplierRepositoryInterface $repo;
+
     private CodeGeneratorService $codeGen;
+
     private SupplierService $service;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repo    = Mockery::mock(SupplierRepositoryInterface::class);
+        $this->repo = Mockery::mock(SupplierRepositoryInterface::class);
         $this->codeGen = Mockery::mock(CodeGeneratorService::class);
         $this->service = new SupplierService($this->repo, $this->codeGen);
     }
-
-    // ===== CREATE =====
 
     public function test_create_auto_generates_code_when_code_is_empty(): void
     {
@@ -38,8 +38,7 @@ class SupplierServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['code'] === 'NCC0001'
+            ->with(Mockery::on(fn ($data) => $data['code'] === 'NCC0001'
                 && $data['name'] === 'Công ty A'
                 && $data['status'] === 1
             ))
@@ -68,8 +67,7 @@ class SupplierServiceTest extends TestCase
 
         $this->repo->shouldReceive('create')
             ->once()
-            ->with(Mockery::on(fn ($data) =>
-                $data['tax_code'] === null
+            ->with(Mockery::on(fn ($data) => $data['tax_code'] === null
                 && $data['phone'] === null
                 && $data['email'] === null
                 && $data['address'] === null
@@ -79,8 +77,6 @@ class SupplierServiceTest extends TestCase
 
         $this->service->create(['name' => 'Công ty C', 'status' => 1]);
     }
-
-    // ===== UPDATE =====
 
     public function test_update_normalizes_manual_code_to_uppercase_and_trims(): void
     {
@@ -97,11 +93,6 @@ class SupplierServiceTest extends TestCase
         $this->assertSame($supplier, $result);
     }
 
-    /**
-     * NOTE: khác với SnService (không kiểm tra code rỗng khi update),
-     * SupplierService::update() giữ nguyên $supplier->code hiện tại
-     * khi payload không có code -> KHÔNG bị lỗi code rỗng.
-     */
     public function test_update_keeps_existing_code_when_code_is_empty(): void
     {
         $supplier = Mockery::mock(Supplier::class)->makePartial();
@@ -124,8 +115,7 @@ class SupplierServiceTest extends TestCase
 
         $this->repo->shouldReceive('update')
             ->once()
-            ->with($supplier, Mockery::on(fn ($data) =>
-                $data['tax_code'] === '0312345678'
+            ->with($supplier, Mockery::on(fn ($data) => $data['tax_code'] === '0312345678'
                 && $data['phone'] === '0909000111'
                 && $data['email'] === 'a@b.com'
                 && $data['address'] === '123 Đường ABC'
@@ -134,17 +124,15 @@ class SupplierServiceTest extends TestCase
             ->andReturn(true);
 
         $this->service->update($supplier, [
-            'name'     => 'Công ty E',
+            'name' => 'Công ty E',
             'tax_code' => '0312345678',
-            'phone'    => '0909000111',
-            'email'    => 'a@b.com',
-            'address'  => '123 Đường ABC',
-            'note'     => 'Ghi chú',
-            'status'   => 1,
+            'phone' => '0909000111',
+            'email' => 'a@b.com',
+            'address' => '123 Đường ABC',
+            'note' => 'Ghi chú',
+            'status' => 1,
         ]);
     }
-
-    // ===== DELETE =====
 
     public function test_delete_removes_supplier_when_not_in_use(): void
     {

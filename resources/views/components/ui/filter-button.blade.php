@@ -1,7 +1,4 @@
-{{-- Nhóm nút lọc chuẩn (btn-group, chỉ icon):
-     - Nút 1 (btn-primary): Lọc (cil-filter, gửi form).
-     - Nút 2: Xóa lọc (cil-filter-x); đang lọc là btn-secondary (màu xám, bấm được), chưa lọc là btn-outline-secondary (outline, disabled).
-     Dùng: <x-ui.filter-button :fields="['search', 'status']" :reset-url="route('master.category.index')" /> --}}
+
 @props(['fields' => [], 'active' => null, 'resetUrl' => null])
 
 @php

@@ -11,12 +11,6 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/**
- * A7 — Danh mục Kho qua HTTP: danh sách/lọc/sắp xếp, thêm (tự sinh mã + vị trí
- * ảo gốc), sửa, xóa cứng có chặn ràng buộc, kiểm tra mã (AJAX) và phân quyền.
- *
- * Bảng warehouses xóa cứng (không soft delete) nên dùng assertDatabaseMissing.
- */
 class WarehouseTest extends TestCase
 {
     use RefreshDatabase;
@@ -31,8 +25,6 @@ class WarehouseTest extends TestCase
 
         $this->manager = Employee::factory()->create();
     }
-
-    // ───────────── Khách chưa đăng nhập ─────────────
 
     public function test_guest_is_redirected_to_login_from_index(): void
     {
@@ -50,8 +42,6 @@ class WarehouseTest extends TestCase
 
         $this->assertDatabaseHas('warehouses', ['id' => $warehouse->id]);
     }
-
-    // ───────────── Danh sách / lọc / sắp xếp ─────────────
 
     public function test_admin_can_view_index_with_counts(): void
     {
@@ -97,14 +87,12 @@ class WarehouseTest extends TestCase
         Warehouse::factory()->create(['code' => 'KC']);
         Warehouse::factory()->create(['code' => 'KA']);
 
-        $asc  = $this->get(route('master.warehouse.index', ['sort' => 'code', 'dir' => 'asc']));
+        $asc = $this->get(route('master.warehouse.index', ['sort' => 'code', 'dir' => 'asc']));
         $desc = $this->get(route('master.warehouse.index', ['sort' => 'code', 'dir' => 'desc']));
 
         $this->assertSame(['KA', 'KB', 'KC'], $asc->viewData('warehouses')->pluck('code')->all());
         $this->assertSame(['KC', 'KB', 'KA'], $desc->viewData('warehouses')->pluck('code')->all());
     }
-
-    // ───────────── Thêm ─────────────
 
     public function test_admin_can_create_warehouse_with_generated_code_and_root_location(): void
     {
@@ -119,13 +107,12 @@ class WarehouseTest extends TestCase
         $this->assertMatchesRegularExpression('/^K\d{4}$/', $warehouse->code);
         $this->assertSame($this->manager->id, (int) $warehouse->manager_id);
 
-        // Vị trí ảo gốc được tạo tự động và gán làm root_location_id.
         $this->assertNotNull($warehouse->root_location_id);
         $this->assertDatabaseHas('locations', [
-            'id'           => $warehouse->root_location_id,
+            'id' => $warehouse->root_location_id,
             'warehouse_id' => $warehouse->id,
-            'code'         => 'VIR-' . $warehouse->code,
-            'type'         => 2,
+            'code' => 'VIR-'.$warehouse->code,
+            'type' => 2,
         ]);
     }
 
@@ -144,10 +131,10 @@ class WarehouseTest extends TestCase
         $this->actingAsAdmin();
 
         $cases = [
-            'name'       => $this->payload(['name' => '']),
+            'name' => $this->payload(['name' => '']),
             'manager_id' => $this->payload(['manager_id' => null]),
-            'status'     => $this->payload(['status' => '']),
-            'code'       => $this->payload(['code' => str_repeat('K', 51)]),
+            'status' => $this->payload(['status' => '']),
+            'code' => $this->payload(['code' => str_repeat('K', 51)]),
         ];
 
         foreach ($cases as $field => $data) {
@@ -173,8 +160,6 @@ class WarehouseTest extends TestCase
         $this->assertSame(1, Warehouse::count());
     }
 
-    // ───────────── Sửa ─────────────
-
     public function test_admin_can_update_warehouse(): void
     {
         $this->actingAsAdmin();
@@ -182,22 +167,22 @@ class WarehouseTest extends TestCase
         $newManager = Employee::factory()->create();
 
         $this->put(route('master.warehouse.update', $warehouse), $this->payload([
-            'code'       => 'KHO-A',
-            'name'       => 'Tên mới',
+            'code' => 'KHO-A',
+            'name' => 'Tên mới',
             'manager_id' => $newManager->id,
-            'phone'      => '0901234567',
-            'status'     => 0,
+            'phone' => '0901234567',
+            'status' => 0,
         ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('master.warehouse.index'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('warehouses', [
-            'id'         => $warehouse->id,
-            'name'       => 'Tên mới',
+            'id' => $warehouse->id,
+            'name' => 'Tên mới',
             'manager_id' => $newManager->id,
-            'phone'      => '0901234567',
-            'status'     => 0,
+            'phone' => '0901234567',
+            'status' => 0,
         ]);
     }
 
@@ -223,8 +208,6 @@ class WarehouseTest extends TestCase
 
         $this->assertDatabaseHas('warehouses', ['id' => $warehouse->id, 'code' => 'KHO-A']);
     }
-
-    // ───────────── Xóa ─────────────
 
     public function test_admin_can_delete_unused_warehouse(): void
     {
@@ -264,8 +247,6 @@ class WarehouseTest extends TestCase
         $this->assertDatabaseHas('warehouses', ['id' => $parent->id]);
     }
 
-    // ───────────── Kiểm tra mã (AJAX) ─────────────
-
     public function test_check_code_reports_whether_code_exists(): void
     {
         $this->actingAsAdmin();
@@ -275,7 +256,7 @@ class WarehouseTest extends TestCase
             ->assertOk()->assertJson(['exists' => true]);
 
         $this->getJson(route('master.warehouse.checkCode', ['code' => ' kho-a ']))
-            ->assertOk()->assertJson(['exists' => true]);   // chuẩn hóa như lúc lưu
+            ->assertOk()->assertJson(['exists' => true]);
 
         $this->getJson(route('master.warehouse.checkCode', ['code' => 'KHO-Z']))
             ->assertOk()->assertJson(['exists' => false]);
@@ -299,8 +280,6 @@ class WarehouseTest extends TestCase
             ->assertJsonValidationErrors('code');
     }
 
-    // ───────────── Phân quyền ─────────────
-
     public function test_warehouse_department_manager_is_forbidden(): void
     {
         $warehouse = Warehouse::factory()->create();
@@ -319,8 +298,6 @@ class WarehouseTest extends TestCase
         $this->assertForbiddenEverywhere($warehouse);
     }
 
-    // ───────────── Helpers ─────────────
-
     private function assertForbiddenEverywhere(Warehouse $warehouse): void
     {
         $this->get(route('master.warehouse.index'))->assertForbidden();
@@ -336,9 +313,9 @@ class WarehouseTest extends TestCase
     private function payload(array $override = []): array
     {
         return array_replace([
-            'name'       => 'Kho test',
+            'name' => 'Kho test',
             'manager_id' => $this->manager->id,
-            'status'     => 1,
+            'status' => 1,
         ], $override);
     }
 
@@ -350,8 +327,6 @@ class WarehouseTest extends TestCase
 
         return $account;
     }
-
-    // ───────────── BUG-001: mã vị trí gốc đã bị dùng ─────────────
 
     public function test_auto_code_skips_numbers_whose_root_location_is_taken(): void
     {
@@ -387,8 +362,8 @@ class WarehouseTest extends TestCase
     private function actingAsQuanLy(string $departmentName): Account
     {
         $department = Department::create(['code' => 'KHO', 'name' => $departmentName, 'status' => 1]);
-        $employee   = Employee::factory()->create(['department_id' => $department->id]);
-        $account    = Account::factory()->create(['employee_id' => $employee->id]);
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
+        $account = Account::factory()->create(['employee_id' => $employee->id]);
         $account->assignRole('Quản lý');
         $this->actingAs($account);
 

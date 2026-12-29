@@ -18,7 +18,7 @@
     $dateTo   = request('date_to');
     $hasFilter = collect(['date_from', 'date_to', 'causer_id', 'module', 'event', 'search'])
         ->contains(fn ($f) => filled(request($f)));
-  @endphp
+@endphp
 
   <div class="card">
     <div class="card-header">
@@ -114,7 +114,7 @@
                 $causerCode = $causerEmployee?->code;
                 $subjectTypeLabel = $presenter->subjectType($log->subject_type);
                 $subjectCode = $presenter->subjectCode($log);
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">{{ $log->id }}</th>
                 <td class="text-nowrap small text-body-secondary">

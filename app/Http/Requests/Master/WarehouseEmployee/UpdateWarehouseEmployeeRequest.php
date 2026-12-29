@@ -16,14 +16,14 @@ class UpdateWarehouseEmployeeRequest extends FormRequest
     {
         return [
             'warehouse_id' => 'required|exists:warehouses,id',
-            'employee_id'  => [
+            'employee_id' => [
                 'required',
                 'exists:employees,id',
                 Rule::unique('warehouse_employees')
                     ->where('warehouse_id', $this->warehouse_id)
                     ->ignore($this->route('warehouse_employee')?->id),
             ],
-            'is_primary'   => 'boolean',
+            'is_primary' => 'boolean',
         ];
     }
 
@@ -31,8 +31,8 @@ class UpdateWarehouseEmployeeRequest extends FormRequest
     {
         return [
             'warehouse_id.required' => 'Vui lòng chọn kho.',
-            'employee_id.required'  => 'Vui lòng chọn nhân viên.',
-            'employee_id.unique'    => 'Nhân viên này đã được gán vào kho này.',
+            'employee_id.required' => 'Vui lòng chọn nhân viên.',
+            'employee_id.unique' => 'Nhân viên này đã được gán vào kho này.',
         ];
     }
 }

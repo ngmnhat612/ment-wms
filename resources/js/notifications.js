@@ -1,4 +1,4 @@
-// Chuông thông báo ở header: danh sách, số chưa đọc, đánh dấu đã đọc và toast realtime.
+
 const bell = document.getElementById('notificationBell');
 
 if (bell) {
@@ -12,7 +12,6 @@ if (bell) {
     let items = [];
     let unread = 0;
 
-    // Chỉ dùng textContent: nội dung có tên người dùng nhập, không được coi là HTML.
     const element = (tag, className, text = '') => {
         const node = document.createElement(tag);
         node.className = className;
@@ -44,7 +43,7 @@ if (bell) {
             ({ items, unread } = data);
             render();
         } catch {
-            // Mất mạng hoặc hết phiên: giữ nguyên nội dung đang hiển thị.
+
         }
     };
 
@@ -56,10 +55,10 @@ if (bell) {
                 unread = data.unread;
                 render();
             } catch {
-                // Không đánh dấu được thì vẫn cho mở chứng từ.
+
             }
         }
-        // Thông báo xóa không có đường dẫn: chỉ đánh dấu đã đọc.
+
         if (item.url) {
             window.location.href = base + item.url;
         }
@@ -104,11 +103,10 @@ if (bell) {
             await window.axios.post(readAll);
             await load();
         } catch {
-            // Giữ nguyên, người dùng có thể bấm lại.
+
         }
     });
 
-    // Tải lại khi mở menu để vẫn đúng nếu websocket đã rớt.
     bell.addEventListener('show.coreui.dropdown', load);
 
     window.Echo?.private(`App.Models.Master.Account.${account}`).notification((data) => {

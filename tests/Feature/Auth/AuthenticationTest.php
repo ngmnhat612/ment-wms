@@ -9,12 +9,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
-/**
- * A7 — Đăng nhập / đăng xuất qua HTTP: đăng nhập đúng/sai, tài khoản bị khóa,
- * giới hạn số lần thử, chuyển hướng về trang định vào, ghi nhật ký (A4).
- *
- * AccountFactory đặt mật khẩu mặc định là "password".
- */
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
@@ -25,13 +19,10 @@ class AuthenticationTest extends TestCase
     {
         parent::setUp();
 
-        // Layout dùng @vite; public/build không được commit nên bỏ qua manifest khi test.
         $this->withoutVite();
 
         RateLimiter::clear('nguyenvana|127.0.0.1');
     }
-
-    // ───────────── Trang đăng nhập ─────────────
 
     public function test_login_page_renders_for_guest(): void
     {
@@ -49,8 +40,6 @@ class AuthenticationTest extends TestCase
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
     }
-
-    // ───────────── Đăng nhập thành công ─────────────
 
     public function test_user_can_login_with_valid_credentials(): void
     {
@@ -72,8 +61,6 @@ class AuthenticationTest extends TestCase
         $this->post(route('login'), ['username' => 'nguyenvana', 'password' => 'password'])
             ->assertRedirect(route('stock-movements.index'));
     }
-
-    // ───────────── Đăng nhập thất bại ─────────────
 
     public function test_wrong_password_is_rejected(): void
     {
@@ -125,7 +112,6 @@ class AuthenticationTest extends TestCase
                 ->assertSessionHasErrors(['username' => self::WRONG_CREDENTIALS]);
         }
 
-        // Lần thứ 6 dù đúng mật khẩu vẫn bị khóa tạm.
         $response = $this->post(route('login'), ['username' => 'nguyenvana', 'password' => 'password']);
 
         $response->assertSessionHasErrors('username');
@@ -136,8 +122,6 @@ class AuthenticationTest extends TestCase
         );
         $this->assertGuest();
     }
-
-    // ───────────── Đăng xuất ─────────────
 
     public function test_authenticated_user_can_logout(): void
     {
@@ -152,8 +136,6 @@ class AuthenticationTest extends TestCase
     {
         $this->post(route('logout'))->assertRedirect(route('login'));
     }
-
-    // ───────────── Nhật ký hoạt động (A4) ─────────────
 
     public function test_login_logout_and_failed_login_are_written_to_activity_log(): void
     {
@@ -174,8 +156,6 @@ class AuthenticationTest extends TestCase
 
         $this->assertStringNotContainsString('mat-khau-sai-xyz', Activity::query()->get()->toJson(), 'Không được ghi mật khẩu vào nhật ký.');
     }
-
-    // ───────────── Helpers ─────────────
 
     private function makeAccount(array $override = []): Account
     {

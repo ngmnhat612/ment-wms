@@ -6,10 +6,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 
-/**
- * Thông báo của CHÍNH người đăng nhập: mọi truy vấn đi qua quan hệ
- * notifications() của tài khoản, nên id của người khác trả 404.
- */
 class NotificationController extends Controller
 {
     private const LIMIT = 10;
@@ -20,13 +16,13 @@ class NotificationController extends Controller
 
         return response()->json([
             'unread' => $account->unreadNotifications()->count(),
-            'items'  => $account->notifications()->limit(self::LIMIT)->get()
+            'items' => $account->notifications()->limit(self::LIMIT)->get()
                 ->map(fn (DatabaseNotification $n) => [
-                    'id'      => $n->id,
+                    'id' => $n->id,
                     'message' => $n->data['message'],
-                    'url'     => $n->data['url'],
-                    'read'    => $n->read(),
-                    'time'    => $n->created_at->locale('vi')->diffForHumans(),
+                    'url' => $n->data['url'],
+                    'read' => $n->read(),
+                    'time' => $n->created_at->locale('vi')->diffForHumans(),
                 ]),
         ]);
     }

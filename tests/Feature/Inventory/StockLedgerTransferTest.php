@@ -9,7 +9,6 @@ use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
 use App\Models\Inventory\StockLedger;
-use App\Models\Master\Account;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
 use App\Models\Master\Warehouse;
@@ -18,17 +17,22 @@ use App\Services\Inventory\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class StockLedgerTransferTest extends TestCase
 {
-    use \Tests\Concerns\SeedsPermissionCatalog;
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Warehouse $warehouse;
+
     private Product $product;
+
     private Location $a;
+
     private Location $b;
+
     private Lot $lot;
 
     protected function setUp(): void
@@ -36,10 +40,10 @@ class StockLedgerTransferTest extends TestCase
         parent::setUp();
         $this->actingAs($this->memberOf('Kho', 'Quản lý'));
         $this->warehouse = Warehouse::factory()->create();
-        $this->product   = Product::factory()->create();
-        $this->a         = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->b         = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
-        $this->lot       = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
+        $this->product = Product::factory()->create();
+        $this->a = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->b = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $this->lot = Lot::create(['product_id' => $this->product->id, 'lot_code' => 'L1', 'lot_number' => 1]);
     }
 
     private function receive(Location $to, float $qty, array $extra = []): void
@@ -86,7 +90,7 @@ class StockLedgerTransferTest extends TestCase
         $this->relocate();
 
         $today = now()->toDateString();
-        $row   = app(StockLedgerService::class)->getPeriodSummary($today, $today, $this->warehouse->id, $this->product->id)->first();
+        $row = app(StockLedgerService::class)->getPeriodSummary($today, $today, $this->warehouse->id, $this->product->id)->first();
 
         $this->assertSame([10.0, 0.0, 10.0], [$row->in_qty, $row->out_qty, $row->closing_qty]);
         $totals = app(StockLedgerService::class)->getLedgerList(['warehouse_id' => $this->warehouse->id]);
@@ -123,11 +127,10 @@ class StockLedgerTransferTest extends TestCase
 
         $out = $this->transfers()->firstWhere('direction', LedgerDirection::Out);
 
-        // Trang chi tiết /inventory/ledger/{id} đã bị gỡ bỏ.
-        $this->get('/inventory/ledger/' . $out->id)->assertNotFound();
+        $this->get('/inventory/ledger/'.$out->id)->assertNotFound();
 
         $this->get(route('inventory.ledger', [
-            'warehouse_id'     => $this->warehouse->id,
+            'warehouse_id' => $this->warehouse->id,
             'transaction_type' => LedgerTransactionType::Transfer->value,
         ]))
             ->assertOk()
@@ -144,29 +147,28 @@ class StockLedgerTransferTest extends TestCase
         $now = now()->format('Y-m-d H:i:s');
 
         $checkId = DB::table('inventory_check')->insertGetId([
-            'code'         => 'KK-TEST-01',
+            'code' => 'KK-TEST-01',
             'warehouse_id' => $this->warehouse->id,
-            'check_scope'  => 1,
-            'check_type'   => 1,
-            'check_date'   => now()->toDateString(),
-            'status'       => 3,
-            'created_by'   => auth()->id(),
-            'created_at'   => $now,
-            'updated_at'   => $now,
+            'check_scope' => 1,
+            'check_type' => 1,
+            'check_date' => now()->toDateString(),
+            'status' => 3,
+            'created_by' => auth()->id(),
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
 
         $adjustmentId = DB::table('stock_adjustment')->insertGetId([
-            'code'            => 'DC-TEST-01',
-            'warehouse_id'    => $this->warehouse->id,
-            'check_id'        => $checkId,
+            'code' => 'DC-TEST-01',
+            'warehouse_id' => $this->warehouse->id,
+            'check_id' => $checkId,
             'adjustment_date' => now()->toDateString(),
-            'status'          => DocumentStatus::Completed->value,
-            'created_by'      => auth()->id(),
-            'created_at'      => $now,
-            'updated_at'      => $now,
+            'status' => DocumentStatus::Completed->value,
+            'created_by' => auth()->id(),
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
 
-        // 1) Phiếu nhập, 2) Phiếu xuất, 3) Phiếu điều chỉnh, 4) Chuyển nhanh mới CN-, 5) Chuyển nhanh cũ CV-
         $entries = [
             ['type' => LedgerTransactionType::Receipt->value, 'dir' => 1, 'ref_id' => 101, 'ref_type' => 'stock_receipt', 'code' => 'PN-0001', 'note' => 'Ghi chú phiếu nhập dài'],
             ['type' => LedgerTransactionType::Issue->value, 'dir' => 2, 'ref_id' => 202, 'ref_type' => 'stock_issue', 'code' => 'PX-0001', 'note' => null],
@@ -177,32 +179,30 @@ class StockLedgerTransferTest extends TestCase
 
         foreach ($entries as $e) {
             StockLedger::create([
-                'warehouse_id'     => $this->warehouse->id,
-                'product_id'       => $this->product->id,
-                'location_id'      => $this->a->id,
+                'warehouse_id' => $this->warehouse->id,
+                'product_id' => $this->product->id,
+                'location_id' => $this->a->id,
                 'transaction_type' => $e['type'],
-                'direction'        => $e['dir'],
-                'quantity'         => 1,
-                'balance_after'    => 1,
-                'reference_id'     => $e['ref_id'],
-                'reference_type'   => $e['ref_type'],
-                'reference_code'   => $e['code'],
+                'direction' => $e['dir'],
+                'quantity' => 1,
+                'balance_after' => 1,
+                'reference_id' => $e['ref_id'],
+                'reference_type' => $e['ref_type'],
+                'reference_code' => $e['code'],
                 'transaction_date' => $now,
-                'note'             => $e['note'],
+                'note' => $e['note'],
             ]);
         }
 
-        $receiptUrl    = route('receipts.show', 101);
-        $issueUrl      = route('issues.show', 202);
+        $receiptUrl = route('receipts.show', 101);
+        $issueUrl = route('issues.show', 202);
         $adjustmentUrl = route('stocktakes.adjustment.show', [$checkId, $adjustmentId]);
 
-        // Người có đủ quyền xem phiếu gốc: thấy link cho cả 3 loại phiếu, còn CN- và CV- không có link.
-        // Tham số direction trên URL không gây lỗi và không lọc bỏ dòng nào.
         $response = $this->get(route('inventory.ledger', ['direction' => 2]))
             ->assertOk()
-            ->assertSee('href="' . $receiptUrl . '"', false)
-            ->assertSee('href="' . $issueUrl . '"', false)
-            ->assertSee('href="' . $adjustmentUrl . '"', false)
+            ->assertSee('href="'.$receiptUrl.'"', false)
+            ->assertSee('href="'.$issueUrl.'"', false)
+            ->assertSee('href="'.$adjustmentUrl.'"', false)
             ->assertSee('PN-0001')
             ->assertSee('PX-0001')
             ->assertSee('DC-TEST-01')
@@ -216,16 +216,13 @@ class StockLedgerTransferTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<a[^>]+>[^<]*<code[^>]*>CN-261226120000-ABCD<\/code>/s', $html);
         $this->assertDoesNotMatchRegularExpression('/<a[^>]+>[^<]*<code[^>]*>CV-261220120000-EF12<\/code>/s', $html);
 
-        // Chỉ có 1 kho → cột Kho ẩn.
         $this->assertStringNotContainsString('<th class="col-md">Kho</th>', $html);
 
-        // Thêm kho thứ 2 → cột Kho hiện.
         Warehouse::factory()->create();
         $this->get(route('inventory.ledger'))
             ->assertOk()
             ->assertSee('<th class="col-md">Kho</th>', false);
 
-        // Tài khoản chỉ có ledger.view, bị từ chối quyền xem phiếu đích → cả 3 mã phiếu đều hiện chữ thường, không có link.
         $viewerOnly = $this->memberOf('Kinh doanh', 'Nhân viên');
         DB::table('account_permission_overrides')->insert([
             ['account_id' => $viewerOnly->id, 'permission_id' => Permission::findByName('ledger.view')->id, 'effect' => 'allow'],
@@ -240,9 +237,9 @@ class StockLedgerTransferTest extends TestCase
             ->assertSee('PN-0001')
             ->assertSee('PX-0001')
             ->assertSee('DC-TEST-01')
-            ->assertDontSee('href="' . $receiptUrl . '"', false)
-            ->assertDontSee('href="' . $issueUrl . '"', false)
-            ->assertDontSee('href="' . $adjustmentUrl . '"', false);
+            ->assertDontSee('href="'.$receiptUrl.'"', false)
+            ->assertDontSee('href="'.$issueUrl.'"', false)
+            ->assertDontSee('href="'.$adjustmentUrl.'"', false);
     }
 
     public function test_serial_entries_are_grouped_on_screen_and_modal_endpoint_returns_all_serials(): void
@@ -250,28 +247,27 @@ class StockLedgerTransferTest extends TestCase
         $this->withoutVite();
 
         $serials = collect(['SN-001', 'SN-002', 'SN-003'])->map(fn ($sn) => Serial::create([
-            'product_id'    => $this->product->id,
-            'lot_id'        => $this->lot->id,
+            'product_id' => $this->product->id,
+            'lot_id' => $this->lot->id,
             'serial_number' => $sn,
-            'status'        => 1,
+            'status' => 1,
         ]));
 
         foreach ($serials as $serial) {
             app(StockService::class)->increase([
-                'warehouse_id'     => $this->warehouse->id,
-                'product_id'       => $this->product->id,
-                'location_id'      => $this->a->id,
-                'lot_id'           => $this->lot->id,
-                'serial_id'        => $serial->id,
-                'quantity'         => 1,
+                'warehouse_id' => $this->warehouse->id,
+                'product_id' => $this->product->id,
+                'location_id' => $this->a->id,
+                'lot_id' => $this->lot->id,
+                'serial_id' => $serial->id,
+                'quantity' => 1,
                 'transaction_type' => StockService::TYPE_RECEIPT,
-                'reference_id'     => 77,
-                'reference_type'   => 'stock_receipt',
-                'reference_code'   => 'PN-SERIAL-01',
+                'reference_id' => 77,
+                'reference_type' => 'stock_receipt',
+                'reference_code' => 'PN-SERIAL-01',
             ]);
         }
 
-        // Chuyển nhanh cả lô 3 sê-ri sang vị trí b → 6 dòng gốc nhưng gộp còn 2 dòng chuyển + 1 dòng nhập = 3 dòng hiển thị.
         $this->relocate();
 
         $list = app(StockLedgerService::class)->getLedgerList(['warehouse_id' => $this->warehouse->id]);
@@ -283,13 +279,11 @@ class StockLedgerTransferTest extends TestCase
         $this->assertEquals(3.0, (float) $receiptRow->quantity);
         $this->assertEquals(3.0, (float) $receiptRow->balance_after);
 
-        // Màn hình hiển thị nút Xem chi tiết Sê-ri ở cột Thao tác với đường dẫn AJAX mở modal.
         $this->get(route('inventory.ledger', ['warehouse_id' => $this->warehouse->id]))
             ->assertOk()
             ->assertSee('title="Xem chi tiết Sê-ri"', false)
             ->assertSee(route('inventory.ledger.serials', $receiptRow->id), false);
 
-        // Endpoint AJAX trả đủ 3 sê-ri theo thứ tự.
         $this->getJson(route('inventory.ledger.serials', $receiptRow->id))
             ->assertOk()
             ->assertJsonPath('reference_code', 'PN-SERIAL-01')
@@ -298,11 +292,9 @@ class StockLedgerTransferTest extends TestCase
             ->assertJsonPath('serials.1.serial_number', 'SN-002')
             ->assertJsonPath('serials.2.serial_number', 'SN-003');
 
-        // File xuất Excel vẫn giữ nguyên chi tiết từng sê-ri (9 dòng: 3 nhập + 3 ra + 3 vào).
         $export = app(StockLedgerService::class)->makeExport(['warehouse_id' => $this->warehouse->id]);
         $this->assertSame(9, $export->query()->count());
 
-        // Thiếu quyền ledger.view bị chặn 403 khi gọi endpoint serials.
         $noPerm = $this->memberOf('Kinh doanh', 'Nhân viên');
         $this->actingAs($noPerm)
             ->getJson(route('inventory.ledger.serials', $receiptRow->id))

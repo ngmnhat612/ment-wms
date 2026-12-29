@@ -9,7 +9,6 @@
 
 @section('content')
 
-  {{-- HEADER --}}
   <x-ui.page-header>
     <x-slot:actions>
       @can('stock_request.create')
@@ -27,7 +26,6 @@
     </x-slot:actions>
   </x-ui.page-header>
 
-  {{-- BẢNG DANH SÁCH --}}
   <div class="card">
     <div class="card-header">
       <x-ui.filter-bar :reset-url="route('stock-requests.index')">
@@ -93,7 +91,7 @@
                   $status = $stockRequest->status;
                   $isIn = $stockRequest->request_type === 'in';
                   $showRoute = $isIn ? 'stock-in-requests.show' : 'stock-out-requests.show';
-              @endphp
+@endphp
               <tr>
                 <th scope="row" class="text-center">
                   {{ ($requests->currentPage() - 1) * $requests->perPage() + $index + 1 }}

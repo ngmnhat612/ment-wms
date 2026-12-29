@@ -1,25 +1,17 @@
 <?php
 
+use Illuminate\Support\Str;
+
 if (! function_exists('truncate_text')) {
-    /**
-     * Rút gọn chuỗi văn bản, thêm dấu "..." nếu vượt quá độ dài cho phép.
-     * Dùng chung cho các cột "Ghi chú", "Thông số kỹ thuật" ở index.blade các module master data.
-     *
-     * @param  string|null  $value
-     * @param  int  $limit
-     * @return string
-     */
+
     function truncate_text(?string $value, int $limit = 100): string
     {
-        return \Illuminate\Support\Str::limit($value ?? '-', $limit);
+        return Str::limit($value ?? '-', $limit);
     }
 }
 
 if (! function_exists('format_qty')) {
-    /**
-     * Định dạng số lượng: phân cách nghìn ",", thập phân ".", bỏ số 0 thừa.
-     * Trả về $empty khi giá trị null hoặc không phải số.
-     */
+
     function format_qty(mixed $value, int $maxDecimals = 3, string $empty = '-'): string
     {
         if (! is_numeric($value) || ! is_finite((float) $value)) {
@@ -33,14 +25,10 @@ if (! function_exists('format_qty')) {
 }
 
 if (! function_exists('format_date')) {
-    /**
-     * Định dạng ngày. Chỉ nhận DateTimeInterface hoặc chuỗi ISO (Y-m-d[ H:i[:s]]).
-     * Chuỗi có múi giờ được đổi sang múi giờ của ứng dụng.
-     * Trả về $empty khi giá trị null hoặc không hợp lệ.
-     */
+
     function format_date(mixed $value, string $format = 'd/m/Y', string $empty = '-'): string
     {
-        if ($value instanceof \DateTimeInterface) {
+        if ($value instanceof DateTimeInterface) {
             return $value->format($format);
         }
 
@@ -50,12 +38,26 @@ if (! function_exists('format_date')) {
             return $empty;
         }
 
-        $date = new \DateTimeImmutable($value);
+        $date = new DateTimeImmutable($value);
 
         if (! empty($m[4])) {
-            $date = $date->setTimezone(new \DateTimeZone(config('app.timezone')));
+            $date = $date->setTimezone(new DateTimeZone(config('app.timezone')));
         }
 
         return $date->format($format);
+    }
+}
+
+if (! function_exists('current_printer_name')) {
+
+    function current_printer_name(): string
+    {
+        $employee = auth()->user()?->employee;
+
+        if ($employee) {
+            return $employee->name.($employee->code ? " ({$employee->code})" : '');
+        }
+
+        return auth()->user()?->username ?? '-';
     }
 }

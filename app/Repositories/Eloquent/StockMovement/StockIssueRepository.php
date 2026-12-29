@@ -3,8 +3,8 @@
 namespace App\Repositories\Eloquent\StockMovement;
 
 use App\Models\StockMovement\StockIssue;
-use App\Models\StockMovement\StockIssueLine;
 use App\Models\StockMovement\StockIssueDetail;
+use App\Models\StockMovement\StockIssueLine;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -48,15 +48,10 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function update(StockIssue $issue, array $headerData): StockIssue
     {
         $issue->update($headerData);
+
         return $issue->fresh();
     }
 
-    /**
-     * Xóa cứng toàn bộ lines cũ rồi tạo lại mới, dùng khi sửa phiếu Draft
-     * (StockIssueService::update()). FK stock_issue_detail.stock_issue_line_id
-     * là cascade -> xóa lines là đủ, DB tự cascade xóa details con, không
-     * cần xóa details thủ công trước.
-     */
     public function replaceDetails(StockIssue $issue, array $lineRows): void
     {
         $issue->lines()->delete();
@@ -82,14 +77,14 @@ class StockIssueRepository implements StockIssueRepositoryInterface
 
     public function generateCode(): string
     {
-        $prefix = 'XK-' . now()->format('Ym') . '-';
-        $last = StockIssue::where('code', 'like', $prefix . '%')
+        $prefix = 'XK-'.now()->format('Ym').'-';
+        $last = StockIssue::where('code', 'like', $prefix.'%')
             ->orderByDesc('code')
             ->value('code');
 
         $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function allForMovementList(array $filters): Collection
@@ -109,9 +104,9 @@ class StockIssueRepository implements StockIssueRepositoryInterface
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                ->orWhereHas('stockOutRequest', function ($r) use ($search) {
-                    $r->where('code', 'like', "%{$search}%");
-                });
+                    ->orWhereHas('stockOutRequest', function ($r) use ($search) {
+                        $r->where('code', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -138,13 +133,6 @@ class StockIssueRepository implements StockIssueRepositoryInterface
         return StockIssue::count();
     }
 
-    /**
-     * Tổng reserved_qty mà CHÍNH phiếu $issueId (Draft) đang giữ chỗ, gộp theo
-     * (location_id, lot_id) — dùng để loại trừ khỏi available_qty khi tính gợi ý
-     * tồn kho lúc SỬA phiếu, tránh trừ đúp phần tự giữ chỗ của chính nó.
-     *
-     * @return array<string, float> key = "{location_id}:{lot_id}"
-     */
     public function reservedQtyByLotLocation(int $issueId, int $productId): array
     {
         $lines = StockIssueLine::where('stock_issue_id', $issueId)
@@ -159,13 +147,15 @@ class StockIssueRepository implements StockIssueRepositoryInterface
             $isSerialTracked = $details->count() > 1 || $details->first()?->serial_id;
 
             foreach ($details as $detail) {
-                if (! $detail->location_id || ! $detail->lot_id) continue;
+                if (! $detail->location_id || ! $detail->lot_id) {
+                    continue;
+                }
 
                 $qty = $isSerialTracked
                     ? (float) ($detail->actual_qty ?: 1)
                     : (float) $line->expected_qty;
 
-                $key = $detail->location_id . ':' . $detail->lot_id;
+                $key = $detail->location_id.':'.$detail->lot_id;
                 $result[$key] = ($result[$key] ?? 0) + $qty;
             }
         }

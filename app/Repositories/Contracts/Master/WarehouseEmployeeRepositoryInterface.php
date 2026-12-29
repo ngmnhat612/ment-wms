@@ -15,14 +15,7 @@ interface WarehouseEmployeeRepositoryInterface
 
     public function delete(WarehouseEmployee $warehouseEmployee): bool;
 
-    /**
-     * Bỏ is_primary của toàn bộ nhân viên hiện tại trong kho (trước khi gán người mới).
-     */
     public function clearPrimaryForWarehouse(int $warehouseId): void;
 
-    /**
-     * Bỏ is_primary của toàn bộ nhân viên hiện tại trong kho, ngoại trừ 1 bản ghi
-     * (dùng khi update chính bản ghi đó thành is_primary).
-     */
     public function clearPrimaryForWarehouseExcept(int $warehouseId, int $exceptId): void;
 }

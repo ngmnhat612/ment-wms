@@ -1,4 +1,4 @@
-{{-- Khung chung của 3 báo cáo cảnh báo. --}}
+
 @extends('layouts.app')
 
 @section('title', $heading)
@@ -16,6 +16,12 @@
         <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
         Excel
       </a>
+      @if(! empty($pdfRoute))
+      <a href="{{ route($pdfRoute, request()->except('page')) }}" class="btn btn-danger">
+        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
+        PDF
+      </a>
+      @endif
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
@@ -25,7 +31,9 @@
     <div class="card-header">
       <x-ui.filter-bar>
         <div class="col-md-4">
-          <select class="form-select" name="category_id" id="category_id" aria-label="Danh mục">
+          <select class="form-select" name="category_id" id="category_id"
+                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Danh mục"
+                  aria-label="Danh mục">
             <option value="">Danh mục</option>
             @foreach ($categories as $category)
               <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>{{ $category->name }}</option>

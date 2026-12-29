@@ -1,8 +1,4 @@
-/* ==========================================================================
-   WMS Multi Select (CoreUI 5 Free Compatible)
-   Phong cách 1:1 theo CoreUI 5 Multi Select (selectionType="tags", search,
-   cleaner, indicator, allowCreateOptions), dùng hoàn toàn biến --cui-*
-   ========================================================================== */
+
 
 .wms-ms-native {
   position: absolute !important;
@@ -53,6 +49,25 @@
 
 .wms-ms.is-invalid ~ .invalid-feedback {
   display: block;
+}
+
+.wms-ms.is-invalid .wms-ms-actions::before {
+  content: "";
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.125rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 1rem 1rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23e55353'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23e55353' stroke='none'/%3e%3c/svg%3e");
+}
+
+.wms-ms-sm.is-invalid .wms-ms-actions::before {
+  width: 0.875rem;
+  height: 0.875rem;
+  background-size: 0.875rem 0.875rem;
 }
 
 .wms-ms.is-disabled {
@@ -188,7 +203,6 @@
   display: none;
 }
 
-/* Popup menu portal (render trong body để không bị clip bởi .table-responsive) */
 .wms-ms-menu {
   position: fixed;
   z-index: 1080;

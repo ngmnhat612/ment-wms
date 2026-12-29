@@ -18,8 +18,6 @@ class ReorderRuleController extends Controller
         private readonly ReorderRuleService $reorderRuleService,
     ) {}
 
-    // ===== INDEX =====
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', ReorderRule::class);
@@ -32,17 +30,14 @@ class ReorderRuleController extends Controller
             }
         }
 
-        $rules       = $this->reorderRuleService->search($filters);
-        $totalCount  = $this->reorderRuleService->totalCount();
+        $rules = $this->reorderRuleService->search($filters);
+        $totalCount = $this->reorderRuleService->totalCount();
         $activeCount = $this->reorderRuleService->activeCount();
 
-        // Active-only: dùng cho TẠO MỚI
-        $products  = $this->reorderRuleService->activeProducts();
+        $products = $this->reorderRuleService->activeProducts();
         $employees = $this->reorderRuleService->activeNonAdminEmployees();
 
-        // Tất cả (kể cả Ngưng hoạt động): dùng cho CHỈNH SỬA, tránh mất lựa chọn
-        // khi vật tư/người phụ trách của rule cũ đã bị Ngưng hoạt động.
-        $allProducts  = $this->reorderRuleService->allProducts();
+        $allProducts = $this->reorderRuleService->allProducts();
         $allEmployees = $this->reorderRuleService->allNonAdminEmployees();
 
         $defaultWarehouse = $this->reorderRuleService->defaultWarehouse();
@@ -52,8 +47,6 @@ class ReorderRuleController extends Controller
             'products', 'employees', 'allProducts', 'allEmployees', 'defaultWarehouse'
         ));
     }
-
-    // ===== STORE =====
 
     public function store(StoreReorderRuleRequest $request): RedirectResponse
     {
@@ -66,8 +59,6 @@ class ReorderRuleController extends Controller
             ->with('success', 'Đã thêm quy tắc thành công.');
     }
 
-    // ===== UPDATE =====
-
     public function update(UpdateReorderRuleRequest $request, ReorderRule $reorder_rule): RedirectResponse
     {
         Gate::authorize('update', $reorder_rule);
@@ -78,8 +69,6 @@ class ReorderRuleController extends Controller
             ->route('master.reorder-rule.index')
             ->with('success', 'Đã cập nhật quy tắc thành công.');
     }
-
-    // ===== DESTROY =====
 
     public function destroy(ReorderRule $reorder_rule): RedirectResponse
     {
