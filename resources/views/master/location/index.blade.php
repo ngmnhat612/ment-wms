@@ -13,25 +13,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('location.create')
-      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('locationForm'); openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="clearValidationErrors('locationForm'); openModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.location.index')" :fields="['search', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo mã hoặc tên vị trí kho"
-               aria-label="Tìm kiếm theo mã hoặc tên vị trí kho">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo mã hoặc tên vị trí kho" />
       <select class="form-select wms-filter-select-sm" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
         @foreach (\App\Enums\ActiveStatus::options() as $val => $label)
@@ -42,172 +31,117 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã" class="col-md" />
-              <x-ui.sort-th col="name" label="Tên" />
-              <x-ui.sort-th col="parent" label="Vị trí cha" class="col-lg" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($locations as $index => $loc)
-              @php
-                $locPayload = [
-                    'id' => $loc->id,
-                    'parent_id' => $loc->parent_id,
-                    'warehouse_id' => $loc->warehouse_id,
-                    'code' => $loc->code,
-                    'name' => $loc->name,
-                    'type' => $loc->type->value,
-                    'status' => $loc->status->value,
-                    'note' => $loc->note ?? '',
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$loc->code" /></td>
-                <td class="fw-medium">{{ $loc->name }}</td>
-                <td>
-                  @if ($loc->parent)
-                    <div class="fw-medium">{{ $loc->parent->name }}</div>
-                    <div><x-ui.code :value="$loc->parent->code" empty="" /></div>
-                  @else
-                    <span class="text-body-secondary small">Gốc</span>
-                  @endif
-                </td>
-                <td class="small" title="{{ $loc->note }}">
-                  {{ truncate_text($loc->note) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$loc->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    @can('location.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-location='@json($locPayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endcan
-                    @can('location.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $loc->id }}"
-                            data-delete-name="{{ $loc->name }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có vị trí nào" />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <x-ui.data-table :paginator="$locations" label="vị trí" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã" class="col-md" />
+          <x-ui.sort-th col="name" label="Tên" />
+          <x-ui.sort-th col="parent" label="Vị trí cha" class="col-lg" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
 
-    <x-ui.pagination :paginator="$locations" label="vị trí" />
+      @forelse ($locations as $index => $loc)
+        @php
+          $locPayload = [
+              'id' => $loc->id,
+              'parent_id' => $loc->parent_id,
+              'warehouse_id' => $loc->warehouse_id,
+              'code' => $loc->code,
+              'name' => $loc->name,
+              'type' => $loc->type->value,
+              'status' => $loc->status->value,
+              'note' => $loc->note ?? '',
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($locations->currentPage() - 1) * $locations->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$loc->code" /></td>
+          <td class="fw-medium">{{ $loc->name }}</td>
+          <td>
+            <x-ui.entity-cell :name="$loc->parent?->name" :code="$loc->parent?->code" empty="Gốc" />
+          </td>
+          <td class="small" title="{{ $loc->note }}">
+            {{ truncate_text($loc->note) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$loc->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              @can('location.edit')
+                <x-ui.row-action type="edit" :data-edit-location="json_encode($locPayload)" />
+              @endcan
+              @can('location.delete')
+                <x-ui.row-action type="delete" :delete-id="$loc->id" :delete-name="$loc->name" />
+              @endcan
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có vị trí nào" />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="locationModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="locationForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="id" id="locFormId" value="{{ old('id') }}">
-          <input type="hidden" name="warehouse_id" id="lWarehouseId" value="{{ $warehouses->first()?->id }}">
-          <input type="hidden" name="type" id="lType" value="1">
+  <x-ui.form-modal id="locationModal" form-id="locationForm" title="Thêm vị trí kho" record-id-field="locFormId">
+    <input type="hidden" name="warehouse_id" id="lWarehouseId" value="{{ $warehouses->first()?->id }}">
+    <input type="hidden" name="type" id="lType" value="1">
 
-          <div class="modal-header">
-            <h5 class="modal-title" id="locationModalLabel">Thêm vị trí kho</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-
-          <div class="mb-3">
-            <label class="form-label fw-medium">Vị trí cha <span class="text-danger">*</span></label>
-            <select class="form-select" id="lParentId" name="parent_id">
-              @foreach ($parentOptions as $p)
-                <option value="{{ $p->id }}" {{ $p->id === $defaultParentId ? 'selected' : '' }}>
-                  {!! str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $p->depth ?? 0) !!}{{ ($p->depth ?? 0) > 0 ? '└─ ' : '' }}{{ $p->code }} - {{ $p->name }}
-                </option>
-              @endforeach
-            </select>
-          </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Mã</label>
-              <input type="text"
-                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                    id="lCode" name="code"
-                    value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20"
-                    onblur="checkLocationCodeUnique(this, 'lCodeError')">
-              <div class="invalid-feedback" id="lCodeError">@error('code'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
-              <input type="text"
-                    class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                    id="lName" name="name"
-                    value="{{ old('name') }}"
-                    placeholder="Nhập tên" required maxlength="100"
-                    oninput="this.classList.remove('is-invalid')">
-              <div class="invalid-feedback" id="lNameError">@error('name'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control" id="lNote" name="note"
-                        rows="2" maxlength="500">{{ old('note') }}</textarea>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="lStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="lStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="lStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="lStatusInactive">Ngưng hoạt động</label>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="locSubmitBtn" class="btn btn-primary">
-              <span id="locSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <span id="locSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
-      </div>
+    <div class="mb-3">
+      <label class="form-label fw-medium">Vị trí cha <span class="text-danger">*</span></label>
+      <select class="form-select" id="lParentId" name="parent_id">
+        @foreach ($parentOptions as $p)
+          <option value="{{ $p->id }}" {{ $p->id === $defaultParentId ? 'selected' : '' }}>
+            {!! str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', $p->depth ?? 0) !!}{{ ($p->depth ?? 0) > 0 ? '└─ ' : '' }}{{ $p->code }} - {{ $p->name }}
+          </option>
+        @endforeach
+      </select>
     </div>
-  </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Mã</label>
+      <input type="text"
+            class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
+            id="lCode" name="code"
+            value="{{ old('code') }}"
+            placeholder="Tự động" maxlength="20"
+            onblur="checkLocationCodeUnique(this, 'lCodeError')">
+      <div class="invalid-feedback" id="lCodeError">@error('code'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
+      <input type="text"
+            class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
+            id="lName" name="name"
+            value="{{ old('name') }}"
+            placeholder="Nhập tên" required maxlength="100"
+            oninput="this.classList.remove('is-invalid')">
+      <div class="invalid-feedback" id="lNameError">@error('name'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control" id="lNote" name="note"
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="lStatus" class="mb-3" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="locSubmitBtn" class="btn btn-primary">
+        <span id="locSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span id="locSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="vị trí" :base="url('master/location')" />
 

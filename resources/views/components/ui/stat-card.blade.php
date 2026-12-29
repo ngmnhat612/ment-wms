@@ -6,9 +6,7 @@
     <div class="card-body p-0 d-flex align-items-center">
         @if ($icon)
             <div class="bg-{{ $color }} text-white p-4 me-3 align-self-stretch d-flex align-items-center flex-shrink-0">
-                <svg class="icon icon-xl">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $icon) }}"></use>
-                </svg>
+                <x-ui.icon :name="$icon" size="xl" />
             </div>
         @endif
         <div class="py-2 pe-4">
@@ -33,9 +31,7 @@
             @endif
         </div>
         @if ($icon)
-            <svg class="icon icon-2xl text-white text-opacity-75 flex-shrink-0">
-                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $icon) }}"></use>
-            </svg>
+            <x-ui.icon :name="$icon" size="2xl" class="text-white text-opacity-75 flex-shrink-0" />
         @endif
     </div>
 </div>

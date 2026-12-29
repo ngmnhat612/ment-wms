@@ -18,12 +18,7 @@
                 Vui lòng quay lại sau.
             </p>
 
-            <a href="{{ route('dashboard') }}" class="btn btn-primary px-4">
-                <svg class="icon me-1">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-home') }}"></use>
-                </svg>
-                Về Dashboard
-            </a>
+            <x-ui.button variant="custom" color="primary" icon="cil-home" label="Về Dashboard" :href="route('dashboard')" class="px-4" />
 
         </div>
     </div>

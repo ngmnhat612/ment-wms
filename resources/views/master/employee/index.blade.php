@@ -13,25 +13,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('employee.create')
-      <button type="button" class="btn btn-primary" onclick="openEmployeeModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="openEmployeeModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.employee.index')" :fields="['search', 'department_id', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo mã, tên nhân viên hoặc số điện thoại"
-               aria-label="Tìm kiếm theo mã, tên nhân viên hoặc số điện thoại">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo mã, tên nhân viên hoặc số điện thoại" />
 
       <select class="form-select wms-filter-select-lg" name="department_id" aria-label="Bộ phận" onchange="this.form.submit()">
         <option value="">Bộ phận</option>
@@ -52,378 +41,287 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã NV" class="col-md" />
-              <x-ui.sort-th col="name" label="Họ tên" />
-              <th class="col-md">Số điện thoại</th>
-              <th class="col-md">Bộ phận</th>
-              <x-ui.sort-th col="role" label="Vai trò" class="col-sm" />
-              <x-ui.sort-th col="username" label="Tài khoản" class="col-lg" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-md" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions-lg">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($employees as $index => $emp)
-              @php
-                $empPayload = [
-                    'id' => $emp->id,
-                    'code' => $emp->code,
-                    'name' => $emp->name,
-                    'phone_number' => $emp->phone_number ?? '',
-                    'department_id' => $emp->department_id,
-                    'note' => $emp->note ?? '',
-                    'status' => $emp->status->value,
-                ];
-                $accPayload = [
-                    'id' => $emp->id,
-                    'name' => $emp->name,
-                    'code' => $emp->code ?? '',
-                    'account' => $emp->account ? [
-                        'username' => $emp->account->username,
-                        'role' => $emp->account->getRoleNames()->first(),
-                        'status' => $emp->account->status->value ?? 1,
-                    ] : null,
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($employees->currentPage() - 1) * $employees->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$emp->code" /></td>
-                <td class="fw-medium">{{ $emp->name ?? '-' }}</td>
-                <td class="small">
-                  @if ($emp->phone_number)
-                    <span class="text-body text-decoration-none">
-                      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-phone') }}"></use></svg>
-                      {{ $emp->phone_number }}
-                    </span>
-                  @else
-                    -
-                  @endif
-                </td>
-                <td class="small">{{ $emp->department->name ?? '-' }}</td>
+    <x-ui.data-table :paginator="$employees" label="nhân viên" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã NV" class="col-md" />
+          <x-ui.sort-th col="name" label="Họ tên" />
+          <th class="col-md">Số điện thoại</th>
+          <th class="col-md">Bộ phận</th>
+          <x-ui.sort-th col="role" label="Vai trò" class="col-sm" />
+          <x-ui.sort-th col="username" label="Tài khoản" class="col-lg" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-md" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions-lg">Thao tác</th>
+        </tr>
+      </x-slot:head>
 
-                <td class="small">
-                  @if ($emp->account)
-                    @php $roleName = $emp->account->getRoleNames()->first(); @endphp
-                    {{ $roleName ?? '-' }}
-                  @else
-                    -
-                  @endif
-                </td>
+      @forelse ($employees as $index => $emp)
+        @php
+          $empPayload = [
+              'id' => $emp->id,
+              'code' => $emp->code,
+              'name' => $emp->name,
+              'phone_number' => $emp->phone_number ?? '',
+              'department_id' => $emp->department_id,
+              'note' => $emp->note ?? '',
+              'status' => $emp->status->value,
+          ];
+          $accPayload = [
+              'id' => $emp->id,
+              'name' => $emp->name,
+              'code' => $emp->code ?? '',
+              'account' => $emp->account ? [
+                  'username' => $emp->account->username,
+                  'role' => $emp->account->getRoleNames()->first(),
+                  'status' => $emp->account->status->value ?? 1,
+              ] : null,
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($employees->currentPage() - 1) * $employees->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$emp->code" /></td>
+          <td class="fw-medium">{{ $emp->name ?? '-' }}</td>
+          <td class="small">
+            @if ($emp->phone_number)
+              <span class="text-body text-decoration-none">
+                <x-ui.icon name="cil-phone" size="sm" class="me-1" />
+                {{ $emp->phone_number }}
+              </span>
+            @else
+              -
+            @endif
+          </td>
+          <td class="small">{{ $emp->department->name ?? '-' }}</td>
 
-                <td class="small">
-                  @if ($emp->account)
-                    <span class="text-body text-decoration-none">
-                      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-user') }}"></use></svg>
-                      {{ $emp->account->username }}
-                    </span>
-                  @else
-                    -
-                  @endif
-                </td>
+          <td class="small">
+            @if ($emp->account)
+              @php $roleName = $emp->account->getRoleNames()->first(); @endphp
+              {{ $roleName ?? '-' }}
+            @else
+              -
+            @endif
+          </td>
 
-                <td class="small" title="{{ $emp->note }}">
-                  {{ truncate_text($emp->note) }}
-                </td>
+          <td class="small">
+            @if ($emp->account)
+              <span class="text-body text-decoration-none">
+                <x-ui.icon name="cil-user" size="sm" class="me-1" />
+                {{ $emp->account->username }}
+              </span>
+            @else
+              -
+            @endif
+          </td>
 
-                <td class="text-center">
-                  <x-ui.status-badge :status="$emp->status" />
-                </td>
+          <td class="small" title="{{ $emp->note }}">
+            {{ truncate_text($emp->note) }}
+          </td>
 
-                <td class="text-center">
-                  @php
-                    $canEditEmp = auth()->user()->can('employee.edit');
-                    $canDeleteEmp = auth()->user()->can('employee.delete');
-                    $canManageAcc = $emp->account
-                        ? auth()->user()->can('account.edit')
-                        : auth()->user()->can('account.create');
-                  @endphp
-                  @if ($canEditEmp || $canManageAcc || $canDeleteEmp)
-                  <x-ui.row-actions>
-                    @if ($canEditEmp)
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-employee='@json($empPayload)'
-                            title="Sửa hồ sơ" aria-label="Sửa hồ sơ">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endif
+          <td class="text-center">
+            <x-ui.status-badge :status="$emp->status" />
+          </td>
 
-                    @if ($canManageAcc)
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-account='@json($accPayload)'
-                            title="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}"
-                            aria-label="{{ $emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản' }}">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . ($emp->account ? 'cil-settings' : 'cil-user-plus')) }}"></use></svg>
-                    </button>
-                    @endif
+          <td class="text-center">
+            @php
+              $canEditEmp = auth()->user()->can('employee.edit');
+              $canDeleteEmp = auth()->user()->can('employee.delete');
+              $canManageAcc = $emp->account
+                  ? auth()->user()->can('account.edit')
+                  : auth()->user()->can('account.create');
+            @endphp
+            @if ($canEditEmp || $canManageAcc || $canDeleteEmp)
+            <x-ui.row-actions>
+              @if ($canEditEmp)
+                <x-ui.row-action type="edit" title="Sửa hồ sơ" :data-edit-employee="json_encode($empPayload)" />
+              @endif
 
-                    @if ($canDeleteEmp)
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-emp-id="{{ $emp->id }}"
-                            data-delete-emp-name="{{ $emp->name }}"
-                            data-delete-emp-account="{{ $emp->account ? '1' : '0' }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endif
-                  </x-ui.row-actions>
-                  @else
-                    <span class="text-body-secondary">-</span>
-                  @endif
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state
-                :colspan="10"
-                icon="cil-people"
-                text="Chưa có nhân viên nào"
-                :hint="request('search') ? 'Không tìm thấy kết quả cho &quot;' . request('search') . '&quot;' : null" />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+              @if ($canManageAcc)
+                <x-ui.row-action type="custom"
+                    :icon="$emp->account ? 'cil-settings' : 'cil-user-plus'"
+                    :title="$emp->account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản'"
+                    :data-edit-account="json_encode($accPayload)" />
+              @endif
 
-    <x-ui.pagination :paginator="$employees" label="nhân viên" />
+              @if ($canDeleteEmp)
+                <x-ui.row-action type="delete"
+                    :data-delete-emp-id="$emp->id"
+                    :data-delete-emp-name="$emp->name"
+                    :data-delete-emp-account="$emp->account ? '1' : '0'" />
+              @endif
+            </x-ui.row-actions>
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state
+          :colspan="10"
+          icon="cil-people"
+          text="Chưa có nhân viên nào"
+          :hint="request('search') ? 'Không tìm thấy kết quả cho &quot;' . request('search') . '&quot;' : null" />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="employeeModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="employeeForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="empMethod" value="POST">
-          <input type="hidden" name="id" id="empFormId" value="{{ old('id') }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="employeeModalLabel">Thêm nhân viên</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-            <div class="row g-3">
-              <div class="col-sm-4">
-                <label class="form-label fw-medium">Mã</label>
-                <input type="text"
-                       class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                       name="code" id="empCode"
-                       value="{{ old('code') }}"
-                       placeholder="Tự động" maxlength="20"
-                    onblur="checkEmployeeCodeUnique(this, 'empCodeError')">
-              <div class="invalid-feedback" id="empCodeError">@error('code'){{ $message }}@enderror</div>
-              </div>
-              <div class="col-sm-8">
-                <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
-                <input type="text"
-                       class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                       name="name" id="empName"
-                       value="{{ old('name') }}"
-                       placeholder="Nhập họ và tên" maxlength="200" required
-                       oninput="this.classList.remove('is-invalid')">
-                @error('name')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-medium">Bộ phận</label>
-                <select class="form-select {{ $errors->has('department_id') ? 'is-invalid' : '' }}"
-                        name="department_id" id="empDepartment"
-                        onchange="this.classList.remove('is-invalid')">
-                  <option value="">- Chọn bộ phận -</option>
-                  @foreach ($departments as $dept)
-                    <option value="{{ $dept->id }}" {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
-                      {{ $dept->name }}
-                    </option>
-                  @endforeach
-
-                  @foreach ($departmentsAllIds as $dept)
-                    @if ($dept->status?->value !== \App\Enums\ActiveStatus::Active->value)
-                      <option value="{{ $dept->id }}" class="d-none" data-inactive="1"
-                              {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
-                        {{ $dept->name }} (Ngưng hoạt động)
-                      </option>
-                    @endif
-                  @endforeach
-                </select>
-                @error('department_id')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-medium">Số điện thoại</label>
-                <input type="text"
-                      class="form-control {{ $errors->has('phone_number') ? 'is-invalid' : '' }}"
-                      name="phone_number" id="empPhone"
-                      value="{{ old('phone_number') }}"
-                      placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
-
-                      inputmode="numeric"
-                      onkeydown="blockInvalidNumberKeys(event)"
-                      onpaste="blockInvalidNumberPaste(event)"
-                      oninput="sanitizeDigitsOnly(this)">
-
-                @error('phone_number')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-medium">Ghi chú</label>
-                <textarea class="form-control" name="note" id="empNote"
-                          rows="2" maxlength="500">{{ old('note') }}</textarea>
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-medium">Trạng thái</label>
-                <div class="d-flex gap-3">
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="status"
-                           id="empStatusActive" value="1" checked>
-                    <label class="form-check-label text-success" for="empStatusActive">Hoạt động</label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="status"
-                           id="empStatusInactive" value="0">
-                    <label class="form-check-label text-secondary" for="empStatusInactive">Ngưng hoạt động</label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="empSubmitBtn" class="btn btn-primary">
-              <span id="empSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <span id="empSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
+  <x-ui.form-modal id="employeeModal" form-id="employeeForm" title="Thêm nhân viên" method-id="empMethod" record-id-field="empFormId">
+    <div class="row g-3">
+      <div class="col-sm-4">
+        <label class="form-label fw-medium">Mã</label>
+        <input type="text"
+               class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
+               name="code" id="empCode"
+               value="{{ old('code') }}"
+               placeholder="Tự động" maxlength="20"
+            onblur="checkEmployeeCodeUnique(this, 'empCodeError')">
+        <div class="invalid-feedback" id="empCodeError">@error('code'){{ $message }}@enderror</div>
       </div>
-    </div>
-  </div>
-
-  <div class="modal fade" id="accountModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="accountForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="accMethod" value="POST">
-          <input type="hidden" name="employee_id" id="accEmployeeId">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="accountModalLabel">Thêm tài khoản</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-            <div class="alert alert-info py-2 mb-3">
-              <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-              <strong id="accEmpName"></strong>
-            </div>
-
-            <div class="row g-3">
-              <div class="col-12">
-                <label class="form-label fw-medium">Tên đăng nhập <span class="text-danger" id="accUsernameRequired">*</span></label>
-                    <input type="text" class="form-control @error('username') is-invalid @enderror" name="username" id="accUsername"
-                        placeholder="Chỉ dùng chữ thường, số và @ _ ." maxlength="100" value="{{ old('username') }}"
-                        autocomplete="off"
-                        oninput="sanitizeUsernameInput(this); this.classList.remove('is-invalid')"
-                        onblur="checkAccountUsernameUnique(this, 'accUsernameError')">
-                    <div class="invalid-feedback" id="accUsernameError">@error('username'){{ $message }}@enderror</div>
-              </div>
-
-              <div class="col-12">
-                <label class="form-label fw-medium" id="accPasswordLabel">Mật khẩu <span class="text-danger">*</span></label>
-                <div class="input-group">
-                  <input type="password"
-                        class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
-                        name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="500"
-                        autocomplete="new-password"
-                        oninput="this.classList.remove('is-invalid'); document.getElementById('accPasswordConfirm').classList.remove('is-invalid')">
-                  <button type="button" id="accPasswordToggleBtn" class="btn btn-secondary" tabindex="-1"
-                          onclick="togglePasswordVisibility('accPassword', this)" aria-label="Hiện/ẩn mật khẩu">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-low-vision') }}"></use></svg>
-                  </button>
-                </div>
-                @error('password')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-                @error('new_password')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-
-              <div class="col-12">
-                <label class="form-label fw-medium">Xác nhận mật khẩu <span class="text-danger" id="accPasswordConfirmRequired">*</span></label>
-                <input type="password"
-                      class="form-control @error('password_confirmation') is-invalid @enderror @error('new_password_confirmation') is-invalid @enderror"
-                      name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="500"
-                      autocomplete="new-password"
-                      oninput="this.classList.remove('is-invalid'); document.getElementById('accPassword').classList.remove('is-invalid')">
-                @error('password_confirmation')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-                @error('new_password_confirmation')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-
-              <div class="col-12">
-                <label class="form-label fw-medium">Vai trò <span class="text-danger">*</span></label>
-                <select class="form-select @error('role') is-invalid @enderror" name="role" id="accRole" required
-                        onchange="this.classList.remove('is-invalid')">
-                  <option value="">- Chọn vai trò -</option>
-                  @foreach ($roles as $role)
-                    <option value="{{ $role }}" {{ old('role') == $role ? 'selected' : '' }}>{{ $role }}</option>
-                  @endforeach
-                </select>
-                @error('role')
-                  <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-              </div>
-
-              <div class="col-12">
-                <label class="form-label fw-medium">Trạng thái</label>
-                <div class="d-flex gap-3">
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="account_status"
-                           id="accStatusActive" value="1" checked>
-                    <label class="form-check-label text-success" for="accStatusActive">Hoạt động</label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="account_status"
-                           id="accStatusInactive" value="0">
-                    <label class="form-check-label text-secondary" for="accStatusInactive">Ngưng hoạt động</label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" class="btn btn-primary">
-              Lưu
-            </button>
-          </div>
-        </form>
+      <div class="col-sm-8">
+        <label class="form-label fw-medium">Tên <span class="text-danger">*</span></label>
+        <input type="text"
+               class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
+               name="name" id="empName"
+               value="{{ old('name') }}"
+               placeholder="Nhập họ và tên" maxlength="200" required
+               oninput="this.classList.remove('is-invalid')">
+        @error('name')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
       </div>
+      <div class="col-12">
+        <label class="form-label fw-medium">Bộ phận</label>
+        <select class="form-select {{ $errors->has('department_id') ? 'is-invalid' : '' }}"
+                name="department_id" id="empDepartment"
+                onchange="this.classList.remove('is-invalid')">
+          <option value="">- Chọn bộ phận -</option>
+          @foreach ($departments as $dept)
+            <option value="{{ $dept->id }}" {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
+              {{ $dept->name }}
+            </option>
+          @endforeach
+
+          @foreach ($departmentsAllIds as $dept)
+            @if ($dept->status?->value !== \App\Enums\ActiveStatus::Active->value)
+              <option value="{{ $dept->id }}" class="d-none" data-inactive="1"
+                      {{ (string) old('department_id') === (string) $dept->id ? 'selected' : '' }}>
+                {{ $dept->name }} (Ngưng hoạt động)
+              </option>
+            @endif
+          @endforeach
+        </select>
+        @error('department_id')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+      <div class="col-12">
+        <label class="form-label fw-medium">Số điện thoại</label>
+        <input type="text"
+              class="form-control {{ $errors->has('phone_number') ? 'is-invalid' : '' }}"
+              name="phone_number" id="empPhone"
+              value="{{ old('phone_number') }}"
+              placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
+              inputmode="numeric"
+              onkeydown="blockInvalidNumberKeys(event)"
+              onpaste="blockInvalidNumberPaste(event)"
+              oninput="sanitizeDigitsOnly(this)">
+        @error('phone_number')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+      <div class="col-12">
+        <label class="form-label fw-medium">Ghi chú</label>
+        <textarea class="form-control" name="note" id="empNote"
+                  rows="2" maxlength="500">{{ old('note') }}</textarea>
+      </div>
+      <x-ui.status-radio name="status" id-prefix="empStatus" class="col-12" />
     </div>
-  </div>
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="empSubmitBtn" class="btn btn-primary">
+        <span id="empSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span id="empSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
+
+  <x-ui.form-modal id="accountModal" form-id="accountForm" title="Thêm tài khoản" method-id="accMethod">
+    <input type="hidden" name="employee_id" id="accEmployeeId">
+    <x-ui.alert type="info" class="mb-3"><strong id="accEmpName"></strong></x-ui.alert>
+
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label fw-medium">Tên đăng nhập <span class="text-danger" id="accUsernameRequired">*</span></label>
+            <input type="text" class="form-control @error('username') is-invalid @enderror" name="username" id="accUsername"
+                placeholder="Chỉ dùng chữ thường, số và @ _ ." maxlength="100" value="{{ old('username') }}"
+                autocomplete="off"
+                oninput="sanitizeUsernameInput(this); this.classList.remove('is-invalid')"
+                onblur="checkAccountUsernameUnique(this, 'accUsernameError')">
+            <div class="invalid-feedback" id="accUsernameError">@error('username'){{ $message }}@enderror</div>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label fw-medium" id="accPasswordLabel">Mật khẩu <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <input type="password"
+                class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
+                name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="500"
+                autocomplete="new-password"
+                oninput="this.classList.remove('is-invalid'); document.getElementById('accPasswordConfirm').classList.remove('is-invalid')">
+          <button type="button" id="accPasswordToggleBtn" class="btn btn-secondary" tabindex="-1"
+                  onclick="togglePasswordVisibility('accPassword', this)" aria-label="Hiện/ẩn mật khẩu">
+            <x-ui.icon name="cil-low-vision" />
+          </button>
+        </div>
+        @error('password')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+        @error('new_password')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+
+      <div class="col-12">
+        <label class="form-label fw-medium">Xác nhận mật khẩu <span class="text-danger" id="accPasswordConfirmRequired">*</span></label>
+        <input type="password"
+              class="form-control @error('password_confirmation') is-invalid @enderror @error('new_password_confirmation') is-invalid @enderror"
+              name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="500"
+              autocomplete="new-password"
+              oninput="this.classList.remove('is-invalid'); document.getElementById('accPassword').classList.remove('is-invalid')">
+        @error('password_confirmation')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+        @error('new_password_confirmation')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+
+      <div class="col-12">
+        <label class="form-label fw-medium">Vai trò <span class="text-danger">*</span></label>
+        <select class="form-select @error('role') is-invalid @enderror" name="role" id="accRole" required
+                onchange="this.classList.remove('is-invalid')">
+          <option value="">- Chọn vai trò -</option>
+          @foreach ($roles as $role)
+            <option value="{{ $role }}" {{ old('role') == $role ? 'selected' : '' }}>{{ $role }}</option>
+          @endforeach
+        </select>
+        @error('role')
+          <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+
+      <x-ui.status-radio name="account_status" id-prefix="accStatus" class="col-12" />
+    </div>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="nhân viên" :base="url('master/employee')">
     <p class="text-danger small mt-1">Hành động này không thể hoàn tác.</p>
     <p id="deleteAccountWarning" class="text-warning small mt-1 d-none">
-      <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
+      <x-ui.icon name="cil-warning" size="sm" class="me-1" />
       Tài khoản đăng nhập của nhân viên này cũng sẽ bị xóa theo.
     </p>
   </x-ui.delete-modal>

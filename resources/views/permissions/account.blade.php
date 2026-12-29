@@ -15,7 +15,7 @@
       <x-ui.code :value="$target->username" />
     </x-slot:badge>
     <x-slot:actions>
-      <a href="{{ route('permissions.accounts') }}" class="btn btn-outline-secondary">Quay lại</a>
+      <x-ui.button variant="back" :href="route('permissions.accounts')" />
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -27,12 +27,9 @@
 @endphp
 
   @if ($readOnly)
-    <div class="alert alert-info py-2 mb-3 d-flex align-items-center gap-2">
-      <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-      <span>Admin luôn có toàn quyền, không chỉnh được.</span>
-    </div>
+    <x-ui.alert type="info" class="mb-3">Admin luôn có toàn quyền, không chỉnh được.</x-ui.alert>
   @elseif ($target->status === \App\Enums\ActiveStatus::Inactive)
-    <div class="alert alert-warning">Tài khoản đang bị khóa nên không có quyền nào có hiệu lực.</div>
+    <x-ui.alert type="warning" class="mb-3">Tài khoản đang bị khóa nên không có quyền nào có hiệu lực.</x-ui.alert>
   @endif
 
   <div class="card">
@@ -67,46 +64,41 @@
     <form method="POST" action="{{ route('permissions.account.save', $target) }}" id="accountPermissionsForm" data-submit-loading="Đang lưu...">
       @csrf
       @method('PUT')
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th class="text-center col-idx">#</th>
-                <th>Quyền</th>
-                <th class="text-center col-sm">Mặc định</th>
-                <th class="col-lg">Quyền riêng</th>
-                <th class="text-center col-status">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              @foreach ($explain as $name => $row)
-                @continue($catalog[$name]['admin_only'] ?? false)
-                @php
-                  $rowIndex++;
-                  $value = old("overrides.{$name}", $row['override']);
-@endphp
-                <tr data-overridden="{{ $row['override'] ? 1 : 0 }}">
-                  <th scope="row" class="text-center">{{ $rowIndex }}</th>
-                  <td class="fw-medium">{{ $catalog[$name]['label'] }}</td>
-                  <td class="text-center small">{{ $row['default'] ? 'Có' : 'Không' }}</td>
-                  <td>
-                    <select class="form-select form-select-sm" name="overrides[{{ $name }}]"
-                            aria-label="Quyền riêng: {{ $catalog[$name]['label'] }}" @disabled($readOnly)>
-                      <option value="">Mặc định</option>
-                      <option value="allow" @selected($value === 'allow')>Cấp thêm</option>
-                      <option value="deny" @selected($value === 'deny')>Từ chối</option>
-                    </select>
-                  </td>
-                  <td class="text-center">
-                    <x-ui.status-badge :status="$row['effective'] ? \App\Enums\ActiveStatus::Active : \App\Enums\ActiveStatus::Inactive" />
-                  </td>
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <x-ui.data-table :nowrap-head="false">
+        <x-slot:head>
+          <tr>
+            <th class="text-center col-idx">#</th>
+            <th>Quyền</th>
+            <th class="text-center col-sm">Mặc định</th>
+            <th class="col-lg">Quyền riêng</th>
+            <th class="text-center col-status">Trạng thái</th>
+          </tr>
+        </x-slot:head>
+
+        @foreach ($explain as $name => $row)
+          @continue($catalog[$name]['admin_only'] ?? false)
+          @php
+            $rowIndex++;
+            $value = old("overrides.{$name}", $row['override']);
+          @endphp
+          <tr data-overridden="{{ $row['override'] ? 1 : 0 }}">
+            <th scope="row" class="text-center">{{ $rowIndex }}</th>
+            <td class="fw-medium">{{ $catalog[$name]['label'] }}</td>
+            <td class="text-center small">{{ $row['default'] ? 'Có' : 'Không' }}</td>
+            <td>
+              <select class="form-select form-select-sm" name="overrides[{{ $name }}]"
+                      aria-label="Quyền riêng: {{ $catalog[$name]['label'] }}" @disabled($readOnly)>
+                <option value="">Mặc định</option>
+                <option value="allow" @selected($value === 'allow')>Cấp thêm</option>
+                <option value="deny" @selected($value === 'deny')>Từ chối</option>
+              </select>
+            </td>
+            <td class="text-center">
+              <x-ui.status-badge :status="$row['effective'] ? \App\Enums\ActiveStatus::Active : \App\Enums\ActiveStatus::Inactive" />
+            </td>
+          </tr>
+        @endforeach
+      </x-ui.data-table>
     </form>
 
     @if ($hasOverrides)

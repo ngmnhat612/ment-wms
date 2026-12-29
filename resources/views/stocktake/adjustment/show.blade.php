@@ -33,143 +33,103 @@
   <x-slot:actions>
     @if($canComplete)
       @can('complete', $adjustment)
-      <button type="button" class="btn btn-success" data-coreui-toggle="modal" data-coreui-target="#approveModal">
-        Duyệt
-      </button>
+        <x-ui.button variant="approve" data-coreui-toggle="modal" data-coreui-target="#approveModal" />
       @endcan
     @endif
 
     @if($canCancel)
       @can('update', $adjustment)
-      <a href="{{ route('stocktakes.adjustment.edit', [$inventoryCheck, $adjustment]) }}" class="btn btn-primary">
-        Chỉnh sửa
-      </a>
+        <x-ui.button variant="edit" :href="route('stocktakes.adjustment.edit', [$inventoryCheck, $adjustment])" />
       @endcan
     @endif
 
-    <a href="{{ route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">
-      Quay lại
-    </a>
+    <x-ui.button variant="back" :href="route('stocktakes.show', $inventoryCheck)" />
   </x-slot:actions>
 </x-ui.page-header>
 
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
   <div class="row g-3">
-    <div class="col-md-3">
-      <span class="wms-meta-label">Mã phiếu</span>
-      <div class="wms-meta-value"><x-ui.code :value="$adjustment->code" /></div>
-    </div>
-    <div class="col-md-3">
-      <span class="wms-meta-label">Từ phiếu kiểm kê</span>
-      <div class="wms-meta-value">
-        <x-ui.code :value="$inventoryCheck->code" :href="route('stocktakes.show', $inventoryCheck)" />
-      </div>
-    </div>
-    <div class="col-md-3">
-      <span class="wms-meta-label">Ngày điều chỉnh</span>
-      <div class="wms-meta-value">{{ format_date($adjustment->adjustment_date) }}</div>
-    </div>
-    <div class="col-md-3">
-      <span class="wms-meta-label">Ghi chú</span>
-      <div class="wms-meta-value">{{ $adjustment->note ?? '-' }}</div>
-    </div>
+    <x-ui.meta-item label="Mã phiếu" class="col-md-3">
+      <x-ui.code :value="$adjustment->code" />
+    </x-ui.meta-item>
+    <x-ui.meta-item label="Từ phiếu kiểm kê" class="col-md-3">
+      <x-ui.code :value="$inventoryCheck->code" :href="route('stocktakes.show', $inventoryCheck)" />
+    </x-ui.meta-item>
+    <x-ui.meta-item label="Ngày điều chỉnh" :value="format_date($adjustment->adjustment_date)" class="col-md-3" />
+    <x-ui.meta-item label="Ghi chú" :value="$adjustment->note" class="col-md-3" />
   </div>
 </x-ui.section-card>
 
 <x-ui.section-card title="Chi tiết phiếu" flush class="mb-3">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light text-nowrap">
-        <tr>
-          <th class="text-center col-idx">#</th>
-          <th>Vật tư</th>
-          <th class="col-sm">ĐVT</th>
-          <th class="text-center col-sm">Lô</th>
-          <th class="col-min-180">Sê-ri</th>
-          <th class="col-md">Vị trí hệ thống</th>
-          <th class="col-md">Vị trí thực tế</th>
-          <th class="text-end col-sm">Tồn hệ thống</th>
-          <th class="text-end col-sm">Tồn thực tế</th>
-          <th class="text-end col-sm">Chênh lệch</th>
-        </tr>
-      </thead>
-      <tbody>
-        @forelse($groupedDetails as $group)
-        @php
-          $first           = $group->first();
-          $diff            = (float) $group->sum('diff_qty');
-          $hasQtyDiff      = abs($diff) > 0.0001;
-          $isPlus          = $diff > 0;
-          $hasLocationDiff = $first->actual_location_id !== null
-            && $first->system_location_id !== null
-            && (int) $first->actual_location_id !== (int) $first->system_location_id;
-          $rowClass = $hasQtyDiff
-            ? ($isPlus ? 'table-success' : 'table-danger')
-            : ($hasLocationDiff ? 'table-warning' : '');
-          $serials  = $group->pluck('serial.serial_number')->filter()->values();
-@endphp
-        <tr class="{{ $rowClass }}">
-          <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-          <td>
-            <div class="fw-medium">{{ $first->product->name ?? '-' }}</div>
-            <div><x-ui.code :value="$first->product->code ?? null" empty="" /></div>
-          </td>
-          <td class="small text-body-secondary">{{ $first->uom->name ?? '-' }}</td>
-          <td class="text-center">
-            @if($first->lot?->lot_number)
-              <span class="fw-medium">{{ $first->lot->lot_number }}</span>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td class="small text-body-secondary">
-            @if($serials->isNotEmpty())
-              <div class="d-flex flex-wrap gap-1">
-                @foreach($serials as $sn)
-                  <x-ui.status-badge :label="$sn" color="secondary" class="fw-normal" />
-                @endforeach
-              </div>
-            @else
-              -
-            @endif
-          </td>
-          <td>
-            @if($first->systemLocation)
-              <div class="fw-medium">{{ $first->systemLocation->name }}</div>
-              <div><x-ui.code :value="$first->systemLocation->code" empty="" /></div>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td>
-            @if($first->actualLocation)
-              <div class="fw-medium">{{ $first->actualLocation->name }}</div>
-              <div><x-ui.code :value="$first->actualLocation->code" empty="" /></div>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td class="text-end fw-semibold">{{ format_qty($group->sum('system_qty'), 3, '0') }}</td>
-          <td class="text-end fw-semibold">{{ format_qty($group->sum('actual_qty'), 3, '0') }}</td>
-          <td class="text-end">
-            @if($hasQtyDiff)
-              <div class="fw-bold {{ $isPlus ? 'text-success' : 'text-danger' }}">
-                {{ $isPlus ? '+' : '' }}{{ format_qty($diff, 3, '0') }}
-              </div>
-            @elseif(! $hasLocationDiff)
-              <span class="text-body-secondary">0</span>
-            @endif
-            @if($hasLocationDiff)
-              <div class="fw-semibold text-warning small">Lệch vị trí</div>
-            @endif
-          </td>
-        </tr>
-        @empty
-          <x-ui.empty-state :colspan="10" icon="cil-inbox" text="Không có dữ liệu." />
-        @endforelse
-      </tbody>
-      @if($details->count() > 0)
-      <tfoot class="table-light fw-semibold">
+  <x-ui.data-table :wrapped="false">
+    <x-slot:head>
+      <tr>
+        <th class="text-center col-idx">#</th>
+        <th>Vật tư</th>
+        <th class="col-sm">ĐVT</th>
+        <th class="text-center col-sm">Lô</th>
+        <th class="col-min-180">Sê-ri</th>
+        <th class="col-md">Vị trí hệ thống</th>
+        <th class="col-md">Vị trí thực tế</th>
+        <th class="text-end col-sm">Tồn hệ thống</th>
+        <th class="text-end col-sm">Tồn thực tế</th>
+        <th class="text-end col-sm">Chênh lệch</th>
+      </tr>
+    </x-slot:head>
+
+    @forelse($groupedDetails as $group)
+    @php
+      $first           = $group->first();
+      $diff            = (float) $group->sum('diff_qty');
+      $hasQtyDiff      = abs($diff) > 0.0001;
+      $isPlus          = $diff > 0;
+      $hasLocationDiff = $first->actual_location_id !== null
+        && $first->system_location_id !== null
+        && (int) $first->actual_location_id !== (int) $first->system_location_id;
+      $rowClass = $hasQtyDiff
+        ? ($isPlus ? 'table-success' : 'table-danger')
+        : ($hasLocationDiff ? 'table-warning' : '');
+      $serials  = $group->pluck('serial.serial_number')->filter()->values();
+    @endphp
+    <tr class="{{ $rowClass }}">
+      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+      <td><x-ui.entity-cell :name="$first->product->name ?? null" :code="$first->product->code ?? null" /></td>
+      <td class="small text-body-secondary">{{ $first->uom->name ?? '-' }}</td>
+      <td class="text-center"><x-ui.lot :value="$first->lot?->lot_number" /></td>
+      <td class="small text-body-secondary">
+        @if($serials->isNotEmpty())
+          <div class="d-flex flex-wrap gap-1">
+            @foreach($serials as $sn)
+              <x-ui.status-badge :label="$sn" color="secondary" class="fw-normal" />
+            @endforeach
+          </div>
+        @else
+          -
+        @endif
+      </td>
+      <td><x-ui.entity-cell :name="$first->systemLocation?->name" :code="$first->systemLocation?->code" /></td>
+      <td><x-ui.entity-cell :name="$first->actualLocation?->name" :code="$first->actualLocation?->code" /></td>
+      <td class="text-end"><x-ui.qty :value="$group->sum('system_qty')" empty="0" /></td>
+      <td class="text-end"><x-ui.qty :value="$group->sum('actual_qty')" empty="0" /></td>
+      <td class="text-end">
+        @if($hasQtyDiff)
+          <div class="fw-bold {{ $isPlus ? 'text-success' : 'text-danger' }}">
+            {{ $isPlus ? '+' : '' }}{{ format_qty($diff, 3, '0') }}
+          </div>
+        @elseif(! $hasLocationDiff)
+          <span class="text-body-secondary">0</span>
+        @endif
+        @if($hasLocationDiff)
+          <div class="fw-semibold text-warning small">Lệch vị trí</div>
+        @endif
+      </td>
+    </tr>
+    @empty
+      <x-ui.empty-state :colspan="10" icon="cil-inbox" text="Không có dữ liệu." />
+    @endforelse
+
+    @if($details->count() > 0)
+      <x-slot:foot>
         <tr>
           <td colspan="7" class="text-end">Tổng:</td>
           <td class="text-end">{{ format_qty($details->sum('system_qty'), 3, '0') }}</td>
@@ -184,10 +144,9 @@
             @endif
           </td>
         </tr>
-      </tfoot>
-      @endif
-    </table>
-  </div>
+      </x-slot:foot>
+    @endif
+  </x-ui.data-table>
 </x-ui.section-card>
 
 @if($canComplete && auth()->user()->can('complete', $adjustment))
@@ -212,9 +171,7 @@
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
   @can('cancel', $adjustment)
-  <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#cancelModal">
-    Hủy
-  </button>
+    <x-ui.button variant="cancel" data-coreui-toggle="modal" data-coreui-target="#cancelModal" />
   @endcan
 </div>
 

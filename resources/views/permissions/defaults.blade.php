@@ -60,39 +60,34 @@
         <input type="hidden" name="role_id" value="{{ $role->id }}">
         <input type="hidden" name="department_id" value="{{ $department->id }}">
 
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="text-center col-idx">#</th>
-                  <th>Chức năng</th>
-                  @foreach ($actions as $label)
-                    <th class="text-center">{{ $label }}</th>
-                  @endforeach
-                </tr>
-              </thead>
-              <tbody>
-                @foreach ($modules as $module => $moduleLabel)
-                  <tr>
-                    <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                    <td class="fw-medium text-nowrap">{{ $moduleLabel }}</td>
-                    @foreach ($actions as $action => $label)
-                      @php $name = "{$module}.{$action}"; @endphp
-                      <td class="text-center">
-                        @isset($editable[$name])
-                          <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $name }}"
-                                 title="{{ $editable[$name]['label'] }}" aria-label="{{ $editable[$name]['label'] }}"
-                                 data-saved="{{ in_array($name, $current, true) ? 1 : 0 }}" @checked(in_array($name, $checked, true))>
-                        @endisset
-                      </td>
-                    @endforeach
-                  </tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <x-ui.data-table :nowrap-head="false">
+          <x-slot:head>
+            <tr>
+              <th class="text-center col-idx">#</th>
+              <th>Chức năng</th>
+              @foreach ($actions as $label)
+                <th class="text-center">{{ $label }}</th>
+              @endforeach
+            </tr>
+          </x-slot:head>
+
+          @foreach ($modules as $module => $moduleLabel)
+            <tr>
+              <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+              <td class="fw-medium text-nowrap">{{ $moduleLabel }}</td>
+              @foreach ($actions as $action => $label)
+                @php $name = "{$module}.{$action}"; @endphp
+                <td class="text-center">
+                  @isset($editable[$name])
+                    <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $name }}"
+                           title="{{ $editable[$name]['label'] }}" aria-label="{{ $editable[$name]['label'] }}"
+                           data-saved="{{ in_array($name, $current, true) ? 1 : 0 }}" @checked(in_array($name, $checked, true))>
+                  @endisset
+                </td>
+              @endforeach
+            </tr>
+          @endforeach
+        </x-ui.data-table>
       </form>
     </div>
 
@@ -103,10 +98,7 @@
       variant="primary"
       size="" />
   @else
-    <div class="alert alert-info py-2 mb-3 d-flex align-items-center gap-2">
-      <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-      <span>Chưa có chức vụ hoặc bộ phận.</span>
-    </div>
+    <x-ui.alert type="info" class="mb-3">Chưa có chức vụ hoặc bộ phận.</x-ui.alert>
   @endif
 @endsection
 

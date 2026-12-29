@@ -19,9 +19,7 @@
 
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu kiểm kê'">
   <x-slot:actions>
-    <a href="{{ $isEdit ? route('stocktakes.show', $inventoryCheck) : route('stocktakes.index') }}" class="btn btn-outline-secondary">
-      Quay lại
-    </a>
+    <x-ui.button variant="back" :href="$isEdit ? route('stocktakes.show', $inventoryCheck) : route('stocktakes.index')" />
   </x-slot:actions>
 </x-ui.page-header>
 
@@ -91,7 +89,7 @@
   <x-ui.section-card title="Vị trí kiểm kê" id="scope-area" class="mb-3 d-none">
     <x-slot:actions>
       <button type="button" class="btn btn-sm btn-primary" id="toggleLocationsBtn" onclick="toggleAllLocations()" title="Chọn tất cả" aria-label="Chọn tất cả">
-        <svg class="icon" id="toggleLocationsIcon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
+        <x-ui.icon id="toggleLocationsIcon" name="cil-check-circle" />
       </button>
     </x-slot:actions>
 
@@ -104,8 +102,7 @@
                 id="loc_{{ $loc->id }}"
                 @checked(in_array($loc->id, old('location_ids', $selectedLocationIds ?? [])))>
           <label class="form-check-label" for="loc_{{ $loc->id }}">
-            <div class="fw-medium">{{ $loc->name }}</div>
-            <div><x-ui.code :value="$loc->code" empty="" /></div>
+            <x-ui.entity-cell :name="$loc->name" :code="$loc->code" />
           </label>
         </div>
       </div>
@@ -117,9 +114,7 @@
   </x-ui.section-card>
 
   <div class="d-flex justify-content-end gap-2">
-    <button type="submit" class="btn btn-primary">
-      Lưu
-    </button>
+    <x-ui.button variant="save" />
   </div>
 
 </form>

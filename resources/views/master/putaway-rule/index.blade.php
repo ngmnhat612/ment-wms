@@ -13,25 +13,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('putaway_rule.create')
-      <button type="button" class="btn btn-primary" onclick="openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="openModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.putaway-rule.index')" :fields="['search', 'apply_on', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo vật tư hoặc danh mục"
-               aria-label="Tìm kiếm theo vật tư hoặc danh mục">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo vật tư hoặc danh mục" />
 
       <select class="form-select wms-filter-select" name="apply_on" aria-label="Quy tắc áp dụng" onchange="this.form.submit()">
         <option value="">Quy tắc áp dụng</option>
@@ -49,233 +38,177 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <th class="col-md">Quy tắc áp dụng</th>
-              <x-ui.sort-th col="applies_on" label="Áp dụng cho" />
-              <x-ui.sort-th col="location" label="Vị trí gợi ý" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($rules as $index => $rule)
-              @php
-                $rulePayload = [
-                    'id' => $rule->id,
-                    'apply_on' => $rule->product_id ? 'product' : 'category',
-                    'product_id' => $rule->product_id,
-                    'category_id' => $rule->category_id,
-                    'location_id' => $rule->location_id,
-                    'status' => $rule->status->value,
-                    'note' => $rule->note ?? '',
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
-                </th>
-                <td class="small">
-                  {{ $rule->product_id ? 'Theo vật tư' : 'Theo danh mục' }}
-                </td>
-                <td>
-                  @if ($rule->product_id)
-                    <div class="fw-medium">{{ $rule->product->name ?? '-' }}</div>
-                    <div><x-ui.code :value="$rule->product->code ?? null" empty="" /></div>
-                  @else
-                    <div class="fw-medium">{{ $rule->category->name ?? '-' }}</div>
-                    <div><x-ui.code :value="$rule->category->code ?? null" empty="" /></div>
-                  @endif
-                </td>
-                <td>
-                  @if ($rule->destinationLocation)
-                    <div class="fw-medium">{{ $rule->destinationLocation->name }}</div>
-                    <div><x-ui.code :value="$rule->destinationLocation->code" empty="" /></div>
-                  @else
-                    <span class="text-body-secondary small">-</span>
-                  @endif
-                </td>
-                <td class="small" title="{{ $rule->note }}">
-                  {{ truncate_text($rule->note) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$rule->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    @can('putaway_rule.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-putaway='@json($rulePayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endcan
-                    @can('putaway_rule.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $rule->id }}"
-                            data-delete-name="{{ $rule->product->name ?? $rule->category->name ?? '' }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có quy tắc nào" />
-            @endforelse
-          </tbody>
-        </table>
+    <x-ui.data-table :paginator="$rules" label="quy tắc" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <th class="col-md">Quy tắc áp dụng</th>
+          <x-ui.sort-th col="applies_on" label="Áp dụng cho" />
+          <x-ui.sort-th col="location" label="Vị trí gợi ý" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
+
+      @forelse ($rules as $index => $rule)
+        @php
+          $rulePayload = [
+              'id' => $rule->id,
+              'apply_on' => $rule->product_id ? 'product' : 'category',
+              'product_id' => $rule->product_id,
+              'category_id' => $rule->category_id,
+              'location_id' => $rule->location_id,
+              'status' => $rule->status->value,
+              'note' => $rule->note ?? '',
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
+          </th>
+          <td class="small">
+            {{ $rule->product_id ? 'Theo vật tư' : 'Theo danh mục' }}
+          </td>
+          <td>
+            @if ($rule->product_id)
+              <x-ui.entity-cell :name="$rule->product?->name" :code="$rule->product?->code" />
+            @else
+              <x-ui.entity-cell :name="$rule->category?->name" :code="$rule->category?->code" />
+            @endif
+          </td>
+          <td>
+            <x-ui.entity-cell :name="$rule->destinationLocation?->name" :code="$rule->destinationLocation?->code" />
+          </td>
+          <td class="small" title="{{ $rule->note }}">
+            {{ truncate_text($rule->note) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$rule->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              @can('putaway_rule.edit')
+                <x-ui.row-action type="edit" :data-edit-putaway="json_encode($rulePayload)" />
+              @endcan
+              @can('putaway_rule.delete')
+                <x-ui.row-action type="delete" :delete-id="$rule->id" :delete-name="$rule->product->name ?? $rule->category->name ?? ''" />
+              @endcan
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có quy tắc nào" />
+      @endforelse
+    </x-ui.data-table>
+  </div>
+
+  <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc gán vị trí">
+    <input type="hidden" name="rule_id" id="rRuleId" value="{{ old('rule_id') }}">
+    <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Quy tắc áp dụng <span class="text-danger">*</span></label>
+      <div class="d-flex gap-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" id="applyProduct" name="applyOnToggle"
+                value="product" checked onchange="toggleApplyOn('product')">
+          <label class="form-check-label" for="applyProduct">Theo vật tư</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" id="applyCategory" name="applyOnToggle"
+                value="category" onchange="toggleApplyOn('category')">
+          <label class="form-check-label" for="applyCategory">Theo danh mục</label>
+        </div>
+        <input type="hidden" id="rApplyOn" name="apply_on" value="product">
       </div>
     </div>
 
-    <x-ui.pagination :paginator="$rules" label="quy tắc" />
-  </div>
-
-  <div class="modal fade" id="ruleModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="ruleForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="rule_id" id="rRuleId" value="{{ old('rule_id') }}">
-          <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="ruleModalLabel">Thêm quy tắc gán vị trí</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Quy tắc áp dụng <span class="text-danger">*</span></label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" id="applyProduct" name="applyOnToggle"
-                        value="product" checked onchange="toggleApplyOn('product')">
-                  <label class="form-check-label" for="applyProduct">Theo vật tư</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" id="applyCategory" name="applyOnToggle"
-                        value="category" onchange="toggleApplyOn('category')">
-                  <label class="form-check-label" for="applyCategory">Theo danh mục</label>
-                </div>
-                <input type="hidden" id="rApplyOn" name="apply_on" value="product">
-              </div>
-            </div>
-
-            <div class="mb-3" id="productField">
-              <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" id="rProductText"
-                     placeholder="Nhập hoặc chọn"
-                     list="productDatalist" autocomplete="off">
-              <datalist id="productDatalist">
-                @foreach ($products as $p)
-                  <option value="{{ $p->code }} - {{ $p->name }}"></option>
-                @endforeach
-              </datalist>
-              <input type="hidden" id="rProduct" name="product_id" value="{{ old('product_id') }}">
-              <div class="invalid-feedback" id="rProductError"></div>
-              @error('product_id')
-                <div class="invalid-feedback d-block">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div class="mb-3 d-none" id="categoryField">
-              <label class="form-label fw-medium">Danh mục <span class="text-danger">*</span></label>
-                <select class="form-select {{ $errors->has('category_id') ? 'is-invalid' : '' }}" id="rCategory">
-                  <option value="">- Chọn nhóm -</option>
-                  @foreach ($categories as $c)
-                    <option value="{{ $c->id }}" {{ old('category_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                  @endforeach
-
-                  @foreach ($allCategories as $c)
-                    @if ($c->status?->value !== \App\Enums\ActiveStatus::Active->value)
-                      <option value="{{ $c->id }}" class="d-none" data-inactive="1">
-                        {{ $c->name }} (Ngưng hoạt động)
-                      </option>
-                    @endif
-                  @endforeach
-                </select>
-                <input type="hidden" id="rCategoryHidden" name="category_id" value="{{ old('category_id') }}">
-                <div class="invalid-feedback" id="rCategoryError"></div>
-              @error('category_id')
-                <div class="invalid-feedback d-block">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div class="mb-3" id="locationField">
-              <label class="form-label fw-medium">Vị trí gợi ý <span class="text-danger">*</span></label>
-              <select class="form-select {{ $errors->has('location_id') ? 'is-invalid' : '' }}"
-                      id="rLocation" name="location_id">
-                <option value="">- Chọn vị trí -</option>
-                @foreach ($locations as $loc)
-                  <option value="{{ $loc->id }}" {{ old('location_id') == $loc->id ? 'selected' : '' }}>
-                    [{{ $loc->code }}] {{ $loc->name }}
-                  </option>
-                @endforeach
-
-                @foreach ($allLocations as $loc)
-                  @if ($loc->status?->value !== \App\Enums\ActiveStatus::Active->value)
-                    <option value="{{ $loc->id }}" class="d-none" data-inactive="1">
-                      [{{ $loc->code }}] {{ $loc->name }} (Ngưng hoạt động)
-                    </option>
-                  @endif
-                @endforeach
-              </select>
-              <div class="invalid-feedback" id="rLocationError"></div>
-              @error('location_id')
-                <div class="invalid-feedback d-block">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
-                        id="rNote" name="note"
-                        rows="2" maxlength="500">{{ old('note') }}</textarea>
-              @error('note')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div>
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="rStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="rStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="rStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="rStatusInactive">Ngưng hoạt động</label>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
-              <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-              <span id="rSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
-      </div>
+    <div class="mb-3" id="productField">
+      <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
+      <input type="text" class="form-control" id="rProductText"
+             placeholder="Nhập hoặc chọn"
+             list="productDatalist" autocomplete="off">
+      <datalist id="productDatalist">
+        @foreach ($products as $p)
+          <option value="{{ $p->code }} - {{ $p->name }}"></option>
+        @endforeach
+      </datalist>
+      <input type="hidden" id="rProduct" name="product_id" value="{{ old('product_id') }}">
+      <div class="invalid-feedback" id="rProductError"></div>
+      @error('product_id')
+        <div class="invalid-feedback d-block">{{ $message }}</div>
+      @enderror
     </div>
-  </div>
+
+    <div class="mb-3 d-none" id="categoryField">
+      <label class="form-label fw-medium">Danh mục <span class="text-danger">*</span></label>
+        <select class="form-select {{ $errors->has('category_id') ? 'is-invalid' : '' }}" id="rCategory">
+          <option value="">- Chọn nhóm -</option>
+          @foreach ($categories as $c)
+            <option value="{{ $c->id }}" {{ old('category_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+          @endforeach
+
+          @foreach ($allCategories as $c)
+            @if ($c->status?->value !== \App\Enums\ActiveStatus::Active->value)
+              <option value="{{ $c->id }}" class="d-none" data-inactive="1">
+                {{ $c->name }} (Ngưng hoạt động)
+              </option>
+            @endif
+          @endforeach
+        </select>
+        <input type="hidden" id="rCategoryHidden" name="category_id" value="{{ old('category_id') }}">
+        <div class="invalid-feedback" id="rCategoryError"></div>
+      @error('category_id')
+        <div class="invalid-feedback d-block">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <div class="mb-3" id="locationField">
+      <label class="form-label fw-medium">Vị trí gợi ý <span class="text-danger">*</span></label>
+      <select class="form-select {{ $errors->has('location_id') ? 'is-invalid' : '' }}"
+              id="rLocation" name="location_id">
+        <option value="">- Chọn vị trí -</option>
+        @foreach ($locations as $loc)
+          <option value="{{ $loc->id }}" {{ old('location_id') == $loc->id ? 'selected' : '' }}>
+            [{{ $loc->code }}] {{ $loc->name }}
+          </option>
+        @endforeach
+
+        @foreach ($allLocations as $loc)
+          @if ($loc->status?->value !== \App\Enums\ActiveStatus::Active->value)
+            <option value="{{ $loc->id }}" class="d-none" data-inactive="1">
+              [{{ $loc->code }}] {{ $loc->name }} (Ngưng hoạt động)
+            </option>
+          @endif
+        @endforeach
+      </select>
+      <div class="invalid-feedback" id="rLocationError"></div>
+      @error('location_id')
+        <div class="invalid-feedback d-block">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
+                id="rNote" name="note"
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
+      @error('note')
+        <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="rStatus" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
+        <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+        <span id="rSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="quy tắc của" :base="url('master/putaway-rule')" />
 

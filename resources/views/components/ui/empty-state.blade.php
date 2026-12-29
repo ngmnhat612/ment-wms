@@ -3,9 +3,7 @@
 
 <tr>
     <td colspan="{{ $colspan }}" class="text-center text-body-secondary py-5">
-        <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-            <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $icon) }}"></use>
-        </svg>
+        <x-ui.icon :name="$icon" size="3xl" class="d-block mx-auto mb-2 opacity-25" />
         {{ $text }}
         @if ($hint)
             <br><small>{{ $hint }}</small>

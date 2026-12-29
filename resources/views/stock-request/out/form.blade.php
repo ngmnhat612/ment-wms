@@ -22,9 +22,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
 
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu yêu cầu xuất'">
     <x-slot:actions>
-        <a href="{{ $isEdit ? route('stock-out-requests.show', $stockOutRequest->id) : route('stock-requests.index') }}" class="btn btn-outline-secondary">
-            Quay lại
-        </a>
+        <x-ui.button variant="back" :href="$isEdit ? route('stock-out-requests.show', $stockOutRequest->id) : route('stock-requests.index')" />
     </x-slot:actions>
 </x-ui.page-header>
 
@@ -83,9 +81,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                 @if(!$isEdit)
                 @include('stock-request.partials.excel-import-buttons', ['templateUrl' => route('stock-out-requests.template')])
                 @endif
-                <button type="button" class="btn btn-sm btn-primary" onclick="addRow()" title="Thêm dòng" aria-label="Thêm dòng">
-                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-                </button>
+                <x-ui.button variant="add" size="sm" icon-only label="Thêm dòng" onclick="addRow()" />
             </div>
         </x-slot:actions>
 
@@ -236,10 +232,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
                                     placeholder="Nhập" maxlength="500">
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                    onclick="removeRow(this)" title="Xóa dòng" aria-label="Xóa dòng">
-                                    <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                                </button>
+                                <x-ui.row-action type="delete" title="Xóa dòng" onclick="removeRow(this)" />
                             </td>
                         </tr>
                         @endforeach
@@ -249,9 +242,7 @@ $action = $isEdit ? route('stock-out-requests.update', $stockOutRequest->id) : r
             </div>
 
             <div id="emptyDetail" class="text-center text-body-secondary py-5 d-none">
-                <svg class="icon icon-3xl d-block mx-auto mb-2 opacity-25">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list-rich') }}"></use>
-                </svg>
+                <x-ui.icon name="cil-list-rich" size="3xl" class="d-block mx-auto mb-2 opacity-25" />
                 Chưa có vật tư nào.
             </div>
 

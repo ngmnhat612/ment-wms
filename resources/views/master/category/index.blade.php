@@ -13,25 +13,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('category.create')
-      <button type="button" class="btn btn-primary" onclick="clearValidationErrors('categoryForm'); openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="clearValidationErrors('categoryForm'); openModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.category.index')" :fields="['search', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo mã hoặc tên danh mục"
-               aria-label="Tìm kiếm theo mã hoặc tên danh mục">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo mã hoặc tên danh mục" />
 
       <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
@@ -43,187 +32,137 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã" class="col-md" />
-              <x-ui.sort-th col="name" label="Tên" />
-              <x-ui.sort-th col="location" label="Vị trí gợi ý" class="col-xl" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($categories as $index => $cat)
-              @php
-                $locText = $cat->putawayRule && $cat->putawayRule->destinationLocation
-                    ? '[' . $cat->putawayRule->destinationLocation->code . '] ' . $cat->putawayRule->destinationLocation->name
-                    : '';
-                $catPayload = [
-                    'id' => $cat->id,
-                    'code' => $cat->code,
-                    'name' => $cat->name,
-                    'note' => $cat->note ?? '',
-                    'status' => $cat->status->value,
-                    'location_id' => $cat->putawayRule->location_id ?? null,
-                    'location_text' => $locText,
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($categories->currentPage() - 1) * $categories->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$cat->code" /></td>
-                <td class="fw-medium">
-                  @if ($cat->parent)
-                    <span class="text-body-secondary me-1 wms-cell-sub">
-                      <svg class="icon icon-sm"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-level-down') }}"></use></svg>
-                    </span>
-                  @endif
-                  {{ $cat->name ?? '-' }}
-                </td>
-                <td class="small">
-                  @if ($cat->putawayRule && $cat->putawayRule->destinationLocation)
-                    <code class="text-body-secondary">[{{ $cat->putawayRule->destinationLocation->code }}]</code>
-                    {{ $cat->putawayRule->destinationLocation->name }}
-                  @else
-                    <span class="text-body-secondary">-</span>
-                  @endif
-                </td>
-                <td class="small" title="{{ $cat->note }}">
-                  {{ truncate_text($cat->note) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$cat->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    @can('category.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-category='@json($catPayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endcan
-                    @can('category.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $cat->id }}"
-                            data-delete-name="{{ $cat->name }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có danh mục nào" />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <x-ui.pagination :paginator="$categories" label="danh mục" />
+    <x-ui.data-table :paginator="$categories" label="danh mục" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã" class="col-md" />
+          <x-ui.sort-th col="name" label="Tên" />
+          <x-ui.sort-th col="location" label="Vị trí gợi ý" class="col-xl" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-xl" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
+
+      @forelse ($categories as $index => $cat)
+        @php
+          $locText = $cat->putawayRule && $cat->putawayRule->destinationLocation
+              ? '[' . $cat->putawayRule->destinationLocation->code . '] ' . $cat->putawayRule->destinationLocation->name
+              : '';
+          $catPayload = [
+              'id' => $cat->id,
+              'code' => $cat->code,
+              'name' => $cat->name,
+              'note' => $cat->note ?? '',
+              'status' => $cat->status->value,
+              'location_id' => $cat->putawayRule->location_id ?? null,
+              'location_text' => $locText,
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($categories->currentPage() - 1) * $categories->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$cat->code" /></td>
+          <td class="fw-medium">
+            @if ($cat->parent)
+              <span class="text-body-secondary me-1 wms-cell-sub">
+                <x-ui.icon name="cil-level-down" size="sm" />
+              </span>
+            @endif
+            {{ $cat->name ?? '-' }}
+          </td>
+          <td class="small">
+            @if ($cat->putawayRule && $cat->putawayRule->destinationLocation)
+              <code class="text-body-secondary">[{{ $cat->putawayRule->destinationLocation->code }}]</code>
+              {{ $cat->putawayRule->destinationLocation->name }}
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+          <td class="small" title="{{ $cat->note }}">
+            {{ truncate_text($cat->note) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$cat->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              @can('category.edit')
+                <x-ui.row-action type="edit" :data-edit-category="json_encode($catPayload)" />
+              @endcan
+              @can('category.delete')
+                <x-ui.row-action type="delete" :delete-id="$cat->id" :delete-name="$cat->name" />
+              @endcan
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="7" icon="cil-storage" text="Chưa có danh mục nào" />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="categoryModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="categoryForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="id" id="catFormId" value="{{ old('id') }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="categoryModalLabel">Thêm danh mục</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-            <div class="mb-3">
-              <label class="form-label fw-medium">
-                Mã
-              </label>
-              <input type="text"
-                    class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
-                    id="catCode" name="code"
-                    value="{{ old('code') }}"
-                    placeholder="Tự động" maxlength="20"
-                    onblur="checkCategoryCodeUnique(this, 'catCodeError')">
-              <div class="invalid-feedback" id="catCodeError">@error('code'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">
-                Tên <span class="text-danger">*</span>
-              </label>
-              <input type="text"
-                    class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
-                    id="catName" name="name"
-                    value="{{ old('name') }}"
-                    placeholder="Nhập tên" required maxlength="200"
-                    oninput="this.classList.remove('is-invalid')">
-              <div class="invalid-feedback" id="catNameError">@error('name'){{ $message }}@enderror</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Gợi ý vị trí</label>
-              <input type="text"
-                    class="form-control {{ $errors->has('location_id') ? 'is-invalid' : '' }}"
-                    id="catLocationText"
-                    placeholder="Nhập hoặc chọn"
-                    list="catLocationDatalist" autocomplete="off"
-                    oninput="resolveCategoryLocation()" onblur="resolveCategoryLocation()">
-              <datalist id="catLocationDatalist">
-                @foreach ($locations as $loc)
-                  <option value="[{{ $loc->code }}] {{ $loc->name }}"></option>
-                @endforeach
-              </datalist>
-              <input type="hidden" id="catLocation" name="location_id" value="{{ old('location_id') }}">
-              <div class="invalid-feedback" id="catLocationError">@error('location_id'){{ $message }}@enderror</div>
-              <div class="form-text">Vị trí đích gợi ý áp dụng cho toàn bộ vật tư thuộc danh mục này (nếu vật tư chưa gán riêng).</div>
-            </div>
-
-            <div class="mb-3 mt-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control" id="catDesc" name="note"
-                        rows="2" maxlength="500">{{ old('note') }}</textarea>
-            </div>
-
-            <div>
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="catStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="catStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="catStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="catStatusInactive">Ngưng hoạt động</label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="catSubmitBtn" class="btn btn-primary">
-              <span id="catSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-              <span id="catSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
-      </div>
+  <x-ui.form-modal id="categoryModal" form-id="categoryForm" title="Thêm danh mục" record-id-field="catFormId">
+    <div class="mb-3">
+      <label class="form-label fw-medium">Mã</label>
+      <input type="text"
+            class="form-control input-code {{ $errors->has('code') ? 'is-invalid' : '' }}"
+            id="catCode" name="code"
+            value="{{ old('code') }}"
+            placeholder="Tự động" maxlength="20"
+            onblur="checkCategoryCodeUnique(this, 'catCodeError')">
+      <div class="invalid-feedback" id="catCodeError">@error('code'){{ $message }}@enderror</div>
     </div>
-  </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">
+        Tên <span class="text-danger">*</span>
+      </label>
+      <input type="text"
+            class="form-control {{ $errors->has('name') ? 'is-invalid' : '' }}"
+            id="catName" name="name"
+            value="{{ old('name') }}"
+            placeholder="Nhập tên" required maxlength="200"
+            oninput="this.classList.remove('is-invalid')">
+      <div class="invalid-feedback" id="catNameError">@error('name'){{ $message }}@enderror</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Gợi ý vị trí</label>
+      <input type="text"
+            class="form-control {{ $errors->has('location_id') ? 'is-invalid' : '' }}"
+            id="catLocationText"
+            placeholder="Nhập hoặc chọn"
+            list="catLocationDatalist" autocomplete="off"
+            oninput="resolveCategoryLocation()" onblur="resolveCategoryLocation()">
+      <datalist id="catLocationDatalist">
+        @foreach ($locations as $loc)
+          <option value="[{{ $loc->code }}] {{ $loc->name }}"></option>
+        @endforeach
+      </datalist>
+      <input type="hidden" id="catLocation" name="location_id" value="{{ old('location_id') }}">
+      <div class="invalid-feedback" id="catLocationError">@error('location_id'){{ $message }}@enderror</div>
+      <div class="form-text">Vị trí đích gợi ý áp dụng cho toàn bộ vật tư thuộc danh mục này (nếu vật tư chưa gán riêng).</div>
+    </div>
+
+    <div class="mb-3 mt-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control" id="catDesc" name="note"
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="catStatus" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="catSubmitBtn" class="btn btn-primary">
+        <span id="catSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span id="catSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="danh mục" :base="url('master/category')" />
 

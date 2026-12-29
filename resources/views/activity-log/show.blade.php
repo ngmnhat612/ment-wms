@@ -31,121 +31,81 @@
       <x-ui.status-badge :label="$evLabel" :color="$evColor" />
     </x-slot:badge>
     <x-slot:actions>
-      <a href="{{ route('activity-log.index') }}" class="btn btn-outline-secondary">Quay lại</a>
+      <x-ui.button variant="back" :href="route('activity-log.index')" />
     </x-slot:actions>
   </x-ui.page-header>
 
   <x-ui.section-card title="Thông tin nhật ký" class="mb-3">
     <div class="row g-3">
-      <div class="col-md-3">
-        <span class="wms-meta-label">Người thực hiện</span>
-        <div class="wms-meta-value">
-          <div class="fw-medium">{{ $causerName }}</div>
-          @if($causerCode)
-            <div><x-ui.code :value="$causerCode" empty="" /></div>
-          @endif
-        </div>
-      </div>
-      <div class="col-md-3">
-        <span class="wms-meta-label">Thời điểm</span>
-        <div class="wms-meta-value">{{ $log->created_at ? format_date($log->created_at, 'd/m/Y H:i:s') : '-' }}</div>
-      </div>
-      <div class="col-md-3">
-        <span class="wms-meta-label">Phân hệ</span>
-        <div class="wms-meta-value">{{ $presenter->moduleLabel($log->log_name) }}</div>
-      </div>
-      <div class="col-md-3">
-        <span class="wms-meta-label">Đối tượng</span>
-        <div class="wms-meta-value">
-          @if($subjectTypeLabel !== '-' || $subjectCode)
-            <div class="fw-medium">{{ $subjectTypeLabel }}</div>
-            @if($subjectCode)
-              <div><x-ui.code :value="$subjectCode" empty="" /></div>
-            @endif
-          @else
-            <span class="text-body-secondary">-</span>
-          @endif
-        </div>
-      </div>
+      <x-ui.meta-item label="Người thực hiện" class="col-md-3">
+        <x-ui.entity-cell :name="$causerName" :code="$causerCode" />
+      </x-ui.meta-item>
+      <x-ui.meta-item label="Thời điểm" :value="$log->created_at ? format_date($log->created_at, 'd/m/Y H:i:s') : '-'" class="col-md-3" />
+      <x-ui.meta-item label="Phân hệ" :value="$presenter->moduleLabel($log->log_name)" class="col-md-3" />
+      <x-ui.meta-item label="Đối tượng" class="col-md-3">
+        <x-ui.entity-cell :name="$subjectTypeLabel !== '-' ? $subjectTypeLabel : null" :code="$subjectCode" />
+      </x-ui.meta-item>
 
       @if($showSubjectLabel)
-        <div class="col-md-6">
-          <span class="wms-meta-label">Tên đối tượng</span>
-          <div class="wms-meta-value">{{ $subjectLabel }}</div>
-        </div>
-        <div class="col-md-6">
-          <span class="wms-meta-label">Mô tả</span>
-          <div class="wms-meta-value">{{ $log->description ?: '-' }}</div>
-        </div>
+        <x-ui.meta-item label="Tên đối tượng" :value="$subjectLabel" class="col-md-6" />
+        <x-ui.meta-item label="Mô tả" :value="$log->description" class="col-md-6" />
       @else
-        <div class="col-12">
-          <span class="wms-meta-label">Mô tả</span>
-          <div class="wms-meta-value">{{ $log->description ?: '-' }}</div>
-        </div>
+        <x-ui.meta-item label="Mô tả" :value="$log->description" class="col-12" />
       @endif
 
       @if($reason)
-        <div class="col-12">
-          <span class="wms-meta-label">Lý do</span>
-          <div class="wms-meta-value">{{ $reason }}</div>
-        </div>
+        <x-ui.meta-item label="Lý do" :value="$reason" class="col-12" />
       @endif
 
       @if($username || $ip || $userAgent)
         @if($username)
-          <div class="col-md-3">
-            <span class="wms-meta-label">Tên đăng nhập</span>
-            <div class="wms-meta-value"><x-ui.code :value="$username" /></div>
-          </div>
+          <x-ui.meta-item label="Tên đăng nhập" class="col-md-3">
+            <x-ui.code :value="$username" />
+          </x-ui.meta-item>
         @endif
         @if($ip)
-          <div class="col-md-3">
-            <span class="wms-meta-label">Địa chỉ IP</span>
-            <div class="wms-meta-value"><x-ui.code :value="$ip" /></div>
-          </div>
+          <x-ui.meta-item label="Địa chỉ IP" class="col-md-3">
+            <x-ui.code :value="$ip" />
+          </x-ui.meta-item>
         @endif
         @if($userAgent)
-          <div class="col-md-6">
-            <span class="wms-meta-label">Trình duyệt</span>
-            <div class="wms-meta-value small text-body-secondary">{{ $userAgent }}</div>
-          </div>
+          <x-ui.meta-item label="Trình duyệt" class="col-md-6">
+            <span class="small text-body-secondary">{{ $userAgent }}</span>
+          </x-ui.meta-item>
         @endif
       @endif
     </div>
   </x-ui.section-card>
 
   <x-ui.section-card title="Dữ liệu thay đổi" flush>
-    <div class="table-responsive" data-wms-datagrid="false">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light text-nowrap">
-          <tr>
-            <th class="text-center col-idx">#</th>
-            <th class="col-xl">Trường</th>
-            @if($isCreateOnly)
-              <th>Giá trị</th>
-            @else
-              <th>Trước</th>
-              <th>Sau</th>
-            @endif
-          </tr>
-        </thead>
-        <tbody>
-          @forelse ($changes as $row)
-            <tr @class(['table-warning' => ! $isCreateOnly && $row['changed']])>
-              <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-              <td class="fw-medium">{{ $row['label'] }}</td>
-              @if($isCreateOnly)
-                <td><pre class="mb-0 text-wrap-pre">{{ $row['new'] }}</pre></td>
-              @else
-                <td><pre class="mb-0 text-wrap-pre">{{ $row['old'] }}</pre></td>
-                <td><pre class="mb-0 text-wrap-pre">{{ $row['new'] }}</pre></td>
-              @endif
-            </tr>
-          @empty
-            <x-ui.empty-state :colspan="$isCreateOnly ? 3 : 4" icon="cil-list" text="Không có dữ liệu thay đổi" />
-          @endforelse
-        </tbody>
-      </table>
-    </div>
+    <x-ui.data-table :wrapped="false" :datagrid="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <th class="col-xl">Trường</th>
+          @if($isCreateOnly)
+            <th>Giá trị</th>
+          @else
+            <th>Trước</th>
+            <th>Sau</th>
+          @endif
+        </tr>
+      </x-slot:head>
+
+      @forelse ($changes as $row)
+        <tr @class(['table-warning' => ! $isCreateOnly && $row['changed']])>
+          <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+          <td class="fw-medium">{{ $row['label'] }}</td>
+          @if($isCreateOnly)
+            <td><pre class="mb-0 text-wrap-pre">{{ $row['new'] }}</pre></td>
+          @else
+            <td><pre class="mb-0 text-wrap-pre">{{ $row['old'] }}</pre></td>
+            <td><pre class="mb-0 text-wrap-pre">{{ $row['new'] }}</pre></td>
+          @endif
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="$isCreateOnly ? 3 : 4" icon="cil-list" text="Không có dữ liệu thay đổi" />
+      @endforelse
+    </x-ui.data-table>
   </x-ui.section-card>
 @endsection

@@ -40,204 +40,133 @@
   <x-slot:actions>
     @if($canEdit)
       @can('manage', $inventoryCheck)
-      <button type="button" class="btn btn-success"
-              data-coreui-toggle="modal" data-coreui-target="#startModal"
-              @disabled(($unassignedCount ?? 0) > 0)>
-        Bắt đầu
-      </button>
+        <x-ui.button variant="complete" label="Bắt đầu"
+                data-coreui-toggle="modal" data-coreui-target="#startModal"
+                :disabled="($unassignedCount ?? 0) > 0" />
       @endcan
 
       @can('update', $inventoryCheck)
-      <a href="{{ route('stocktakes.edit', $inventoryCheck) }}" class="btn btn-primary">
-        Chỉnh sửa
-      </a>
+        <x-ui.button variant="edit" :href="route('stocktakes.edit', $inventoryCheck)" />
       @endcan
     @endif
 
     @if($status === \App\Enums\InventoryCheckStatus::InProgress)
       @can('manage', $inventoryCheck)
-      <button type="button" class="btn btn-success"
-              data-coreui-toggle="modal" data-coreui-target="#completeModal"
-              @disabled($uncountedCount > 0)>
-        Hoàn thành
-      </button>
+        <x-ui.button variant="complete"
+                data-coreui-toggle="modal" data-coreui-target="#completeModal"
+                :disabled="$uncountedCount > 0" />
       @endcan
     @endif
 
     @if(in_array($status, [\App\Enums\InventoryCheckStatus::Adjusting, \App\Enums\InventoryCheckStatus::Completed], true) && $hasDiff)
       @can('adjustment.create')
-      <a href="{{ route('stocktakes.adjustment.create', $inventoryCheck) }}" class="btn btn-warning">
-        Điều chỉnh
-      </a>
+        <x-ui.button variant="custom" color="warning" label="Điều chỉnh" :href="route('stocktakes.adjustment.create', $inventoryCheck)" />
       @endcan
     @endif
 
     @if(in_array($status, [\App\Enums\InventoryCheckStatus::InProgress, \App\Enums\InventoryCheckStatus::Adjusting, \App\Enums\InventoryCheckStatus::Completed], true))
       @can('export', $inventoryCheck)
-      <a href="{{ route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-         class="btn btn-success" title="Xuất Excel chênh lệch">
-        <svg class="icon me-1">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use>
-        </svg>
-        Excel
-      </a>
+        <x-ui.button variant="excel" :href="route('stocktakes.export-discrepancy', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')])" title="Xuất Excel chênh lệch" />
       @endcan
     @endif
 
     @if($details->isNotEmpty() && $status !== \App\Enums\InventoryCheckStatus::Cancelled)
       @can('print', $inventoryCheck)
-      <a href="{{ route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')]) }}"
-         target="_blank" rel="noopener" class="btn btn-secondary">
-        <svg class="icon me-1">
-          <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-print') }}"></use>
-        </svg>
-        In phiếu
-      </a>
+        <x-ui.button variant="print" :href="route('stocktakes.print', ['stocktake' => $inventoryCheck, 'assignee' => request('assignee')])" target="_blank" rel="noopener" />
       @endcan
     @endif
 
-    <a href="{{ route('stocktakes.index') }}" class="btn btn-outline-secondary">
-      Quay lại
-    </a>
+    <x-ui.button variant="back" :href="route('stocktakes.index')" />
   </x-slot:actions>
 </x-ui.page-header>
 
 @if($status === \App\Enums\InventoryCheckStatus::Draft && ($unassignedCount ?? 0) > 0)
-  <div class="alert alert-warning py-2 mb-3 d-flex align-items-center gap-2" role="alert">
-    <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-    <span>Còn <strong>{{ $unassignedCount }}</strong> dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.</span>
-  </div>
+  <x-ui.alert type="warning" class="mb-3">
+    Còn <strong>{{ $unassignedCount }}</strong> dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.
+  </x-ui.alert>
 @endif
 
 @if($status === \App\Enums\InventoryCheckStatus::InProgress && $uncountedCount > 0)
-  <div class="alert alert-warning py-2 mb-3 d-flex align-items-center gap-2" role="alert">
-    <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-    <span>Còn <strong>{{ $uncountedCount }}</strong> dòng chưa đếm. Cần đếm hết các dòng trước khi hoàn thành kiểm kê.</span>
-  </div>
+  <x-ui.alert type="warning" class="mb-3">
+    Còn <strong>{{ $uncountedCount }}</strong> dòng chưa đếm. Cần đếm hết các dòng trước khi hoàn thành kiểm kê.
+  </x-ui.alert>
 @endif
 
 <x-ui.section-card title="Thông tin phiếu" class="mb-3">
   <div class="row g-3">
-    <div class="col-md-4">
-      <span class="wms-meta-label">Phạm vi</span>
-      <div class="wms-meta-value">{{ $scope?->label() ?? '-' }}</div>
-    </div>
-    <div class="col-md-4">
-      <span class="wms-meta-label">Loại kiểm kê</span>
-      <div class="wms-meta-value">{{ $type?->label() ?? '-' }}</div>
-    </div>
-    <div class="col-md-4">
-      <span class="wms-meta-label">Ngày kiểm kê</span>
-      <div class="wms-meta-value">{{ format_date($inventoryCheck->check_date) }}</div>
-    </div>
-    <div class="col-md-4">
-      <span class="wms-meta-label">Mục đích</span>
-      <div class="wms-meta-value">{{ $inventoryCheck->purpose ?? '-' }}</div>
-    </div>
-    <div class="col-md-8">
-      <span class="wms-meta-label">Ghi chú</span>
-      <div class="wms-meta-value">{{ $inventoryCheck->note ?? '-' }}</div>
-    </div>
+    <x-ui.meta-item label="Phạm vi" :value="$scope?->label()" class="col-md-4" />
+    <x-ui.meta-item label="Loại kiểm kê" :value="$type?->label()" class="col-md-4" />
+    <x-ui.meta-item label="Ngày kiểm kê" :value="format_date($inventoryCheck->check_date)" class="col-md-4" />
+    <x-ui.meta-item label="Mục đích" :value="$inventoryCheck->purpose" class="col-md-4" />
+    <x-ui.meta-item label="Ghi chú" :value="$inventoryCheck->note" class="col-md-8" />
   </div>
 </x-ui.section-card>
 
 @if($inventoryCheck->freezes->isNotEmpty())
 <x-ui.section-card title="Lịch sử đóng băng" flush class="mb-3">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light text-nowrap">
-        <tr>
-          <th class="text-center col-idx">#</th>
-          <th class="text-center col-md">Phạm vi</th>
-          <th>Người đóng băng</th>
-          <th class="col-lg">Thời điểm đóng băng</th>
-          <th class="col-lg">Kết thúc</th>
-          <th class="text-center col-status">Trạng thái</th>
-        </tr>
-      </thead>
-      <tbody>
-        @foreach($inventoryCheck->freezes as $freeze)
-        <tr>
-          <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-          <td class="small text-center">{{ $freeze->check_type?->label() ?? '-' }}</td>
-          <td>
-            @if($freeze->frozenBy?->employee)
-              <div class="fw-medium">{{ $freeze->frozenBy->employee->name }}</div>
-              <div><x-ui.code :value="$freeze->frozenBy->employee->code" empty="" /></div>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td class="small">{{ $freeze->frozen_at ? format_date($freeze->frozen_at, 'H:i d/m/Y') : '-' }}</td>
-          <td class="small">{{ $freeze->unfrozen_at ? format_date($freeze->unfrozen_at, 'H:i d/m/Y') : '-' }}</td>
-          <td class="text-center">
-            <x-ui.status-badge
-              :label="$freeze->isActive() ? 'Đóng băng' : 'Kết thúc'"
-              :color="$freeze->isActive() ? 'danger' : 'secondary'" />
-          </td>
-        </tr>
-        @endforeach
-      </tbody>
-    </table>
-  </div>
+  <x-ui.data-table :wrapped="false">
+    <x-slot:head>
+      <tr>
+        <th class="text-center col-idx">#</th>
+        <th class="text-center col-md">Phạm vi</th>
+        <th>Người đóng băng</th>
+        <th class="col-lg">Thời điểm đóng băng</th>
+        <th class="col-lg">Kết thúc</th>
+        <th class="text-center col-status">Trạng thái</th>
+      </tr>
+    </x-slot:head>
+    @foreach($inventoryCheck->freezes as $freeze)
+    <tr>
+      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+      <td class="small text-center">{{ $freeze->check_type?->label() ?? '-' }}</td>
+      <td><x-ui.entity-cell :name="$freeze->frozenBy?->employee?->name" :code="$freeze->frozenBy?->employee?->code" /></td>
+      <td class="small">{{ $freeze->frozen_at ? format_date($freeze->frozen_at, 'H:i d/m/Y') : '-' }}</td>
+      <td class="small">{{ $freeze->unfrozen_at ? format_date($freeze->unfrozen_at, 'H:i d/m/Y') : '-' }}</td>
+      <td class="text-center">
+        <x-ui.status-badge
+          :label="$freeze->isActive() ? 'Đóng băng' : 'Kết thúc'"
+          :color="$freeze->isActive() ? 'danger' : 'secondary'" />
+      </td>
+    </tr>
+    @endforeach
+  </x-ui.data-table>
 </x-ui.section-card>
 @endif
 
 @if($inventoryCheck->adjustments->isNotEmpty())
 <x-ui.section-card title="Phiếu điều chỉnh liên kết" flush class="mb-3">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light text-nowrap">
-        <tr>
-          <th class="text-center col-idx">#</th>
-          <th class="col-md">Mã phiếu</th>
-          <th>Người tạo</th>
-          <th>Người duyệt</th>
-          <th class="col-lg">Ngày tạo</th>
-          <th class="text-center col-status">Trạng thái</th>
-          <th class="text-center col-actions">Thao tác</th>
-        </tr>
-      </thead>
-      <tbody>
-        @foreach($inventoryCheck->adjustments as $index => $adj)
-        <tr>
-          <th scope="row" class="text-center">{{ $index + 1 }}</th>
-          <td>
-            <x-ui.code :value="$adj->code" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
-          </td>
-          <td>
-            @if($adj->createdBy?->employee)
-              <div class="fw-medium">{{ $adj->createdBy->employee->name }}</div>
-              <div><x-ui.code :value="$adj->createdBy->employee->code" empty="" /></div>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td>
-            @if($adj->approvedBy?->employee)
-              <div class="fw-medium">{{ $adj->approvedBy->employee->name }}</div>
-              <div><x-ui.code :value="$adj->approvedBy->employee->code" empty="" /></div>
-            @else
-              <span class="text-body-secondary">-</span>
-            @endif
-          </td>
-          <td class="small">{{ format_date($adj->created_at) }}</td>
-          <td class="text-center">
-            <x-ui.status-badge :status="$adj->status" />
-          </td>
-          <td class="text-center">
-            <x-ui.row-actions>
-              <a href="{{ route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) }}"
-                 class="btn btn-sm btn-outline-primary" title="Xem chi tiết" aria-label="Xem chi tiết">
-                <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
-              </a>
-            </x-ui.row-actions>
-          </td>
-        </tr>
-        @endforeach
-      </tbody>
-    </table>
-  </div>
+  <x-ui.data-table :wrapped="false">
+    <x-slot:head>
+      <tr>
+        <th class="text-center col-idx">#</th>
+        <th class="col-md">Mã phiếu</th>
+        <th>Người tạo</th>
+        <th>Người duyệt</th>
+        <th class="col-lg">Ngày tạo</th>
+        <th class="text-center col-status">Trạng thái</th>
+        <th class="text-center col-actions">Thao tác</th>
+      </tr>
+    </x-slot:head>
+    @foreach($inventoryCheck->adjustments as $index => $adj)
+    <tr>
+      <th scope="row" class="text-center">{{ $index + 1 }}</th>
+      <td>
+        <x-ui.code :value="$adj->code" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
+      </td>
+      <td><x-ui.entity-cell :name="$adj->createdBy?->employee?->name" :code="$adj->createdBy?->employee?->code" /></td>
+      <td><x-ui.entity-cell :name="$adj->approvedBy?->employee?->name" :code="$adj->approvedBy?->employee?->code" /></td>
+      <td class="small">{{ format_date($adj->created_at) }}</td>
+      <td class="text-center">
+        <x-ui.status-badge :status="$adj->status" />
+      </td>
+      <td class="text-center">
+        <x-ui.row-actions>
+          <x-ui.row-action type="detail" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
+        </x-ui.row-actions>
+      </td>
+    </tr>
+    @endforeach
+  </x-ui.data-table>
 </x-ui.section-card>
 @endif
 
@@ -276,15 +205,7 @@
           <label for="assignEmployee" class="form-label mb-0 fw-semibold">Giao người kiểm</label>
 
           <div class="wms-filter-search">
-            <select name="employee_id" id="assignEmployee" class="form-select"
-                    data-wms-autocomplete
-                    data-wms-cleaner="true"
-                    data-wms-placeholder="Bỏ gán hoặc tìm người kiểm">
-              <option value="">- Bỏ gán -</option>
-              @foreach($counterOptions as $emp)
-                <option value="{{ $emp->id }}">{{ $emp->code }} - {{ $emp->name }}</option>
-              @endforeach
-            </select>
+            <x-ui.autocomplete name="employee_id" id="assignEmployee" :options="$counterOptions" option-code="code" placeholder="Bỏ gán hoặc tìm người kiểm" empty-label="- Bỏ gán -" />
           </div>
         </div>
         <div class="wms-filter-actions">
@@ -314,9 +235,7 @@
 
     @if($status === \App\Enums\InventoryCheckStatus::InProgress && auth()->user()->can('recordCount', $inventoryCheck))
     <div class="card-footer d-flex justify-content-end">
-      <button type="submit" class="btn btn-primary">
-        Lưu
-      </button>
+      <x-ui.button variant="save" />
     </div>
     @endif
   </form>
@@ -325,9 +244,7 @@
 @if($canCancel)
 <div class="d-flex gap-2 justify-content-end mt-3">
   @can('cancel', $inventoryCheck)
-  <button type="button" class="btn btn-outline-danger" data-coreui-toggle="modal" data-coreui-target="#cancelModal">
-    Hủy
-  </button>
+    <x-ui.button variant="cancel" data-coreui-toggle="modal" data-coreui-target="#cancelModal" />
   @endcan
 </div>
 @endif

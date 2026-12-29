@@ -79,55 +79,47 @@
       @if($canMovements)
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Phiếu nhập nháp" flush class="h-100">
-            <div class="table-responsive" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-nowrap">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Mã phiếu</th>
-                    <th class="text-end col-md">Ngày</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @forelse ($tasks['receipt_items'] as $doc)
-                    <tr>
-                      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                      <td><x-ui.code :value="$doc->code" :href="route('receipts.show', $doc->id)" /></td>
-                      <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
-                    </tr>
-                  @empty
-                    <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu nháp" />
-                  @endforelse
-                </tbody>
-              </table>
-            </div>
+            <x-ui.data-table :wrapped="false" :datagrid="false">
+              <x-slot:head>
+                <tr>
+                  <th class="text-center col-idx">#</th>
+                  <th>Mã phiếu</th>
+                  <th class="text-end col-md">Ngày</th>
+                </tr>
+              </x-slot:head>
+              @forelse ($tasks['receipt_items'] as $doc)
+                <tr>
+                  <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                  <td><x-ui.code :value="$doc->code" :href="route('receipts.show', $doc->id)" /></td>
+                  <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
+                </tr>
+              @empty
+                <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu nháp" />
+              @endforelse
+            </x-ui.data-table>
           </x-ui.section-card>
         </div>
 
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Phiếu xuất nháp" flush class="h-100">
-            <div class="table-responsive" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-nowrap">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Mã phiếu</th>
-                    <th class="text-end col-md">Ngày</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @forelse ($tasks['issue_items'] as $doc)
-                    <tr>
-                      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                      <td><x-ui.code :value="$doc->code" :href="route('issues.show', $doc->id)" /></td>
-                      <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
-                    </tr>
-                  @empty
-                    <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu nháp" />
-                  @endforelse
-                </tbody>
-              </table>
-            </div>
+            <x-ui.data-table :wrapped="false" :datagrid="false">
+              <x-slot:head>
+                <tr>
+                  <th class="text-center col-idx">#</th>
+                  <th>Mã phiếu</th>
+                  <th class="text-end col-md">Ngày</th>
+                </tr>
+              </x-slot:head>
+              @forelse ($tasks['issue_items'] as $doc)
+                <tr>
+                  <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                  <td><x-ui.code :value="$doc->code" :href="route('issues.show', $doc->id)" /></td>
+                  <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
+                </tr>
+              @empty
+                <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu nháp" />
+              @endforelse
+            </x-ui.data-table>
           </x-ui.section-card>
         </div>
       @endif
@@ -135,31 +127,27 @@
       @if($canRequests)
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Yêu cầu nháp" flush class="h-100">
-            <div class="table-responsive" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-nowrap">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Mã phiếu</th>
-                    <th class="text-end col-md">Ngày</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @forelse ($tasks['request_items'] as $doc)
-                    @php
-                      $reqRoute = $doc->req_type === 'in' ? 'stock-in-requests.show' : 'stock-out-requests.show';
-@endphp
-                    <tr>
-                      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                      <td><x-ui.code :value="$doc->code" :href="route($reqRoute, $doc->id)" /></td>
-                      <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
-                    </tr>
-                  @empty
-                    <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có yêu cầu nháp" />
-                  @endforelse
-                </tbody>
-              </table>
-            </div>
+            <x-ui.data-table :wrapped="false" :datagrid="false">
+              <x-slot:head>
+                <tr>
+                  <th class="text-center col-idx">#</th>
+                  <th>Mã phiếu</th>
+                  <th class="text-end col-md">Ngày</th>
+                </tr>
+              </x-slot:head>
+              @forelse ($tasks['request_items'] as $doc)
+                @php
+                  $reqRoute = $doc->req_type === 'in' ? 'stock-in-requests.show' : 'stock-out-requests.show';
+                @endphp
+                <tr>
+                  <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                  <td><x-ui.code :value="$doc->code" :href="route($reqRoute, $doc->id)" /></td>
+                  <td class="text-end small text-body-secondary text-nowrap">{{ format_date($doc->doc_date) }}</td>
+                </tr>
+              @empty
+                <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có yêu cầu nháp" />
+              @endforelse
+            </x-ui.data-table>
           </x-ui.section-card>
         </div>
       @endif
@@ -167,37 +155,33 @@
       @if($canStocktake)
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Kiểm kê nháp / điều chỉnh" flush class="h-100">
-            <div class="table-responsive" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-nowrap">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Mã phiếu</th>
-                    <th class="text-center col-status">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @forelse ($tasks['stocktake_items'] as $doc)
-                    @php
-                      $stStatus = \App\Enums\InventoryCheckStatus::tryFrom((int) $doc->status);
-@endphp
-                    <tr>
-                      <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                      <td><x-ui.code :value="$doc->code" :href="route('stocktakes.show', $doc->id)" /></td>
-                      <td class="text-center">
-                        @if($stStatus)
-                          <x-ui.status-badge :status="$stStatus" />
-                        @else
-                          <span class="text-body-secondary">-</span>
-                        @endif
-                      </td>
-                    </tr>
-                  @empty
-                    <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu cần xử lý" />
-                  @endforelse
-                </tbody>
-              </table>
-            </div>
+            <x-ui.data-table :wrapped="false" :datagrid="false">
+              <x-slot:head>
+                <tr>
+                  <th class="text-center col-idx">#</th>
+                  <th>Mã phiếu</th>
+                  <th class="text-center col-status">Trạng thái</th>
+                </tr>
+              </x-slot:head>
+              @forelse ($tasks['stocktake_items'] as $doc)
+                @php
+                  $stStatus = \App\Enums\InventoryCheckStatus::tryFrom((int) $doc->status);
+                @endphp
+                <tr>
+                  <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                  <td><x-ui.code :value="$doc->code" :href="route('stocktakes.show', $doc->id)" /></td>
+                  <td class="text-center">
+                    @if($stStatus)
+                      <x-ui.status-badge :status="$stStatus" />
+                    @else
+                      <span class="text-body-secondary">-</span>
+                    @endif
+                  </td>
+                </tr>
+              @empty
+                <x-ui.empty-state :colspan="3" icon="cil-check-circle" text="Không có phiếu cần xử lý" />
+              @endforelse
+            </x-ui.data-table>
           </x-ui.section-card>
         </div>
       @endif
@@ -240,130 +224,112 @@
 
       <div class="col-xl-4">
         <x-ui.section-card title="Vật tư dưới mức Min" flush class="h-100">
-          <div class="table-responsive" data-wms-datagrid="false">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light text-nowrap">
-                <tr>
-                  <th class="text-center col-idx">#</th>
-                  <th>Vật tư</th>
-                  <th class="text-end col-sm">Tồn</th>
-                  <th class="text-end col-sm">Min</th>
-                  <th class="text-end col-sm">Thiếu</th>
-                </tr>
-              </thead>
-              <tbody>
-                @forelse ($alerts['below_min_items'] as $item)
-                  @php $isOut = (float) $item->qty <= 0; @endphp
-                  <tr @class(['table-danger' => $isOut])>
-                    <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                    <td>
-                      <div class="fw-medium">{{ $item->product_name }}</div>
-                      <div>
-                        <x-ui.code :value="$item->product_code" empty="" />
-                        @if($item->uom_name)
-                          <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
-                        @endif
-                      </div>
-                    </td>
-                    <td class="text-end fw-semibold {{ $isOut ? 'text-danger' : '' }}">{{ format_qty($item->qty, 3, '0') }}</td>
-                    <td class="text-end text-body-secondary">{{ format_qty($item->min_qty, 3, '0') }}</td>
-                    <td class="text-end fw-semibold text-danger">{{ format_qty($item->shortage, 3, '0') }}</td>
-                  </tr>
-                @empty
-                  <x-ui.empty-state :colspan="5" icon="cil-check-circle" text="Không có vật tư dưới định mức" />
-                @endforelse
-              </tbody>
-            </table>
-          </div>
+          <x-ui.data-table :wrapped="false" :datagrid="false">
+            <x-slot:head>
+              <tr>
+                <th class="text-center col-idx">#</th>
+                <th>Vật tư</th>
+                <th class="text-end col-sm">Tồn</th>
+                <th class="text-end col-sm">Min</th>
+                <th class="text-end col-sm">Thiếu</th>
+              </tr>
+            </x-slot:head>
+            @forelse ($alerts['below_min_items'] as $item)
+              @php $isOut = (float) $item->qty <= 0; @endphp
+              <tr @class(['table-danger' => $isOut])>
+                <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                <td>
+                  <div class="fw-medium">{{ $item->product_name }}</div>
+                  <div>
+                    <x-ui.code :value="$item->product_code" empty="" />
+                    @if($item->uom_name)
+                      <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
+                    @endif
+                  </div>
+                </td>
+                <td class="text-end"><x-ui.qty :value="$item->qty" :type="$isOut ? 'danger' : 'neutral'" empty="0" /></td>
+                <td class="text-end text-body-secondary">{{ format_qty($item->min_qty, 3, '0') }}</td>
+                <td class="text-end"><x-ui.qty :value="$item->shortage" type="danger" empty="0" /></td>
+              </tr>
+            @empty
+              <x-ui.empty-state :colspan="5" icon="cil-check-circle" text="Không có vật tư dưới định mức" />
+            @endforelse
+          </x-ui.data-table>
         </x-ui.section-card>
       </div>
 
       <div class="col-xl-4">
         <x-ui.section-card title="Lô sắp / hết hạn" flush class="h-100">
-          <div class="table-responsive" data-wms-datagrid="false">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light text-nowrap">
-                <tr>
-                  <th class="text-center col-idx">#</th>
-                  <th>Vật tư</th>
-                  <th class="text-center col-sm">Lô</th>
-                  <th class="col-md">Hạn dùng</th>
-                  <th class="text-center col-status">Tình trạng</th>
-                </tr>
-              </thead>
-              <tbody>
-                @forelse ($alerts['near_expiry_items'] as $item)
-                  @php
-                    $daysLeft = (int) $item->days_left;
-                    $expColor = $daysLeft <= 0 ? 'danger' : 'warning';
-                    $expLabel = $daysLeft <= 0 ? 'Hết hạn' : 'Còn ' . $daysLeft . ' ngày';
-@endphp
-                  <tr>
-                    <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                    <td>
-                      <div class="fw-medium">{{ $item->product_name }}</div>
-                      <div>
-                        <x-ui.code :value="$item->product_code" empty="" />
-                        @if($item->uom_name)
-                          <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
-                        @endif
-                      </div>
-                    </td>
-                    <td class="text-center">
-                      @if(filled($item->lot_number))
-                        <span class="fw-medium">{{ $item->lot_number }}</span>
-                      @else
-                        <span class="text-body-secondary">-</span>
-                      @endif
-                    </td>
-                    <td class="small text-nowrap">{{ format_date($item->expiry_date) }}</td>
-                    <td class="text-center">
-                      <x-ui.status-badge :label="$expLabel" :color="$expColor" />
-                    </td>
-                  </tr>
-                @empty
-                  <x-ui.empty-state :colspan="5" icon="cil-check-circle" text="Không có lô sắp hết hạn" />
-                @endforelse
-              </tbody>
-            </table>
-          </div>
+          <x-ui.data-table :wrapped="false" :datagrid="false">
+            <x-slot:head>
+              <tr>
+                <th class="text-center col-idx">#</th>
+                <th>Vật tư</th>
+                <th class="text-center col-sm">Lô</th>
+                <th class="col-md">Hạn dùng</th>
+                <th class="text-center col-status">Tình trạng</th>
+              </tr>
+            </x-slot:head>
+            @forelse ($alerts['near_expiry_items'] as $item)
+              @php
+                $daysLeft = (int) $item->days_left;
+                $expColor = $daysLeft <= 0 ? 'danger' : 'warning';
+                $expLabel = $daysLeft <= 0 ? 'Hết hạn' : 'Còn ' . $daysLeft . ' ngày';
+              @endphp
+              <tr>
+                <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                <td>
+                  <div class="fw-medium">{{ $item->product_name }}</div>
+                  <div>
+                    <x-ui.code :value="$item->product_code" empty="" />
+                    @if($item->uom_name)
+                      <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
+                    @endif
+                  </div>
+                </td>
+                <td class="text-center"><x-ui.lot :value="$item->lot_number" /></td>
+                <td class="small text-nowrap">{{ format_date($item->expiry_date) }}</td>
+                <td class="text-center">
+                  <x-ui.status-badge :label="$expLabel" :color="$expColor" />
+                </td>
+              </tr>
+            @empty
+              <x-ui.empty-state :colspan="5" icon="cil-check-circle" text="Không có lô sắp hết hạn" />
+            @endforelse
+          </x-ui.data-table>
         </x-ui.section-card>
       </div>
 
       <div class="col-xl-4">
         <x-ui.section-card title="Hàng tồn đọng" flush class="h-100">
-          <div class="table-responsive" data-wms-datagrid="false">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light text-nowrap">
-                <tr>
-                  <th class="text-center col-idx">#</th>
-                  <th>Vật tư</th>
-                  <th class="text-end col-sm">Tồn</th>
-                  <th class="text-end col-md">Không xuất</th>
-                </tr>
-              </thead>
-              <tbody>
-                @forelse ($alerts['slow_moving_items'] as $item)
-                  <tr>
-                    <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-                    <td>
-                      <div class="fw-medium">{{ $item->product_name }}</div>
-                      <div>
-                        <x-ui.code :value="$item->product_code" empty="" />
-                        @if($item->uom_name)
-                          <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
-                        @endif
-                      </div>
-                    </td>
-                    <td class="text-end fw-semibold">{{ format_qty($item->qty, 3, '0') }}</td>
-                    <td class="text-end text-nowrap text-body-secondary">{{ (int) $item->idle_days }} ngày</td>
-                  </tr>
-                @empty
-                  <x-ui.empty-state :colspan="4" icon="cil-check-circle" text="Không có vật tư tồn đọng" />
-                @endforelse
-              </tbody>
-            </table>
-          </div>
+          <x-ui.data-table :wrapped="false" :datagrid="false">
+            <x-slot:head>
+              <tr>
+                <th class="text-center col-idx">#</th>
+                <th>Vật tư</th>
+                <th class="text-end col-sm">Tồn</th>
+                <th class="text-end col-md">Không xuất</th>
+              </tr>
+            </x-slot:head>
+            @forelse ($alerts['slow_moving_items'] as $item)
+              <tr>
+                <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+                <td>
+                  <div class="fw-medium">{{ $item->product_name }}</div>
+                  <div>
+                    <x-ui.code :value="$item->product_code" empty="" />
+                    @if($item->uom_name)
+                      <span class="small text-body-secondary ms-1">({{ $item->uom_name }})</span>
+                    @endif
+                  </div>
+                </td>
+                <td class="text-end"><x-ui.qty :value="$item->qty" empty="0" /></td>
+                <td class="text-end text-nowrap text-body-secondary">{{ (int) $item->idle_days }} ngày</td>
+              </tr>
+            @empty
+              <x-ui.empty-state :colspan="4" icon="cil-check-circle" text="Không có vật tư tồn đọng" />
+            @endforelse
+          </x-ui.data-table>
         </x-ui.section-card>
       </div>
     </div>
@@ -381,68 +347,50 @@
   @endif
 
   <x-ui.section-card title="Giao dịch gần đây" flush>
-    <div class="table-responsive" data-wms-datagrid="false">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light text-nowrap">
-          <tr>
-            <th class="text-center col-idx">#</th>
-            <th class="col-md">Thời gian</th>
-            <th class="text-center col-status">Loại GD</th>
-            <th class="col-md">Mã phiếu</th>
-            <th>Vật tư</th>
-            <th class="text-end col-sm">Số lượng</th>
-            <th class="col-md">Người thực hiện</th>
-          </tr>
-        </thead>
-        <tbody>
-          @forelse ($summary['recent'] as $row)
-            @php
-              $txType    = \App\Enums\LedgerTransactionType::tryFrom((int) $row->transaction_type);
-              $rowIsIn   = (int) $row->direction === $isIn;
-              $actorName = $row->created_by_name ?? $row->created_by_username;
-@endphp
-            <tr>
-              <th scope="row" class="text-center">{{ $loop->iteration }}</th>
-              <td class="small text-body-secondary text-nowrap">
-                {{ format_date($row->transaction_date, 'd/m/Y H:i') }}
-              </td>
-              <td class="text-center">
-                @if($txType)
-                  <x-ui.status-badge :status="$txType" />
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-              <td>
-                <x-ui.code :value="$row->reference_code" />
-              </td>
-              <td>
-                <div class="fw-medium">{{ $row->product_name }}</div>
-                <div><x-ui.code :value="$row->product_code" empty="" /></div>
-              </td>
-              <td class="text-end fw-semibold text-nowrap {{ $rowIsIn ? 'text-success' : 'text-warning' }}">
-                {{ $rowIsIn ? '+' : '-' }}{{ format_qty($row->quantity) }}
-                @if($row->uom_name)
-                  <span class="small fw-normal text-body-secondary">{{ $row->uom_name }}</span>
-                @endif
-              </td>
-              <td>
-                @if($actorName)
-                  <div class="fw-medium">{{ $actorName }}</div>
-                  @if($row->created_by_code)
-                    <div><x-ui.code :value="$row->created_by_code" empty="" /></div>
-                  @endif
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-            </tr>
-          @empty
-            <x-ui.empty-state :colspan="7" icon="cil-list" text="Chưa có giao dịch nào" />
-          @endforelse
-        </tbody>
-      </table>
-    </div>
+    <x-ui.data-table :wrapped="false" :datagrid="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <th class="col-md">Thời gian</th>
+          <th class="text-center col-status">Loại GD</th>
+          <th class="col-md">Mã phiếu</th>
+          <th>Vật tư</th>
+          <th class="text-end col-sm">Số lượng</th>
+          <th class="col-md">Người thực hiện</th>
+        </tr>
+      </x-slot:head>
+      @forelse ($summary['recent'] as $row)
+        @php
+          $txType    = \App\Enums\LedgerTransactionType::tryFrom((int) $row->transaction_type);
+          $rowIsIn   = (int) $row->direction === $isIn;
+          $actorName = $row->created_by_name ?? $row->created_by_username;
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">{{ $loop->iteration }}</th>
+          <td class="small text-body-secondary text-nowrap">
+            {{ format_date($row->transaction_date, 'd/m/Y H:i') }}
+          </td>
+          <td class="text-center">
+            @if($txType)
+              <x-ui.status-badge :status="$txType" />
+            @else
+              <span class="text-body-secondary">-</span>
+            @endif
+          </td>
+          <td><x-ui.code :value="$row->reference_code" /></td>
+          <td><x-ui.entity-cell :name="$row->product_name" :code="$row->product_code" /></td>
+          <td class="text-end text-nowrap">
+            <x-ui.qty :value="$row->quantity" :type="$rowIsIn ? 'in' : 'out'" sign />
+            @if($row->uom_name)
+              <span class="small fw-normal text-body-secondary">{{ $row->uom_name }}</span>
+            @endif
+          </td>
+          <td><x-ui.entity-cell :name="$actorName" :code="$row->created_by_code" /></td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="7" icon="cil-list" text="Chưa có giao dịch nào" />
+      @endforelse
+    </x-ui.data-table>
   </x-ui.section-card>
 @endsection
 

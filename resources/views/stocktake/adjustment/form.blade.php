@@ -60,9 +60,7 @@
 
 <x-ui.page-header :title="$isEdit ? 'Chỉnh sửa' : 'Thêm phiếu điều chỉnh'">
   <x-slot:actions>
-    <a href="{{ $isEdit ? route('stocktakes.adjustment.show', [$inventoryCheck, $adjustment]) : route('stocktakes.show', $inventoryCheck) }}" class="btn btn-outline-secondary">
-      Quay lại
-    </a>
+    <x-ui.button variant="back" :href="$isEdit ? route('stocktakes.adjustment.show', [$inventoryCheck, $adjustment]) : route('stocktakes.show', $inventoryCheck)" />
   </x-slot:actions>
 </x-ui.page-header>
 
@@ -109,15 +107,12 @@
   <x-ui.section-card title="Chi tiết phiếu" flush class="mb-3">
     <x-slot:actions>
       <button type="button" class="btn btn-sm btn-primary" id="toggleDetailsBtn" onclick="toggleAllDetails()" title="Chọn tất cả" aria-label="Chọn tất cả">
-        <svg class="icon" id="toggleDetailsIcon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-check-circle') }}"></use></svg>
+        <x-ui.icon id="toggleDetailsIcon" name="cil-check-circle" />
       </button>
     </x-slot:actions>
 
     @error('detail_ids')
-      <div class="alert alert-danger py-2 mx-3 mt-3 mb-0 d-flex align-items-center gap-2" role="alert">
-        <svg class="icon flex-shrink-0"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use></svg>
-        <span>{{ $message }}</span>
-      </div>
+      <x-ui.alert type="danger" class="mx-3 mt-3 mb-0">{{ $message }}</x-ui.alert>
     @enderror
 
     <div class="table-responsive">
@@ -179,13 +174,7 @@
                 </label>
               </td>
               <td class="small text-body-secondary">{{ $d->uom->name ?? '-' }}</td>
-              <td class="text-center">
-                @if($d->lot?->lot_number)
-                  <span class="fw-medium">{{ $d->lot->lot_number }}</span>
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
+              <td class="text-center"><x-ui.lot :value="$d->lot?->lot_number" /></td>
               <td>
                 @if($isLotSerialGroup)
                   @php
@@ -239,14 +228,7 @@
                   <span class="text-body-secondary small">-</span>
                 @endif
               </td>
-              <td>
-                @if($d->systemLocation)
-                  <div class="fw-medium">{{ $d->systemLocation->name }}</div>
-                  <div><x-ui.code :value="$d->systemLocation->code" empty="" /></div>
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
+              <td><x-ui.entity-cell :name="$d->systemLocation?->name" :code="$d->systemLocation?->code" /></td>
               <td>
                 <select class="form-select form-select-sm actual-location-input"
                         name="actual_location_id[{{ $d->id }}]"

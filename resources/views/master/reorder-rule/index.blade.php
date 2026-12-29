@@ -13,25 +13,14 @@
   <x-ui.page-header>
     <x-slot:actions>
       @can('reorder_rule.create')
-      <button type="button" class="btn btn-primary" onclick="openModal()">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-plus') }}"></use></svg>
-        Thêm mới
-      </button>
+        <x-ui.button variant="add" onclick="openModal()" />
       @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
   <div class="card">
     <x-ui.inline-filter :action="route('master.reorder-rule.index')" :fields="['search', 'status']">
-      <div class="input-group wms-filter-search">
-        <span class="input-group-text">
-          <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-        </span>
-        <input type="text" class="form-control" name="search" maxlength="200"
-               value="{{ request('search') }}"
-               placeholder="Tìm kiếm theo mã hoặc tên vật tư"
-               aria-label="Tìm kiếm theo mã hoặc tên vật tư">
-      </div>
+      <x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm kiếm theo mã hoặc tên vật tư" />
 
       <select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()">
         <option value="">Trạng thái</option>
@@ -43,217 +32,159 @@
       </select>
     </x-ui.inline-filter>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="code" label="Mã MenT" class="col-md" />
-              <x-ui.sort-th col="product_name" label="Tên vật tư" />
-              <x-ui.sort-th col="min_qty" label="Min" class="text-end col-sm" />
-              <x-ui.sort-th col="max_qty" label="Max" class="text-end col-sm" />
-              <x-ui.sort-th col="employee" label="Người phụ trách" class="col-lg" />
-              <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
-              <th class="text-center col-status">Trạng thái</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($rules as $index => $rule)
-              @php
-                $rulePayload = [
-                    'id' => $rule->id,
-                    'product_id' => $rule->product_id,
-                    'employee_id' => $rule->employee_id,
-                    'min_qty' => $rule->min_qty,
-                    'max_qty' => $rule->max_qty,
-                    'note' => $rule->note ?? '',
-                    'status' => $rule->status->value,
-                ];
-@endphp
-              <tr>
-                <th scope="row" class="text-center">
-                  {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
-                </th>
-                <td><x-ui.code :value="$rule->product->code ?? null" /></td>
-                <td class="fw-medium">{{ $rule->product->name ?? '-' }}</td>
-                <td class="text-end">{{ format_qty($rule->min_qty) }}</td>
-                <td class="text-end">{{ format_qty($rule->max_qty) }}</td>
-                <td>
-                  @if ($rule->employee)
-                    <div class="fw-medium">{{ $rule->employee->name }}</div>
-                    <div><x-ui.code :value="$rule->employee->code" empty="" /></div>
-                  @else
-                    <span class="text-body-secondary small">-</span>
-                  @endif
-                </td>
-                <td class="small" title="{{ $rule->note }}">
-                  {{ truncate_text($rule->note) }}
-                </td>
-                <td class="text-center">
-                  <x-ui.status-badge :status="$rule->status" />
-                </td>
-                <td class="text-center">
-                  <x-ui.row-actions>
-                    @can('reorder_rule.edit')
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            data-edit-reorder='@json($rulePayload)'
-                            title="Chỉnh sửa" aria-label="Chỉnh sửa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-pencil') }}"></use></svg>
-                    </button>
-                    @endcan
-                    @can('reorder_rule.delete')
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-delete-trigger
-                            data-delete-id="{{ $rule->id }}"
-                            data-delete-name="{{ $rule->product->name ?? '' }}"
-                            title="Xóa" aria-label="Xóa">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-trash') }}"></use></svg>
-                    </button>
-                    @endcan
-                  </x-ui.row-actions>
-                </td>
-              </tr>
-            @empty
-              <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có quy tắc nào" />
-            @endforelse
-          </tbody>
-        </table>
+    <x-ui.data-table :paginator="$rules" label="quy tắc" :nowrap-head="false">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="code" label="Mã MenT" class="col-md" />
+          <x-ui.sort-th col="product_name" label="Tên vật tư" />
+          <x-ui.sort-th col="min_qty" label="Min" class="text-end col-sm" />
+          <x-ui.sort-th col="max_qty" label="Max" class="text-end col-sm" />
+          <x-ui.sort-th col="employee" label="Người phụ trách" class="col-lg" />
+          <x-ui.sort-th col="note" label="Ghi chú" class="col-lg" />
+          <th class="text-center col-status">Trạng thái</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
+
+      @forelse ($rules as $index => $rule)
+        @php
+          $rulePayload = [
+              'id' => $rule->id,
+              'product_id' => $rule->product_id,
+              'employee_id' => $rule->employee_id,
+              'min_qty' => $rule->min_qty,
+              'max_qty' => $rule->max_qty,
+              'note' => $rule->note ?? '',
+              'status' => $rule->status->value,
+          ];
+        @endphp
+        <tr>
+          <th scope="row" class="text-center">
+            {{ ($rules->currentPage() - 1) * $rules->perPage() + $index + 1 }}
+          </th>
+          <td><x-ui.code :value="$rule->product->code ?? null" /></td>
+          <td class="fw-medium">{{ $rule->product->name ?? '-' }}</td>
+          <td class="text-end">{{ format_qty($rule->min_qty) }}</td>
+          <td class="text-end">{{ format_qty($rule->max_qty) }}</td>
+          <td><x-ui.entity-cell :name="$rule->employee?->name" :code="$rule->employee?->code" /></td>
+          <td class="small" title="{{ $rule->note }}">
+            {{ truncate_text($rule->note) }}
+          </td>
+          <td class="text-center">
+            <x-ui.status-badge :status="$rule->status" />
+          </td>
+          <td class="text-center">
+            <x-ui.row-actions>
+              @can('reorder_rule.edit')
+                <x-ui.row-action type="edit" :data-edit-reorder="json_encode($rulePayload)" />
+              @endcan
+              @can('reorder_rule.delete')
+                <x-ui.row-action type="delete" :delete-id="$rule->id" :delete-name="$rule->product->name ?? ''" />
+              @endcan
+            </x-ui.row-actions>
+          </td>
+        </tr>
+      @empty
+        <x-ui.empty-state :colspan="9" icon="cil-storage" text="Chưa có quy tắc nào" />
+      @endforelse
+    </x-ui.data-table>
+  </div>
+
+  <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc tái đặt hàng" record-id-field="rId">
+    <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
+      <input type="text" class="form-control" id="rProductText"
+          placeholder="Nhập hoặc chọn"
+          list="productDatalist" autocomplete="off">
+
+      <datalist id="productDatalist">
+          @foreach ($products as $p)
+              <option value="{{ $p->code }} - {{ $p->name }}"></option>
+          @endforeach
+      </datalist>
+      <input type="hidden" id="rProduct" name="product_id"
+          value="{{ old('product_id') }}">
+      <div class="invalid-feedback" id="rProductError"></div>
+      @error('product_id')
+          <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-6">
+        <label class="form-label fw-medium">Min <span class="text-danger">*</span></label>
+        <input type="text" inputmode="numeric" pattern="[0-9]*"
+                class="form-control {{ $errors->has('min_qty') ? 'is-invalid' : '' }}"
+                id="rMinQty" name="min_qty"
+                onkeydown="blockInvalidNumberKeys(event)"
+                onpaste="blockInvalidNumberPaste(event)"
+                oninput="sanitizeNumberInput(this)"
+                data-max="99999999"
+                value="{{ old('min_qty', 0) }}">
+        <div class="invalid-feedback" id="rMinQtyError"></div>
+        @error('min_qty')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+      </div>
+      <div class="col-6">
+        <label class="form-label fw-medium">Max <span class="text-danger">*</span></label>
+        <input type="text" inputmode="numeric" pattern="[0-9]*"
+                class="form-control {{ $errors->has('max_qty') ? 'is-invalid' : '' }}"
+                id="rMaxQty" name="max_qty"
+                onkeydown="blockInvalidNumberKeys(event)"
+                onpaste="blockInvalidNumberPaste(event)"
+                oninput="sanitizeNumberInput(this)"
+                data-max="99999999"
+                value="{{ old('max_qty', 0) }}">
+        <div class="invalid-feedback" id="rMaxQtyError"></div>
+        @error('max_qty')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
       </div>
     </div>
 
-    <x-ui.pagination :paginator="$rules" label="quy tắc" />
-  </div>
+    <div class="mb-3">
+      <label class="form-label fw-medium">Người phụ trách <span class="text-danger">*</span></label>
+      <input type="text" class="form-control" id="rEmployeeText"
+          placeholder="Nhập hoặc chọn"
+          list="employeeDatalist" autocomplete="off">
 
-  <div class="modal fade" id="ruleModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="ruleForm" method="POST">
-          @csrf
-          <input type="hidden" name="_method" id="formMethod" value="POST">
-          <input type="hidden" name="id" id="rId" value="{{ old('id') }}">
-
-          <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
-
-          <div class="modal-header">
-            <h5 class="modal-title" id="ruleModalLabel">Thêm quy tắc tái đặt hàng</h5>
-            <button type="button" class="btn-close" data-coreui-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <x-ui.form-errors />
-
-            <div class="mb-3">
-                <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="rProductText"
-                        placeholder="Nhập hoặc chọn"
-                        list="productDatalist" autocomplete="off">
-
-                    <datalist id="productDatalist">
-                        @foreach ($products as $p)
-                            <option value="{{ $p->code }} - {{ $p->name }}"></option>
-                        @endforeach
-                    </datalist>
-                    <input type="hidden" id="rProduct" name="product_id"
-                        value="{{ old('product_id') }}">
-                    <div class="invalid-feedback" id="rProductError"></div>
-                @error('product_id')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
-
-            <div class="row g-3 mb-3">
-              <div class="col-6">
-                <label class="form-label fw-medium">Min <span class="text-danger">*</span></label>
-                <input type="text" inputmode="numeric" pattern="[0-9]*"
-                        class="form-control {{ $errors->has('min_qty') ? 'is-invalid' : '' }}"
-                        id="rMinQty" name="min_qty"
-                        onkeydown="blockInvalidNumberKeys(event)"
-                        onpaste="blockInvalidNumberPaste(event)"
-                        oninput="sanitizeNumberInput(this)"
-                        data-max="99999999"
-                        value="{{ old('min_qty', 0) }}">
-                <div class="invalid-feedback" id="rMinQtyError"></div>
-                @error('min_qty')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-                </div>
-                <div class="col-6">
-                <label class="form-label fw-medium">Max <span class="text-danger">*</span></label>
-                <input type="text" inputmode="numeric" pattern="[0-9]*"
-                        class="form-control {{ $errors->has('max_qty') ? 'is-invalid' : '' }}"
-                        id="rMaxQty" name="max_qty"
-                        onkeydown="blockInvalidNumberKeys(event)"
-                        onpaste="blockInvalidNumberPaste(event)"
-                        oninput="sanitizeNumberInput(this)"
-                        data-max="99999999"
-                        value="{{ old('max_qty', 0) }}">
-                <div class="invalid-feedback" id="rMaxQtyError"></div>
-                @error('max_qty')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label fw-medium">Người phụ trách <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="rEmployeeText"
-                        placeholder="Nhập hoặc chọn"
-                        list="employeeDatalist" autocomplete="off">
-
-                    <datalist id="employeeDatalist">
-                        @foreach ($employees as $emp)
-                            <option value="{{ $emp->name }} ({{ $emp->code }})"></option>
-                        @endforeach
-                    </datalist>
-                    <input type="hidden" id="rEmployee" name="employee_id"
-                        value="{{ old('employee_id') }}">
-                    <div class="invalid-feedback" id="rEmployeeError"></div>
-                @error('employee_id')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-medium">Ghi chú</label>
-              <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
-                        id="rNote" name="note"
-                        rows="2" maxlength="500">{{ old('note') }}</textarea>
-              @error('note')
-                <div class="invalid-feedback">{{ $message }}</div>
-              @enderror
-            </div>
-
-            <div>
-              <label class="form-label fw-medium">Trạng thái</label>
-              <div class="d-flex gap-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="rStatusActive" value="1" checked>
-                  <label class="form-check-label text-success" for="rStatusActive">Hoạt động</label>
-                </div>
-                <div class="form-check">
-                  <input class="form-check-input" type="radio" name="status"
-                         id="rStatusInactive" value="0">
-                  <label class="form-check-label text-secondary" for="rStatusInactive">Ngưng hoạt động</label>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
-            <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
-              <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-              <span id="rSubmitLabel">Lưu</span>
-            </button>
-          </div>
-        </form>
-      </div>
+      <datalist id="employeeDatalist">
+          @foreach ($employees as $emp)
+              <option value="{{ $emp->name }} ({{ $emp->code }})"></option>
+          @endforeach
+      </datalist>
+      <input type="hidden" id="rEmployee" name="employee_id"
+          value="{{ old('employee_id') }}">
+      <div class="invalid-feedback" id="rEmployeeError"></div>
+      @error('employee_id')
+          <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
     </div>
-  </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-medium">Ghi chú</label>
+      <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
+                id="rNote" name="note"
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
+      @error('note')
+        <div class="invalid-feedback">{{ $message }}</div>
+      @enderror
+    </div>
+
+    <x-ui.status-radio name="status" id-prefix="rStatus" />
+
+    <x-slot:footer>
+      <button type="button" class="btn btn-outline-secondary" data-coreui-dismiss="modal">Hủy</button>
+      <button type="submit" id="rSubmitBtn" class="btn btn-primary" {{ $defaultWarehouse ? '' : 'disabled' }}>
+        <span id="rSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+        <span id="rSubmitLabel">Lưu</span>
+      </button>
+    </x-slot:footer>
+  </x-ui.form-modal>
 
   <x-ui.delete-modal noun="quy tắc của" :base="url('master/reorder-rule')" />
 

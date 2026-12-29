@@ -11,9 +11,7 @@
     <div class="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
         <span class="fw-semibold d-inline-flex align-items-center gap-2">
             @if ($icon)
-                <svg class="icon text-{{ $iconColor }}">
-                    <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#' . $icon) }}"></use>
-                </svg>
+                <x-ui.icon :name="$icon" class="text-{{ $iconColor }}" />
             @endif
             {{ $title }}
         </span>

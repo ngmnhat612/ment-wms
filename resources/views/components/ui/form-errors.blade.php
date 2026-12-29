@@ -9,9 +9,7 @@
 @if (count($messages) > 0)
     <div {{ $attributes->class('alert alert-danger alert-dismissible fade show') }} role="alert" data-form-errors>
         <div class="d-flex align-items-start gap-2">
-            <svg class="icon flex-shrink-0 mt-1">
-                <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-warning') }}"></use>
-            </svg>
+            <x-ui.icon name="cil-warning" class="flex-shrink-0 mt-1" />
             <div class="flex-grow-1">
                 @if (count($messages) === 1)
                     {{ $messages[0] }}

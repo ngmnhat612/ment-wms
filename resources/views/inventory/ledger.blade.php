@@ -16,10 +16,7 @@
     </div>
     @can('ledger.export')
     <div class="d-flex flex-wrap gap-2">
-      <a href="{{ route('inventory.ledger.export', request()->query()) }}" class="btn btn-success">
-        <svg class="icon me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-cloud-download') }}"></use></svg>
-        Excel
-      </a>
+      <x-ui.button variant="excel" :href="route('inventory.ledger.export', request()->query())" />
     </div>
     @endcan
   </div>
@@ -48,54 +45,22 @@
           </select>
         </div>
         <div class="col-sm-6 col-xl-3">
-          <select class="form-select" name="product_id" id="product_id"
-                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Vật tư" aria-label="Vật tư">
-            <option value="">Vật tư</option>
-            @foreach ($products ?? [] as $prod)
-              <option value="{{ $prod->id }}" @selected(request('product_id') == $prod->id)>{{ $prod->code }} - {{ $prod->name }}</option>
-            @endforeach
-          </select>
+          <x-ui.autocomplete name="product_id" id="product_id" :options="$products ?? []" :value="request('product_id')" option-code="code" placeholder="Vật tư" />
         </div>
         <div class="col-sm-6 col-xl-3">
-          <select class="form-select" name="causer_id" id="causer_id"
-                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Người thực hiện" aria-label="Người thực hiện">
-            <option value="">Người thực hiện</option>
-            @foreach ($users ?? [] as $u)
-              <option value="{{ $u->id }}" @selected(request('causer_id') == $u->id)>{{ $u->name }}</option>
-            @endforeach
-          </select>
+          <x-ui.autocomplete name="causer_id" id="causer_id" :options="$users ?? []" :value="request('causer_id')" placeholder="Người thực hiện" />
         </div>
         <div class="col-sm-6 col-xl-2">
-          <select class="form-select" name="location_id" id="location_id"
-                  data-wms-autocomplete data-wms-cleaner="true" data-wms-placeholder="Vị trí" aria-label="Vị trí">
-            <option value="">Vị trí</option>
-            @foreach ($locations ?? [] as $loc)
-              <option value="{{ $loc->id }}" @selected(request('location_id') == $loc->id)>{{ $loc->code }}{{ $loc->name ? ' - ' . $loc->name : '' }}</option>
-            @endforeach
-          </select>
+          <x-ui.autocomplete name="location_id" id="location_id" :options="$locations ?? []" :value="request('location_id')" option-code="code" placeholder="Vị trí" />
         </div>
         <div class="col-sm-6 col-xl-2">
-          <div class="input-group">
-            <span class="input-group-text">Từ</span>
-            <input type="date" class="form-control" name="date_from" id="date_from" value="{{ $dateFrom }}" aria-label="Từ ngày">
-          </div>
+          <x-ui.date-input prefix="Từ" name="date_from" id="date_from" :value="$dateFrom" />
         </div>
         <div class="col-sm-6 col-xl-2">
-          <div class="input-group">
-            <span class="input-group-text">Đến</span>
-            <input type="date" class="form-control" name="date_to" id="date_to" value="{{ $dateTo }}" aria-label="Đến ngày">
-          </div>
+          <x-ui.date-input prefix="Đến" name="date_to" id="date_to" :value="$dateTo" />
         </div>
         <div class="col-sm-12 col-xl-8">
-          <div class="input-group">
-            <span class="input-group-text">
-              <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-search') }}"></use></svg>
-            </span>
-            <input type="text" class="form-control" name="search" id="search"
-                   value="{{ request('search') }}"
-                   placeholder="Tìm kiếm theo mã phiếu, vật tư, lô, sê-ri"
-                   aria-label="Tìm kiếm theo mã phiếu, vật tư, lô, sê-ri">
-          </div>
+          <x-ui.search-input name="search" id="search" placeholder="Tìm kiếm theo mã phiếu, vật tư, lô, sê-ri" />
         </div>
 
         <x-slot:extra>
@@ -115,111 +80,78 @@
       </x-ui.filter-bar>
     </div>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light text-nowrap">
-            <tr>
-              <th class="text-center col-idx">#</th>
-              <x-ui.sort-th col="transaction_date" label="Thời gian" class="col-md" />
-              <th class="text-center col-status">Loại giao dịch</th>
-              <th class="col-md">Mã phiếu</th>
-              <th class="col-lg">Vật tư</th>
-              @if($showWarehouse)
-                <th class="col-md">Kho</th>
-              @endif
-              <th class="col-md">Vị trí</th>
-              <th class="text-center col-sm">Lô</th>
-              <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
-              <x-ui.sort-th col="quantity" label="Số lượng" align="end" class="col-sm" />
-              <th class="text-end col-sm">Tồn trước</th>
-              <x-ui.sort-th col="balance_after" label="Tồn sau" align="end" class="col-sm" />
-              <th class="col-md">Người thực hiện</th>
-              <th class="col-lg">Ghi chú</th>
-              <th class="text-center col-actions">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($ledgers ?? [] as $row)
-            @php
-              $isIn = $row->direction === \App\Enums\LedgerDirection::In;
-              $before = \App\Models\Inventory\StockLedger::balanceBefore((float) $row->balance_after, (float) $row->quantity, $row->direction);
-@endphp
-            <tr>
-              <th scope="row" class="text-center">{{ $ledgers->firstItem() + $loop->index }}</th>
-              <td class="small text-body-secondary text-nowrap">
-                {{ format_date($row->transaction_date, 'd/m/Y H:i') }}
-              </td>
-              <td class="text-center">
-                <x-ui.status-badge :status="$row->transaction_type" />
-              </td>
-              <td>
-                <x-ui.code :value="$row->reference_code" :href="$row->document_url" />
-              </td>
-              <td>
-                <div class="fw-medium">{{ $row->product_name }}</div>
-                <div><x-ui.code :value="$row->product_code" empty="" /></div>
-              </td>
-              @if($showWarehouse)
-                <td class="small">{{ $row->warehouse_name }}</td>
-              @endif
-              <td>
-                @if($row->location_name || $row->location_code)
-                  <div class="fw-medium">{{ $row->location_name ?? '-' }}</div>
-                  <div><x-ui.code :value="$row->location_code" empty="" /></div>
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-              <td class="text-center">
-                @if($row->lot_number)
-                  <span class="fw-medium">{{ $row->lot_number }}</span>
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-              <td class="small text-body-secondary">{{ $row->uom_name ?? '-' }}</td>
-              <td class="text-end fw-semibold {{ $isIn ? 'text-success' : 'text-warning' }}">
-                {{ $isIn ? '+' : '-' }}{{ format_qty($row->quantity) }}
-              </td>
-              <td class="text-end text-body-secondary">{{ format_qty($before, 3, '0') }}</td>
-              <td class="text-end fw-semibold">{{ format_qty($row->balance_after, 3, '0') }}</td>
-              <td>
-                @if($row->created_by_full_name || $row->created_by_name)
-                  <div class="fw-medium">{{ $row->created_by_full_name ?? $row->created_by_name }}</div>
-                  @if($row->created_by_code)
-                    <div><x-ui.code :value="$row->created_by_code" empty="" /></div>
-                  @endif
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-              <td class="small text-body-secondary">
-                {{ filled($row->note) ? $row->note : '-' }}
-              </td>
-              <td class="text-center">
-                @if((int) ($row->serial_count ?? 0) > 0)
-                  <x-ui.row-actions>
-                    <button type="button" class="btn btn-sm btn-outline-primary"
-                            title="Xem chi tiết Sê-ri" aria-label="Xem chi tiết Sê-ri"
-                            data-ledger-serials-url="{{ route('inventory.ledger.serials', $row->id) }}">
-                      <svg class="icon"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-list') }}"></use></svg>
-                    </button>
-                  </x-ui.row-actions>
-                @else
-                  <span class="text-body-secondary">-</span>
-                @endif
-              </td>
-            </tr>
-            @empty
-              <x-ui.empty-state :colspan="$showWarehouse ? 15 : 14" icon="cil-list" text="Không có giao dịch trong kỳ đã chọn." />
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <x-ui.data-table :paginator="$ledgers" label="giao dịch">
+      <x-slot:head>
+        <tr>
+          <th class="text-center col-idx">#</th>
+          <x-ui.sort-th col="transaction_date" label="Thời gian" class="col-md" />
+          <th class="text-center col-status">Loại giao dịch</th>
+          <th class="col-md">Mã phiếu</th>
+          <th class="col-lg">Vật tư</th>
+          @if($showWarehouse)
+            <th class="col-md">Kho</th>
+          @endif
+          <th class="col-md">Vị trí</th>
+          <th class="text-center col-sm">Lô</th>
+          <x-ui.sort-th col="uom_name" label="ĐVT" class="col-sm" />
+          <x-ui.sort-th col="quantity" label="Số lượng" align="end" class="col-sm" />
+          <th class="text-end col-sm">Tồn trước</th>
+          <x-ui.sort-th col="balance_after" label="Tồn sau" align="end" class="col-sm" />
+          <th class="col-md">Người thực hiện</th>
+          <th class="col-lg">Ghi chú</th>
+          <th class="text-center col-actions">Thao tác</th>
+        </tr>
+      </x-slot:head>
 
-    <x-ui.pagination :paginator="$ledgers" label="giao dịch" />
+      @forelse ($ledgers ?? [] as $row)
+      @php
+        $isIn = $row->direction === \App\Enums\LedgerDirection::In;
+        $before = \App\Models\Inventory\StockLedger::balanceBefore((float) $row->balance_after, (float) $row->quantity, $row->direction);
+      @endphp
+      <tr>
+        <th scope="row" class="text-center">{{ $ledgers->firstItem() + $loop->index }}</th>
+        <td class="small text-body-secondary text-nowrap">
+          {{ format_date($row->transaction_date, 'd/m/Y H:i') }}
+        </td>
+        <td class="text-center">
+          <x-ui.status-badge :status="$row->transaction_type" />
+        </td>
+        <td>
+          <x-ui.code :value="$row->reference_code" :href="$row->document_url" />
+        </td>
+        <td><x-ui.entity-cell :name="$row->product_name" :code="$row->product_code" /></td>
+        @if($showWarehouse)
+          <td class="small">{{ $row->warehouse_name }}</td>
+        @endif
+        <td><x-ui.entity-cell :name="$row->location_name" :code="$row->location_code" /></td>
+        <td class="text-center"><x-ui.lot :value="$row->lot_number" /></td>
+        <td class="small text-body-secondary">{{ $row->uom_name ?? '-' }}</td>
+        <td class="text-end">
+          <x-ui.qty :value="$row->quantity" :type="$isIn ? 'in' : 'out'" sign />
+        </td>
+        <td class="text-end text-body-secondary">{{ format_qty($before, 3, '0') }}</td>
+        <td class="text-end"><x-ui.qty :value="$row->balance_after" empty="0" /></td>
+        <td>
+          <x-ui.entity-cell :name="$row->created_by_full_name ?? $row->created_by_name" :code="$row->created_by_code" />
+        </td>
+        <td class="small text-body-secondary">
+          {{ filled($row->note) ? $row->note : '-' }}
+        </td>
+        <td class="text-center">
+          @if((int) ($row->serial_count ?? 0) > 0)
+            <x-ui.row-actions>
+              <x-ui.row-action type="detail" title="Xem chi tiết Sê-ri"
+                  :data-ledger-serials-url="route('inventory.ledger.serials', $row->id)" />
+            </x-ui.row-actions>
+          @else
+            <span class="text-body-secondary">-</span>
+          @endif
+        </td>
+      </tr>
+      @empty
+        <x-ui.empty-state :colspan="$showWarehouse ? 15 : 14" icon="cil-list" text="Không có giao dịch trong kỳ đã chọn." />
+      @endforelse
+    </x-ui.data-table>
   </div>
 
   <div class="modal fade" id="ledgerSerialsModal" tabindex="-1" aria-labelledby="ledgerSerialsModalLabel" aria-hidden="true">
@@ -230,10 +162,7 @@
           <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
         </div>
         <div class="modal-body">
-          <div class="alert alert-info py-2 mb-3">
-            <svg class="icon icon-sm me-1"><use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-info') }}"></use></svg>
-            <strong id="ledgerSerialsMeta"></strong>
-          </div>
+          <x-ui.alert type="info" class="mb-3"><strong id="ledgerSerialsMeta"></strong></x-ui.alert>
           <div id="ledgerSerialsLoading" class="text-center py-4 text-body-secondary">
             <div class="spinner-border spinner-border-sm me-2"></div> Đang tải...
           </div>
