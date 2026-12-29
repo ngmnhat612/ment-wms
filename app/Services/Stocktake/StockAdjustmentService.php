@@ -6,6 +6,8 @@ use App\Enums\DocumentStatus;
 use App\Enums\InventoryCheckStatus;
 use App\Enums\InventoryCheckType;
 use App\Enums\LotSerialStatus;
+use App\Enums\StockDocumentAction;
+use App\Enums\StockDocumentKind;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
@@ -18,6 +20,7 @@ use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Concerns\HandlesDocumentConcurrency;
+use App\Services\Concerns\NotifiesStockChanges;
 use App\Services\Inventory\StockService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +29,7 @@ class StockAdjustmentService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
+    use NotifiesStockChanges;
 
     public function __construct(
         private StockAdjustmentRepositoryInterface $adjustmentRepository,
@@ -84,6 +88,8 @@ class StockAdjustmentService
 
             return $adjustment->fresh();
         });
+
+        $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Created, $created, (int) $created->check_id);
 
         return $created;
     }
@@ -260,6 +266,7 @@ class StockAdjustmentService
         });
 
         $adjustment->refresh();
+        $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Cancelled, $cancelled, (int) $cancelled->check_id);
 
         return $cancelled;
     }
@@ -370,6 +377,7 @@ class StockAdjustmentService
         });
 
         $adjustment->refresh();
+        $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Updated, $updated, (int) $updated->check_id);
 
         return $updated;
     }

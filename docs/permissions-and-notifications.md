@@ -76,8 +76,9 @@ Tài liệu tổng hợp ma trận phân quyền mặc định (87 quyền theo 
 | :--- | :--- | :--- |
 | **Yêu cầu nhập kho** (`StockInRequest`) | Tạo mới · Cập nhật · Hoàn thành · Hủy · Xóa | - |
 | **Yêu cầu xuất kho** (`StockOutRequest`) | Tạo mới · Cập nhật · Hoàn thành · Hủy · Xóa | - |
-| **Phiếu nhập kho** (`StockReceipt`) | Tạo Nháp · Cập nhật · Hủy | Duyệt phiếu nhập (`approve`) |
-| **Phiếu xuất kho** (`StockIssue`) | Tạo Nháp · Cập nhật · Hủy | Duyệt / Hoàn thành phiếu xuất (`complete`) |
-| **Phiếu kiểm kê** (`InventoryCheck`) | Tạo mới · Cập nhật / Nhập số đếm · Hủy | Bắt đầu (`start`) · Hoàn thành (`complete`) |
+| **Phiếu nhập kho** (`StockReceipt`) | Tạo Nháp · Cập nhật · Hủy | Duyệt phiếu nhập |
+| **Phiếu xuất kho** (`StockIssue`) | Tạo Nháp · Cập nhật · Hủy | Duyệt phiếu xuất |
+| **Phiếu kiểm kê** (`InventoryCheck`) | Tạo mới · Cập nhật / Nhập số đếm · Hủy | Bắt đầu · Hoàn thành |
+| **Phiếu điều chỉnh** (`StockAdjustment`) | Tạo mới · Cập nhật · Hủy | Duyệt phiếu điều chỉnh |
 
-> **Phiếu điều chỉnh** (`StockAdjustment`) và các thao tác **Danh mục** (Master Data) không phát thông báo chuông; mọi thay đổi đều được ghi nhận đầy đủ trong **Nhật ký hệ thống** (`ActivityLog`).
+> Các thao tác **Danh mục** (Master Data) không phát thông báo chuông; mọi thay đổi đều được ghi nhận đầy đủ trong **Nhật ký hệ thống** (`ActivityLog`).
