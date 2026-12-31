@@ -7,15 +7,28 @@ use App\Models\Master\PutawayRule;
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\PutawayRuleFormDataRepositoryInterface;
 use App\Repositories\Contracts\Master\PutawayRuleRepositoryInterface;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Throwable;
 
 class PutawayRuleService
 {
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
+
     public function __construct(
         private readonly PutawayRuleRepositoryInterface $putawayRuleRepository,
         private readonly PutawayRuleFormDataRepositoryInterface $formDataRepository,
+        private readonly ?LockManager $lockManager = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function search(array $filters): LengthAwarePaginator
     {
@@ -69,39 +82,105 @@ class PutawayRuleService
 
     public function create(array $data): PutawayRule
     {
-        return $this->putawayRuleRepository->create($data);
+        try {
+            return $this->runMasterTransaction(function () use ($data) {
+                if ($this->hasDatabase()) {
+                    if (! empty($data['product_id'])) {
+                        $this->locks()->lockProducts([(int) $data['product_id']]);
+                    } elseif (! empty($data['category_id'])) {
+                        $this->locks()->lockCategories([(int) $data['category_id']]);
+                    }
+                }
+
+                return $this->putawayRuleRepository->create($data);
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Quy tắc gợi ý vị trí cho vật tư/danh mục này tại kho đã tồn tại.');
+            }
+
+            throw $e;
+        }
     }
 
-    public function update(PutawayRule $rule, array $data): PutawayRule
+    public function update(PutawayRule $rule, array $data, ?int $expectedVersion = null): PutawayRule
     {
-        $this->putawayRuleRepository->update($rule, $data);
+        try {
+            $this->runMasterTransaction(function () use ($rule, $data, $expectedVersion) {
+                $locked = $this->lockAndAssertVersion(
+                    $rule,
+                    $expectedVersion,
+                    'Quy tắc gợi ý vị trí vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+                );
+
+                $this->putawayRuleRepository->update($rule, $data);
+                $this->bumpLockVersion($locked);
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Quy tắc gợi ý vị trí cho vật tư/danh mục này tại kho đã tồn tại.');
+            }
+
+            throw $e;
+        }
 
         return $rule->fresh();
     }
 
     public function delete(PutawayRule $rule): void
     {
-        $this->putawayRuleRepository->delete($rule);
+        $this->runMasterTransaction(function () use ($rule) {
+            if ($this->hasDatabase() && $rule->exists && $rule->id) {
+                $locked = PutawayRule::query()->whereKey($rule->id)->lockForUpdate()->first();
+                if (! $locked) {
+                    return;
+                }
+            }
+
+            $this->putawayRuleRepository->delete($rule);
+        });
     }
 
     public function syncForProduct(int $productId, int $warehouseId, ?int $locationId): void
     {
-        $existing = $this->putawayRuleRepository->findByProductAndWarehouse($productId, $warehouseId);
+        $this->runMasterTransaction(function () use ($productId, $warehouseId, $locationId) {
+            if ($this->hasDatabase()) {
+                $this->locks()->lockProducts([$productId]);
+            }
 
-        if ($existing) {
-            $this->update($existing, ['location_id' => $locationId]);
+            $existing = $this->putawayRuleRepository->findByProductAndWarehouse($productId, $warehouseId);
 
-            return;
-        }
+            if ($existing) {
+                $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
+                $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                $this->bumpLockVersion($locked);
+                $existing->fresh();
 
-        $this->create([
-            'warehouse_id' => $warehouseId,
-            'product_id' => $productId,
-            'category_id' => null,
-            'location_id' => $locationId,
-            'note' => null,
-            'status' => ActiveStatus::Active,
-        ]);
+                return;
+            }
+
+            try {
+                $this->putawayRuleRepository->create([
+                    'warehouse_id' => $warehouseId,
+                    'product_id' => $productId,
+                    'category_id' => null,
+                    'location_id' => $locationId,
+                    'note' => null,
+                    'status' => ActiveStatus::Active,
+                ]);
+            } catch (Throwable $e) {
+                if (! $this->isUniqueViolation($e)) {
+                    throw $e;
+                }
+
+                $existing = $this->putawayRuleRepository->findByProductAndWarehouse($productId, $warehouseId);
+                if ($existing) {
+                    $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
+                    $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                    $this->bumpLockVersion($locked);
+                }
+            }
+        });
     }
 
     public function syncForNewProduct(int $productId, ?int $categoryId, int $warehouseId, ?int $locationId): void
@@ -110,7 +189,6 @@ class PutawayRuleService
             $categoryRule = $this->putawayRuleRepository->findByCategoryAndWarehouse($categoryId, $warehouseId);
 
             if ($categoryRule && $categoryRule->location_id !== null) {
-
                 return;
             }
         }
@@ -120,30 +198,50 @@ class PutawayRuleService
 
     public function deleteForProduct(int $productId): void
     {
-        $rule = PutawayRule::where('product_id', $productId)->first();
-        if ($rule) {
-            $this->delete($rule);
-        }
+        PutawayRule::where('product_id', $productId)->orderBy('id')->lockForUpdate()->get()
+            ->each(fn (PutawayRule $rule) => $this->putawayRuleRepository->delete($rule));
     }
 
     public function syncForCategory(int $categoryId, int $warehouseId, ?int $locationId): void
     {
-        $existing = $this->putawayRuleRepository->findByCategoryAndWarehouse($categoryId, $warehouseId);
+        $this->runMasterTransaction(function () use ($categoryId, $warehouseId, $locationId) {
+            if ($this->hasDatabase()) {
+                $this->locks()->lockCategories([$categoryId]);
+            }
 
-        if ($existing) {
-            $this->update($existing, ['location_id' => $locationId]);
+            $existing = $this->putawayRuleRepository->findByCategoryAndWarehouse($categoryId, $warehouseId);
 
-            return;
-        }
+            if ($existing) {
+                $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
+                $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                $this->bumpLockVersion($locked);
+                $existing->fresh();
 
-        $this->create([
-            'warehouse_id' => $warehouseId,
-            'product_id' => null,
-            'category_id' => $categoryId,
-            'location_id' => $locationId,
-            'note' => null,
-            'status' => ActiveStatus::Active,
-        ]);
+                return;
+            }
+
+            try {
+                $this->putawayRuleRepository->create([
+                    'warehouse_id' => $warehouseId,
+                    'product_id' => null,
+                    'category_id' => $categoryId,
+                    'location_id' => $locationId,
+                    'note' => null,
+                    'status' => ActiveStatus::Active,
+                ]);
+            } catch (Throwable $e) {
+                if (! $this->isUniqueViolation($e)) {
+                    throw $e;
+                }
+
+                $existing = $this->putawayRuleRepository->findByCategoryAndWarehouse($categoryId, $warehouseId);
+                if ($existing) {
+                    $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
+                    $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                    $this->bumpLockVersion($locked);
+                }
+            }
+        });
     }
 
     public function syncForNewCategory(int $categoryId, int $warehouseId, ?int $locationId): void
@@ -157,9 +255,7 @@ class PutawayRuleService
 
     public function deleteForCategory(int $categoryId): void
     {
-        $rule = PutawayRule::where('category_id', $categoryId)->first();
-        if ($rule) {
-            $this->delete($rule);
-        }
+        PutawayRule::where('category_id', $categoryId)->orderBy('id')->lockForUpdate()->get()
+            ->each(fn (PutawayRule $rule) => $this->putawayRuleRepository->delete($rule));
     }
 }

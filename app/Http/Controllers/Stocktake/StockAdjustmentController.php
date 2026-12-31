@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Stocktake;
 
+use App\Enums\DocumentStatus;
 use App\Enums\TrackingType;
 use App\Exceptions\DocumentConflictException;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
@@ -151,9 +152,14 @@ class StockAdjustmentController extends Controller
             ->with('success', "Đã hủy phiếu {$adjustment->code}.");
     }
 
-    public function edit(InventoryCheck $stocktake, StockAdjustment $adjustment): View
+    public function edit(Request $request, InventoryCheck $stocktake, StockAdjustment $adjustment): View|RedirectResponse
     {
-        Gate::authorize('update', $adjustment);
+        abort_unless($request->user()->can('adjustment.edit'), 403);
+
+        if ($adjustment->status !== DocumentStatus::Draft) {
+            return redirect()->route('stocktakes.adjustment.show', [$stocktake, $adjustment])
+                ->with('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.');
+        }
 
         $inventoryCheck = $stocktake->load(
             'details.product',

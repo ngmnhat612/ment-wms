@@ -20,12 +20,18 @@ class Sn extends Model
         'name',
         'note',
         'status',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
     {
         return [
             'status' => ActiveStatus::class,
+            'lock_version' => 'integer',
         ];
     }
 

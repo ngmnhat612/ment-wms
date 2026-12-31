@@ -8,19 +8,24 @@ use App\Enums\StockDocumentAction;
 use App\Enums\StockDocumentKind;
 use App\Enums\StockRotation;
 use App\Enums\TrackingType;
+use App\Models\Inventory\Lot;
+use App\Models\Master\Product;
 use App\Models\StockRequest\StockInRequest;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
 use App\Services\Master\ProductService;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class StockInRequestService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private StockInRequestRepositoryInterface $repository,
@@ -29,23 +34,33 @@ class StockInRequestService
 
     public function create(array $headerData, array $detailRows): StockInRequest
     {
-        $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
-            $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
-            $headerData['status'] = DocumentStatus::Draft;
-            $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
-            $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
-            $headerData['lock_version'] = 1;
+        try {
+            $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
+                $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
+                $headerData['status'] = DocumentStatus::Draft;
+                $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
+                $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
+                $headerData['lock_version'] = 1;
 
-            $stockInRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
-                $stockInRequest = $this->repository->create($headerData);
+                $this->assertNoDuplicateLotsInWarehouse($detailRows);
 
-                $this->repository->replaceDetails($stockInRequest, $detailRows);
+                $stockInRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
+                    $stockInRequest = $this->repository->create($headerData);
 
-                return $stockInRequest;
+                    $this->repository->replaceDetails($stockInRequest, $detailRows);
+
+                    return $stockInRequest;
+                });
+
+                return $this->repository->findWithDetails($stockInRequest->id);
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu yêu cầu nhập đã tồn tại. Vui lòng thử lại.');
+            }
 
-            return $this->repository->findWithDetails($stockInRequest->id);
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Created, $saved);
 
@@ -75,6 +90,8 @@ class StockInRequestService
                 unset($headerData['request_date']);
             }
             $headerData['lock_version'] = $this->nextLockVersion($locked);
+
+            $this->assertNoDuplicateLotsInWarehouse($detailRows);
 
             $this->auditedUpdate($locked, 'details', function () use ($locked, $headerData, $detailRows) {
                 $this->repository->update($locked, $headerData);
@@ -119,6 +136,56 @@ class StockInRequestService
         $this->notifyStockChange(StockDocumentKind::StockInRequest, StockDocumentAction::Completed, $completed);
 
         return $completed;
+    }
+
+    private function assertNoDuplicateLotsInWarehouse(array $detailRows): void
+    {
+        $productCodes = [];
+        foreach ($detailRows as $row) {
+            $code = trim((string) ($row['product_code'] ?? ''));
+            $lotInput = trim((string) ($row['lot_number'] ?? ''));
+            if ($code !== '' && $lotInput !== '' && ctype_digit($lotInput)) {
+                $productCodes[strtoupper($code)] = $code;
+            }
+        }
+
+        if ($productCodes === []) {
+            return;
+        }
+
+        $products = Product::query()
+            ->whereIn('code', array_values($productCodes))
+            ->get(['id', 'code'])
+            ->keyBy(fn (Product $p) => strtoupper($p->code));
+
+        if ($products->isEmpty()) {
+            return;
+        }
+
+        $existingLots = Lot::query()
+            ->whereIn('product_id', $products->pluck('id')->all())
+            ->get(['product_id', 'lot_number'])
+            ->map(fn (Lot $l) => $l->product_id.':'.$l->lot_number)
+            ->flip()
+            ->all();
+
+        foreach ($detailRows as $i => $row) {
+            $code = trim((string) ($row['product_code'] ?? ''));
+            $lotInput = trim((string) ($row['lot_number'] ?? ''));
+            if ($code === '' || $lotInput === '' || ! ctype_digit($lotInput)) {
+                continue;
+            }
+
+            $product = $products->get(strtoupper($code));
+            $lotInt = (int) $lotInput;
+
+            if ($product && isset($existingLots[$product->id.':'.$lotInt])) {
+                $line = $i + 1;
+                throw new \DomainException(
+                    "Dòng {$line}: Số Lô \"{$lotInt}\" của vật tư \"{$product->code}\" đã tồn tại trong kho."
+                );
+            }
+        }
     }
 
     private function createNewProductsIfAny(StockInRequest $locked): void
@@ -185,8 +252,24 @@ class StockInRequestService
             ];
         }
 
-        foreach ($toCreate as $payload) {
-            $this->productService->create($payload);
+        foreach ($toCreate as $code => $payload) {
+            try {
+                $this->productService->create($payload);
+            } catch (\RuntimeException $e) {
+                throw new \DomainException(
+                    "Không thể hoàn thành: Mã mới \"{$code}\" đã tồn tại trong danh mục vật tư.",
+                    0,
+                    $e
+                );
+            } catch (Throwable $e) {
+                if ($this->isUniqueViolation($e)) {
+                    throw new \DomainException(
+                        "Không thể hoàn thành: Mã mới \"{$code}\" đã tồn tại trong danh mục vật tư."
+                    );
+                }
+
+                throw $e;
+            }
         }
     }
 

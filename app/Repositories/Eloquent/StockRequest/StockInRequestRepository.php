@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent\StockRequest;
 use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockInRequestDetail;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -71,11 +72,16 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'YCN-'.now()->format('Ym').'-';
-        $last = StockInRequest::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "stock_in_request:{$prefix}",
+            function () use ($prefix): int {
+                $last = StockInRequest::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }

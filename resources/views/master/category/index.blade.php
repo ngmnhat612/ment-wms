@@ -58,6 +58,7 @@
               'status' => $cat->status->value,
               'location_id' => $cat->putawayRule->location_id ?? null,
               'location_text' => $locText,
+              'lock_version' => (int) ($cat->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -105,6 +106,7 @@
   </div>
 
   <x-ui.form-modal id="categoryModal" form-id="categoryForm" title="Thêm danh mục" record-id-field="catFormId">
+    <input type="hidden" name="lock_version" id="catLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -175,7 +177,7 @@
 
   const catLocations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
 
-  function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '') {
+  function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '', lockVersion = null) {
       const modal   = new coreui.Modal(document.getElementById('categoryModal'));
       const form    = document.getElementById('categoryForm');
       const title   = document.getElementById('categoryModalLabel');
@@ -195,6 +197,7 @@
           title.textContent    = 'Chỉnh sửa danh mục';
           form.action          = `${routeBase}/${id}`;
           method.value         = 'PUT';
+          document.getElementById('catLockVersion').value = lockVersion ?? '';
           codeEl.value         = code;
           codeEl.readOnly      = true;
           codeEl.classList.add('bg-body-secondary');
@@ -203,6 +206,7 @@
           form.action          = routeStore;
           method.value         = 'POST';
           form.reset();
+          document.getElementById('catLockVersion').value = '';
           codeEl.value         = '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
@@ -222,7 +226,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editCategory);
     clearValidationErrors('categoryForm');
-    openModal(item.id, item.code, item.name, item.note, item.status, item.location_id, item.location_text);
+    openModal(item.id, item.code, item.name, item.note, item.status, item.location_id, item.location_text, item.lock_version);
   });
 
   function resolveCategoryLocation() {

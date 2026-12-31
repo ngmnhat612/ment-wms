@@ -9,6 +9,7 @@ use App\Enums\StockDocumentKind;
 use App\Models\Inventory\Lot;
 use App\Models\Inventory\Serial;
 use App\Models\Inventory\Stock;
+use App\Models\Master\Location;
 use App\Models\StockMovement\StockIssueDetail;
 use App\Models\StockMovement\StockReceipt;
 use App\Models\StockMovement\StockReceiptDetail;
@@ -20,16 +21,21 @@ use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
+use App\Services\Inventory\LotSerialCleanupService;
 use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class StockReceiptService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private StockReceiptRepositoryInterface $receiptRepository,
@@ -38,30 +44,52 @@ class StockReceiptService
         private LotRepositoryInterface $lotRepository,
         private SerialRepositoryInterface $serialRepository,
         private CodeGeneratorService $codeGenerator,
+        private ?LockManager $lockManager = null,
+        private ?LotSerialCleanupService $cleanupService = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
+
+    private function cleaner(): LotSerialCleanupService
+    {
+        return $this->cleanupService ?? app(LotSerialCleanupService::class);
+    }
 
     public function create(array $header, array $lineRows): StockReceipt
     {
-        $saved = $this->runInTransaction(function () use ($header, $lineRows) {
-            $receipt = $this->auditedCreate('lines', function () use ($header, $lineRows) {
-                $receipt = $this->receiptRepository->create([
-                    'warehouse_id' => $header['warehouse_id'],
-                    'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
-                    'code' => ($header['code'] ?? null) ?: $this->receiptRepository->generateCode(),
-                    'created_by' => Auth::id(),
-                    'status' => DocumentStatus::Draft->value,
-                    'note' => $header['note'] ?? null,
-                    'receipt_date' => $header['receipt_date'],
-                    'lock_version' => 1,
-                ]);
+        $this->assertLineLocationsInWarehouse((int) $header['warehouse_id'], $lineRows);
 
-                $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+        try {
+            $saved = $this->runInTransaction(function () use ($header, $lineRows) {
+                $receipt = $this->auditedCreate('lines', function () use ($header, $lineRows) {
+                    $receipt = $this->receiptRepository->create([
+                        'warehouse_id' => $header['warehouse_id'],
+                        'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
+                        'code' => ($header['code'] ?? null) ?: $this->receiptRepository->generateCode(),
+                        'created_by' => Auth::id(),
+                        'status' => DocumentStatus::Draft->value,
+                        'note' => $header['note'] ?? null,
+                        'receipt_date' => $header['receipt_date'],
+                        'lock_version' => 1,
+                    ]);
 
-                return $receipt;
+                    $this->receiptRepository->replaceDetails($receipt, $this->prepareLineRows($lineRows, $receipt));
+
+                    return $receipt;
+                });
+
+                return $receipt->fresh();
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu nhập hoặc mã lô/sê-ri đã tồn tại. Vui lòng thử lại.');
+            }
 
-            return $receipt->fresh();
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Created, $saved);
 
@@ -77,32 +105,43 @@ class StockReceiptService
         bool $enforcePolicy = false
     ): StockReceipt {
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
+        $oldLotIds = [];
+        $oldSerialIds = [];
 
-        $saved = $this->runInTransaction(function () use ($receipt, $header, $lineRows, $version, $enforcePolicy) {
-            $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
-            $this->assertLockVersion($locked, $version);
-            $this->authorizeLocked('update', $locked, $enforcePolicy);
-            $this->assertDraft($locked, 'chỉnh sửa');
+        try {
+            $saved = $this->runInTransaction(function () use ($receipt, $header, $lineRows, $version, $enforcePolicy, &$oldLotIds, &$oldSerialIds) {
+                $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
+                $this->assertLockVersion($locked, $version);
+                $this->authorizeLocked('update', $locked, $enforcePolicy);
+                $this->assertDraft($locked, 'chỉnh sửa');
+                $this->assertLineLocationsInWarehouse((int) $locked->warehouse_id, $lineRows);
 
-            $oldLotIds = $locked->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
-            $oldSerialIds = $locked->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
+                $oldLotIds = $locked->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
+                $oldSerialIds = $locked->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
 
-            $this->auditedUpdate($locked, 'lines', function () use ($locked, $header, $lineRows) {
-                $this->receiptRepository->update($locked, [
-                    'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
-                    'note' => $header['note'] ?? null,
-                    'receipt_date' => $header['receipt_date'],
-                    'lock_version' => $this->nextLockVersion($locked),
-                ]);
+                $this->auditedUpdate($locked, 'lines', function () use ($locked, $header, $lineRows) {
+                    $this->receiptRepository->update($locked, [
+                        'stock_in_request_id' => $header['stock_in_request_id'] ?? null,
+                        'note' => $header['note'] ?? null,
+                        'receipt_date' => $header['receipt_date'],
+                        'lock_version' => $this->nextLockVersion($locked),
+                    ]);
 
-                $this->receiptRepository->replaceDetails($locked, $this->prepareLineRows($lineRows, $locked));
+                    $this->receiptRepository->replaceDetails($locked, $this->prepareLineRows($lineRows, $locked));
+                });
+
+                return $locked->fresh();
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu nhập hoặc mã lô/sê-ri đã tồn tại. Vui lòng thử lại.');
+            }
 
-            $this->releaseUnusedSerials($oldSerialIds);
-            $this->releaseUnusedLots($oldLotIds);
+            throw $e;
+        }
 
-            return $locked->fresh();
-        });
+        // Post-commit orphan cleanup prevents AB-BA deadlock between concurrent receipt cancel/update
+        $this->cleaner()->cleanup($oldSerialIds, $oldLotIds);
 
         $receipt->refresh();
         $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Updated, $saved);
@@ -119,6 +158,12 @@ class StockReceiptService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
 
         $this->runInTransaction(function () use ($receipt, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 document row to guarantee global lock order
+            $warehouseId = (int) (StockReceipt::query()->whereKey($receipt->id)->value('warehouse_id') ?? $receipt->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('approve', $locked, $enforcePolicy);
@@ -202,8 +247,10 @@ class StockReceiptService
         bool $enforcePolicy = false
     ): void {
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($receipt->lock_version ?? 1));
+        $lotIds = [];
+        $serialIds = [];
 
-        $cancelled = $this->runInTransaction(function () use ($receipt, $version, $enforcePolicy) {
+        $cancelled = $this->runInTransaction(function () use ($receipt, $version, $enforcePolicy, &$lotIds, &$serialIds) {
             $locked = $this->receiptRepository->lockForUpdate((int) $receipt->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('cancel', $locked, $enforcePolicy);
@@ -219,16 +266,14 @@ class StockReceiptService
             $lotIds = $locked->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all();
             $serialIds = $locked->details()->whereNotNull('serial_id')->pluck('serial_id')->unique()->all();
 
-            $updated = $this->receiptRepository->update($locked, [
+            return $this->receiptRepository->update($locked, [
                 'status' => DocumentStatus::Cancelled->value,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
-
-            $this->releaseUnusedSerials($serialIds);
-            $this->releaseUnusedLots($lotIds);
-
-            return $updated;
         });
+
+        // Post-commit orphan cleanup eliminates AB-BA deadlock across concurrent receipt cancel/update
+        $this->cleaner()->cleanup($serialIds, $lotIds);
 
         $receipt->refresh();
         $this->notifyStockChange(StockDocumentKind::Receipt, StockDocumentAction::Cancelled, $cancelled);
@@ -241,57 +286,33 @@ class StockReceiptService
         }
     }
 
-    private function releaseUnusedLots(array $lotIds): void
+    private function assertLineLocationsInWarehouse(int $warehouseId, array $lineRows): void
     {
-        if (empty($lotIds)) {
+        $locationIds = array_values(array_unique(array_filter(array_map(
+            fn (array $line) => ! empty($line['location_id']) ? (int) $line['location_id'] : null,
+            $lineRows
+        ))));
+
+        if ($locationIds === []) {
             return;
         }
 
-        foreach ($lotIds as $lotId) {
-            $usedByActiveReceiptDetail = StockReceiptDetail::where('stock_receipt_detail.lot_id', $lotId)
-                ->join('stock_receipt_line', 'stock_receipt_line.id', '=', 'stock_receipt_detail.stock_receipt_line_id')
-                ->join('stock_receipt', 'stock_receipt.id', '=', 'stock_receipt_line.stock_receipt_id')
-                ->where('stock_receipt.status', '!=', DocumentStatus::Cancelled->value)
-                ->exists();
+        $invalid = Location::query()
+            ->whereIn('id', $locationIds)
+            ->where('warehouse_id', '!=', $warehouseId)
+            ->exists();
 
-            $usedByActiveIssueDetail = StockIssueDetail::where('stock_issue_detail.lot_id', $lotId)
-                ->join('stock_issue_line', 'stock_issue_line.id', '=', 'stock_issue_detail.stock_issue_line_id')
-                ->join('stock_issue', 'stock_issue.id', '=', 'stock_issue_line.stock_issue_id')
-                ->where('stock_issue.status', '!=', DocumentStatus::Cancelled->value)
-                ->exists();
-
-            $usedByCheckDetail = DB::table('inventory_check_detail')->where('lot_id', $lotId)->exists();
-            $usedByAdjustDetail = DB::table('stock_adjustment_details')->where('lot_id', $lotId)->exists();
-            $usedByStock = Stock::where('lot_id', $lotId)->exists();
-
-            $usedBySerial = Serial::where('lot_id', $lotId)->exists();
-
-            $stillUsed = $usedByActiveReceiptDetail || $usedByActiveIssueDetail || $usedByCheckDetail
-                || $usedByAdjustDetail || $usedByStock || $usedBySerial;
-
-            if (! $stillUsed) {
-                Lot::where('id', $lotId)->delete();
-            }
-        }
-    }
-
-    private function releaseUnusedSerials(array $serialIds): void
-    {
-        if (empty($serialIds)) {
-            return;
-        }
-
-        foreach ($serialIds as $serialId) {
-            if ($this->isSerialSafeToRelease($serialId)) {
-                Serial::where('id', $serialId)->delete();
-            }
+        if ($invalid) {
+            throw new \DomainException('Vị trí nhập phải thuộc kho của phiếu nhập.');
         }
     }
 
     private function reusableOldLot(int $oldLotId, int $productId, StockReceipt $receipt): ?Lot
     {
-        $lot = Lot::where('id', $oldLotId)
+        $lot = Lot::query()
+            ->where('id', $oldLotId)
             ->where('product_id', $productId)
+            ->lockForUpdate()
             ->first();
 
         if (! $lot) {
@@ -315,33 +336,8 @@ class StockReceiptService
         return $usedElsewhere ? null : $lot;
     }
 
-    private function isSerialSafeToRelease(int $serialId): bool
-    {
-        $usedByActiveReceiptDetail = StockReceiptDetail::where('stock_receipt_detail.serial_id', $serialId)
-            ->join('stock_receipt_line', 'stock_receipt_line.id', '=', 'stock_receipt_detail.stock_receipt_line_id')
-            ->join('stock_receipt', 'stock_receipt.id', '=', 'stock_receipt_line.stock_receipt_id')
-            ->where('stock_receipt.status', '!=', DocumentStatus::Cancelled->value)
-            ->exists();
-
-        $usedByActiveIssueDetail = StockIssueDetail::where('stock_issue_detail.serial_id', $serialId)
-            ->join('stock_issue_line', 'stock_issue_line.id', '=', 'stock_issue_detail.stock_issue_line_id')
-            ->join('stock_issue', 'stock_issue.id', '=', 'stock_issue_line.stock_issue_id')
-            ->where('stock_issue.status', '!=', DocumentStatus::Cancelled->value)
-            ->exists();
-
-        $usedByCheckDetail = DB::table('inventory_check_detail')->where('serial_id', $serialId)->exists();
-        $usedByAdjustDetail = DB::table('stock_adjustment_details')->where('serial_id', $serialId)->exists();
-        $usedByStock = Stock::where('serial_id', $serialId)->exists();
-
-        $usedElsewhere = $usedByActiveReceiptDetail || $usedByActiveIssueDetail
-            || $usedByCheckDetail || $usedByAdjustDetail || $usedByStock;
-
-        return ! $usedElsewhere;
-    }
-
     private function prepareLineRows(array $lineRows, StockReceipt $receipt): array
     {
-
         $oldLotIdsOfThisReceipt = $receipt->exists
             ? $receipt->details()->whereNotNull('lot_id')->pluck('lot_id')->unique()->all()
             : [];
@@ -368,8 +364,7 @@ class StockReceiptService
 
     private function prepareDetailRows(array $line, StockReceipt $receipt, array $excludeLotIds = []): array
     {
-        $productId = $line['product_id'];
-
+        $productId = (int) $line['product_id'];
         $product = $this->productRepository->findById($productId);
 
         $lotId = $line['lot_id'] ?? null;
@@ -379,42 +374,39 @@ class StockReceiptService
 
         if (! $lotId) {
             if ($lotNumberInput === '') {
-
                 $reusableLot = $oldLotId ? $this->reusableOldLot($oldLotId, $productId, $receipt) : null;
 
                 if ($reusableLot) {
+                    $lot = $reusableLot;
                     $lotNumber = $reusableLot->lot_number;
-                    $lotCode = $reusableLot->lot_code;
                 } else {
-
-                    $generated = $this->generateUniqueLot($productId, $excludeLotIds);
-                    $lotNumber = $generated['number'];
-                    $lotCode = $generated['code'];
+                    $lot = $this->createAutoGeneratedLot($productId, $excludeLotIds, [
+                        'supplier_id' => $supplierId,
+                        'received_date' => $receipt->receipt_date,
+                        'expiry_date' => $line['expiry_date'] ?? null,
+                        'status' => LotSerialStatus::InStock,
+                    ]);
+                    $lotNumber = $lot->lot_number;
                 }
             } else {
                 $lotNumber = (int) $lotNumberInput;
                 $lotCode = 'LO'.$lotNumber;
-            }
-
-            $lot = $this->lotRepository->firstOrCreate(
-                $productId,
-                $lotCode,
-                [
-                    'lot_number' => $lotNumber,
+                $lot = $this->findOrCreateManualLot($productId, $lotCode, $lotNumber, [
                     'supplier_id' => $supplierId,
                     'received_date' => $receipt->receipt_date,
                     'expiry_date' => $line['expiry_date'] ?? null,
                     'status' => LotSerialStatus::InStock,
-                ]
-            );
+                ]);
+            }
+
             $lotId = $lot->id;
         } else {
-
-            $lotNumber = Lot::where('id', $lotId)->value('lot_number');
+            $lockedLot = Lot::query()->whereKey($lotId)->lockForUpdate()->first();
+            $lotNumber = $lockedLot?->lot_number;
         }
 
         $lotProductId = Lot::where('id', $lotId)->value('product_id');
-        if ((int) $lotProductId !== (int) $productId) {
+        if ((int) $lotProductId !== $productId) {
             throw new \DomainException('Lô đã chọn không thuộc vật tư đang nhập ở dòng này.');
         }
 
@@ -424,7 +416,6 @@ class StockReceiptService
             'expiry_date' => $line['expiry_date'] ?? null,
             'sub_warehouse' => $line['sub_warehouse'] ?? null,
             'note' => $line['note'] ?? null,
-
             'lot_number_snapshot' => $lotNumber,
         ];
 
@@ -443,20 +434,20 @@ class StockReceiptService
 
         $rows = [];
         foreach ($serialNumbers as $serialNumber) {
-
-            $serial = $this->serialRepository->firstOrCreate(
+            $serial = $this->serialRepository->createOrAttachForLot(
                 $productId,
+                (int) $lotId,
                 $serialNumber,
                 [
                     'lot_id' => $lotId,
                     'status' => LotSerialStatus::InStock,
-                ]
+                ],
+                excludeReceiptId: $receipt->exists ? (int) $receipt->id : null,
             );
 
             $rows[] = array_merge($commonAttrs, [
                 'lot_id' => $lotId,
                 'serial_id' => $serial->id,
-
                 'serial_number_snapshot' => $serialNumber,
                 'actual_qty' => 1,
             ]);
@@ -465,17 +456,59 @@ class StockReceiptService
         return $rows;
     }
 
-    private function generateUniqueLot(int $productId, array $excludeLotIds = []): array
+    private function createAutoGeneratedLot(int $productId, array $excludeLotIds, array $attributes): Lot
     {
-        do {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $generated = $this->codeGenerator->generateLotCode($productId, 'LO', $excludeLotIds);
-        } while (
-            Lot::where('lot_number', $generated['number'])
-                ->where('product_id', $productId)
-                ->whereNotIn('id', $excludeLotIds)
-                ->exists()
-        );
 
-        return $generated;
+            try {
+                return Lot::create(array_merge($attributes, [
+                    'product_id' => $productId,
+                    'lot_code' => $generated['code'],
+                    'lot_number' => $generated['number'],
+                ]));
+            } catch (Throwable $e) {
+                if (! $this->isUniqueViolation($e)) {
+                    throw $e;
+                }
+            }
+        }
+
+        throw new \DomainException('Không thể sinh mã lô tự động duy nhất. Vui lòng thử lại.');
+    }
+
+    private function findOrCreateManualLot(int $productId, string $lotCode, int $lotNumber, array $attributes): Lot
+    {
+        $existing = Lot::query()
+            ->where('product_id', $productId)
+            ->where(fn ($q) => $q->where('lot_code', $lotCode)->orWhere('lot_number', $lotNumber))
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        try {
+            return Lot::create(array_merge($attributes, [
+                'product_id' => $productId,
+                'lot_code' => $lotCode,
+                'lot_number' => $lotNumber,
+            ]));
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                $existing = Lot::query()
+                    ->where('product_id', $productId)
+                    ->where(fn ($q) => $q->where('lot_code', $lotCode)->orWhere('lot_number', $lotNumber))
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            throw $e;
+        }
     }
 }

@@ -9,6 +9,15 @@ interface SerialRepositoryInterface
 {
     public function firstOrCreate(int $productId, string $serialNumber, array $attributes): Serial;
 
+    public function createOrAttachForLot(
+        int $productId,
+        int $lotId,
+        string $serialNumber,
+        array $attributes,
+        ?int $excludeReceiptId = null,
+        ?int $excludeAdjustmentId = null,
+    ): Serial;
+
     public function find(int $id): ?Serial;
 
     public function findExistingSerialNumbers(int $productId, array $serialNumbers, array $excludeLotIds = []): Collection;

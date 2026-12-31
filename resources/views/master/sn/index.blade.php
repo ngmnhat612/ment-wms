@@ -51,6 +51,7 @@
               'name' => $sn->name,
               'note' => $sn->note ?? '',
               'status' => $sn->status->value,
+              'lock_version' => (int) ($sn->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -84,6 +85,7 @@
   </div>
 
   <x-ui.form-modal id="snModal" form-id="snForm" title="Thêm dự án" record-id-field="snFormId">
+    <input type="hidden" name="lock_version" id="sLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -134,7 +136,7 @@
   const routeStore = '{{ route('master.sn.store') }}';
   const routeBase  = '{{ url('master/sn') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1) {
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
       const modal   = new coreui.Modal(document.getElementById('snModal'));
       const form    = document.getElementById('snForm');
       const title   = document.getElementById('snModalLabel');
@@ -150,6 +152,7 @@
           title.textContent    = 'Chỉnh sửa dự án';
           form.action          = `${routeBase}/${id}`;
           method.value         = 'PUT';
+          document.getElementById('sLockVersion').value = lockVersion ?? '';
           codeEl.value         = code;
           codeEl.readOnly      = true;
           codeEl.classList.add('bg-body-secondary');
@@ -158,6 +161,7 @@
           form.action          = routeStore;
           method.value         = 'POST';
           form.reset();
+          document.getElementById('sLockVersion').value = '';
           codeEl.value         = '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
@@ -174,7 +178,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editSn);
     clearValidationErrors('snForm');
-    openModal(item.id, item.code, item.name, item.note, item.status);
+    openModal(item.id, item.code, item.name, item.note, item.status, item.lock_version);
   });
 
   document.getElementById('sCode').addEventListener('input', function () {

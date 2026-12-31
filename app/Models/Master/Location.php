@@ -25,6 +25,11 @@ class Location extends Model
         'type',
         'status',
         'note',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -32,6 +37,7 @@ class Location extends Model
         return [
             'type' => LocationType::class,
             'status' => ActiveStatus::class,
+            'lock_version' => 'integer',
         ];
     }
 
@@ -87,9 +93,17 @@ class Location extends Model
 
     public function getFullPathAttribute(): string
     {
-        return $this->parent
-            ? $this->parent->full_path.' › '.$this->name
-            : $this->name;
+        $parts = [$this->name];
+        $visited = [$this->id => true];
+        $node = $this->parent;
+
+        while ($node && ! isset($visited[$node->id])) {
+            $visited[$node->id] = true;
+            array_unshift($parts, $node->name);
+            $node = $node->parent;
+        }
+
+        return implode(' › ', $parts);
     }
 
     public function getTypeLabelAttribute(): string
@@ -117,25 +131,31 @@ class Location extends Model
         return $this->warehouseAsRoot()->exists();
     }
 
-    public function getDescendantIds(): array
+    public function getDescendantIds(array $visited = []): array
     {
+        $visited[$this->id] = true;
         $ids = [];
         $children = $this->children()->get();
 
         foreach ($children as $child) {
+            if (isset($visited[$child->id])) {
+                continue;
+            }
             $ids[] = $child->id;
-            $ids = array_merge($ids, $child->getDescendantIds());
+            $ids = array_merge($ids, $child->getDescendantIds($visited));
         }
 
-        return $ids;
+        return array_values(array_unique($ids));
     }
 
     public function getAncestorIds(): array
     {
         $ids = [];
+        $visited = [$this->id => true];
         $node = $this->parent;
 
-        while ($node) {
+        while ($node && ! isset($visited[$node->id])) {
+            $visited[$node->id] = true;
             $ids[] = $node->id;
             $node = $node->parent;
         }

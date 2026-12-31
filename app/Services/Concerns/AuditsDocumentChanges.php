@@ -72,11 +72,14 @@ trait AuditsDocumentChanges
         $query = $fresh->{$relation}();
         $nested = method_exists($query->getRelated(), 'details');
 
-        $rows = $query->when($nested, fn ($q) => $q->with('details'))->get()
-            ->map(function (Model $line) use ($nested) {
-                $row = $this->auditRow($line);
+        $lines = $query->when($nested, fn ($q) => $q->with('details'))->get();
+        $nameMap = $this->preloadAuditNames($lines, $nested);
+
+        $rows = $lines
+            ->map(function (Model $line) use ($nested, $nameMap) {
+                $row = $this->auditRow($line, $nameMap);
                 if ($nested) {
-                    $row['details'] = $line->details->map(fn (Model $d) => $this->auditRow($d))->all();
+                    $row['details'] = $line->details->map(fn (Model $d) => $this->auditRow($d, $nameMap))->all();
                 }
 
                 return $row;
@@ -85,7 +88,45 @@ trait AuditsDocumentChanges
         return Arr::only($fresh->attributesToArray(), $fresh->activityAttributes()) + [$relation => $rows];
     }
 
-    private function auditRow(Model $row): array
+    private function preloadAuditNames($lines, bool $nested): array
+    {
+        $idsByModel = [];
+
+        $collect = function (Model $row) use (&$idsByModel): void {
+            foreach (self::$auditNames as $field => [$model, $column]) {
+                $id = $row->getAttribute($field);
+                if (! empty($id)) {
+                    $idsByModel[$model]['column'] = $column;
+                    $idsByModel[$model]['ids'][(int) $id] = (int) $id;
+                }
+            }
+        };
+
+        foreach ($lines as $line) {
+            $collect($line);
+            if ($nested) {
+                foreach ($line->details as $detail) {
+                    $collect($detail);
+                }
+            }
+        }
+
+        $nameMap = [];
+        foreach ($idsByModel as $model => $meta) {
+            $ids = array_values($meta['ids']);
+            if ($ids === []) {
+                continue;
+            }
+            $nameMap[$model] = $model::query()
+                ->whereIn('id', $ids)
+                ->pluck($meta['column'], 'id')
+                ->all();
+        }
+
+        return $nameMap;
+    }
+
+    private function auditRow(Model $row, array $nameMap = []): array
     {
         $keys = array_filter(
             $row->getFillable(),
@@ -96,8 +137,12 @@ trait AuditsDocumentChanges
 
         foreach (self::$auditNames as $field => [$model, $column]) {
             if (! empty($data[$field])) {
-
-                $data[$field] = $model::query()->whereKey($data[$field])->value($column) ?? "#{$data[$field]}";
+                $id = (int) $data[$field];
+                if (array_key_exists($model, $nameMap)) {
+                    $data[$field] = $nameMap[$model][$id] ?? "#{$id}";
+                } else {
+                    $data[$field] = $model::query()->whereKey($id)->value($column) ?? "#{$id}";
+                }
             }
         }
 

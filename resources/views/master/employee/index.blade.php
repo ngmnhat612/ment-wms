@@ -67,6 +67,7 @@
               'department_id' => $emp->department_id,
               'note' => $emp->note ?? '',
               'status' => $emp->status->value,
+              'lock_version' => (int) ($emp->lock_version ?? 1),
           ];
           $accPayload = [
               'id' => $emp->id,
@@ -76,6 +77,7 @@
                   'username' => $emp->account->username,
                   'role' => $emp->account->getRoleNames()->first(),
                   'status' => $emp->account->status->value ?? 1,
+                  'lock_version' => (int) ($emp->account->lock_version ?? 1),
               ] : null,
           ];
         @endphp
@@ -169,6 +171,7 @@
   </div>
 
   <x-ui.form-modal id="employeeModal" form-id="employeeForm" title="Thêm nhân viên" method-id="empMethod" record-id-field="empFormId">
+    <input type="hidden" name="lock_version" id="empLockVersion" value="">
     <div class="row g-3">
       <div class="col-sm-4">
         <label class="form-label fw-medium">Mã</label>
@@ -251,6 +254,7 @@
 
   <x-ui.form-modal id="accountModal" form-id="accountForm" title="Thêm tài khoản" method-id="accMethod">
     <input type="hidden" name="employee_id" id="accEmployeeId">
+    <input type="hidden" name="lock_version" id="accLockVersion" value="">
     <x-ui.alert type="info" class="mb-3"><strong id="accEmpName"></strong></x-ui.alert>
 
     <div class="row g-3">
@@ -348,7 +352,7 @@
     el.classList.remove('is-invalid');
   }
 
-  function openEmployeeModal(id = null, code = '', name = '', phone = '', departmentId = null, note = '', status = 1, keepErrors = false) {
+  function openEmployeeModal(id = null, code = '', name = '', phone = '', departmentId = null, note = '', status = 1, keepErrors = false, lockVersion = null) {
     const modal   = new coreui.Modal(document.getElementById('employeeModal'));
     const form    = document.getElementById('employeeForm');
     const title   = document.getElementById('employeeModalLabel');
@@ -379,6 +383,7 @@
       title.textContent = 'Chỉnh sửa nhân viên';
       form.action        = `${routeBase}/${id}`;
       method.value       = 'PUT';
+      document.getElementById('empLockVersion').value = lockVersion ?? '';
       codeEl.value        = code;
       codeEl.readOnly      = true;
       codeEl.classList.add('bg-body-secondary');
@@ -387,6 +392,7 @@
       form.action        = routeStore;
       method.value       = 'POST';
       if (!keepErrors) form.reset();
+      document.getElementById('empLockVersion').value = '';
       codeEl.value         = keepErrors ? code : '';
       codeEl.readOnly      = false;
       codeEl.classList.remove('bg-body-secondary');
@@ -583,6 +589,7 @@
     if (account) {
       title.textContent = 'Chỉnh sửa tài khoản';
       method.value       = 'PUT';
+      document.getElementById('accLockVersion').value = account.lock_version ?? '';
 
       userEl.disabled = true;
       userEl.removeAttribute('name');
@@ -602,6 +609,7 @@
     } else {
       title.textContent = 'Thêm tài khoản';
       method.value       = 'POST';
+      document.getElementById('accLockVersion').value = '';
 
       userEl.disabled = false;
       userEl.setAttribute('name', 'username');
@@ -722,7 +730,7 @@
     const editEmp = e.target.closest('[data-edit-employee]');
     if (editEmp) {
       const item = JSON.parse(editEmp.dataset.editEmployee);
-      openEmployeeModal(item.id, item.code, item.name, item.phone_number, item.department_id, item.note, item.status);
+      openEmployeeModal(item.id, item.code, item.name, item.phone_number, item.department_id, item.note, item.status, false, item.lock_version);
       return;
     }
 

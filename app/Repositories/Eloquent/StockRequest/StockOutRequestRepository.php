@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent\StockRequest;
 use App\Models\StockRequest\StockOutRequest;
 use App\Models\StockRequest\StockOutRequestDetail;
 use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -71,11 +72,16 @@ class StockOutRequestRepository implements StockOutRequestRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'YCX-'.now()->format('Ym').'-';
-        $last = StockOutRequest::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "stock_out_request:{$prefix}",
+            function () use ($prefix): int {
+                $last = StockOutRequest::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }

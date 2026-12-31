@@ -60,7 +60,8 @@ class DepartmentController extends Controller
         Gate::authorize('update', $department);
 
         try {
-            $this->departmentService->update($department, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->departmentService->update($department, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.department.index')

@@ -15,7 +15,7 @@ trait LogsMasterActivity
         return LogOptions::defaults()
             ->useLogName($this->activityLogName())
             ->logFillable()
-            ->logExcept($this->getHidden())
+            ->logExcept(array_merge($this->getHidden(), ['lock_version']))
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->setDescriptionForEvent(fn (string $event) => match ($event) {

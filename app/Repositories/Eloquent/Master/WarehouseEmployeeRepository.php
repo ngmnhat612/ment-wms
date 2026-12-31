@@ -34,6 +34,8 @@ class WarehouseEmployeeRepository implements WarehouseEmployeeRepositoryInterfac
     {
         WarehouseEmployee::where('warehouse_id', $warehouseId)
             ->where('is_primary', true)
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get()
             ->each->update(['is_primary' => false]);
     }
@@ -43,6 +45,8 @@ class WarehouseEmployeeRepository implements WarehouseEmployeeRepositoryInterfac
         WarehouseEmployee::where('warehouse_id', $warehouseId)
             ->where('is_primary', true)
             ->where('id', '!=', $exceptId)
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get()
             ->each->update(['is_primary' => false]);
     }

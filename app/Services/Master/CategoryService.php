@@ -2,23 +2,36 @@
 
 namespace App\Services\Master;
 
+use App\Enums\ActiveStatus;
 use App\Models\Master\Category;
 use App\Models\Master\Warehouse;
 use App\Repositories\Contracts\Master\CategoryRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use App\Services\Concerns\CodeGeneratorService;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Throwable;
 
 class CategoryService
 {
     use ChecksForeignKeyUsage;
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly CodeGeneratorService $codeGeneratorService,
         private readonly PutawayRuleService $putawayRuleService,
+        private readonly ?LockManager $lockManager = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function search(array $filters): LengthAwarePaginator
     {
@@ -57,53 +70,120 @@ class CategoryService
 
     public function create(array $data): Category
     {
-        $code = ! empty($data['code'])
-            ? strtoupper(trim($data['code']))
-            : $this->codeGeneratorService->generateCode('categories', 'code', 'DM', 4);
+        try {
+            return $this->runMasterTransaction(function () use ($data) {
+                $code = ! empty($data['code'])
+                    ? strtoupper(trim($data['code']))
+                    : $this->codeGeneratorService->generateCode('categories', 'code', 'DM', 4);
 
-        $category = $this->categoryRepository->create([
-            'code' => $code,
-            'name' => $data['name'],
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+                $category = $this->categoryRepository->create([
+                    'code' => $code,
+                    'name' => $data['name'],
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
 
-        if (isset($data['location_id'])) {
-            $this->putawayRuleService->syncForNewCategory(
-                $category->id,
-                $this->defaultWarehouseId(),
-                (int) $data['location_id'],
-            );
+                if (isset($data['location_id'])) {
+                    $this->putawayRuleService->syncForNewCategory(
+                        $category->id,
+                        $this->defaultWarehouseId(),
+                        (int) $data['location_id'],
+                    );
+                }
+
+                return $category;
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã danh mục đã tồn tại.');
+            }
+
+            throw $e;
         }
-
-        return $category;
     }
 
-    public function update(Category $category, array $data): Category
+    public function update(Category $category, array $data, ?int $expectedVersion = null): Category
     {
-        $this->categoryRepository->update($category, [
-            'code' => strtoupper(trim($data['code'])),
-            'name' => $data['name'],
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+        try {
+            $this->runMasterTransaction(function () use ($category, $data, $expectedVersion) {
+                if ($this->hasDatabase() && $category->exists && $category->id) {
+                    $this->locks()->lockCategories([(int) $category->id]);
+                }
+                $locked = $this->lockAndAssertVersion(
+                    $category,
+                    $expectedVersion,
+                    'Danh mục vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+                );
+                $target = $locked ?? $category;
 
-        $this->putawayRuleService->syncForCategory(
-            $category->id,
-            $this->defaultWarehouseId(),
-            isset($data['location_id']) ? (int) $data['location_id'] : null,
-        );
+                $this->categoryRepository->update($category, [
+                    'code' => strtoupper(trim($data['code'])),
+                    'name' => $data['name'],
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+                $this->bumpLockVersion($locked);
+
+                $warehouseId = $this->defaultWarehouseIdOrNull();
+                if ($warehouseId !== null) {
+                    $this->putawayRuleService->syncForCategory(
+                        $target->id,
+                        $warehouseId,
+                        isset($data['location_id']) ? (int) $data['location_id'] : null,
+                    );
+                } elseif (isset($data['location_id'])) {
+                    throw new \RuntimeException('Chưa có kho nào trong hệ thống.');
+                }
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã danh mục đã tồn tại.');
+            }
+
+            throw $e;
+        }
 
         return $category->fresh();
     }
 
     public function delete(Category $category): void
     {
-        $this->putawayRuleService->deleteForCategory($category->id);
+        try {
+            $this->runMasterTransaction(function () use ($category) {
+                if ($this->hasDatabase() && $category->exists && $category->id) {
+                    $this->locks()->lockCategories([(int) $category->id]);
+                }
+                $locked = ($this->hasDatabase() && $category->exists && $category->id)
+                    ? Category::query()->whereKey($category->id)->first()
+                    : null;
+                if ($this->hasDatabase() && $category->exists && ! $locked) {
+                    return;
+                }
+                $target = $locked ?? $category;
 
-        $this->guardNotInUse('categories', 'id', $category->id, 'Danh mục', $category->name);
+                // Running inside DB::transaction ensures putaway_rules deletion rolls back cleanly if guardNotInUse throws (RC-06)
+                $this->putawayRuleService->deleteForCategory($target->id);
 
-        $this->categoryRepository->delete($category);
+                $this->guardNotInUse(
+                    'categories',
+                    'id',
+                    $target->id,
+                    'Danh mục',
+                    $target->name,
+                    ignoreTables: ['putaway_rules'],
+                );
+
+                $this->categoryRepository->delete($category);
+            });
+        } catch (Throwable $e) {
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException(
+                    "Không thể xóa Danh mục \"{$category->name}\" vì đang được sử dụng. Vui lòng chuyển sang trạng thái Ngưng hoạt động thay vì xóa."
+                );
+            }
+
+            throw $e;
+        }
     }
 
     public function codeExists(string $code, ?int $excludeId = null): bool
@@ -114,32 +194,20 @@ class CategoryService
         );
     }
 
-    private function guardCircularParent(Category $category, int $newParentId): void
-    {
-        if ($newParentId === $category->id) {
-            throw new \RuntimeException(
-                'Không thể chọn chính danh mục này làm danh mục cha.'
-            );
-        }
-
-        $descendantIds = $this->categoryRepository->getDescendantIds($category);
-
-        if (in_array($newParentId, $descendantIds)) {
-            throw new \RuntimeException(
-                'Không thể chọn danh mục con làm danh mục cha.'
-            );
-        }
-    }
-
     private function defaultWarehouseId(): int
     {
-        static $id = null;
+        return $this->defaultWarehouseIdOrNull()
+            ?? throw new \RuntimeException('Chưa có kho nào trong hệ thống.');
+    }
 
-        if ($id === null) {
-            $id = Warehouse::query()->value('id')
-                ?? throw new \RuntimeException('Chưa có kho nào trong hệ thống.');
-        }
+    private function defaultWarehouseIdOrNull(): ?int
+    {
+        $id = Warehouse::query()
+            ->where('status', ActiveStatus::Active->value)
+            ->orderBy('id')
+            ->value('id')
+            ?? Warehouse::query()->orderBy('id')->value('id');
 
-        return $id;
+        return $id !== null ? (int) $id : null;
     }
 }

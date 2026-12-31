@@ -52,7 +52,15 @@ class ReorderRuleController extends Controller
     {
         Gate::authorize('create', ReorderRule::class);
 
-        $this->reorderRuleService->create($request->validated());
+        try {
+            $this->reorderRuleService->create($request->validated());
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.reorder-rule.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.reorder-rule.index')
@@ -63,7 +71,16 @@ class ReorderRuleController extends Controller
     {
         Gate::authorize('update', $reorder_rule);
 
-        $this->reorderRuleService->update($reorder_rule, $request->validated());
+        try {
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->reorderRuleService->update($reorder_rule, $request->validated(), $expectedVersion);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.reorder-rule.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.reorder-rule.index')
@@ -74,7 +91,13 @@ class ReorderRuleController extends Controller
     {
         Gate::authorize('delete', $reorder_rule);
 
-        $this->reorderRuleService->delete($reorder_rule);
+        try {
+            $this->reorderRuleService->delete($reorder_rule);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.reorder-rule.index')
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.reorder-rule.index')

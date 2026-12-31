@@ -3,6 +3,7 @@
 namespace App\Http\Requests\StockMovement;
 
 use App\Models\Inventory\Serial;
+use App\Models\Master\Location;
 use App\Repositories\Contracts\Inventory\LotRepositoryInterface;
 use App\Repositories\Contracts\Inventory\StockRepositoryInterface;
 use App\Repositories\Contracts\Master\ProductRepositoryInterface;
@@ -107,8 +108,15 @@ class StockIssueRequest extends FormRequest
 
             $serialSeen = [];
 
-            $frozenLocationIds = $this->input('warehouse_id')
-                ? $this->freezeRepository->frozenLocationIds((int) $this->input('warehouse_id'))
+            $warehouseId = $this->input('warehouse_id') ? (int) $this->input('warehouse_id') : null;
+            $frozenLocationIds = $warehouseId
+                ? $this->freezeRepository->frozenLocationIds($warehouseId)
+                : [];
+            $locationWarehouses = $warehouseId
+                ? Location::query()
+                    ->whereIn('id', collect($lines)->pluck('location_id')->filter()->unique()->all())
+                    ->pluck('warehouse_id', 'id')
+                    ->all()
                 : [];
 
             $issue = $this->route('issue');
@@ -142,6 +150,13 @@ class StockIssueRequest extends FormRequest
                 $line = $i + 1;
                 $locationId = $row['location_id'] ?? null;
                 $expectedQty = (float) ($row['expected_qty'] ?? 0);
+
+                if ($locationId && $warehouseId && isset($locationWarehouses[(int) $locationId]) && (int) $locationWarehouses[(int) $locationId] !== $warehouseId) {
+                    $validator->errors()->add(
+                        "lines.{$i}.location_id",
+                        "Dòng {$line}: Vị trí đã chọn không thuộc kho xuất."
+                    );
+                }
 
                 if ($locationId && in_array((int) $locationId, $frozenLocationIds, true)) {
                     $validator->errors()->add(
@@ -224,7 +239,8 @@ class StockIssueRequest extends FormRequest
                             );
                         }
 
-                        $existingSerials = Serial::whereIn('serial_number', $serialNumbers->all())
+                        $existingSerials = Serial::where('product_id', (int) $row['product_id'])
+                            ->whereIn('serial_number', $serialNumbers->all())
                             ->get(['id', 'serial_number', 'lot_id', 'product_id']);
 
                         $missing = $serialNumbers->diff($existingSerials->pluck('serial_number'));

@@ -34,6 +34,11 @@ class Product extends Model
         'image_path',
         'status',
         'tracking_type',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -43,6 +48,7 @@ class Product extends Model
             'stock_rotation' => StockRotation::class,
             'alert_before_expiry' => 'integer',
             'status' => ActiveStatus::class,
+            'lock_version' => 'integer',
         ];
     }
 

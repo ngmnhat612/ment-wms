@@ -102,7 +102,8 @@ class ProductController extends Controller
         $removeImage = $request->boolean('remove_image');
 
         try {
-            $this->productService->update($product, $data, $image, $removeImage);
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->productService->update($product, $data, $image, $removeImage, $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()->back()
                 ->with('error', $e->getMessage())

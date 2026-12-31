@@ -185,7 +185,10 @@ class InventoryCheckController extends Controller
 
     public function updateDetails(Request $request, InventoryCheck $stocktake)
     {
-        Gate::authorize('recordCount', $stocktake);
+        abort_unless(
+            $request->user()->can('stocktake.manage') || $request->user()->can('stocktake.edit'),
+            403
+        );
 
         try {
             $this->checkService->updateDetails(

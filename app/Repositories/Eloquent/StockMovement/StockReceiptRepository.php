@@ -6,6 +6,7 @@ use App\Models\StockMovement\StockReceipt;
 use App\Models\StockMovement\StockReceiptDetail;
 use App\Models\StockMovement\StockReceiptLine;
 use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Support\Collection;
 
 class StockReceiptRepository implements StockReceiptRepositoryInterface
@@ -64,11 +65,16 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'NK-'.now()->format('Ym').'-';
-        $last = StockReceipt::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "stock_receipt:{$prefix}",
+            function () use ($prefix): int {
+                $last = StockReceipt::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }

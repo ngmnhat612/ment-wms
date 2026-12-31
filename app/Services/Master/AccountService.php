@@ -6,54 +6,156 @@ use App\Enums\ActiveStatus;
 use App\Models\Master\Account;
 use App\Models\Master\Employee;
 use App\Repositories\Contracts\Master\AccountRepositoryInterface;
-use Illuminate\Support\Facades\DB;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
+use App\Services\Permission\PermissionResolver;
 use Illuminate\Support\Facades\Hash;
+use Throwable;
 
 class AccountService
 {
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
+
     public function __construct(
         private readonly AccountRepositoryInterface $accountRepository,
+        private readonly ?LockManager $lockManager = null,
+        private readonly ?PermissionResolver $permissionResolver = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
+
+    private function flushPermissions(): void
+    {
+        ($this->permissionResolver ?? app(PermissionResolver::class))->flush();
+    }
 
     public function create(Employee $employee, array $data): Account
     {
-        if ($employee->account()->exists()) {
-            throw new \RuntimeException("Nhân viên \"{$employee->name}\" đã có tài khoản.");
+        // Compute bcrypt OUTSIDE DB transaction (RC-17)
+        $hashedPassword = Hash::make($data['password']);
+
+        try {
+            $account = $this->runMasterTransaction(function () use ($employee, $data, $hashedPassword) {
+                // Tier 1.3: lock employee BEFORE account
+                if ($this->hasDatabase() && $employee->exists) {
+                    $this->locks()->lockEmployees([$employee->id]);
+                }
+
+                $lockedEmployee = ($this->hasDatabase() && $employee->exists)
+                    ? Employee::query()->whereKey($employee->id)->first()
+                    : $employee;
+                if (! $lockedEmployee) {
+                    throw new \RuntimeException('Hồ sơ nhân viên không tồn tại hoặc đã bị xóa.');
+                }
+
+                if ($lockedEmployee->account()->exists()) {
+                    throw new \RuntimeException("Nhân viên \"{$lockedEmployee->name}\" đã có tài khoản.");
+                }
+
+                $account = $this->accountRepository->create([
+                    'employee_id' => $lockedEmployee->id,
+                    'username' => $data['username'],
+                    'password' => $hashedPassword,
+                    'status' => $data['account_status'] ?? 1,
+                ]);
+
+                $this->syncRole($account, $data['role']);
+
+                return $account;
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Tên đăng nhập đã tồn tại hoặc nhân viên này đã có tài khoản.');
+            }
+
+            throw $e;
         }
 
-        return DB::transaction(function () use ($employee, $data) {
-            $account = $this->accountRepository->create([
-                'employee_id' => $employee->id,
-                'username' => $data['username'],
-                'password' => Hash::make($data['password']),
-                'status' => $data['account_status'] ?? 1,
-            ]);
+        $this->flushPermissions();
 
-            $this->syncRole($account, $data['role']);
-
-            return $account;
-        });
+        return $account;
     }
 
-    public function update(Account $account, array $data): Account
+    public function update(Account $account, array $data, ?int $expectedVersion = null): Account
     {
-        DB::transaction(function () use ($account, $data) {
-            $payload = ['status' => $data['account_status']];
+        // Compute bcrypt OUTSIDE DB transaction (RC-17)
+        $hashedPassword = ! empty($data['new_password']) ? Hash::make($data['new_password']) : null;
 
-            if (! empty($data['new_password'])) {
-                $payload['password'] = Hash::make($data['new_password']);
+        $this->runMasterTransaction(function () use ($account, $data, $hashedPassword, $expectedVersion) {
+            // Tier 1.3: lock employee FIRST, then account(s)
+            if ($this->hasDatabase() && $account->employee_id) {
+                $this->locks()->lockEmployees([(int) $account->employee_id]);
+            }
+
+            // Lock all Admin accounts (id ASC) if target could be an Admin being demoted/deactivated (RC-08)
+            $lockedAdmins = $this->hasDatabase() ? $this->locks()->lockAdminAccounts() : [];
+            $locked = $this->lockAndAssertVersion(
+                $account,
+                $expectedVersion,
+                'Tài khoản vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+            );
+            $target = $locked ?? $account;
+
+            if ($target->is_protected) {
+                throw new \RuntimeException('Không thể cập nhật tài khoản được bảo vệ.');
+            }
+
+            $becomingNonAdmin = $data['role'] !== 'Admin';
+            $becomingInactive = (int) $data['account_status'] === ActiveStatus::Inactive->value;
+
+            if ($locked && $target->hasRole('Admin') && ($becomingNonAdmin || $becomingInactive)) {
+                $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
+            }
+
+            $payload = [
+                'status' => $data['account_status'],
+            ];
+
+            if ($hashedPassword !== null) {
+                $payload['password'] = $hashedPassword;
             }
 
             $this->accountRepository->update($account, $payload);
+            $this->bumpLockVersion($locked);
 
-            if (! empty($data['new_password'])) {
+            if ($hashedPassword !== null) {
                 $this->logPasswordChange($account, 'Đặt lại mật khẩu');
             }
 
             $this->syncRole($account, $data['role']);
         });
 
+        $this->flushPermissions();
+
         return $account->fresh();
+    }
+
+    public function changePassword(Account $account, string $plainPassword): void
+    {
+        // Compute bcrypt OUTSIDE DB transaction (RC-17 / RC-18)
+        $hashedPassword = Hash::make($plainPassword);
+
+        $this->runMasterTransaction(function () use ($account, $hashedPassword) {
+            if ($this->hasDatabase() && $account->employee_id) {
+                $this->locks()->lockEmployees([(int) $account->employee_id]);
+            }
+
+            $locked = $this->lockAndAssertVersion($account, null, 'Tài khoản không còn tồn tại.');
+
+            $this->accountRepository->update($account, [
+                'password' => $hashedPassword,
+            ]);
+            $this->bumpLockVersion($locked);
+
+            $this->logPasswordChange($account);
+        });
+
+        $account->refresh();
     }
 
     public function logPasswordChange(Account $account, string $action = 'Đổi mật khẩu'): void
@@ -81,11 +183,35 @@ class AccountService
 
     public function delete(Account $account): void
     {
-        if ($account->is_protected) {
-            throw new \RuntimeException('Không thể xoá tài khoản được bảo vệ.');
-        }
+        $this->runMasterTransaction(function () use ($account) {
+            // Tier 1.3: lock employee BEFORE account(s)
+            if ($this->hasDatabase() && $account->employee_id) {
+                $this->locks()->lockEmployees([(int) $account->employee_id]);
+            }
 
-        $this->accountRepository->delete($account);
+            $lockedAdmins = $this->hasDatabase() ? $this->locks()->lockAdminAccounts() : [];
+            $locked = ($this->hasDatabase() && $account->exists)
+                ? Account::query()->whereKey($account->id)->lockForUpdate()->first()
+                : null;
+
+            if ($this->hasDatabase() && $account->exists && ! $locked) {
+                return;
+            }
+
+            $target = $locked ?? $account;
+
+            if ($target->is_protected) {
+                throw new \RuntimeException('Không thể xoá tài khoản được bảo vệ.');
+            }
+
+            if ($locked && $target->hasRole('Admin')) {
+                $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
+            }
+
+            $this->accountRepository->delete($account);
+        });
+
+        $this->flushPermissions();
     }
 
     public function usernameExists(string $username): bool
@@ -95,10 +221,51 @@ class AccountService
 
     public function deactivate(Account $account): void
     {
-        if ($account->is_protected) {
+        $lockedAdmins = $this->hasDatabase() ? $this->locks()->lockAdminAccounts() : [];
+        $locked = ($this->hasDatabase() && $account->exists)
+            ? Account::query()->whereKey($account->id)->lockForUpdate()->first()
+            : null;
+        $target = $locked ?? $account;
+
+        if (($this->hasDatabase() && $account->exists && ! $locked) || $target->is_protected) {
             return;
         }
 
-        $this->accountRepository->update($account, ['status' => ActiveStatus::Inactive->value]);
+        if ($locked && $target->hasRole('Admin')) {
+            $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
+        }
+
+        $this->accountRepository->update($account, [
+            'status' => ActiveStatus::Inactive->value,
+        ]);
+        $this->bumpLockVersion($locked);
+
+        $this->flushPermissions();
+    }
+
+    public function assertNotLastAdminForAccount(Account $account): void
+    {
+        $lockedAdmins = $this->locks()->lockAdminAccounts();
+        if ($account->hasRole('Admin')) {
+            $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $account->id);
+        }
+    }
+
+    private function assertAnotherActiveAdminExists(array $lockedAdmins, int $excludeAccountId): void
+    {
+        $remaining = 0;
+        foreach ($lockedAdmins as $admin) {
+            if ((int) $admin->id === $excludeAccountId) {
+                continue;
+            }
+            $status = $admin->status instanceof ActiveStatus ? $admin->status : ActiveStatus::tryFrom((int) $admin->status);
+            if ($status === ActiveStatus::Active) {
+                $remaining++;
+            }
+        }
+
+        if ($remaining < 1) {
+            throw new \RuntimeException('Không thể xóa hoặc vô hiệu hóa tài khoản Admin hoạt động cuối cùng của hệ thống.');
+        }
     }
 }

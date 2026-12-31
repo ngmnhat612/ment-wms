@@ -15,6 +15,7 @@
         <form method="POST" action="{{ route('profile.update') }}" data-submit-loading="Đang lưu...">
           @csrf
           @method('PATCH')
+          <input type="hidden" name="lock_version" value="{{ $employee->lock_version }}">
 
           <div class="mb-3">
             <x-ui.form-field name="username" label="Tên đăng nhập" :value="$account->username" disabled

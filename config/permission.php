@@ -61,6 +61,6 @@ return [
 
         'key' => 'spatie.permission.cache',
 
-        'store' => 'default',
+        'store' => env('PERMISSION_CACHE_STORE', env('CACHE_STORE', 'database') === 'database' ? 'file' : 'default'),
     ],
 ];

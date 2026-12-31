@@ -70,7 +70,8 @@ class LocationController extends Controller
         Gate::authorize('update', $location);
 
         try {
-            $this->locationService->update($location, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->locationService->update($location, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.location.index')

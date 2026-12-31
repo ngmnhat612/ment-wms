@@ -2,32 +2,34 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class SubmissionToken
 {
     public const FIELD_NAME = '_submission_token';
 
-    private const SESSION_KEY = 'document_submission_tokens';
-
-    private const MAX_TOKENS = 50;
+    private const TTL_MINUTES = 120;
 
     public static function issue(): string
     {
         $token = (string) Str::uuid();
-        $tokens = session()->get(self::SESSION_KEY, []);
+        $now = now();
 
-        if (! is_array($tokens)) {
-            $tokens = [];
+        DB::table('submission_tokens')->insert([
+            'token' => $token,
+            'account_id' => Auth::id(),
+            'consumed_at' => null,
+            'expires_at' => $now->copy()->addMinutes(self::TTL_MINUTES),
+            'created_at' => $now,
+        ]);
+
+        if (random_int(1, 50) === 1) {
+            DB::table('submission_tokens')
+                ->where('expires_at', '<', $now)
+                ->delete();
         }
-
-        $tokens[$token] = now()->timestamp;
-
-        if (count($tokens) > self::MAX_TOKENS) {
-            $tokens = array_slice($tokens, -self::MAX_TOKENS, null, true);
-        }
-
-        session()->put(self::SESSION_KEY, $tokens);
 
         return $token;
     }
@@ -38,15 +40,19 @@ final class SubmissionToken
             return false;
         }
 
-        $tokens = session()->get(self::SESSION_KEY, []);
+        $token = trim($token);
+        $now = now();
+        $actorId = Auth::id();
 
-        if (! is_array($tokens) || ! array_key_exists($token, $tokens)) {
-            return false;
-        }
+        $affected = DB::table('submission_tokens')
+            ->where('token', $token)
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', $now)
+            ->when($actorId !== null, fn ($q) => $q->where(fn ($sub) => $sub
+                ->whereNull('account_id')
+                ->orWhere('account_id', $actorId)))
+            ->update(['consumed_at' => $now]);
 
-        unset($tokens[$token]);
-        session()->put(self::SESSION_KEY, $tokens);
-
-        return true;
+        return $affected === 1;
     }
 }

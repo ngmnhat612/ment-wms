@@ -6,11 +6,16 @@ use App\Enums\ActiveStatus;
 use App\Models\Master\Uom;
 use App\Repositories\Contracts\Master\UomRepositoryInterface;
 use App\Services\Concerns\CodeGeneratorService;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class UomRepository implements UomRepositoryInterface
 {
+    use TranslatesDatabaseExceptions;
+
     public function __construct(
         private readonly CodeGeneratorService $codeGeneratorService,
     ) {}
@@ -84,16 +89,33 @@ class UomRepository implements UomRepositoryInterface
     {
         $name = trim($name);
 
-        $existing = Uom::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
-        if ($existing) {
-            return $existing;
-        }
+        return DB::transaction(function () use ($name): Uom {
+            $existing = Uom::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                ->lockForUpdate()
+                ->first();
 
-        return Uom::create([
-            'code' => $this->codeGeneratorService->generateCode('uoms', 'code', 'DVT', 4),
-            'name' => $name,
-            'note' => null,
-            'status' => ActiveStatus::Active->value,
-        ]);
+            if ($existing) {
+                return $existing;
+            }
+
+            try {
+                return Uom::create([
+                    'code' => $this->codeGeneratorService->generateCode('uoms', 'code', 'DVT', 4),
+                    'name' => $name,
+                    'note' => null,
+                    'status' => ActiveStatus::Active->value,
+                    'lock_version' => 1,
+                ]);
+            } catch (Throwable $e) {
+                if ($this->isUniqueViolation($e)) {
+                    $existing = Uom::whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+                    if ($existing) {
+                        return $existing;
+                    }
+                }
+
+                throw $e;
+            }
+        }, 3);
     }
 }

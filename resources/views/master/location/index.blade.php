@@ -55,6 +55,7 @@
               'type' => $loc->type->value,
               'status' => $loc->status->value,
               'note' => $loc->note ?? '',
+              'lock_version' => (int) ($loc->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -92,6 +93,7 @@
   <x-ui.form-modal id="locationModal" form-id="locationForm" title="Thêm vị trí kho" record-id-field="locFormId">
     <input type="hidden" name="warehouse_id" id="lWarehouseId" value="{{ $warehouses->first()?->id }}">
     <input type="hidden" name="type" id="lType" value="1">
+    <input type="hidden" name="lock_version" id="lLockVersion" value="">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Vị trí cha <span class="text-danger">*</span></label>
@@ -157,7 +159,7 @@
     2: 'Vị trí ảo - dùng làm điểm neo cho kho, không chứa vật tư trực tiếp.',
   };
 
-  function openModal(id = null, parentId = null, warehouseId = null, code = '', name = '', type = 1, status = 1, note = '') {
+  function openModal(id = null, parentId = null, warehouseId = null, code = '', name = '', type = 1, status = 1, note = '', lockVersion = null) {
     const modal  = new coreui.Modal(document.getElementById('locationModal'));
     const form   = document.getElementById('locationForm');
     const title  = document.getElementById('locationModalLabel');
@@ -176,6 +178,7 @@
       title.textContent  = 'Chỉnh sửa vị trí kho';
       form.action        = `${routeBase}/${id}`;
       method.value       = 'PUT';
+      document.getElementById('lLockVersion').value = lockVersion ?? '';
       codeEl.value       = code;
       codeEl.readOnly    = true;
       codeEl.classList.add('bg-body-secondary');
@@ -184,6 +187,7 @@
       form.action        = routeStore;
       method.value       = 'POST';
       form.reset();
+      document.getElementById('lLockVersion').value = '';
       codeEl.value       = '';
       codeEl.readOnly    = false;
       codeEl.classList.remove('bg-body-secondary');
@@ -200,7 +204,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editLocation);
     clearValidationErrors('locationForm');
-    openModal(item.id, item.parent_id, item.warehouse_id, item.code, item.name, item.type, item.status, item.note);
+    openModal(item.id, item.parent_id, item.warehouse_id, item.code, item.name, item.type, item.status, item.note, item.lock_version);
   });
 
   document.getElementById('lCode').addEventListener('input', function () {

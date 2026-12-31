@@ -35,7 +35,15 @@ class ProfileController extends Controller
 
         abort_if($employee === null, 404);
 
-        $this->employeeService->updateProfile($employee, $request->validated());
+        try {
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->employeeService->updateProfile($employee, $request->validated(), $expectedVersion);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('profile.edit')
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('profile.edit')

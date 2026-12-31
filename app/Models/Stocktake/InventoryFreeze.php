@@ -30,17 +30,28 @@ class InventoryFreeze extends Model
         $unfrozen = $eventName === 'updated' && $this->unfrozen_at;
         $activity->event = $unfrozen ? 'unfrozen' : 'frozen';
         $activity->description = ($unfrozen ? 'Mở khóa kho' : 'Khóa kho')
-            .' cho phiếu kiểm kê "'.$this->inventoryCheck?->code.'"';
+            .' cho phiếu kiểm kê "'.$this->inventoryCheckCode().'"';
     }
 
     public function activityLabel(): string
     {
-        return (string) ($this->inventoryCheck?->code ?? '#'.$this->getKey());
+        return (string) ($this->inventoryCheckCode() ?? '#'.$this->getKey());
     }
 
     public function activityCode(): ?string
     {
-        return $this->inventoryCheck?->code;
+        return $this->inventoryCheckCode();
+    }
+
+    private function inventoryCheckCode(): ?string
+    {
+        if ($this->relationLoaded('inventoryCheck')) {
+            return $this->inventoryCheck?->code;
+        }
+
+        return $this->check_id
+            ? InventoryCheck::query()->whereKey($this->check_id)->value('code')
+            : null;
     }
 
     protected $fillable = [

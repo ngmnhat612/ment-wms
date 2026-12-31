@@ -20,7 +20,13 @@ class WarehouseEmployeeController extends Controller
     {
         Gate::authorize('create', WarehouseEmployee::class);
 
-        $this->warehouseEmployeeService->assign($request->validated());
+        try {
+            $this->warehouseEmployeeService->assign($request->validated());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master.warehouse.index')
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master.warehouse.index')
             ->with('success', 'Đã gán nhân viên vào kho thành công.');
@@ -30,7 +36,14 @@ class WarehouseEmployeeController extends Controller
     {
         Gate::authorize('update', $warehouse_employee);
 
-        $this->warehouseEmployeeService->updatePrimary($warehouse_employee, $request->validated());
+        try {
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->warehouseEmployeeService->updatePrimary($warehouse_employee, $request->validated(), $expectedVersion);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master.warehouse.index')
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master.warehouse.index')
             ->with('success', 'Đã cập nhật phân công kho thành công.');
@@ -40,7 +53,12 @@ class WarehouseEmployeeController extends Controller
     {
         Gate::authorize('delete', $warehouse_employee);
 
-        $this->warehouseEmployeeService->unassign($warehouse_employee);
+        try {
+            $this->warehouseEmployeeService->unassign($warehouse_employee);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master.warehouse.index')
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master.warehouse.index')
             ->with('success', 'Đã hủy gán nhân viên khỏi kho.');

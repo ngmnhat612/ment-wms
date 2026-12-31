@@ -6,6 +6,7 @@ use App\Enums\InventoryCheckScope;
 use App\Enums\InventoryCheckStatus;
 use App\Enums\StockDocumentAction;
 use App\Enums\StockDocumentKind;
+use App\Exceptions\DocumentConflictException;
 use App\Models\Stocktake\InventoryCheck;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\InventoryFreezeRepositoryInterface;
@@ -13,21 +14,31 @@ use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class InventoryCheckService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private InventoryCheckRepositoryInterface $checkRepository,
         private InventoryFreezeRepositoryInterface $freezeRepository,
         private InventoryFreezeService $freezeService,
         private CodeGeneratorService $codeGenerator,
+        private ?LockManager $lockManager = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function create(array $header, array $locationIds = []): InventoryCheck
     {
@@ -35,37 +46,46 @@ class InventoryCheckService
             ? $header['check_scope']
             : InventoryCheckScope::from((int) $header['check_scope']);
 
-        $created = $this->runInTransaction(function () use ($header, $scope, $locationIds) {
-            $this->freezeRepository->lockWarehouse((int) $header['warehouse_id']);
+        try {
+            $created = $this->runInTransaction(function () use ($header, $scope, $locationIds) {
+                // Tier 1.1: warehouses
+                $this->locks()->lockWarehouse((int) $header['warehouse_id']);
 
-            $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
-            $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
+                $this->assertNoActiveOverlap((int) $header['warehouse_id'], $scope, $locationIds);
+                $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $locationIds);
 
-            $inventoryCheck = $this->auditedCreate('selectedLocations', function () use ($header, $scope, $locationIds) {
-                $inventoryCheck = $this->checkRepository->create([
-                    'warehouse_id' => $header['warehouse_id'],
-                    'code' => $header['code'] ?? '' ?: $this->checkRepository->generateCode(),
-                    'check_scope' => $header['check_scope'],
-                    'check_type' => $header['check_type'],
-                    'created_by' => Auth::id(),
-                    'status' => InventoryCheckStatus::Draft->value,
-                    'check_date' => $header['check_date'],
-                    'purpose' => $header['purpose'] ?? null,
-                    'note' => $header['note'] ?? null,
-                    'lock_version' => 1,
-                ]);
+                $inventoryCheck = $this->auditedCreate('selectedLocations', function () use ($header, $scope, $locationIds) {
+                    $inventoryCheck = $this->checkRepository->create([
+                        'warehouse_id' => $header['warehouse_id'],
+                        'code' => ($header['code'] ?? '') ?: $this->checkRepository->generateCode(),
+                        'check_scope' => $header['check_scope'],
+                        'check_type' => $header['check_type'],
+                        'created_by' => Auth::id(),
+                        'status' => InventoryCheckStatus::Draft->value,
+                        'check_date' => $header['check_date'],
+                        'purpose' => $header['purpose'] ?? null,
+                        'note' => $header['note'] ?? null,
+                        'lock_version' => 1,
+                    ]);
 
-                $this->checkRepository->syncSelectedLocations(
-                    $inventoryCheck,
-                    $scope === InventoryCheckScope::ByArea ? $locationIds : []
-                );
-                $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
+                    $this->checkRepository->syncSelectedLocations(
+                        $inventoryCheck,
+                        $scope === InventoryCheckScope::ByArea ? $locationIds : []
+                    );
+                    $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
 
-                return $inventoryCheck;
+                    return $inventoryCheck;
+                });
+
+                return $inventoryCheck->fresh();
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu kiểm kê đã tồn tại. Vui lòng thử lại.');
+            }
 
-            return $inventoryCheck->fresh();
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::Stocktake, StockDocumentAction::Created, $created);
 
@@ -87,25 +107,31 @@ class InventoryCheckService
             : InventoryCheckScope::from((int) $header['check_scope']);
 
         $updated = $this->runInTransaction(function () use ($inventoryCheck, $header, $scope, $locationIds, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouses (ASC) BEFORE Tier 2 inventory_check row
+            $currentWarehouseId = (int) (InventoryCheck::query()->whereKey($inventoryCheck->id)->value('warehouse_id') ?? $inventoryCheck->warehouse_id);
+            $lockedWarehouseIds = array_values(array_unique(array_filter([$currentWarehouseId, (int) $header['warehouse_id']])));
+            sort($lockedWarehouseIds);
+            $this->locks()->lockWarehouses($lockedWarehouseIds);
+
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
             $this->assertLockVersion($locked, $version);
+            if (! in_array((int) $locked->warehouse_id, $lockedWarehouseIds, true)) {
+                throw new DocumentConflictException;
+            }
             $this->authorizeLocked('update', $locked, $enforcePolicy);
             $this->assertStatus($locked, InventoryCheckStatus::Draft, 'chỉnh sửa');
 
-            $warehouseIds = array_values(array_unique([(int) $locked->warehouse_id, (int) $header['warehouse_id']]));
-            sort($warehouseIds);
-            foreach ($warehouseIds as $wid) {
-                $this->freezeRepository->lockWarehouse($wid);
-            }
+            $effectiveLocations = $scope === InventoryCheckScope::ByArea ? $locationIds : [];
 
             $this->assertNoActiveOverlap(
                 (int) $header['warehouse_id'],
                 $scope,
-                $scope === InventoryCheckScope::ByArea ? $locationIds : [],
+                $effectiveLocations,
                 excludeCheckId: $locked->id
             );
+            $this->assertNoUnresolvedDiscrepancy((int) $header['warehouse_id'], $scope, $effectiveLocations);
 
-            $this->auditedUpdate($locked, 'selectedLocations', function () use ($locked, $header, $scope, $locationIds) {
+            $this->auditedUpdate($locked, 'selectedLocations', function () use ($locked, $header, $effectiveLocations) {
                 $this->checkRepository->update($locked, [
                     'warehouse_id' => $header['warehouse_id'],
                     'check_scope' => $header['check_scope'],
@@ -116,12 +142,9 @@ class InventoryCheckService
                     'lock_version' => $this->nextLockVersion($locked),
                 ]);
 
-                $this->checkRepository->syncSelectedLocations(
-                    $locked,
-                    $scope === InventoryCheckScope::ByArea ? $locationIds : []
-                );
+                $this->checkRepository->syncSelectedLocations($locked, $effectiveLocations);
                 $this->checkRepository->deleteAllDetails($locked);
-                $this->checkRepository->generateDetailsFromStock($locked, $scope === InventoryCheckScope::ByArea ? $locationIds : []);
+                $this->checkRepository->generateDetailsFromStock($locked, $effectiveLocations);
             });
 
             return $locked->fresh();
@@ -142,6 +165,12 @@ class InventoryCheckService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
         $started = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 inventory_check row
+            $warehouseId = (int) (InventoryCheck::query()->whereKey($inventoryCheck->id)->value('warehouse_id') ?? $inventoryCheck->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('manage', $locked, $enforcePolicy);
@@ -152,15 +181,12 @@ class InventoryCheckService
                 throw new \DomainException("Còn {$unassigned} dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.");
             }
 
-            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
-
             $locked->update([
                 'status' => InventoryCheckStatus::InProgress->value,
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
 
             $scope = $locked->check_scope;
-
             $locationIds = [];
 
             if ($scope === InventoryCheckScope::ByArea) {
@@ -185,7 +211,21 @@ class InventoryCheckService
     private function refreshSnapshot(InventoryCheck $inventoryCheck, array $locationIds): void
     {
         $key = fn ($d) => implode(':', [$d->product_id, $d->lot_id, $d->serial_id, $d->system_location_id]);
-        $old = $inventoryCheck->details()->get()->keyBy($key);
+        $oldCollection = $inventoryCheck->details()->get();
+        $old = $oldCollection->keyBy($key);
+
+        // Preserve counter assignment by location (or fallback counter from existing assigned lines)
+        // so newly arrived stock rows added during start() are never left unassigned.
+        $assignmentByLocation = [];
+        $fallbackAssignmentId = null;
+        foreach ($oldCollection as $existing) {
+            if ($existing->assignment_id !== null) {
+                $fallbackAssignmentId ??= (int) $existing->assignment_id;
+                if ($existing->system_location_id !== null && ! isset($assignmentByLocation[(int) $existing->system_location_id])) {
+                    $assignmentByLocation[(int) $existing->system_location_id] = (int) $existing->assignment_id;
+                }
+            }
+        }
 
         $this->checkRepository->generateDetailsFromStock($inventoryCheck, $locationIds);
         $fresh = $inventoryCheck->details()->whereNotIn('id', $old->pluck('id'))->get();
@@ -196,6 +236,12 @@ class InventoryCheckService
             if ($previous) {
                 $previous->update(['system_qty' => $detail->system_qty, 'uom_id' => $detail->uom_id]);
                 $detail->delete();
+            } else {
+                $inheritedCounter = ($detail->system_location_id !== null ? ($assignmentByLocation[(int) $detail->system_location_id] ?? null) : null)
+                    ?? $fallbackAssignmentId;
+                if ($inheritedCounter !== null) {
+                    $detail->update(['assignment_id' => $inheritedCounter]);
+                }
             }
         }
 
@@ -214,9 +260,6 @@ class InventoryCheckService
                 throw new \DomainException('Không tìm thấy phiếu kiểm kê.');
             }
 
-            $this->authorizeLocked('recordCount', $locked, $enforcePolicy);
-            $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
-
             $candidateRows = array_values(array_filter($rows, function ($row) {
                 if (! is_array($row) || empty($row['id'])) {
                     return false;
@@ -230,7 +273,10 @@ class InventoryCheckService
             }));
 
             if ($candidateRows === []) {
-                return;
+                $this->authorizeLocked('recordCount', $locked, $enforcePolicy);
+                $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
+
+                return false;
             }
 
             $detailIds = array_values(array_unique(array_map(fn ($r) => (int) $r['id'], $candidateRows)));
@@ -243,12 +289,9 @@ class InventoryCheckService
                 ->get()
                 ->keyBy('id');
 
-            $old = $new = [];
-            $anyRowSaved = false;
-
+            // Validate row lock_version BEFORE policy check so concurrent counter reassignment yields 409 instead of 403
             foreach ($candidateRows as $row) {
                 $detail = $details->get((int) $row['id']);
-
                 if (! $detail) {
                     continue;
                 }
@@ -258,6 +301,20 @@ class InventoryCheckService
 
                 if ($requireVersion || $hasRowVersion) {
                     $this->assertLockVersion($detail, $rowVersion);
+                }
+            }
+
+            $this->authorizeLocked('recordCount', $locked, $enforcePolicy);
+            $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
+
+            $old = $new = [];
+            $anyRowSaved = false;
+
+            foreach ($candidateRows as $row) {
+                $detail = $details->get((int) $row['id']);
+
+                if (! $detail) {
+                    continue;
                 }
 
                 $actualQty = array_key_exists('actual_qty', $row) ? $row['actual_qty'] : '__NOT_SENT__';
@@ -295,7 +352,6 @@ class InventoryCheckService
             }
 
             if ($anyRowSaved) {
-
                 $locked->update(['lock_version' => $this->nextLockVersion($locked)]);
             }
 
@@ -322,15 +378,20 @@ class InventoryCheckService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
         $completed = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 inventory_check row
+            $warehouseId = (int) (InventoryCheck::query()->whereKey($inventoryCheck->id)->value('warehouse_id') ?? $inventoryCheck->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('manage', $locked, $enforcePolicy);
             $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'hoàn thành kiểm kê');
 
-            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
             $this->assertAllCounted($locked);
 
-            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->first();
+            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->lockForUpdate()->first();
 
             if ($activeFreeze) {
                 $this->freezeRepository->unfreeze($activeFreeze);
@@ -457,6 +518,12 @@ class InventoryCheckService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($inventoryCheck->lock_version ?? 1));
 
         $cancelled = $this->runInTransaction(function () use ($inventoryCheck, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 inventory_check row
+            $warehouseId = (int) (InventoryCheck::query()->whereKey($inventoryCheck->id)->value('warehouse_id') ?? $inventoryCheck->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->checkRepository->lockForUpdate((int) $inventoryCheck->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('cancel', $locked, $enforcePolicy);
@@ -465,9 +532,7 @@ class InventoryCheckService
                 throw new \DomainException('Chỉ có thể hủy phiếu ở trạng thái Nháp hoặc Đang kiểm kê.');
             }
 
-            $this->freezeRepository->lockWarehouse((int) $locked->warehouse_id);
-
-            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->first();
+            $activeFreeze = $locked->freezes()->whereNull('unfrozen_at')->lockForUpdate()->first();
 
             if ($activeFreeze) {
                 $this->freezeRepository->unfreeze($activeFreeze);

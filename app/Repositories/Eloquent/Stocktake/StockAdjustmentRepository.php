@@ -8,6 +8,7 @@ use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustment;
 use App\Models\Stocktake\StockAdjustmentDetail;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Support\Collection;
 
 class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
@@ -55,11 +56,16 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'DC-'.now()->format('Ym').'-';
-        $last = StockAdjustment::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "stock_adjustment:{$prefix}",
+            function () use ($prefix): int {
+                $last = StockAdjustment::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }

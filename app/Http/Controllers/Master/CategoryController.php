@@ -62,7 +62,8 @@ class CategoryController extends Controller
         Gate::authorize('update', $category);
 
         try {
-            $this->categoryService->update($category, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->categoryService->update($category, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.category.index')

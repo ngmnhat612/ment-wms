@@ -39,6 +39,11 @@ class Account extends Authenticatable
         'password',
         'status',
         'is_protected',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected $hidden = [
@@ -52,6 +57,7 @@ class Account extends Authenticatable
             'password' => 'hashed',
             'status' => ActiveStatus::class,
             'is_protected' => 'boolean',
+            'lock_version' => 'integer',
         ];
     }
 

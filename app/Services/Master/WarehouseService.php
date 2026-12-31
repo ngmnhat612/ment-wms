@@ -8,20 +8,31 @@ use App\Repositories\Contracts\Master\LocationRepositoryInterface;
 use App\Repositories\Contracts\Master\WarehouseRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use App\Services\Concerns\CodeGeneratorService;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class WarehouseService
 {
     use ChecksForeignKeyUsage;
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private readonly WarehouseRepositoryInterface $warehouseRepository,
         private readonly EmployeeRepositoryInterface $employeeRepository,
         private readonly CodeGeneratorService $codeGeneratorService,
         private readonly LocationRepositoryInterface $locationRepository,
+        private readonly ?LockManager $lockManager = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function search(array $filters): LengthAwarePaginator
     {
@@ -50,76 +61,139 @@ class WarehouseService
 
     public function create(array $data): Warehouse
     {
-        $code = ! empty($data['code'])
-            ? strtoupper(trim($data['code']))
-            : $this->generateWarehouseCode();
+        try {
+            return $this->runMasterTransaction(function () use ($data) {
+                if ($this->hasDatabase() && ! empty($data['manager_id'])) {
+                    $this->locks()->lockEmployees([(int) $data['manager_id']]);
+                }
 
-        if ($this->locationRepository->codeExists('VIR-'.$code)) {
-            throw new \RuntimeException(
-                "Không dùng được mã kho \"{$code}\" vì mã vị trí gốc \"VIR-{$code}\" đã tồn tại."
-            );
+                $code = ! empty($data['code'])
+                    ? strtoupper(trim($data['code']))
+                    : $this->generateWarehouseCode();
+
+                if ($this->locationRepository->codeExists('VIR-'.$code)) {
+                    throw new \RuntimeException(
+                        "Không dùng được mã kho \"{$code}\" vì mã vị trí gốc \"VIR-{$code}\" đã tồn tại."
+                    );
+                }
+
+                $warehouse = $this->warehouseRepository->create([
+                    'code' => $code,
+                    'name' => $data['name'],
+                    'manager_id' => $data['manager_id'],
+                    'phone' => $data['phone'] ?? null,
+                    'address' => $data['address'] ?? null,
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+
+                $rootLocation = $warehouse->locations()->create([
+                    'code' => 'VIR-'.$warehouse->code,
+                    'name' => $warehouse->name,
+                    'type' => 2,
+                    'status' => 1,
+                ]);
+
+                $warehouse->update(['root_location_id' => $rootLocation->id]);
+
+                return $warehouse->fresh();
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã kho hoặc mã vị trí gốc đã tồn tại.');
+            }
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException('Nhân viên quản lý kho không còn tồn tại.');
+            }
+
+            throw $e;
         }
-
-        return DB::transaction(function () use ($data, $code) {
-            $warehouse = $this->warehouseRepository->create([
-                'code' => $code,
-                'name' => $data['name'],
-                'manager_id' => $data['manager_id'],
-                'phone' => $data['phone'] ?? null,
-                'address' => $data['address'] ?? null,
-                'note' => $data['note'] ?? null,
-                'status' => $data['status'],
-            ]);
-
-            $rootLocation = $warehouse->locations()->create([
-                'code' => 'VIR-'.$warehouse->code,
-                'name' => $warehouse->name,
-                'type' => 2,
-                'status' => 1,
-            ]);
-
-            $warehouse->update(['root_location_id' => $rootLocation->id]);
-
-            return $warehouse->fresh();
-        });
     }
 
     private function generateWarehouseCode(): string
     {
-        $code = $this->codeGeneratorService->generateCode('warehouses', 'code', 'K', 4);
-
-        while ($this->locationRepository->codeExists('VIR-'.$code)) {
-            $code = 'K'.str_pad((int) substr($code, 1) + 1, 4, '0', STR_PAD_LEFT);
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $code = $this->codeGeneratorService->generateCode('warehouses', 'code', 'K', 4);
+            if (! $this->locationRepository->codeExists('VIR-'.$code)) {
+                return $code;
+            }
         }
 
-        return $code;
+        throw new \RuntimeException('Không thể sinh mã kho duy nhất.');
     }
 
-    public function update(Warehouse $warehouse, array $data): Warehouse
+    public function update(Warehouse $warehouse, array $data, ?int $expectedVersion = null): Warehouse
     {
-        $this->warehouseRepository->update($warehouse, [
-            'name' => $data['name'],
-            'manager_id' => $data['manager_id'],
-            'phone' => $data['phone'] ?? null,
-            'address' => $data['address'] ?? null,
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+        try {
+            $this->runMasterTransaction(function () use ($warehouse, $data, $expectedVersion) {
+                if ($this->hasDatabase() && $warehouse->exists) {
+                    $this->locks()->lockWarehouse($warehouse->id);
+                    if (! empty($data['manager_id'])) {
+                        $this->locks()->lockEmployees([(int) $data['manager_id']]);
+                    }
+                }
+
+                $locked = $this->lockAndAssertVersion(
+                    $warehouse,
+                    $expectedVersion,
+                    'Thông tin kho vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+                );
+
+                $this->warehouseRepository->update($warehouse, [
+                    'name' => $data['name'],
+                    'manager_id' => $data['manager_id'],
+                    'phone' => $data['phone'] ?? null,
+                    'address' => $data['address'] ?? null,
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+                $this->bumpLockVersion($locked);
+            });
+        } catch (Throwable $e) {
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException('Nhân viên quản lý kho không còn tồn tại.');
+            }
+
+            throw $e;
+        }
 
         return $warehouse->fresh();
     }
 
     public function delete(Warehouse $warehouse): void
     {
-        if ($warehouse->hasChildren()) {
-            throw new \RuntimeException(
-                "Không thể xóa kho \"{$warehouse->name}\" vì có kho con."
-            );
+        try {
+            $this->runMasterTransaction(function () use ($warehouse) {
+                if ($this->hasDatabase() && $warehouse->exists) {
+                    $this->locks()->lockWarehouse($warehouse->id);
+                }
+                $locked = ($this->hasDatabase() && $warehouse->exists)
+                    ? Warehouse::query()->whereKey($warehouse->id)->first()
+                    : null;
+                if ($this->hasDatabase() && $warehouse->exists && ! $locked) {
+                    return;
+                }
+                $target = $locked ?? $warehouse;
+
+                if ($target->hasChildren()) {
+                    throw new \RuntimeException(
+                        "Không thể xóa kho \"{$target->name}\" vì có kho con."
+                    );
+                }
+
+                $this->guardNotInUse('warehouses', 'id', $target->id, 'Kho', $target->name);
+
+                $this->warehouseRepository->delete($warehouse);
+            });
+        } catch (Throwable $e) {
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException(
+                    "Không thể xóa Kho \"{$warehouse->name}\" vì đang được sử dụng. Vui lòng chuyển sang trạng thái Ngưng hoạt động thay vì xóa."
+                );
+            }
+
+            throw $e;
         }
-
-        $this->guardNotInUse('warehouses', 'id', $warehouse->id, 'Kho', $warehouse->name);
-
-        $this->warehouseRepository->delete($warehouse);
     }
 
     public function codeExists(string $code, ?int $excludeId = null): bool

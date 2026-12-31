@@ -59,6 +59,7 @@
               'address' => $supplier->address ?? '',
               'note' => $supplier->note ?? '',
               'status' => $supplier->status->value,
+              'lock_version' => (int) ($supplier->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -120,6 +121,7 @@
   </div>
 
   <x-ui.form-modal id="supplierModal" form-id="supplierForm" title="Thêm nhà cung cấp" record-id-field="snFormId">
+    <input type="hidden" name="lock_version" id="supLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -216,7 +218,7 @@
   const routeStore = '{{ route('master.supplier.store') }}';
   const routeBase  = '{{ url('master/supplier') }}';
 
-  function openModal(id = null, code = '', name = '', taxCode = '', phone = '', email = '', address = '', note = '', status = 1) {
+  function openModal(id = null, code = '', name = '', taxCode = '', phone = '', email = '', address = '', note = '', status = 1, lockVersion = null) {
       const modal   = new coreui.Modal(document.getElementById('supplierModal'));
       const form    = document.getElementById('supplierForm');
       const title   = document.getElementById('supplierModalLabel');
@@ -236,6 +238,7 @@
           title.textContent    = 'Chỉnh sửa nhà cung cấp';
           form.action          = `${routeBase}/${id}`;
           method.value         = 'PUT';
+          document.getElementById('supLockVersion').value = lockVersion ?? '';
           codeEl.value         = code;
           codeEl.readOnly      = true;
           codeEl.classList.add('bg-body-secondary');
@@ -244,6 +247,7 @@
           form.action          = routeStore;
           method.value         = 'POST';
           form.reset();
+          document.getElementById('supLockVersion').value = '';
           codeEl.value         = '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
@@ -260,7 +264,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editSupplier);
     clearValidationErrors('supplierForm');
-    openModal(item.id, item.code, item.name, item.tax_code, item.phone, item.email, item.address, item.note, item.status);
+    openModal(item.id, item.code, item.name, item.tax_code, item.phone, item.email, item.address, item.note, item.status, item.lock_version);
   });
 
   document.getElementById('sCode').addEventListener('input', function () {

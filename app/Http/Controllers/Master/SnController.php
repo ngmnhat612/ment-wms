@@ -96,7 +96,8 @@ class SnController extends Controller
         Gate::authorize('update', $sn);
 
         try {
-            $this->snService->update($sn, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->snService->update($sn, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.sn.index')

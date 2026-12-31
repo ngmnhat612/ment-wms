@@ -97,7 +97,7 @@ class Stock extends Model
 
     public function getAvailableQtyAttribute(): float
     {
-        if (array_key_exists('available_qty', $this->attributes)) {
+        if (array_key_exists('available_qty', $this->attributes) && ! $this->isDirty(['quantity', 'reserved_qty'])) {
             return (float) $this->attributes['available_qty'];
         }
 

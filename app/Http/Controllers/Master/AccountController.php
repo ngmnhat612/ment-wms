@@ -59,7 +59,16 @@ class AccountController extends Controller
 
         Gate::authorize('update', $account);
 
-        $this->accountService->update($account, $request->validated());
+        try {
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->accountService->update($account, $request->validated(), $expectedVersion);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.employee.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.employee.index')
@@ -74,7 +83,13 @@ class AccountController extends Controller
 
         $name = $employee->name;
 
-        $this->accountService->delete($account);
+        try {
+            $this->accountService->delete($account);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.employee.index')
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.employee.index')

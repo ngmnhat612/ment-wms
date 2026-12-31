@@ -8,6 +8,7 @@ use App\Enums\StockDocumentKind;
 use App\Enums\StockRotation;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Serial;
+use App\Models\Master\Location;
 use App\Models\StockMovement\StockIssue;
 use App\Repositories\Contracts\Inventory\LotRepositoryInterface;
 use App\Repositories\Contracts\Inventory\StockRepositoryInterface;
@@ -16,16 +17,20 @@ use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
 use App\Services\Inventory\StockFrozenException;
 use App\Services\Inventory\StockService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class StockIssueService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private StockIssueRepositoryInterface $issueRepository,
@@ -33,41 +38,60 @@ class StockIssueService
         private ProductRepositoryInterface $productRepository,
         private LotRepositoryInterface $lotRepository,
         private StockRepositoryInterface $stockRepository,
+        private ?LockManager $lockManager = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function create(array $header, array $lineRows): StockIssue
     {
-        $saved = $this->runInTransaction(function () use ($header, $lineRows) {
-            $preparedLines = $this->prepareLineRows($lineRows);
+        $warehouseId = (int) $header['warehouse_id'];
 
-            $locationIds = collect($preparedLines)
-                ->flatMap(fn ($l) => collect($l['details'] ?? [])->pluck('location_id'))
-                ->filter()
-                ->all();
-            $this->stockService->assertNotFrozen((int) $header['warehouse_id'], $locationIds);
-            $this->stockService->lockStocksInOrder((int) $header['warehouse_id'], $this->extractStockItemsFromPrepared($preparedLines));
+        try {
+            $saved = $this->runInTransaction(function () use ($header, $lineRows, $warehouseId) {
+                $preparedLines = $this->prepareLineRows($lineRows);
 
-            $issue = $this->auditedCreate('lines', function () use ($header, $preparedLines) {
-                $issue = $this->issueRepository->create([
-                    'warehouse_id' => $header['warehouse_id'],
-                    'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
-                    'code' => ($header['code'] ?? null) ?: $this->issueRepository->generateCode(),
-                    'created_by' => Auth::id(),
-                    'status' => DocumentStatus::Draft->value,
-                    'note' => $header['note'] ?? null,
-                    'issue_date' => $header['issue_date'],
-                    'lock_version' => 1,
-                ]);
+                $locationIds = collect($preparedLines)
+                    ->flatMap(fn ($l) => collect($l['details'] ?? [])->pluck('location_id'))
+                    ->filter()
+                    ->all();
+                $this->assertLocationsInWarehouse($warehouseId, $locationIds);
 
-                $this->issueRepository->replaceDetails($issue, $preparedLines);
+                // Tier 1.1: warehouses -> Tier 3: lots/serials/stocks -> Tier 2: new stock_issue
+                $this->stockService->assertNotFrozen($warehouseId, $locationIds);
+                $this->stockService->lockStocksInOrder($warehouseId, $this->extractStockItemsFromPrepared($preparedLines));
 
-                $this->reserveLines($issue, $preparedLines);
+                $issue = $this->auditedCreate('lines', function () use ($header, $preparedLines) {
+                    $issue = $this->issueRepository->create([
+                        'warehouse_id' => $header['warehouse_id'],
+                        'stock_out_request_id' => $header['stock_out_request_id'] ?? null,
+                        'code' => ($header['code'] ?? null) ?: $this->issueRepository->generateCode(),
+                        'created_by' => Auth::id(),
+                        'status' => DocumentStatus::Draft->value,
+                        'note' => $header['note'] ?? null,
+                        'issue_date' => $header['issue_date'],
+                        'lock_version' => 1,
+                    ]);
 
-                return $issue;
+                    $this->issueRepository->replaceDetails($issue, $preparedLines);
+
+                    $this->reserveLines($issue, $preparedLines);
+
+                    return $issue;
+                });
+
+                return $issue->fresh();
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu xuất đã tồn tại. Vui lòng thử lại.');
+            }
 
-            return $issue->fresh();
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Created, $saved);
 
@@ -85,6 +109,12 @@ class StockIssueService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
         $saved = $this->runInTransaction(function () use ($issue, $header, $lineRows, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 stock_issue row
+            $warehouseId = (int) (StockIssue::query()->whereKey($issue->id)->value('warehouse_id') ?? $issue->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('update', $locked, $enforcePolicy);
@@ -97,6 +127,8 @@ class StockIssueService
                 ->flatMap(fn ($l) => collect($l['details'] ?? [])->pluck('location_id'))
                 ->filter()
                 ->all();
+            $this->assertLocationsInWarehouse((int) $locked->warehouse_id, $locationIds);
+
             $this->stockService->assertNotFrozen((int) $locked->warehouse_id, $locationIds);
 
             $stockItems = array_merge(
@@ -138,6 +170,12 @@ class StockIssueService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
         $this->runInTransaction(function () use ($issue, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 stock_issue row
+            $warehouseId = (int) (StockIssue::query()->whereKey($issue->id)->value('warehouse_id') ?? $issue->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('complete', $locked, $enforcePolicy);
@@ -227,6 +265,12 @@ class StockIssueService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($issue->lock_version ?? 1));
 
         $cancelled = $this->runInTransaction(function () use ($issue, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 stock_issue row (without blocking frozen warehouse cancel)
+            $warehouseId = (int) (StockIssue::query()->whereKey($issue->id)->value('warehouse_id') ?? $issue->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
+
             $locked = $this->issueRepository->lockForUpdate((int) $issue->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('cancel', $locked, $enforcePolicy);
@@ -251,6 +295,23 @@ class StockIssueService
 
         $issue->refresh();
         $this->notifyStockChange(StockDocumentKind::Issue, StockDocumentAction::Cancelled, $cancelled);
+    }
+
+    private function assertLocationsInWarehouse(int $warehouseId, array $locationIds): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $locationIds))));
+        if ($ids === []) {
+            return;
+        }
+
+        $invalid = Location::query()
+            ->whereIn('id', $ids)
+            ->where('warehouse_id', '!=', $warehouseId)
+            ->exists();
+
+        if ($invalid) {
+            throw new \DomainException('Vị trí lấy hàng phải thuộc kho của phiếu xuất.');
+        }
     }
 
     private function extractStockItemsFromPrepared(array $preparedLines): array
@@ -319,6 +380,7 @@ class StockIssueService
                 }
 
                 $this->stockService->reserve([
+                    'warehouse_id' => $issue->warehouse_id,
                     'product_id' => $line['product_id'],
                     'location_id' => $detail['location_id'],
                     'lot_id' => $detail['lot_id'],
@@ -356,6 +418,7 @@ class StockIssueService
         }
 
         $this->stockService->release([
+            'warehouse_id' => $issue->warehouse_id,
             'product_id' => $line->product_id,
             'location_id' => $detail->location_id,
             'lot_id' => $detail->lot_id,
@@ -478,7 +541,6 @@ class StockIssueService
                 'stock_rotation' => $rotation,
                 'serial_id' => $s->serial_id,
                 'serial_number' => $s->serial?->serial_number,
-
                 'available_qty' => $tracking === TrackingType::LotAndSerial->value && $s->lot_id
                     ? ($lotTotals[$lotKey] ?? 0)
                     : $rawQty($s) + ($ownReserved[$lotKey] ?? 0),

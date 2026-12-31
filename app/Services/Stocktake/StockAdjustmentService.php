@@ -10,84 +10,107 @@ use App\Enums\StockDocumentAction;
 use App\Enums\StockDocumentKind;
 use App\Enums\TrackingType;
 use App\Models\Inventory\Serial;
-use App\Models\Inventory\Stock;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Models\Stocktake\StockAdjustment;
-use App\Models\Stocktake\StockAdjustmentDetail;
 use App\Repositories\Contracts\Inventory\SerialRepositoryInterface;
 use App\Repositories\Contracts\Stocktake\StockAdjustmentRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\CodeGeneratorService;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
+use App\Services\Inventory\LotSerialCleanupService;
 use App\Services\Inventory\StockService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class StockAdjustmentService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private StockAdjustmentRepositoryInterface $adjustmentRepository,
         private SerialRepositoryInterface $serialRepository,
         private StockService $stockService,
         private CodeGeneratorService $codeGenerator,
+        private ?LockManager $lockManager = null,
+        private ?LotSerialCleanupService $cleanupService = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
+
+    private function cleaner(): LotSerialCleanupService
+    {
+        return $this->cleanupService ?? app(LotSerialCleanupService::class);
+    }
 
     public function create(InventoryCheck $inventoryCheck, array $header, array $detailIds, array $existingSerialIds = [], array $newSerialNumbers = [], array $actualQtyOverrides = [], array $actualLocationOverrides = []): StockAdjustment
     {
         $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
         sort($detailIds);
 
-        $created = $this->runInTransaction(function () use ($inventoryCheck, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+        try {
+            $created = $this->runInTransaction(function () use ($inventoryCheck, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides) {
+                $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $inventoryCheck->id);
 
-            $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $inventoryCheck->id);
+                if (! $lockedCheck || ! in_array($lockedCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
+                    throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
+                }
 
-            if (! $lockedCheck || ! in_array($lockedCheck->status, [InventoryCheckStatus::Adjusting, InventoryCheckStatus::Completed], true)) {
-                throw new \DomainException('Chỉ có thể tạo phiếu điều chỉnh từ phiếu kiểm kê đã chốt số liệu.');
-            }
+                $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($lockedCheck, $detailIds);
 
-            $checkDetails = $this->adjustmentRepository->lockDifferenceDetails($lockedCheck, $detailIds);
+                if ($checkDetails->isEmpty()) {
+                    throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
+                }
 
-            if ($checkDetails->isEmpty()) {
-                throw new \DomainException('Không có dòng chênh lệch hợp lệ nào được chọn để điều chỉnh.');
-            }
+                $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
+                if ($alreadyLocked->isNotEmpty()) {
+                    throw new \DomainException($this->buildLockedMessage($alreadyLocked));
+                }
 
-            $alreadyLocked = $checkDetails->whereNotNull('locked_by_adjustment_id');
-            if ($alreadyLocked->isNotEmpty()) {
-                throw new \DomainException($this->buildLockedMessage($alreadyLocked));
-            }
+                $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $lockedCheck->check_type);
+                $this->assertActualLocations($lockedCheck, $checkDetails);
 
-            $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $lockedCheck->check_type);
-            $this->assertActualLocations($lockedCheck, $checkDetails);
+                $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $lockedCheck->check_type, null);
 
-            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $lockedCheck->check_type);
+                $adjustment = $this->auditedCreate('details', function () use ($lockedCheck, $header, $expandedDetails) {
+                    $adjustment = $this->adjustmentRepository->create([
+                        'warehouse_id' => $lockedCheck->warehouse_id,
+                        'code' => ($header['code'] ?? '') ?: $this->adjustmentRepository->generateCode(),
+                        'check_id' => $lockedCheck->id,
+                        'created_by' => Auth::id(),
+                        'status' => DocumentStatus::Draft->value,
+                        'adjustment_date' => $header['adjustment_date'],
+                        'note' => $header['note'] ?? null,
+                        'lock_version' => 1,
+                    ]);
 
-            $adjustment = $this->auditedCreate('details', function () use ($lockedCheck, $header, $expandedDetails) {
-                $adjustment = $this->adjustmentRepository->create([
-                    'warehouse_id' => $lockedCheck->warehouse_id,
-                    'code' => $header['code'] ?? $this->adjustmentRepository->generateCode(),
-                    'check_id' => $lockedCheck->id,
-                    'created_by' => Auth::id(),
-                    'status' => DocumentStatus::Draft->value,
-                    'adjustment_date' => $header['adjustment_date'],
-                    'note' => $header['note'] ?? null,
-                    'lock_version' => 1,
-                ]);
+                    $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
 
-                $this->adjustmentRepository->createDetailsFromCheckDetails($adjustment, $expandedDetails);
+                    return $adjustment;
+                });
 
-                return $adjustment;
+                $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
+
+                return $adjustment->fresh();
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu điều chỉnh hoặc mã sê-ri đã tồn tại. Vui lòng thử lại.');
+            }
 
-            $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $adjustment->id);
-
-            return $adjustment->fresh();
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Created, $created, (int) $created->check_id);
 
@@ -103,9 +126,13 @@ class StockAdjustmentService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
 
         $completed = $this->runInTransaction(function () use ($adjustment, $version, $enforcePolicy) {
+            // Tier 1.1: lock warehouse BEFORE Tier 2 (inventory_check -> stock_adjustment)
+            $warehouseId = (int) (StockAdjustment::query()->whereKey($adjustment->id)->value('warehouse_id') ?? $adjustment->warehouse_id);
+            if ($warehouseId > 0) {
+                $this->locks()->lockWarehouse($warehouseId);
+            }
 
             $lockedCheck = $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id);
-
             $locked = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id);
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('complete', $locked, $enforcePolicy);
@@ -237,9 +264,9 @@ class StockAdjustmentService
         bool $enforcePolicy = false
     ): StockAdjustment {
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
+        $newlyCreatedSerialIds = [];
 
-        $cancelled = $this->runInTransaction(function () use ($adjustment, $version, $enforcePolicy) {
-
+        $cancelled = $this->runInTransaction(function () use ($adjustment, $version, $enforcePolicy, &$newlyCreatedSerialIds) {
             $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id);
 
             $locked = $this->adjustmentRepository->lockAdjustment((int) $adjustment->id);
@@ -253,6 +280,13 @@ class StockAdjustmentService
                 ->pluck('serial_id')
                 ->all();
 
+            // Lock detail rows in ascending ID order before releasing claim
+            InventoryCheckDetail::query()
+                ->where('locked_by_adjustment_id', $locked->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
             $this->adjustmentRepository->releaseCheckDetails((int) $locked->id);
 
             $locked->update([
@@ -260,10 +294,11 @@ class StockAdjustmentService
                 'lock_version' => $this->nextLockVersion($locked),
             ]);
 
-            $this->releaseUnusedSerialsExcludingAdjustment($newlyCreatedSerialIds, $locked->id);
-
             return $locked->fresh();
         });
+
+        // Post-commit safe cleanup checks ALL referencing tables under serial lock
+        $this->cleaner()->cleanup($newlyCreatedSerialIds, []);
 
         $adjustment->refresh();
         $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Cancelled, $cancelled, (int) $cancelled->check_id);
@@ -323,9 +358,9 @@ class StockAdjustmentService
         $version = $requireVersion ? $expectedVersion : ($expectedVersion ?? (int) ($adjustment->lock_version ?? 1));
         $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
         sort($detailIds);
+        $oldNewlyCreatedSerialIds = [];
 
-        $updated = $this->runInTransaction(function () use ($adjustment, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides, $version, $enforcePolicy) {
-
+        $updated = $this->runInTransaction(function () use ($adjustment, $header, $detailIds, $existingSerialIds, $newSerialNumbers, $actualQtyOverrides, $actualLocationOverrides, $version, $enforcePolicy, &$oldNewlyCreatedSerialIds) {
             $inventoryCheck = $this->adjustmentRepository->lockInventoryCheck((int) $adjustment->check_id)
                 ?? throw new \DomainException('Không tìm thấy phiếu kiểm kê gốc.');
 
@@ -333,6 +368,13 @@ class StockAdjustmentService
             $this->assertLockVersion($locked, $version);
             $this->authorizeLocked('update', $locked, $enforcePolicy);
             $this->assertDraft($locked);
+
+            // Lock previously claimed detail rows in ascending ID order before releasing
+            InventoryCheckDetail::query()
+                ->where('locked_by_adjustment_id', $locked->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
 
             $this->adjustmentRepository->releaseCheckDetails((int) $locked->id);
 
@@ -356,7 +398,7 @@ class StockAdjustmentService
             $checkDetails = $this->applyActualOverrides($checkDetails, $actualQtyOverrides, $actualLocationOverrides, $inventoryCheck->check_type);
             $this->assertActualLocations($inventoryCheck, $checkDetails);
 
-            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type);
+            $expandedDetails = $this->expandLotSerialDetails($checkDetails, $existingSerialIds, $newSerialNumbers, $inventoryCheck->check_type, (int) $locked->id);
 
             $this->auditedUpdate($locked, 'details', function () use ($locked, $header, $expandedDetails) {
                 $locked->update([
@@ -369,12 +411,13 @@ class StockAdjustmentService
                 $this->adjustmentRepository->createDetailsFromCheckDetails($locked, $expandedDetails);
             });
 
-            $this->releaseUnusedSerials($oldNewlyCreatedSerialIds);
-
             $this->claimOrFail($checkDetails->pluck('id')->all(), (int) $locked->id);
 
             return $locked->fresh('details');
         });
+
+        // Post-commit safe cleanup checks ALL referencing tables under serial lock
+        $this->cleaner()->cleanup($oldNewlyCreatedSerialIds, []);
 
         $adjustment->refresh();
         $this->notifyStockChange(StockDocumentKind::Adjustment, StockDocumentAction::Updated, $updated, (int) $updated->check_id);
@@ -422,8 +465,10 @@ class StockAdjustmentService
             $locationChanged = (int) $newActualLocationId !== (int) $detail->actual_location_id;
 
             if ($qtyChanged || $locationChanged) {
-
-                $changes = [];
+                $changes = [
+                    'lock_version' => DB::raw('lock_version + 1'),
+                    'updated_at' => now(),
+                ];
 
                 if ($qtyChanged) {
                     $changes['actual_qty'] = $newActualQty;
@@ -434,6 +479,7 @@ class StockAdjustmentService
                 }
 
                 InventoryCheckDetail::where('id', $detail->id)->update($changes);
+                $detail->lock_version = ((int) ($detail->lock_version ?? 1)) + 1;
 
                 if ($qtyChanged) {
                     $detail->actual_qty = $newActualQty;
@@ -449,7 +495,7 @@ class StockAdjustmentService
         });
     }
 
-    private function expandLotSerialDetails($checkDetails, array $existingSerialIds, array $newSerialNumbers, InventoryCheckType $checkType): Collection
+    private function expandLotSerialDetails($checkDetails, array $existingSerialIds, array $newSerialNumbers, InventoryCheckType $checkType, ?int $excludeAdjustmentId = null): Collection
     {
         $result = collect();
 
@@ -468,7 +514,6 @@ class StockAdjustmentService
             $requiredCount = (int) abs($diff);
 
             if ($diff < 0) {
-
                 $selectedSerialIds = array_map('intval', $existingSerialIds[$detail->id] ?? []);
 
                 if (count($selectedSerialIds) !== $requiredCount) {
@@ -525,14 +570,15 @@ class StockAdjustmentService
             }
 
             foreach ($serialNumbers as $serialNumber) {
-
-                $serial = $this->serialRepository->firstOrCreate(
-                    $detail->product_id,
+                $serial = $this->serialRepository->createOrAttachForLot(
+                    (int) $detail->product_id,
+                    (int) $detail->lot_id,
                     $serialNumber,
                     [
                         'lot_id' => $detail->lot_id,
                         'status' => LotSerialStatus::InStock,
-                    ]
+                    ],
+                    excludeAdjustmentId: $excludeAdjustmentId,
                 );
 
                 $result->push($this->buildExpandedDetail($detail, $serial->id, systemQty: 0, actualQty: 1));
@@ -551,39 +597,5 @@ class StockAdjustmentService
         $expanded->actual_qty = $actualQty;
 
         return $expanded;
-    }
-
-    private function releaseUnusedSerials(array $serialIds): void
-    {
-        if (empty($serialIds)) {
-            return;
-        }
-
-        foreach (array_unique($serialIds) as $serialId) {
-            $stillUsed = StockAdjustmentDetail::where('serial_id', $serialId)->exists()
-                || Stock::where('serial_id', $serialId)->exists();
-
-            if (! $stillUsed) {
-                Serial::where('id', $serialId)->delete();
-            }
-        }
-    }
-
-    private function releaseUnusedSerialsExcludingAdjustment(array $serialIds, int $excludeAdjustmentId): void
-    {
-        if (empty($serialIds)) {
-            return;
-        }
-
-        foreach (array_unique($serialIds) as $serialId) {
-            $stillUsed = StockAdjustmentDetail::where('serial_id', $serialId)
-                ->where('stock_adjustment_id', '!=', $excludeAdjustmentId)
-                ->exists()
-                || Stock::where('serial_id', $serialId)->exists();
-
-            if (! $stillUsed) {
-                Serial::where('id', $serialId)->delete();
-            }
-        }
     }
 }

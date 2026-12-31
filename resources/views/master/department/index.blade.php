@@ -52,6 +52,7 @@
               'name' => $department->name,
               'note' => $department->note ?? '',
               'status' => $department->status->value,
+              'lock_version' => (int) ($department->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -84,6 +85,7 @@
   </div>
 
   <x-ui.form-modal id="departmentModal" form-id="departmentForm" title="Thêm bộ phận" record-id-field="depFormId">
+    <input type="hidden" name="lock_version" id="dLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -134,7 +136,7 @@
   const routeStore = '{{ route('master.department.store') }}';
   const routeBase  = '{{ url('master/department') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1) {
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
       const modal   = new coreui.Modal(document.getElementById('departmentModal'));
       const form    = document.getElementById('departmentForm');
       const title   = document.getElementById('departmentModalLabel');
@@ -150,6 +152,7 @@
           title.textContent    = 'Chỉnh sửa bộ phận';
           form.action          = `${routeBase}/${id}`;
           method.value         = 'PUT';
+          document.getElementById('dLockVersion').value = lockVersion ?? '';
           codeEl.value         = code;
           codeEl.readOnly      = true;
           codeEl.classList.add('bg-body-secondary');
@@ -158,6 +161,7 @@
           form.action          = routeStore;
           method.value         = 'POST';
           form.reset();
+          document.getElementById('dLockVersion').value = '';
           codeEl.value         = '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
@@ -174,7 +178,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editDepartment);
     clearValidationErrors('departmentForm');
-    openModal(item.id, item.code, item.name, item.note, item.status);
+    openModal(item.id, item.code, item.name, item.note, item.status, item.lock_version);
   });
 
   document.getElementById('dCode').addEventListener('input', function () {

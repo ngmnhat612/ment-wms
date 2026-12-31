@@ -6,6 +6,7 @@ use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockIssueDetail;
 use App\Models\StockMovement\StockIssueLine;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -78,11 +79,16 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'XK-'.now()->format('Ym').'-';
-        $last = StockIssue::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "stock_issue:{$prefix}",
+            function () use ($prefix): int {
+                $last = StockIssue::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }

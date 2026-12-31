@@ -4,17 +4,25 @@ namespace App\Services\Permission;
 
 use App\Models\Master\Account;
 use App\Models\Master\Department;
+use App\Services\Concurrency\LockManager;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class RoleDefaultService
 {
     public const ROLES = ['Quản lý', 'Nhân viên'];
 
-    public function __construct(private readonly PermissionResolver $resolver) {}
+    public function __construct(
+        private readonly PermissionResolver $resolver,
+        private readonly ?LockManager $lockManager = null,
+    ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
 
     public function editable(): array
     {
@@ -47,6 +55,7 @@ class RoleDefaultService
 
         $reason = trim((string) $reason);
         $editable = array_keys($this->editable());
+        $permissions = array_values(array_unique($permissions));
 
         if (mb_strlen($reason) > 500) {
             throw new DomainException('Lý do tối đa 500 ký tự.');
@@ -65,6 +74,10 @@ class RoleDefaultService
         }
 
         DB::transaction(function () use ($actor, $role, $department, $permissions, $reason, $editable) {
+            // Tier 1.4 -> Tier 4.1: lock parent department & role FIRST to eliminate write-skew & duplicate insert (RC-12)
+            $this->locks()->lockDepartments([$department->id]);
+            $this->locks()->lockRoles([$role->id]);
+
             $current = array_intersect($this->current($role, $department), $editable);
             $added = array_values(array_diff($permissions, $current));
             $removed = array_values(array_diff($current, $permissions));
@@ -73,16 +86,30 @@ class RoleDefaultService
                 return;
             }
 
-            $ids = Permission::whereIn('name', [...$added, ...$removed])->pluck('id', 'name');
+            $ids = DB::table('permissions')
+                ->where('guard_name', 'web')
+                ->whereIn('name', [...$added, ...$removed])
+                ->pluck('id', 'name');
+
             $pair = ['role_id' => $role->id, 'department_id' => $department->id];
 
-            DB::table('role_department_permissions')->where($pair)
-                ->whereIn('permission_id', array_map(fn ($n) => $ids[$n], $removed))
-                ->delete();
-            DB::table('role_department_permissions')->insert(array_map(
-                fn ($n) => $pair + ['permission_id' => $ids[$n], 'created_at' => now(), 'updated_at' => now()],
-                $added,
-            ));
+            if ($removed !== []) {
+                $removeIds = array_map(fn ($n) => (int) $ids[$n], $removed);
+                sort($removeIds, SORT_NUMERIC);
+                DB::table('role_department_permissions')
+                    ->where($pair)
+                    ->whereIn('permission_id', $removeIds)
+                    ->delete();
+            }
+
+            if ($added !== []) {
+                $addRows = array_map(
+                    fn ($n) => $pair + ['permission_id' => (int) $ids[$n], 'created_at' => now(), 'updated_at' => now()],
+                    $added,
+                );
+                usort($addRows, fn ($a, $b) => $a['permission_id'] <=> $b['permission_id']);
+                DB::table('role_department_permissions')->insert($addRows);
+            }
 
             activity('permission')
                 ->causedBy($actor)
@@ -94,7 +121,7 @@ class RoleDefaultService
                     'reason' => $reason !== '' ? $reason : null,
                 ])
                 ->log("Đổi quyền mặc định: {$role->name} - {$department->name}");
-        });
+        }, 3);
 
         $this->resolver->flush();
     }
