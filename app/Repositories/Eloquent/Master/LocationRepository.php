@@ -89,10 +89,15 @@ class LocationRepository implements LocationRepositoryInterface
             ->keyBy('id');
 
         $ordered = collect();
-        $visit = function ($parentId, $depth) use (&$visit, $all, &$ordered) {
+        $visited = [];
+        $visit = function ($parentId, $depth) use (&$visit, $all, &$ordered, &$visited) {
             $children = $all->filter(fn ($loc) => (string) $loc->parent_id === (string) $parentId);
 
             foreach ($children as $node) {
+                if (isset($visited[$node->id])) {
+                    continue;
+                }
+                $visited[$node->id] = true;
                 $node->depth = $depth;
                 $ordered->push($node);
                 $visit($node->id, $depth + 1);
@@ -171,18 +176,33 @@ class LocationRepository implements LocationRepositoryInterface
 
     public function getDescendantIds(Location $location): array
     {
-        $ids = [];
-        $children = $location->children()->select('id')->get();
+        $rows = Location::query()
+            ->when($location->warehouse_id !== null, fn ($q) => $q->where('warehouse_id', $location->warehouse_id))
+            ->whereNotNull('parent_id')
+            ->get(['id', 'parent_id']);
 
-        foreach ($children as $child) {
-            $ids[] = $child->id;
-            $childFull = Location::with('children')->find($child->id);
-            if ($childFull) {
-                $ids = array_merge($ids, $this->getDescendantIds($childFull));
+        $childrenByParent = [];
+        foreach ($rows as $row) {
+            $childrenByParent[(int) $row->parent_id][] = (int) $row->id;
+        }
+
+        $visited = [$location->id => true];
+        $queue = [$location->id];
+        $descendants = [];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            foreach ($childrenByParent[$current] ?? [] as $childId) {
+                if (isset($visited[$childId])) {
+                    continue;
+                }
+                $visited[$childId] = true;
+                $descendants[] = $childId;
+                $queue[] = $childId;
             }
         }
 
-        return $ids;
+        return $descendants;
     }
 
     public function codeExists(string $code, ?int $excludeId = null): bool

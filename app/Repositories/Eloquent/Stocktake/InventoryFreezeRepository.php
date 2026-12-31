@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Eloquent\Stocktake;
 
+use App\Enums\InventoryCheckScope;
+use App\Models\Master\Location;
 use App\Models\Master\Warehouse;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
@@ -44,21 +46,71 @@ class InventoryFreezeRepository implements InventoryFreezeRepositoryInterface
 
     public function frozenLocationIds(int $warehouseId): array
     {
-        $activeCheckIds = InventoryFreeze::query()
+        $activeFreezes = InventoryFreeze::query()
             ->where('warehouse_id', $warehouseId)
             ->whereNull('unfrozen_at')
-            ->pluck('check_id');
+            ->with('details')
+            ->get();
 
-        if ($activeCheckIds->isEmpty()) {
+        if ($activeFreezes->isEmpty()) {
             return [];
         }
 
-        return InventoryCheckDetail::query()
-            ->whereIn('inventory_check_id', $activeCheckIds)
-            ->whereNotNull('system_location_id')
-            ->distinct()
-            ->pluck('system_location_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        if ($activeFreezes->contains(fn (InventoryFreeze $f) => $f->check_type === InventoryCheckScope::EntireWarehouse)) {
+            return Location::query()
+                ->where('warehouse_id', $warehouseId)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        $baseIds = [];
+        foreach ($activeFreezes as $freeze) {
+            $detailLocs = $freeze->details
+                ->pluck('location_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if ($detailLocs !== []) {
+                $baseIds = array_merge($baseIds, $detailLocs);
+            } else {
+                $checkLocs = InventoryCheckDetail::query()
+                    ->where('inventory_check_id', $freeze->check_id)
+                    ->whereNotNull('system_location_id')
+                    ->distinct()
+                    ->pluck('system_location_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                $baseIds = array_merge($baseIds, $checkLocs);
+            }
+        }
+
+        $baseIds = array_values(array_unique($baseIds));
+        if ($baseIds === []) {
+            return [];
+        }
+
+        $childrenByParent = [];
+        foreach (Location::query()->where('warehouse_id', $warehouseId)->whereNotNull('parent_id')->get(['id', 'parent_id']) as $loc) {
+            $childrenByParent[(int) $loc->parent_id][] = (int) $loc->id;
+        }
+
+        $visited = [];
+        $queue = $baseIds;
+        while ($queue !== []) {
+            $cur = array_shift($queue);
+            if (isset($visited[$cur])) {
+                continue;
+            }
+            $visited[$cur] = true;
+            foreach ($childrenByParent[$cur] ?? [] as $childId) {
+                if (! isset($visited[$childId])) {
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return array_keys($visited);
     }
 }

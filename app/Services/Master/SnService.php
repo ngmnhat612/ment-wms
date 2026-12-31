@@ -7,12 +7,17 @@ use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
 use App\Repositories\Contracts\Master\SnRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use App\Services\Concerns\CodeGeneratorService;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Throwable;
 
 class SnService
 {
     use ChecksForeignKeyUsage;
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private readonly SnRepositoryInterface $snRepository,
@@ -42,35 +47,82 @@ class SnService
 
     public function create(array $data): Sn
     {
-        $code = ! empty($data['code'])
-            ? trim($data['code'])
-            : $this->codeGeneratorService->generateCode('sns', 'code', 'DA', 4);
+        try {
+            return $this->runMasterTransaction(function () use ($data) {
+                $code = ! empty($data['code'])
+                    ? trim($data['code'])
+                    : $this->codeGeneratorService->generateCode('sns', 'code', 'DA', 4);
 
-        return $this->snRepository->create([
-            'code' => $code,
-            'name' => $data['name'],
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+                return $this->snRepository->create([
+                    'code' => $code,
+                    'name' => $data['name'],
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã dự án đã tồn tại.');
+            }
+
+            throw $e;
+        }
     }
 
-    public function update(Sn $sn, array $data): Sn
+    public function update(Sn $sn, array $data, ?int $expectedVersion = null): Sn
     {
-        $this->snRepository->update($sn, [
-            'code' => trim($data['code']),
-            'name' => $data['name'],
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+        try {
+            $this->runMasterTransaction(function () use ($sn, $data, $expectedVersion) {
+                $locked = $this->lockAndAssertVersion(
+                    $sn,
+                    $expectedVersion,
+                    'Dự án vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+                );
+
+                $this->snRepository->update($sn, [
+                    'code' => trim($data['code']),
+                    'name' => $data['name'],
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+                $this->bumpLockVersion($locked);
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã dự án đã tồn tại.');
+            }
+
+            throw $e;
+        }
 
         return $sn->fresh();
     }
 
     public function delete(Sn $sn): void
     {
-        $this->guardNotInUse('sns', 'id', $sn->id, 'Dự án', $sn->name);
+        try {
+            $this->runMasterTransaction(function () use ($sn) {
+                $locked = ($this->hasDatabase() && $sn->exists)
+                    ? Sn::query()->whereKey($sn->id)->lockForUpdate()->first()
+                    : null;
+                if ($this->hasDatabase() && $sn->exists && ! $locked) {
+                    return;
+                }
+                $target = $locked ?? $sn;
 
-        $this->snRepository->delete($sn);
+                $this->guardNotInUse('sns', 'id', $target->id, 'Dự án', $target->name);
+
+                $this->snRepository->delete($sn);
+            });
+        } catch (Throwable $e) {
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException(
+                    "Không thể xóa Dự án \"{$sn->name}\" vì đang được sử dụng. Vui lòng chuyển sang trạng thái Ngưng hoạt động thay vì xóa."
+                );
+            }
+
+            throw $e;
+        }
     }
 
     public function codeExists(string $code, ?int $excludeId = null): bool

@@ -51,6 +51,7 @@
               'name' => $brand->name,
               'note' => $brand->note ?? '',
               'status' => $brand->status->value,
+              'lock_version' => (int) ($brand->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -83,6 +84,7 @@
   </div>
 
   <x-ui.form-modal id="brandModal" form-id="brandForm" title="Thêm thương hiệu" record-id-field="brandFormId">
+    <input type="hidden" name="lock_version" id="bLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -133,7 +135,7 @@
   const routeStore = '{{ route('master.brand.store') }}';
   const routeBase  = '{{ url('master/brand') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1) {
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
       const modal   = new coreui.Modal(document.getElementById('brandModal'));
       const form    = document.getElementById('brandForm');
       const title   = document.getElementById('brandModalLabel');
@@ -150,6 +152,7 @@
           title.textContent    = 'Chỉnh sửa thương hiệu';
           form.action          = `${routeBase}/${id}`;
           method.value         = 'PUT';
+          document.getElementById('bLockVersion').value = lockVersion ?? '';
           codeEl.value         = code;
           codeEl.readOnly      = true;
           codeEl.classList.add('bg-body-secondary');
@@ -158,6 +161,7 @@
           form.action          = routeStore;
           method.value         = 'POST';
           form.reset();
+          document.getElementById('bLockVersion').value = '';
           codeEl.value         = '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
@@ -173,7 +177,7 @@
     const btn = e.target.closest('[data-edit-brand]');
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editBrand);
-    openModal(item.id, item.code, item.name, item.note, item.status);
+    openModal(item.id, item.code, item.name, item.note, item.status, item.lock_version);
   });
 
   document.getElementById('bCode').addEventListener('input', function () {

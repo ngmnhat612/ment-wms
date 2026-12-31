@@ -10,13 +10,16 @@ use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
 use App\Services\Concerns\AuditsDocumentChanges;
 use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class StockOutRequestService
 {
     use AuditsDocumentChanges;
     use HandlesDocumentConcurrency;
     use NotifiesStockChanges;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private StockOutRequestRepositoryInterface $repository,
@@ -24,23 +27,31 @@ class StockOutRequestService
 
     public function create(array $headerData, array $detailRows): StockOutRequest
     {
-        $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
-            $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
-            $headerData['status'] = DocumentStatus::Draft;
-            $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
-            $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
-            $headerData['lock_version'] = 1;
+        try {
+            $saved = $this->runInTransaction(function () use ($headerData, $detailRows) {
+                $headerData['created_by'] = $headerData['created_by'] ?? Auth::id();
+                $headerData['status'] = DocumentStatus::Draft;
+                $headerData['code'] = $headerData['code'] ?? $this->repository->generateCode();
+                $headerData['request_date'] = ! empty($headerData['request_date']) ? $headerData['request_date'] : now()->toDateString();
+                $headerData['lock_version'] = 1;
 
-            $stockOutRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
-                $stockOutRequest = $this->repository->create($headerData);
+                $stockOutRequest = $this->auditedCreate('details', function () use ($headerData, $detailRows) {
+                    $stockOutRequest = $this->repository->create($headerData);
 
-                $this->repository->replaceDetails($stockOutRequest, $detailRows);
+                    $this->repository->replaceDetails($stockOutRequest, $detailRows);
 
-                return $stockOutRequest;
+                    return $stockOutRequest;
+                });
+
+                return $this->repository->findWithDetails($stockOutRequest->id);
             });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \DomainException('Mã phiếu yêu cầu xuất đã tồn tại. Vui lòng thử lại.');
+            }
 
-            return $this->repository->findWithDetails($stockOutRequest->id);
-        });
+            throw $e;
+        }
 
         $this->notifyStockChange(StockDocumentKind::StockOutRequest, StockDocumentAction::Created, $saved);
 

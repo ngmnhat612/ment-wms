@@ -38,6 +38,6 @@ class NotificationController extends Controller
     {
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
-        return response()->json(['unread' => 0]);
+        return response()->json(['unread' => $request->user()->unreadNotifications()->count()]);
     }
 }

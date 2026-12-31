@@ -3,23 +3,42 @@
 namespace App\Services\Master;
 
 use App\Enums\ActiveStatus;
+use App\Models\Master\Account;
 use App\Models\Master\Employee;
 use App\Repositories\Contracts\Master\EmployeeRepositoryInterface;
 use App\Services\Concerns\ChecksForeignKeyUsage;
 use App\Services\Concerns\CodeGeneratorService;
+use App\Services\Concerns\RunsMasterTransaction;
+use App\Services\Concerns\TranslatesDatabaseExceptions;
+use App\Services\Concurrency\LockManager;
+use App\Services\Permission\PermissionResolver;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class EmployeeService
 {
     use ChecksForeignKeyUsage;
+    use RunsMasterTransaction;
+    use TranslatesDatabaseExceptions;
 
     public function __construct(
         private readonly EmployeeRepositoryInterface $employeeRepository,
         private readonly AccountService $accountService,
         private readonly CodeGeneratorService $codeGeneratorService,
+        private readonly ?LockManager $lockManager = null,
+        private readonly ?PermissionResolver $permissionResolver = null,
     ) {}
+
+    private function locks(): LockManager
+    {
+        return $this->lockManager ?? app(LockManager::class);
+    }
+
+    private function flushPermissions(): void
+    {
+        ($this->permissionResolver ?? app(PermissionResolver::class))->flush();
+    }
 
     public function search(array $filters): LengthAwarePaginator
     {
@@ -48,59 +67,122 @@ class EmployeeService
 
     public function create(array $data): Employee
     {
-        $code = ! empty($data['code'])
-            ? strtoupper(trim($data['code']))
-            : $this->codeGeneratorService->generateCode('employees', 'code', 'NV', 4);
+        try {
+            return $this->runMasterTransaction(function () use ($data) {
+                $departmentId = ($data['department_id'] ?? null) ?: null;
+                if ($this->hasDatabase() && $departmentId !== null) {
+                    $this->locks()->lockDepartments([(int) $departmentId]);
+                }
 
-        return $this->employeeRepository->create([
-            'code' => $code,
-            'name' => $data['name'],
-            'unique_name' => $data['name'].' '.$code,
-            'phone_number' => $data['phone_number'] ?? null,
-            'department_id' => ($data['department_id'] ?? null) ?: null,
-            'note' => $data['note'] ?? null,
-            'status' => $data['status'],
-        ]);
+                $code = ! empty($data['code'])
+                    ? strtoupper(trim($data['code']))
+                    : $this->codeGeneratorService->generateCode('employees', 'code', 'NV', 4);
+
+                return $this->employeeRepository->create([
+                    'code' => $code,
+                    'name' => $data['name'],
+                    'unique_name' => $data['name'].' '.$code,
+                    'phone_number' => $data['phone_number'] ?? null,
+                    'department_id' => $departmentId,
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Mã nhân viên hoặc tên hiển thị đã tồn tại.');
+            }
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException('Bộ phận được chọn không còn tồn tại.');
+            }
+
+            throw $e;
+        }
     }
 
-    public function update(Employee $employee, array $data): Employee
+    public function update(Employee $employee, array $data, ?int $expectedVersion = null): Employee
     {
         if ((int) $data['status'] === ActiveStatus::Inactive->value && $this->isCurrentUser($employee)) {
             throw new \RuntimeException('Bạn không thể tự chuyển hồ sơ của mình sang Ngưng hoạt động.');
         }
 
-        DB::transaction(function () use ($employee, $data) {
+        try {
+            $this->runMasterTransaction(function () use ($employee, $data, $expectedVersion) {
+                $newDeptId = array_key_exists('department_id', $data) ? ($data['department_id'] ?: null) : $employee->department_id;
+                if ($this->hasDatabase() && $newDeptId !== null) {
+                    $this->locks()->lockDepartments([(int) $newDeptId]);
+                }
 
-            $departmentId = array_key_exists('department_id', $data)
-                ? ($data['department_id'] ?: null)
-                : $employee->department_id;
+                // Tier 1.3: ALWAYS lock employees BEFORE accounts (eliminates RC-04 AB-BA deadlock)
+                if ($this->hasDatabase() && $employee->exists && $employee->id) {
+                    $this->locks()->lockEmployees([(int) $employee->id]);
+                }
+                $locked = $this->lockAndAssertVersion(
+                    $employee,
+                    $expectedVersion,
+                    'Hồ sơ nhân viên vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+                );
+                $target = $locked ?? $employee;
 
-            $this->employeeRepository->update($employee, [
-                'name' => $data['name'],
-                'unique_name' => $data['name'].' '.$employee->code,
-                'phone_number' => $data['phone_number'] ?? null,
-                'department_id' => $departmentId,
-                'note' => $data['note'] ?? null,
-                'status' => $data['status'],
-            ]);
+                $departmentId = array_key_exists('department_id', $data)
+                    ? ($data['department_id'] ?: null)
+                    : $target->department_id;
 
-            $becomingInactive = (int) $data['status'] === ActiveStatus::Inactive->value;
+                $this->employeeRepository->update($employee, [
+                    'name' => $data['name'],
+                    'unique_name' => $data['name'].' '.$target->code,
+                    'phone_number' => $data['phone_number'] ?? null,
+                    'department_id' => $departmentId,
+                    'note' => $data['note'] ?? null,
+                    'status' => $data['status'],
+                ]);
+                $this->bumpLockVersion($locked);
 
-            if ($becomingInactive && $employee->account && ! $employee->account->is_protected) {
-                $this->accountService->deactivate($employee->account);
+                $becomingInactive = (int) $data['status'] === ActiveStatus::Inactive->value;
+                $lockedAccount = $locked
+                    ? Account::query()->where('employee_id', $locked->id)->lockForUpdate()->first()
+                    : $employee->account;
+
+                if ($becomingInactive && $lockedAccount && ! $lockedAccount->is_protected) {
+                    $this->accountService->deactivate($lockedAccount);
+                }
+            });
+        } catch (Throwable $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new \RuntimeException('Tên hiển thị nhân viên đã tồn tại.');
             }
-        });
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException('Bộ phận được chọn không còn tồn tại.');
+            }
+
+            throw $e;
+        }
+
+        $this->flushPermissions();
 
         return $employee->fresh();
     }
 
-    public function updateProfile(Employee $employee, array $data): Employee
+    public function updateProfile(Employee $employee, array $data, ?int $expectedVersion = null): Employee
     {
-        $this->employeeRepository->update($employee, [
-            'name' => $data['name'],
-            'unique_name' => $data['name'].' '.$employee->code,
-            'phone_number' => $data['phone_number'] ?? null,
-        ]);
+        $this->runMasterTransaction(function () use ($employee, $data, $expectedVersion) {
+            if ($this->hasDatabase() && $employee->exists && $employee->id) {
+                $this->locks()->lockEmployees([(int) $employee->id]);
+            }
+            $locked = $this->lockAndAssertVersion(
+                $employee,
+                $expectedVersion,
+                'Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
+            );
+            $target = $locked ?? $employee;
+
+            $this->employeeRepository->update($employee, [
+                'name' => $data['name'],
+                'unique_name' => $data['name'].' '.$target->code,
+                'phone_number' => $data['phone_number'] ?? null,
+            ]);
+            $this->bumpLockVersion($locked);
+        });
 
         return $employee->fresh();
     }
@@ -111,22 +193,56 @@ class EmployeeService
             throw new \RuntimeException('Bạn không thể tự xóa hồ sơ của mình.');
         }
 
-        if ($employee->account?->is_protected) {
-            throw new \RuntimeException(
-                "Không thể xoá nhân viên \"{$employee->name}\" vì tài khoản được bảo vệ."
-            );
-        }
+        try {
+            $this->runMasterTransaction(function () use ($employee) {
+                // Tier 1.3: ALWAYS lock employees BEFORE accounts (eliminates RC-04 AB-BA deadlock!)
+                if ($this->hasDatabase() && $employee->exists && $employee->id) {
+                    $this->locks()->lockEmployees([(int) $employee->id]);
+                }
+                $locked = ($this->hasDatabase() && $employee->exists && $employee->id)
+                    ? Employee::query()->whereKey($employee->id)->first()
+                    : null;
 
-        DB::transaction(function () use ($employee) {
+                if ($this->hasDatabase() && $employee->exists && ! $locked) {
+                    return;
+                }
 
-            if ($employee->account) {
-                $this->accountService->delete($employee->account);
+                $target = $locked ?? $employee;
+                $lockedAccount = $locked
+                    ? Account::query()->where('employee_id', $locked->id)->lockForUpdate()->first()
+                    : $employee->account;
+
+                if ($lockedAccount?->is_protected) {
+                    throw new \RuntimeException(
+                        "Không thể xoá nhân viên \"{$target->name}\" vì tài khoản được bảo vệ."
+                    );
+                }
+
+                if ($locked && $lockedAccount) {
+                    $this->accountService->assertNotLastAdminForAccount($lockedAccount);
+                }
+
+                // Check FK usages BEFORE deleting account (ignore accounts since we delete it in the same tx)
+                $this->guardNotInUse('employees', 'id', $target->id, 'Nhân viên', $target->name, ignoreTables: ['accounts']);
+
+                if ($lockedAccount) {
+                    $this->accountService->delete($lockedAccount);
+                }
+
+                $this->employeeRepository->delete($employee);
+            });
+        } catch (Throwable $e) {
+            if ($this->isForeignKeyViolation($e)) {
+                throw new \RuntimeException(
+                    "Không thể xóa nhân viên \"{$employee->name}\" vì đang được sử dụng bởi dữ liệu liên quan. "
+                    .'Vui lòng chuyển sang trạng thái Ngưng hoạt động thay vì xóa.'
+                );
             }
 
-            $this->guardNotInUse('employees', 'id', $employee->id, 'Nhân viên', $employee->name);
+            throw $e;
+        }
 
-            $this->employeeRepository->delete($employee);
-        });
+        $this->flushPermissions();
     }
 
     private function isCurrentUser(Employee $employee): bool

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Services\Master\AccountService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 class PasswordController extends Controller
@@ -18,11 +17,7 @@ class PasswordController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
-        ]);
-
-        $accountService->logPasswordChange($request->user());
+        $accountService->changePassword($request->user(), $validated['password']);
 
         return back()->with('status', 'password-updated');
     }

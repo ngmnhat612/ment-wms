@@ -57,6 +57,7 @@
               'max_qty' => $rule->max_qty,
               'note' => $rule->note ?? '',
               'status' => $rule->status->value,
+              'lock_version' => (int) ($rule->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -93,6 +94,7 @@
 
   <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc tái đặt hàng" record-id-field="rId">
     <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
+    <input type="hidden" name="lock_version" id="rLockVersion" value="">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
@@ -352,7 +354,7 @@
   document.getElementById('rMaxQty').addEventListener('input', clearMinMaxValidation);
 
   function openModal(id = null, productId = null, employeeId = null,
-                minQty = 0, maxQty = 0, note = '', status = 1) {
+                minQty = 0, maxQty = 0, note = '', status = 1, lockVersion = null) {
     const modal  = new coreui.Modal(document.getElementById('ruleModal'));
     const form   = document.getElementById('ruleForm');
     const title  = document.getElementById('ruleModalLabel');
@@ -373,12 +375,14 @@
       title.textContent = 'Chỉnh sửa quy tắc';
       form.action       = `${routeBase}/${id}`;
       method.value      = 'PUT';
+      document.getElementById('rLockVersion').value = lockVersion ?? '';
       document.getElementById('rProductText').setAttribute('disabled', true);
     } else {
       title.textContent = 'Thêm quy tắc';
       form.action       = routeStore;
       method.value      = 'POST';
       if (!hasServerErrors) form.reset();
+      document.getElementById('rLockVersion').value = '';
       document.getElementById('rProductText').removeAttribute('disabled');
     }
 
@@ -404,7 +408,7 @@
     const btn = e.target.closest('[data-edit-reorder]');
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editReorder);
-    openModal(item.id, item.product_id, item.employee_id, item.min_qty, item.max_qty, item.note, item.status);
+    openModal(item.id, item.product_id, item.employee_id, item.min_qty, item.max_qty, item.note, item.status, item.lock_version);
   });
 
   @if ($errors->any())

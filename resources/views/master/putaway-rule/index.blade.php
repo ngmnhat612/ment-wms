@@ -61,6 +61,7 @@
               'location_id' => $rule->location_id,
               'status' => $rule->status->value,
               'note' => $rule->note ?? '',
+              'lock_version' => (int) ($rule->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -106,6 +107,7 @@
   <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc gán vị trí">
     <input type="hidden" name="rule_id" id="rRuleId" value="{{ old('rule_id') }}">
     <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
+    <input type="hidden" name="lock_version" id="rLockVersion" value="">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Quy tắc áp dụng <span class="text-danger">*</span></label>
@@ -342,7 +344,7 @@
     document.querySelectorAll('#locationField .invalid-feedback.d-block').forEach(el => el.remove());
   });
 
-  function openModal(id = null, applyOn = 'product', productId = null, categoryId = null, locationId = null, status = 1, note = '') {
+  function openModal(id = null, applyOn = 'product', productId = null, categoryId = null, locationId = null, status = 1, note = '', lockVersion = null) {
     const modal  = new coreui.Modal(document.getElementById('ruleModal'));
     const form   = document.getElementById('ruleForm');
     const title  = document.getElementById('ruleModalLabel');
@@ -359,6 +361,7 @@
     form.action       = `${routeBase}/${id}`;
     method.value      = 'PUT';
     document.getElementById('rRuleId').value = id;
+    document.getElementById('rLockVersion').value = lockVersion ?? '';
     document.getElementById('applyProduct').disabled  = true;
     document.getElementById('applyCategory').disabled = true;
     document.getElementById('rProductText').setAttribute('disabled', true);
@@ -373,6 +376,7 @@
     method.value      = 'POST';
     document.getElementById('rRuleId').value = '';
     if (!hasServerErrors) form.reset();
+    document.getElementById('rLockVersion').value = '';
     document.getElementById('applyProduct').disabled  = false;
     document.getElementById('applyCategory').disabled = false;
     document.getElementById('rProductText').removeAttribute('disabled');
@@ -405,7 +409,7 @@
     const btn = e.target.closest('[data-edit-putaway]');
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editPutaway);
-    openModal(item.id, item.apply_on, item.product_id, item.category_id, item.location_id, item.status, item.note);
+    openModal(item.id, item.apply_on, item.product_id, item.category_id, item.location_id, item.status, item.note, item.lock_version);
   });
 
   function showFieldError(field, message) {

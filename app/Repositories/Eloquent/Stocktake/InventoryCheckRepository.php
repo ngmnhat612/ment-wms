@@ -14,6 +14,7 @@ use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\InventoryCheckDetail;
 use App\Repositories\Contracts\Stocktake\InventoryCheckRepositoryInterface;
 use App\Rules\ReservedWarehouseDepartmentName;
+use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -174,11 +175,16 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
     public function generateCode(): string
     {
         $prefix = 'KK-'.now()->format('Ym').'-';
-        $last = InventoryCheck::where('code', 'like', $prefix.'%')
-            ->orderByDesc('code')
-            ->value('code');
+        $seq = app(SequenceGenerator::class)->next(
+            "inventory_check:{$prefix}",
+            function () use ($prefix): int {
+                $last = InventoryCheck::where('code', 'like', $prefix.'%')
+                    ->orderByDesc('code')
+                    ->value('code');
 
-        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
+                return $last ? (int) substr((string) $last, -4) : 0;
+            }
+        );
 
         return $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
@@ -323,12 +329,19 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
         $expandedNewIds = $this->expandLocationIdsWithFamily($newLocationIds);
 
         foreach ($activeChecks as $check) {
-            $existingLocationIds = $check->details()
+            $detailLocationIds = $check->details()
                 ->whereNotNull('system_location_id')
                 ->distinct()
                 ->pluck('system_location_id')
                 ->map(fn ($id) => (int) $id)
                 ->all();
+
+            $selectedLocationIds = $check->selectedLocations()
+                ->pluck('location_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $existingLocationIds = array_values(array_unique(array_merge($detailLocationIds, $selectedLocationIds)));
 
             if (empty($existingLocationIds)) {
                 continue;
@@ -353,16 +366,35 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             return [];
         }
 
-        $locations = Location::whereIn('id', $locationIds)->get();
+        $seedIds = array_values(array_unique(array_map('intval', $locationIds)));
+        $warehouseIds = Location::whereIn('id', $seedIds)->pluck('warehouse_id')->filter()->unique()->all();
 
-        $expanded = [];
+        $allLocations = Location::query()
+            ->when($warehouseIds !== [], fn ($q) => $q->whereIn('warehouse_id', $warehouseIds))
+            ->whereNotNull('parent_id')
+            ->get(['id', 'parent_id']);
 
-        foreach ($locations as $location) {
-            $expanded[] = $location->id;
-            $expanded = array_merge($expanded, $location->getDescendantIds());
+        $childrenByParent = [];
+        foreach ($allLocations as $loc) {
+            $childrenByParent[(int) $loc->parent_id][] = (int) $loc->id;
         }
 
-        return array_values(array_unique($expanded));
+        $visited = [];
+        $queue = $seedIds;
+        while ($queue !== []) {
+            $cur = array_shift($queue);
+            if (isset($visited[$cur])) {
+                continue;
+            }
+            $visited[$cur] = true;
+            foreach ($childrenByParent[$cur] ?? [] as $childId) {
+                if (! isset($visited[$childId])) {
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return array_keys($visited);
     }
 
     private function expandLocationIdsWithFamily(array $locationIds): array
@@ -371,18 +403,53 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             return [];
         }
 
-        $locations = Location::with('parent')
-            ->whereIn('id', $locationIds)
-            ->get();
+        $seedIds = array_values(array_unique(array_map('intval', $locationIds)));
+        $warehouseIds = Location::whereIn('id', $seedIds)->pluck('warehouse_id')->filter()->unique()->all();
 
-        $expanded = [];
+        $allLocations = Location::query()
+            ->when($warehouseIds !== [], fn ($q) => $q->whereIn('warehouse_id', $warehouseIds))
+            ->get(['id', 'parent_id']);
 
-        foreach ($locations as $location) {
-            $expanded[] = $location->id;
-            $expanded = array_merge($expanded, $location->getAncestorIds(), $location->getDescendantIds());
+        $parentById = [];
+        $childrenByParent = [];
+        foreach ($allLocations as $loc) {
+            $id = (int) $loc->id;
+            $pid = $loc->parent_id !== null ? (int) $loc->parent_id : null;
+            $parentById[$id] = $pid;
+            if ($pid !== null) {
+                $childrenByParent[$pid][] = $id;
+            }
         }
 
-        return array_values(array_unique($expanded));
+        $visited = [];
+
+        // Descendants (BFS)
+        $queue = $seedIds;
+        while ($queue !== []) {
+            $cur = array_shift($queue);
+            if (isset($visited[$cur])) {
+                continue;
+            }
+            $visited[$cur] = true;
+            foreach ($childrenByParent[$cur] ?? [] as $childId) {
+                if (! isset($visited[$childId])) {
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        // Ancestors (cycle-safe walk)
+        foreach ($seedIds as $id) {
+            $seenWalk = [$id => true];
+            $cur = $parentById[$id] ?? null;
+            while ($cur !== null && ! isset($seenWalk[$cur])) {
+                $seenWalk[$cur] = true;
+                $visited[$cur] = true;
+                $cur = $parentById[$cur] ?? null;
+            }
+        }
+
+        return array_keys($visited);
     }
 
     public function lockForUpdate(int $id): ?InventoryCheck

@@ -173,8 +173,15 @@ class StockIssueController extends Controller
         ]);
     }
 
-    public function edit(StockIssue $issue)
+    public function edit(Request $request, StockIssue $issue)
     {
+        if ($request->session()->pull('conflict_reload_url') !== null
+            && $request->user()->can('issue.edit')
+            && $issue->status !== DocumentStatus::Draft) {
+            return redirect()->route('issues.show', $issue)
+                ->with('error', $request->session()->get('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.'));
+        }
+
         Gate::authorize('update', $issue);
 
         if ($issue->status !== DocumentStatus::Draft) {

@@ -22,12 +22,18 @@ class Category extends Model
         'parent_id',
         'note',
         'status',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
     {
         return [
             'status' => ActiveStatus::class,
+            'lock_version' => 'integer',
         ];
     }
 
@@ -73,8 +79,16 @@ class Category extends Model
 
     public function getFullPathAttribute(): string
     {
-        return $this->parent
-            ? $this->parent->full_path.' > '.$this->name
-            : $this->name;
+        $parts = [$this->name];
+        $visited = [$this->id => true];
+        $node = $this->parent;
+
+        while ($node && ! isset($visited[$node->id])) {
+            $visited[$node->id] = true;
+            array_unshift($parts, $node->name);
+            $node = $node->parent;
+        }
+
+        return implode(' > ', $parts);
     }
 }

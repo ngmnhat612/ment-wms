@@ -65,7 +65,8 @@ class WarehouseController extends Controller
         Gate::authorize('update', $warehouse);
 
         try {
-            $this->warehouseService->update($warehouse, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->warehouseService->update($warehouse, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.warehouse.index')

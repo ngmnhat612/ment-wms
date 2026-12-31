@@ -245,7 +245,12 @@ document.addEventListener('click', (e) => {
             confirmLabel: confirmBtn.dataset.confirmLabel || null,
             variant: confirmBtn.dataset.confirmVariant || null,
             onConfirm: () => {
-                if (targetForm) targetForm.submit();
+                if (!targetForm) return;
+                if (typeof targetForm.requestSubmit === 'function') {
+                    targetForm.requestSubmit();
+                } else {
+                    targetForm.submit();
+                }
             },
         });
     }

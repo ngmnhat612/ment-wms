@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Master\Employee;
 use Spatie\Activitylog\Models\Activity;
 
 class ActivityLog extends Activity
@@ -12,7 +13,15 @@ class ActivityLog extends Activity
             $extra = [];
 
             if ($causer = $log->causer) {
-                $extra['causer_name'] = $causer->display_name ?? $causer->username ?? null;
+                if (method_exists($causer, 'employee') && $causer->relationLoaded('employee')) {
+                    $extra['causer_name'] = $causer->employee?->unique_name ?? $causer->username ?? null;
+                } elseif (! empty($causer->employee_id)) {
+                    $extra['causer_name'] = Employee::query()->whereKey($causer->employee_id)->value('unique_name')
+                        ?? $causer->username
+                        ?? null;
+                } else {
+                    $extra['causer_name'] = $causer->username ?? null;
+                }
             }
 
             $subject = $log->subject;

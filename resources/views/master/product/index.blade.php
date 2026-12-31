@@ -130,6 +130,7 @@
       <form id="productForm" method="POST" enctype="multipart/form-data" novalidate>
         @csrf
         <input type="hidden" name="_method" id="formMethod" value="POST">
+        <input type="hidden" name="lock_version" id="pLockVersion" value="">
 
         <div class="mb-3 fw-semibold text-primary border-bottom pb-1">Thông tin cơ bản</div>
 
@@ -403,6 +404,7 @@
                                           ? '[' . $effectiveLocation->code . '] ' . $effectiveLocation->name
                                           : '',
               'location_inherited' => $isInherited,
+              'lock_version'       => (int) ($p->lock_version ?? 1),
           ]];
       });
 @endphp
@@ -493,6 +495,7 @@
       title.textContent  = 'Chỉnh sửa vật tư';
       form.action        = `${routeBase}/${id}`;
       method.value       = 'PUT';
+      document.getElementById('pLockVersion').value = p.lock_version ?? 1;
 
       codeInput.value                             = p.code;
       document.getElementById('pName').value     = p.name;
@@ -520,6 +523,7 @@
       title.textContent = 'Thêm vật tư';
       form.action       = routeStore;
       method.value      = 'POST';
+      document.getElementById('pLockVersion').value = '';
 
       unlockCategoryForCreate();
       document.getElementById('pMinQty').value = 0;

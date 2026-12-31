@@ -52,6 +52,7 @@
               'name' => $uom->name,
               'note' => $uom->note ?? '',
               'status' => $uom->status->value,
+              'lock_version' => (int) ($uom->lock_version ?? 1),
           ];
         @endphp
         <tr>
@@ -84,6 +85,7 @@
   </div>
 
   <x-ui.form-modal id="uomModal" form-id="uomForm" title="Thêm đơn vị tính" record-id-field="uomFormId">
+    <input type="hidden" name="lock_version" id="uomLockVersion" value="">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -138,7 +140,7 @@
   const routeStore = '{{ route('master.uom.store') }}';
   const routeBase  = '{{ url('master/uom') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1) {
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
     const modal  = new coreui.Modal(document.getElementById('uomModal'));
     const form   = document.getElementById('uomForm');
     const title  = document.getElementById('uomModalLabel');
@@ -154,6 +156,7 @@
       title.textContent = 'Chỉnh sửa đơn vị tính';
       form.action       = `${routeBase}/${id}`;
       method.value      = 'PUT';
+      document.getElementById('uomLockVersion').value = lockVersion ?? '';
       codeEl.value      = code;
       codeEl.readOnly   = true;
       codeEl.classList.add('bg-body-secondary');
@@ -162,6 +165,7 @@
       form.action       = routeStore;
       method.value      = 'POST';
       form.reset();
+      document.getElementById('uomLockVersion').value = '';
       codeEl.value      = '';
       codeEl.readOnly   = false;
       codeEl.classList.remove('bg-body-secondary');
@@ -178,7 +182,7 @@
     if (!btn) return;
     const item = JSON.parse(btn.dataset.editUom);
     clearValidationErrors('uomForm');
-    openModal(item.id, item.code, item.name, item.note, item.status);
+    openModal(item.id, item.code, item.name, item.note, item.status, item.lock_version);
   });
 
   document.getElementById('uomCode').addEventListener('input', function () {

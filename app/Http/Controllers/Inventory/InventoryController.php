@@ -69,7 +69,7 @@ class InventoryController extends Controller
 
         $data = $request->validate([
             'product_id' => 'required|integer',
-            'lot_id' => 'nullable|integer',
+            'lot_id' => 'required|integer',
             'from_location_id' => 'required|integer',
             'to_location_id' => 'required|integer|different:from_location_id',
         ]);

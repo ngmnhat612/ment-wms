@@ -24,6 +24,11 @@ class ReorderRule extends Model
         'max_qty',
         'status',
         'note',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
@@ -32,6 +37,7 @@ class ReorderRule extends Model
             'min_qty' => 'decimal:3',
             'max_qty' => 'decimal:3',
             'status' => ActiveStatus::class,
+            'lock_version' => 'integer',
         ];
     }
 

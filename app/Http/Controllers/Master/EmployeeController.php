@@ -71,7 +71,8 @@ class EmployeeController extends Controller
         Gate::authorize('update', $employee);
 
         try {
-            $this->employeeService->update($employee, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->employeeService->update($employee, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.employee.index')

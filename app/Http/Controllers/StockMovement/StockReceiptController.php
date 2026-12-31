@@ -91,8 +91,15 @@ class StockReceiptController extends Controller
         ]);
     }
 
-    public function edit(StockReceipt $receipt)
+    public function edit(Request $request, StockReceipt $receipt)
     {
+        if ($request->session()->pull('conflict_reload_url') !== null
+            && $request->user()->can('receipt.edit')
+            && $receipt->status !== DocumentStatus::Draft) {
+            return redirect()->route('receipts.show', $receipt)
+                ->with('error', $request->session()->get('error', 'Chỉ có thể chỉnh sửa phiếu ở trạng thái Nháp.'));
+        }
+
         Gate::authorize('update', $receipt);
 
         if ($receipt->status !== DocumentStatus::Draft) {

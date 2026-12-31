@@ -19,12 +19,18 @@ class WarehouseEmployee extends Pivot
         'warehouse_id',
         'employee_id',
         'is_primary',
+        'lock_version',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 1,
     ];
 
     protected function casts(): array
     {
         return [
             'is_primary' => 'boolean',
+            'lock_version' => 'integer',
         ];
     }
 

@@ -56,7 +56,15 @@ class PutawayRuleController extends Controller
     {
         Gate::authorize('create', PutawayRule::class);
 
-        $this->putawayRuleService->create($request->validated());
+        try {
+            $this->putawayRuleService->create($request->validated());
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.putaway-rule.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.putaway-rule.index')
@@ -67,7 +75,16 @@ class PutawayRuleController extends Controller
     {
         Gate::authorize('update', $putaway_rule);
 
-        $this->putawayRuleService->update($putaway_rule, $request->validated());
+        try {
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->putawayRuleService->update($putaway_rule, $request->validated(), $expectedVersion);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.putaway-rule.index')
+                ->withInput()
+                ->withErrors(['form' => $e->getMessage()])
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.putaway-rule.index')
@@ -78,7 +95,13 @@ class PutawayRuleController extends Controller
     {
         Gate::authorize('delete', $putaway_rule);
 
-        $this->putawayRuleService->delete($putaway_rule);
+        try {
+            $this->putawayRuleService->delete($putaway_rule);
+        } catch (\RuntimeException $e) {
+            return redirect()
+                ->route('master.putaway-rule.index')
+                ->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('master.putaway-rule.index')

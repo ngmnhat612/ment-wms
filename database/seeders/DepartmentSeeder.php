@@ -16,6 +16,13 @@ class DepartmentSeeder extends Seeder
         ];
 
         foreach ($departments as $dept) {
+            $existingByName = DB::table('departments')->where('name', $dept['name'])->first();
+            if ($existingByName && $existingByName->code !== $dept['code']) {
+                DB::table('departments')->where('id', $existingByName->id)->update(['status' => 1]);
+
+                continue;
+            }
+
             DB::table('departments')->updateOrInsert(
                 ['code' => $dept['code']],
                 ['name' => $dept['name'], 'status' => 1],

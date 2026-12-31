@@ -62,7 +62,8 @@ class SupplierController extends Controller
         Gate::authorize('update', $supplier);
 
         try {
-            $this->supplierService->update($supplier, $request->validated());
+            $expectedVersion = $request->filled('lock_version') ? $request->integer('lock_version') : null;
+            $this->supplierService->update($supplier, $request->validated(), $expectedVersion);
         } catch (\RuntimeException $e) {
             return redirect()
                 ->route('master.supplier.index')

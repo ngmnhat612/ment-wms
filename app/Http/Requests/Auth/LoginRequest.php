@@ -37,11 +37,12 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        // Increment rate limiter BEFORE slow bcrypt verification to prevent parallel brute-force bypass (RC-23)
+        RateLimiter::hit($this->throttleKey());
+
         $active = fn ($account) => $account->isActive();
 
         if (! Auth::attemptWhen($this->only('username', 'password'), $active, $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
-
             $account = Auth::getLastAttempted();
             $locked = $account && ! $account->isActive()
                 && Hash::check($this->input('password'), $account->password);
