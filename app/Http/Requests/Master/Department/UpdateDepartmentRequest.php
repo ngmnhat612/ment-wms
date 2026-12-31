@@ -29,6 +29,9 @@ class UpdateDepartmentRequest extends FormRequest
         return [
             'name.required' => 'Vui lòng nhập tên bộ phận.',
             'name.max' => 'Tên bộ phận không quá 200 ký tự.',
+            'code.max' => 'Mã bộ phận không quá 20 ký tự.',
+            'code.unique' => 'Mã bộ phận đã tồn tại.',
+            'code.regex' => 'Mã bộ phận chỉ được phép chứa chữ cái và số.',
             'status.required' => 'Vui lòng chọn trạng thái.',
         ];
     }

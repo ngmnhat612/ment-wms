@@ -237,6 +237,13 @@ class StockService
             $relocatedFromId = null;
 
             if ($otherLocationStocks->isNotEmpty()) {
+                if ($otherLocationStocks->sum(fn (Stock $s) => (float) $s->reserved_qty) > 0.0001) {
+                    throw new \DomainException(
+                        "Lô hàng của vật tư {$this->productLabel($params['product_id'])} đang được giữ chỗ tại vị trí khác. "
+                        .'Hãy duyệt hoặc hủy phiếu xuất nháp liên quan trước, hoặc nhập đúng vào vị trí hiện tại của lô.'
+                    );
+                }
+
                 $sourceLocationIds = $otherLocationStocks->pluck('current_location_id')->unique()->all();
                 $this->assertNotFrozen($warehouseId, array_merge([$targetLocationId], $sourceLocationIds));
 

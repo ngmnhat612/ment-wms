@@ -14,7 +14,7 @@ class StoreWarehouseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => 'nullable|string|max:50|unique:warehouses,code',
+            'code' => 'nullable|string|max:20|unique:warehouses,code',
             'name' => 'required|string|max:200',
             'manager_id' => 'required|exists:employees,id',
             'phone' => 'nullable|string|max:20|regex:/^[0-9+\- ]+$/',
@@ -28,7 +28,7 @@ class StoreWarehouseRequest extends FormRequest
     {
         return [
             'phone.regex' => 'Số điện thoại chỉ gồm chữ số, dấu cách, + và -.',
-            'code.required' => 'Vui lòng nhập mã kho.',
+            'code.max' => 'Mã kho không được vượt quá 20 ký tự.',
             'code.unique' => 'Mã kho đã tồn tại.',
             'name.required' => 'Vui lòng nhập tên kho.',
             'manager_id.required' => 'Vui lòng chọn quản lý kho.',

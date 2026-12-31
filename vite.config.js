@@ -9,7 +9,11 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/crud-modal-helpers.js',
                 'resources/js/number-input-guard.js',
-                'resources/js/product/product-index.js'
+                'resources/js/product/product-index.js',
+                'resources/js/pages/stock-issue-form.js',
+                'resources/js/pages/stock-receipt-form.js',
+                'resources/js/pages/stock-out-request-form.js',
+                'resources/js/pages/stock-in-request-form.js',
             ],
             refresh: true,
         }),

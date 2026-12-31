@@ -85,7 +85,7 @@
   </div>
 
   <x-ui.form-modal id="uomModal" form-id="uomForm" title="Thêm đơn vị tính" record-id-field="uomFormId">
-    <input type="hidden" name="lock_version" id="uomLockVersion" value="">
+    <input type="hidden" name="lock_version" id="uomLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -114,7 +114,7 @@
       <label class="form-label fw-medium">Ghi chú</label>
       <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
                 id="uomNote" name="note"
-                rows="2" maxlength="500"></textarea>
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
       @error('note')
           <div class="invalid-feedback">{{ $message }}</div>
       @enderror
@@ -140,17 +140,17 @@
   const routeStore = '{{ route('master.uom.store') }}';
   const routeBase  = '{{ url('master/uom') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
-    const modal  = new coreui.Modal(document.getElementById('uomModal'));
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null, preserveErrors = false) {
+    const modal  = coreui.Modal.getOrCreateInstance(document.getElementById('uomModal'));
     const form   = document.getElementById('uomForm');
     const title  = document.getElementById('uomModalLabel');
     const method = document.getElementById('formMethod');
     const codeEl = document.getElementById('uomCode');
 
     setModalFormId('uomFormId', id);
-    document.getElementById('uomName').value = name;
-    document.getElementById('uomNote').value = note;
-    document.getElementById(status == 1 ? 'uomStatusActive' : 'uomStatusInactive').checked = true;
+    if (!preserveErrors) {
+      clearValidationErrors('uomForm');
+    }
 
     if (id) {
       title.textContent = 'Chỉnh sửa đơn vị tính';
@@ -164,13 +164,16 @@
       title.textContent = 'Thêm đơn vị tính';
       form.action       = routeStore;
       method.value      = 'POST';
-      form.reset();
+      if (!preserveErrors) form.reset();
       document.getElementById('uomLockVersion').value = '';
-      codeEl.value      = '';
+      codeEl.value      = preserveErrors ? code : '';
       codeEl.readOnly   = false;
       codeEl.classList.remove('bg-body-secondary');
-      document.getElementById('uomStatusActive').checked = true;
     }
+
+    document.getElementById('uomName').value = name;
+    document.getElementById('uomNote').value = note;
+    document.getElementById(status == 1 ? 'uomStatusActive' : 'uomStatusInactive').checked = true;
 
     const modalEl = document.getElementById('uomModal');
     focusOnShown(modalEl, id ? document.getElementById('uomName') : codeEl);
@@ -214,15 +217,19 @@
   }
 
   @if ($errors->any())
-
+      @php
+        $reopenPayload = [
+          'id' => old('id') ?: null,
+          'code' => (string) old('code', ''),
+          'name' => (string) old('name', ''),
+          'note' => (string) old('note', ''),
+          'status' => (int) old('status', 1),
+          'lock_version' => old('lock_version') ?: null,
+        ];
+      @endphp
       document.addEventListener('DOMContentLoaded', function () {
-        openModal(
-            {{ old('id') ?: 'null' }},
-            '{{ old("code") }}',
-            '{{ addslashes(old("name")) }}',
-            '{{ addslashes(old("note")) }}',
-            {{ old("status", 1) }}
-        );
+        const reopen = @json($reopenPayload);
+        openModal(reopen.id, reopen.code, reopen.name, reopen.note, reopen.status, reopen.lock_version, true);
       });
   @endif
 

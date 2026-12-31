@@ -13,7 +13,7 @@ class SupplierFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => strtoupper($this->faker->unique()->bothify('NCC####')),
+            'code' => 'NCC'.$this->faker->unique()->numberBetween(1000, 9999),
             'name' => $this->faker->unique()->words(2, true),
             'note' => $this->faker->optional()->sentence(),
             'status' => ActiveStatus::Active->value,

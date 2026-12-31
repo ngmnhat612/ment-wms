@@ -25,12 +25,23 @@ class InventoryFreeze extends Model
             ->dontSubmitEmptyLogs();
     }
 
+    private ?string $cachedCheckCode = null;
+
+    private bool $checkCodeResolved = false;
+
     public function tapActivity(Activity $activity, string $eventName): void
     {
-        $unfrozen = $eventName === 'updated' && $this->unfrozen_at;
-        $activity->event = $unfrozen ? 'unfrozen' : 'frozen';
-        $activity->description = ($unfrozen ? 'Mở khóa kho' : 'Khóa kho')
-            .' cho phiếu kiểm kê "'.$this->inventoryCheckCode().'"';
+        if ($eventName === 'created') {
+            $activity->event = 'frozen';
+            $activity->description = 'Khóa kho cho phiếu kiểm kê "'.$this->inventoryCheckCode().'"';
+
+            return;
+        }
+
+        if ($eventName === 'updated' && $this->wasChanged('unfrozen_at') && $this->unfrozen_at !== null) {
+            $activity->event = 'unfrozen';
+            $activity->description = 'Mở khóa kho cho phiếu kiểm kê "'.$this->inventoryCheckCode().'"';
+        }
     }
 
     public function activityLabel(): string
@@ -49,9 +60,14 @@ class InventoryFreeze extends Model
             return $this->inventoryCheck?->code;
         }
 
-        return $this->check_id
-            ? InventoryCheck::query()->whereKey($this->check_id)->value('code')
-            : null;
+        if (! $this->checkCodeResolved) {
+            $this->checkCodeResolved = true;
+            $this->cachedCheckCode = $this->check_id
+                ? InventoryCheck::query()->whereKey($this->check_id)->value('code')
+                : null;
+        }
+
+        return $this->cachedCheckCode;
     }
 
     protected $fillable = [

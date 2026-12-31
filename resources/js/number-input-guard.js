@@ -1,10 +1,13 @@
 function blockInvalidNumberKeys(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const invalidKeys = ['e', 'E', '+', '-', '.', ','];
     if (invalidKeys.includes(event.key)) event.preventDefault();
 }
 
 function blockInvalidNumberPaste(event) {
-    const pasted = (event.clipboardData || window.clipboardData).getData('text');
+    const clipboard = event.clipboardData || window.clipboardData;
+    if (!clipboard) return;
+    const pasted = (clipboard.getData('text') || '').trim();
     if (!/^\d+$/.test(pasted)) event.preventDefault();
 }
 
@@ -16,7 +19,7 @@ function sanitizeNumberInput(el) {
     const maxAttr = el.max !== '' ? el.max : el.dataset.max;
     if (maxAttr && cleaned !== '') {
         const maxVal = Number(maxAttr);
-        if (Number(cleaned) > maxVal) {
+        if (Number.isFinite(maxVal) && Number(cleaned) > maxVal) {
             cleaned = String(maxVal);
         }
     }

@@ -44,10 +44,15 @@ class DemoWorkflowSeeder extends Seeder
         InventoryCheckService $checks,
         StockAdjustmentService $adjustments,
     ): void {
+        if (app()->isProduction() && ! config('app.seed_demo', false)) {
+            return;
+        }
+
         if (StockInRequest::where('note', 'like', self::MARKER.'%')->exists()) {
             return;
         }
 
+        $previousUser = Auth::user();
         Auth::setUser(Account::where('username', 'admin@warehouse.local')->firstOrFail());
 
         $previousTestNow = Carbon::getTestNow();
@@ -279,7 +284,11 @@ class DemoWorkflowSeeder extends Seeder
                 ], $ycxLines);
                 $outRequests->complete($ycxDone);
 
-                $candateLot = Lot::where('product_id', $pCandate->id)->orderBy('expiry_date')->value('lot_number');
+                $candateLot = Lot::where('product_id', $pCandate->id)
+                    ->where(fn ($q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today->toDateString()))
+                    ->orderBy('expiry_date')
+                    ->value('lot_number')
+                    ?? Lot::where('product_id', $pCandate->id)->orderBy('expiry_date')->value('lot_number');
                 $outRequests->create([
                     'warehouse_id' => $warehouse->id,
                     'request_date' => $today->toDateString(),
@@ -339,53 +348,54 @@ class DemoWorkflowSeeder extends Seeder
                     ]]);
                 }
 
-                try {
-                    $check = $checks->create([
-                        'warehouse_id' => $warehouse->id,
-                        'check_scope' => InventoryCheckScope::ByArea->value,
-                        'check_type' => InventoryCheckType::Quantity->value,
-                        'check_date' => $today->toDateString(),
-                        'note' => self::MARKER.' Kiểm kê Khu B đã hoàn tất điều chỉnh',
-                    ], [$locations['VT0002']]);
+                $check = $checks->create([
+                    'warehouse_id' => $warehouse->id,
+                    'check_scope' => InventoryCheckScope::ByArea->value,
+                    'check_type' => InventoryCheckType::Quantity->value,
+                    'check_date' => $today->toDateString(),
+                    'note' => self::MARKER.' Kiểm kê Khu B đã hoàn tất điều chỉnh',
+                ], [$locations['VT0002']]);
 
-                    $counterId = Employee::active()
-                        ->whereHas('department', fn ($q) => $q->where('name', 'Kho'))
-                        ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouse->id))
-                        ->value('id');
+                $counterId = Employee::active()
+                    ->whereHas('department', fn ($q) => $q->where('name', 'Kho'))
+                    ->whereHas('warehouses', fn ($q) => $q->where('warehouses.id', $warehouse->id))
+                    ->value('id');
 
-                    if ($counterId) {
-                        $check->details()->update(['assignment_id' => $counterId]);
+                if ($counterId) {
+                    $check->details()->update(['assignment_id' => $counterId]);
+                }
+
+                $checks->start($check);
+
+                $targetDetailId = null;
+                $updates = [];
+                foreach ($check->details()->get() as $detail) {
+                    $actual = (float) $detail->system_qty;
+                    if ($targetDetailId === null && (int) $detail->product_id === (int) $pFifo->id) {
+                        $actual += 2;
+                        $targetDetailId = (int) $detail->id;
                     }
+                    $updates[] = ['id' => $detail->id, 'actual_qty' => $actual];
+                }
 
-                    $checks->start($check);
+                $checks->updateDetails($check, $updates);
+                $checks->complete($check);
 
-                    $targetDetailId = null;
-                    $updates = [];
-                    foreach ($check->details()->get() as $detail) {
-                        $actual = (float) $detail->system_qty;
-                        if ($targetDetailId === null && (int) $detail->product_id === (int) $pFifo->id) {
-                            $actual += 2;
-                            $targetDetailId = (int) $detail->id;
-                        }
-                        $updates[] = ['id' => $detail->id, 'actual_qty' => $actual];
-                    }
-
-                    $checks->updateDetails($check, $updates);
-                    $checks->complete($check);
-
-                    if ($targetDetailId !== null) {
-                        $adj = $adjustments->create($check, [
-                            'adjustment_date' => $today->toDateString(),
-                            'reason' => self::MARKER.' Điều chỉnh thừa 2 cái Rơ-le sau kiểm kê Khu B',
-                        ], [$targetDetailId]);
-                        $adjustments->complete($adj);
-                    }
-                } catch (\DomainException) {
-
+                if ($targetDetailId !== null) {
+                    $adj = $adjustments->create($check, [
+                        'adjustment_date' => $today->toDateString(),
+                        'note' => self::MARKER.' Điều chỉnh thừa 2 cái Rơ-le sau kiểm kê Khu B',
+                    ], [$targetDetailId]);
+                    $adjustments->complete($adj);
                 }
             })), [StockDocumentChanged::class]);
         } finally {
             Carbon::setTestNow($previousTestNow);
+            if ($previousUser) {
+                Auth::setUser($previousUser);
+            } else {
+                Auth::logout();
+            }
         }
     }
 }

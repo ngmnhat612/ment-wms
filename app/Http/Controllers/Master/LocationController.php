@@ -32,17 +32,12 @@ class LocationController extends Controller
         }
 
         $locations = $this->locationService->search($filters);
-        $totalCount = $this->locationService->totalCount();
-        $activeCount = $this->locationService->activeCount();
-        $internalCount = $this->locationService->internalCount();
-        $treeRoots = $this->locationService->getTreeRoots();
         $parentOptions = $this->locationService->getParentOptions();
         $defaultParentId = $parentOptions->first(fn ($p) => $p->isVirtual())?->id;
         $warehouses = $this->locationService->getActiveWarehouses();
 
         return view('master.location.index', compact(
-            'locations', 'totalCount', 'activeCount', 'internalCount',
-            'parentOptions', 'treeRoots', 'warehouses', 'defaultParentId'
+            'locations', 'parentOptions', 'warehouses', 'defaultParentId'
         ));
     }
 

@@ -107,7 +107,7 @@
   <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc gán vị trí">
     <input type="hidden" name="rule_id" id="rRuleId" value="{{ old('rule_id') }}">
     <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
-    <input type="hidden" name="lock_version" id="rLockVersion" value="">
+    <input type="hidden" name="lock_version" id="rLockVersion" value="{{ old('lock_version') }}">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Quy tắc áp dụng <span class="text-danger">*</span></label>
@@ -344,13 +344,16 @@
     document.querySelectorAll('#locationField .invalid-feedback.d-block').forEach(el => el.remove());
   });
 
-  function openModal(id = null, applyOn = 'product', productId = null, categoryId = null, locationId = null, status = 1, note = '', lockVersion = null) {
-    const modal  = new coreui.Modal(document.getElementById('ruleModal'));
+  function openModal(id = null, applyOn = 'product', productId = null, categoryId = null, locationId = null, status = 1, note = '', lockVersion = null, preserveErrors = false) {
+    const modal  = coreui.Modal.getOrCreateInstance(document.getElementById('ruleModal'));
     const form   = document.getElementById('ruleForm');
     const title  = document.getElementById('ruleModalLabel');
     const method = document.getElementById('formMethod');
 
-    clearValidation();
+    if (!preserveErrors) {
+      clearValidation();
+      document.querySelectorAll('#ruleForm .invalid-feedback.d-block').forEach(el => el.remove());
+    }
 
     const isProductInactive = productId != null && !products.some(p => p.id == productId);
     currentInactiveProductId = isProductInactive ? productId : null;
@@ -366,7 +369,6 @@
     document.getElementById('applyCategory').disabled = true;
     document.getElementById('rProductText').setAttribute('disabled', true);
     document.getElementById('rCategory').setAttribute('disabled', true);
-    document.querySelectorAll('#ruleForm .invalid-feedback.d-block').forEach(el => el.remove());
 
     revealInactiveOptionIfNeeded('rCategory', categoryId);
     revealInactiveOptionIfNeeded('rLocation', locationId);
@@ -375,7 +377,7 @@
     form.action       = routeStore;
     method.value      = 'POST';
     document.getElementById('rRuleId').value = '';
-    if (!hasServerErrors) form.reset();
+    if (!preserveErrors) form.reset();
     document.getElementById('rLockVersion').value = '';
     document.getElementById('applyProduct').disabled  = false;
     document.getElementById('applyCategory').disabled = false;
@@ -437,20 +439,20 @@
     label.textContent = 'Lưu';
   }
 
-  document.getElementById('ruleForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
-
+  document.getElementById('ruleForm').addEventListener('submit', function (e) {
     const type = document.getElementById('rApplyOn').value;
 
     if (type === 'product') {
         resolveProduct(true);
         if (!document.getElementById('rProduct').value) {
+            e.preventDefault();
             document.getElementById('rProductText').focus();
             return;
         }
     }
 
     if (type === 'category' && !document.getElementById('rCategory').value) {
+      e.preventDefault();
       document.getElementById('rCategory').classList.add('is-invalid');
       document.getElementById('rCategoryError').textContent = 'Vui lòng chọn danh mục.';
       document.getElementById('rCategory').focus();
@@ -458,60 +460,63 @@
     }
 
     if (!document.getElementById('rLocation').value) {
+      e.preventDefault();
       document.getElementById('rLocation').classList.add('is-invalid');
       document.getElementById('rLocationError').textContent = 'Vui lòng chọn vị trí gợi ý.';
       document.getElementById('rLocation').focus();
       return;
     }
 
-    const form    = document.getElementById('ruleForm');
     const btn     = document.getElementById('rSubmitBtn');
     const spinner = document.getElementById('rSubmitSpinner');
     const label   = document.getElementById('rSubmitLabel');
     btn.disabled    = true;
     spinner.classList.remove('d-none');
     label.textContent = 'Đang lưu...';
+  });
 
-    try {
-      const response = await fetch(form.action, {
-        method: 'POST', 
-        headers: {
-          'Accept': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: new FormData(form),
-      });
+  @if ($errors->any())
+    @php
+      $reopenPayload = [
+        'id' => old('rule_id') ?: null,
+        'apply_on' => old('apply_on', 'product'),
+        'product_id' => old('product_id') ?: null,
+        'category_id' => old('category_id') ?: null,
+        'location_id' => old('location_id') ?: null,
+        'status' => (int) old('status', 1),
+        'note' => (string) old('note', ''),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
+    document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($reopenPayload);
+      openModal(
+        reopen.id,
+        reopen.apply_on,
+        reopen.product_id,
+        reopen.category_id,
+        reopen.location_id,
+        reopen.status,
+        reopen.note,
+        reopen.lock_version,
+        true
+      );
+    });
+  @endif
 
-      if (response.ok) {
-
-        window.location.href = routeBase;
-        return;
-      }
-
-      if (response.status === 422) {
-        const data = await response.json();
-        const errors = data.errors || {};
-        Object.keys(errors).forEach(field => {
-          showFieldError(field, errors[field][0]);
-        });
-
-        const firstField = Object.keys(errors)[0];
-        const focusMap = { product_id: 'rProductText', category_id: 'rCategory', location_id: 'rLocation' };
-        document.getElementById(focusMap[firstField] || '')?.focus();
-        resetSubmitButton();
-        return;
-      }
-
-      document.getElementById('rProductError').textContent = 'Đã có lỗi xảy ra, vui lòng thử lại.';
-      resetSubmitButton();
-    } catch (err) {
-      document.getElementById('rProductError').textContent = 'Không thể kết nối máy chủ, vui lòng thử lại.';
-      resetSubmitButton();
+  document.getElementById('ruleModal').addEventListener('shown.coreui.modal', function () {
+    const productEl = document.getElementById('rProductText');
+    const categoryEl = document.getElementById('rCategory');
+    const locationEl = document.getElementById('rLocation');
+    if (productEl && !productEl.disabled && !document.getElementById('productField').classList.contains('d-none')) {
+      productEl.focus();
+    } else if (categoryEl && !categoryEl.disabled && !document.getElementById('categoryField').classList.contains('d-none')) {
+      categoryEl.focus();
+    } else {
+      locationEl?.focus();
     }
   });
 
-  document.getElementById('ruleModal').addEventListener('shown.coreui.modal', function () {
-    document.getElementById('rProductText').focus();
-  });
+  document.getElementById('ruleModal').addEventListener('hidden.coreui.modal', resetSubmitButton);
 </script>
 @endpush

@@ -93,6 +93,13 @@ class ReorderRuleService
     {
         try {
             $this->runMasterTransaction(function () use ($rule, $data, $expectedVersion) {
+                if ($this->hasDatabase()) {
+                    $productIds = array_filter([$rule->product_id, $data['product_id'] ?? null]);
+                    if ($productIds !== []) {
+                        $this->locks()->lockProducts($productIds);
+                    }
+                }
+
                 $locked = $this->lockAndAssertVersion(
                     $rule,
                     $expectedVersion,
@@ -127,7 +134,7 @@ class ReorderRuleService
         });
     }
 
-    public function syncForProduct(int $productId, int $warehouseId, int $minQty, int $maxQty): void
+    public function syncForProduct(int $productId, int $warehouseId, int|float $minQty, int|float $maxQty): void
     {
         $this->runMasterTransaction(function () use ($productId, $warehouseId, $minQty, $maxQty) {
             if ($this->hasDatabase()) {
@@ -143,8 +150,11 @@ class ReorderRuleService
                     'max_qty' => $maxQty,
                 ]);
                 $this->bumpLockVersion($locked);
-                $existing->fresh();
 
+                return;
+            }
+
+            if ((float) $minQty == 0.0 && (float) $maxQty == 0.0) {
                 return;
             }
 
@@ -176,9 +186,9 @@ class ReorderRuleService
         });
     }
 
-    public function syncForNewProduct(int $productId, int $warehouseId, int $minQty, int $maxQty): void
+    public function syncForNewProduct(int $productId, int $warehouseId, int|float $minQty, int|float $maxQty): void
     {
-        if ($minQty === 0 && $maxQty === 0) {
+        if ((float) $minQty == 0.0 && (float) $maxQty == 0.0) {
             return;
         }
 

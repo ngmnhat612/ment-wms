@@ -11,7 +11,7 @@ use Tests\TestCase;
 class RouteAuthorizationCoverageTest extends TestCase
 {
     private const SELF_SERVICE = [
-        'confirm-password', 'password', 'logout', 'under-construction',
+        'confirm-password', 'password', 'logout',
 
         'notifications', 'notifications/{id}/read', 'notifications/read-all',
     ];

@@ -14,7 +14,8 @@
   $isIn     = \App\Enums\LedgerDirection::In->value;
   $draftVal = \App\Enums\DocumentStatus::Draft->value;
 
-  $canMovements = auth()->user()->can('receipt.view') && auth()->user()->can('issue.view');
+  $canReceipt   = auth()->user()->can('receipt.view');
+  $canIssue     = auth()->user()->can('issue.view');
   $canRequests  = auth()->user()->can('stock_request.view');
   $canStocktake = auth()->user()->can('stocktake.view');
   $canReport    = auth()->user()->can('report.view');
@@ -26,9 +27,10 @@
       : \App\Enums\InventoryCheckStatus::Draft->value;
 @endphp
 
+  @if($canReceipt || $canIssue || $canRequests || $canStocktake)
   <div class="fw-semibold text-body-secondary small text-uppercase mb-2">Việc cần làm hôm nay</div>
   <div class="row g-3 mb-4">
-    @if($canMovements)
+    @if($canReceipt)
       <div class="col-sm-6 col-xl-3">
         <x-ui.stat-card
           variant="icon"
@@ -38,6 +40,8 @@
           icon="cil-arrow-thick-bottom"
           :href="route('stock-movements.index', ['movement_type' => 'receipt', 'status' => $draftVal])" />
       </div>
+    @endif
+    @if($canIssue)
       <div class="col-sm-6 col-xl-3">
         <x-ui.stat-card
           variant="icon"
@@ -73,10 +77,11 @@
       </div>
     @endif
   </div>
+  @endif
 
-  @if($canMovements || $canRequests || $canStocktake)
+  @if($canReceipt || $canIssue || $canRequests || $canStocktake)
     <div class="row g-3 mb-4">
-      @if($canMovements)
+      @if($canReceipt)
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Phiếu nhập nháp" flush class="h-100">
             <x-ui.data-table :wrapped="false" :datagrid="false">
@@ -99,7 +104,9 @@
             </x-ui.data-table>
           </x-ui.section-card>
         </div>
+      @endif
 
+      @if($canIssue)
         <div class="col-md-6 col-xl-3">
           <x-ui.section-card title="Phiếu xuất nháp" flush class="h-100">
             <x-ui.data-table :wrapped="false" :datagrid="false">
@@ -346,6 +353,7 @@
     </div>
   @endif
 
+  @if($canLedger)
   <x-ui.section-card title="Giao dịch gần đây" flush>
     <x-ui.data-table :wrapped="false" :datagrid="false">
       <x-slot:head>
@@ -392,6 +400,7 @@
       @endforelse
     </x-ui.data-table>
   </x-ui.section-card>
+  @endif
 @endsection
 
 @push('scripts')

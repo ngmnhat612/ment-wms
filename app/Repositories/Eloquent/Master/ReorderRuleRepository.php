@@ -91,7 +91,6 @@ class ReorderRuleRepository implements ReorderRuleRepositoryInterface
 
     public function deleteByProduct(int $productId): void
     {
-
-        ReorderRule::where('product_id', $productId)->get()->each->delete();
+        ReorderRule::where('product_id', $productId)->orderBy('id')->lockForUpdate()->get()->each->delete();
     }
 }

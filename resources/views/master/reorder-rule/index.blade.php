@@ -94,7 +94,7 @@
 
   <x-ui.form-modal id="ruleModal" form-id="ruleForm" title="Thêm quy tắc tái đặt hàng" record-id-field="rId">
     <input type="hidden" name="warehouse_id" value="{{ $defaultWarehouse?->id }}">
-    <input type="hidden" name="lock_version" id="rLockVersion" value="">
+    <input type="hidden" name="lock_version" id="rLockVersion" value="{{ old('lock_version') }}">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Vật tư <span class="text-danger">*</span></label>
@@ -354,13 +354,15 @@
   document.getElementById('rMaxQty').addEventListener('input', clearMinMaxValidation);
 
   function openModal(id = null, productId = null, employeeId = null,
-                minQty = 0, maxQty = 0, note = '', status = 1, lockVersion = null) {
-    const modal  = new coreui.Modal(document.getElementById('ruleModal'));
+                minQty = 0, maxQty = 0, note = '', status = 1, lockVersion = null, preserveErrors = false) {
+    const modal  = coreui.Modal.getOrCreateInstance(document.getElementById('ruleModal'));
     const form   = document.getElementById('ruleForm');
     const title  = document.getElementById('ruleModalLabel');
     const method = document.getElementById('formMethod');
 
-    clearValidation();
+    if (!preserveErrors) {
+      clearValidation();
+    }
 
     document.getElementById('rId').value = id ?? '';
 
@@ -412,27 +414,44 @@
   });
 
   @if ($errors->any())
-    openModal(
-      {{ old('id') ?? 'null' }},
-      {{ old('product_id') ?? 'null' }},
-      {{ old('employee_id') ?? 'null' }},
-      {{ old('min_qty', 0) }},
-      {{ old('max_qty', 0) }},
-      '{{ addslashes(old('note')) }}',
-      {{ old('status', 1) }}
-    );
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'product_id' => old('product_id') ?: null,
+        'employee_id' => old('employee_id') ?: null,
+        'min_qty' => old('min_qty', 0),
+        'max_qty' => old('max_qty', 0),
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
+    document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($reopenPayload);
+      openModal(
+        reopen.id,
+        reopen.product_id,
+        reopen.employee_id,
+        reopen.min_qty,
+        reopen.max_qty,
+        reopen.note,
+        reopen.status,
+        reopen.lock_version,
+        true
+      );
 
-    @foreach ($errors->keys() as $field)
-      document.getElementById(
-        @switch($field)
-          @case('min_qty')     'rMinQty'      @break
-          @case('max_qty')     'rMaxQty'      @break
-          @case('product_id')  'rProductText' @break
-          @case('employee_id') 'rEmployeeText' @break
-          @default             ''
-        @endswitch
-      )?.classList.add('is-invalid');
-    @endforeach
+      @foreach ($errors->keys() as $field)
+        document.getElementById(
+          @switch($field)
+            @case('min_qty')     'rMinQty'      @break
+            @case('max_qty')     'rMaxQty'      @break
+            @case('product_id')  'rProductText' @break
+            @case('employee_id') 'rEmployeeText' @break
+            @default             ''
+          @endswitch
+        )?.classList.add('is-invalid');
+      @endforeach
+    });
   @endif
 
   const serverFieldMap = {

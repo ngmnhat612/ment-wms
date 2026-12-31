@@ -13,7 +13,7 @@ class EmployeeRepository implements EmployeeRepositoryInterface
 {
     public function search(array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        $query = Employee::with(['account', 'department']);
+        $query = Employee::with(['account.roles', 'department']);
 
         if (! empty($filters['search'])) {
             $search = $filters['search'];

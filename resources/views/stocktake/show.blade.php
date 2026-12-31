@@ -80,6 +80,8 @@
   </x-slot:actions>
 </x-ui.page-header>
 
+<x-ui.form-errors class="mb-3" />
+
 @if($status === \App\Enums\InventoryCheckStatus::Draft && ($unassignedCount ?? 0) > 0)
   <x-ui.alert type="warning" class="mb-3">
     Còn <strong>{{ $unassignedCount }}</strong> dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.

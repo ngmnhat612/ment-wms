@@ -4,13 +4,10 @@ namespace App\Repositories\Contracts\StockMovement;
 
 use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockIssueDetail;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 interface StockIssueRepositoryInterface
 {
-    public function paginate(array $filters, int $perPage = 20): LengthAwarePaginator;
-
     public function findWithDetails(int $id): ?StockIssue;
 
     public function lockForUpdate(int $id): ?StockIssue;
@@ -30,6 +27,4 @@ interface StockIssueRepositoryInterface
     public function updateDetailActualQty(StockIssueDetail $detail, float $qty): void;
 
     public function totalCount(): int;
-
-    public function reservedQtyByLotLocation(int $issueId, int $productId): array;
 }

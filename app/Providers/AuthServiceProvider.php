@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Listeners\LogAuthActivity;
 use App\Models\Inventory\Stock;
 use App\Models\Master\Account;
-use App\Models\Master\Brand;
 use App\Models\Master\Category;
 use App\Models\Master\Department;
 use App\Models\Master\Employee;
@@ -17,17 +16,14 @@ use App\Models\Master\Sn;
 use App\Models\Master\Supplier;
 use App\Models\Master\Uom;
 use App\Models\Master\Warehouse;
-use App\Models\Master\WarehouseEmployee;
 use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
 use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
 use App\Models\Stocktake\InventoryCheck;
-use App\Models\Stocktake\InventoryFreeze;
 use App\Models\Stocktake\StockAdjustment;
 use App\Policies\Inventory\StockPolicy;
 use App\Policies\Master\AccountPolicy;
-use App\Policies\Master\BrandPolicy;
 use App\Policies\Master\CategoryPolicy;
 use App\Policies\Master\DepartmentPolicy;
 use App\Policies\Master\EmployeePolicy;
@@ -38,7 +34,6 @@ use App\Policies\Master\ReorderRulePolicy;
 use App\Policies\Master\SnPolicy;
 use App\Policies\Master\SupplierPolicy;
 use App\Policies\Master\UomPolicy;
-use App\Policies\Master\WarehouseEmployeePolicy;
 use App\Policies\Master\WarehousePolicy;
 use App\Policies\Report\AlertReportPolicy;
 use App\Policies\StockMovement\StockIssuePolicy;
@@ -46,7 +41,6 @@ use App\Policies\StockMovement\StockReceiptPolicy;
 use App\Policies\StockRequest\StockInRequestPolicy;
 use App\Policies\StockRequest\StockOutRequestPolicy;
 use App\Policies\Stocktake\InventoryCheckPolicy;
-use App\Policies\Stocktake\InventoryFreezePolicy;
 use App\Policies\Stocktake\StockAdjustmentPolicy;
 use App\Services\Permission\PermissionResolver;
 use Illuminate\Auth\Events\Failed;
@@ -66,7 +60,6 @@ class AuthServiceProvider extends ServiceProvider
         Category::class => CategoryPolicy::class,
         Product::class => ProductPolicy::class,
         Uom::class => UomPolicy::class,
-        Brand::class => BrandPolicy::class,
         Warehouse::class => WarehousePolicy::class,
         ReorderRule::class => ReorderRulePolicy::class,
         PutawayRule::class => PutawayRulePolicy::class,
@@ -74,7 +67,6 @@ class AuthServiceProvider extends ServiceProvider
         Supplier::class => SupplierPolicy::class,
         Department::class => DepartmentPolicy::class,
         Sn::class => SnPolicy::class,
-        WarehouseEmployee::class => WarehouseEmployeePolicy::class,
 
         StockReceipt::class => StockReceiptPolicy::class,
         StockIssue::class => StockIssuePolicy::class,
@@ -85,7 +77,6 @@ class AuthServiceProvider extends ServiceProvider
         StockOutRequest::class => StockOutRequestPolicy::class,
 
         InventoryCheck::class => InventoryCheckPolicy::class,
-        InventoryFreeze::class => InventoryFreezePolicy::class,
         StockAdjustment::class => StockAdjustmentPolicy::class,
 
     ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Master\PutawayRule;
 
+use App\Enums\LocationType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,8 @@ class StorePutawayRuleRequest extends FormRequest
 
     public function rules(): array
     {
+        $warehouseId = $this->input('warehouse_id');
+
         return [
             'apply_on' => 'required|in:product,category',
             'product_id' => [
@@ -21,17 +24,22 @@ class StorePutawayRuleRequest extends FormRequest
                 'required_if:apply_on,product',
                 'exists:products,id',
                 Rule::unique('putaway_rules')
-                    ->where('warehouse_id', $this->input('warehouse_id')),
+                    ->where('warehouse_id', $warehouseId),
             ],
             'category_id' => [
                 'nullable',
                 'required_if:apply_on,category',
                 'exists:categories,id',
                 Rule::unique('putaway_rules')
-                    ->where('warehouse_id', $this->input('warehouse_id')),
+                    ->where('warehouse_id', $warehouseId),
             ],
             'warehouse_id' => 'required|exists:warehouses,id',
-            'location_id' => 'required|exists:locations,id',
+            'location_id' => [
+                'required',
+                Rule::exists('locations', 'id')
+                    ->where('type', LocationType::Internal->value)
+                    ->where(fn ($q) => $warehouseId ? $q->where('warehouse_id', $warehouseId) : $q),
+            ],
             'note' => 'nullable|string|max:500',
             'status' => 'required|in:0,1',
         ];

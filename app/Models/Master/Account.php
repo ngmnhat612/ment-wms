@@ -38,7 +38,6 @@ class Account extends Authenticatable
         'username',
         'password',
         'status',
-        'is_protected',
         'lock_version',
     ];
 
@@ -54,6 +53,7 @@ class Account extends Authenticatable
     protected function casts(): array
     {
         return [
+            'employee_id' => 'integer',
             'password' => 'hashed',
             'status' => ActiveStatus::class,
             'is_protected' => 'boolean',

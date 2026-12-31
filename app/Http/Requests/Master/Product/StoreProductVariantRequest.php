@@ -59,8 +59,7 @@ class StoreProductVariantRequest extends FormRequest
             'max_qty.gte' => 'Ngưỡng tối thiểu không được vượt quá ngưỡng tối đa.',
             'min_qty.max' => 'Ngưỡng tối thiểu phải bé hơn 99999999.',
             'max_qty.max' => 'Ngưỡng tối đa phải bé hơn 99999999.',
-            'location_id' => 'nullable|exists:locations,id',
-            'status.required' => 'Vui lòng chọn trạng thái.',
+            'location_id.exists' => 'Vị trí gợi ý nhập không hợp lệ.',
         ];
     }
 

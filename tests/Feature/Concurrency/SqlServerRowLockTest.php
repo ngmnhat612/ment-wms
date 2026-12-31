@@ -7,28 +7,39 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('slow')]
 class SqlServerRowLockTest extends TestCase
 {
     private ?array $sqlsrvConfig = null;
+
+    private function skipOrFailSqlsrv(string $reason): void
+    {
+        if (filter_var(getenv('REQUIRE_SQLSRV_TESTS') ?: '', FILTER_VALIDATE_BOOLEAN)) {
+            $this->fail("REQUIRE_SQLSRV_TESTS=1 nhưng không thể chạy kiểm thử SQL Server: {$reason}");
+        }
+
+        $this->markTestSkipped($reason);
+    }
 
     protected function setUp(): void
     {
         parent::setUp();
 
         if (! extension_loaded('pdo_sqlsrv')) {
-            $this->markTestSkipped('Driver pdo_sqlsrv chưa được cài đặt.');
+            $this->skipOrFailSqlsrv('Driver pdo_sqlsrv chưa được cài đặt.');
         }
 
         $envFile = base_path('.env');
         if (! is_file($envFile)) {
-            $this->markTestSkipped('Không tìm thấy file .env để lấy cấu hình SQL Server.');
+            $this->skipOrFailSqlsrv('Không tìm thấy file .env để lấy cấu hình SQL Server.');
         }
 
         $env = Dotenv::parse(file_get_contents($envFile));
         if (($env['DB_CONNECTION'] ?? '') !== 'sqlsrv') {
-            $this->markTestSkipped('File .env không cấu hình DB_CONNECTION=sqlsrv.');
+            $this->skipOrFailSqlsrv('File .env không cấu hình DB_CONNECTION=sqlsrv.');
         }
 
         $this->sqlsrvConfig = array_merge(config('database.connections.sqlsrv', []), [
@@ -46,7 +57,7 @@ class SqlServerRowLockTest extends TestCase
         try {
             DB::connection('sqlsrv_lock_a')->select('SELECT 1 AS ok');
         } catch (\Throwable $e) {
-            $this->markTestSkipped('Không kết nối được SQL Server: '.$e->getMessage());
+            $this->skipOrFailSqlsrv('Không kết nối được SQL Server: '.$e->getMessage());
         }
     }
 
@@ -65,7 +76,7 @@ class SqlServerRowLockTest extends TestCase
         $warehouseId = $connA->table('warehouses')->value('id');
         $accountId = $connA->table('accounts')->value('id');
         if (! $warehouseId || ! $accountId) {
-            $this->markTestSkipped('DB SQL Server chưa có dữ liệu warehouses/accounts tối thiểu.');
+            $this->skipOrFailSqlsrv('DB SQL Server chưa có dữ liệu warehouses/accounts tối thiểu.');
         }
 
         $code = 'LOCKTEST-'.strtoupper(Str::random(8));
@@ -136,7 +147,7 @@ class SqlServerRowLockTest extends TestCase
         $locationId = $connA->table('locations')->where('warehouse_id', $warehouseId)->value('id');
 
         if (! $warehouseId || ! $accountId || ! $productId || ! $uomId || ! $locationId) {
-            $this->markTestSkipped('DB SQL Server chưa đủ dữ liệu nền để test khóa từng dòng kiểm kê.');
+            $this->skipOrFailSqlsrv('DB SQL Server chưa đủ dữ liệu nền để test khóa từng dòng kiểm kê.');
         }
 
         $code = 'KKLOCK-'.strtoupper(Str::random(8));

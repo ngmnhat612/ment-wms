@@ -67,7 +67,9 @@
 <x-ui.form-errors class="mb-4" />
 
 @if($diffDetails->isEmpty())
-
+  <x-ui.alert type="info">
+    Tất cả các dòng chênh lệch của phiếu kiểm kê này đã được xử lý hoặc đang nằm trong phiếu điều chỉnh khác.
+  </x-ui.alert>
 @else
 
 <form method="POST"
@@ -114,6 +116,8 @@
     @error('detail_ids')
       <x-ui.alert type="danger" class="mx-3 mt-3 mb-0">{{ $message }}</x-ui.alert>
     @enderror
+
+    <div id="adjustmentAlertContainer"></div>
 
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -166,7 +170,7 @@
                 : 'table-warning';
 @endphp
             <tr class="{{ $rowClass }}">
-              <th scope="row" class="text-center">{{ $index + 1 }}</th>
+              <th scope="row" class="text-center">{{ $loop->iteration }}</th>
               <td>
                 <label class="mb-0" for="detail_{{ $d->id }}">
                   <div class="fw-medium">{{ $d->product->name ?? '-' }}</div>
@@ -525,7 +529,13 @@
 
       if (hasError) {
         e.preventDefault();
-        alert('Vui lòng nhập/chọn đúng số lượng sê-ri cho các dòng theo dõi Lô + Sê-ri trước khi lưu.');
+        const container = document.getElementById('adjustmentAlertContainer');
+        if (typeof window.renderAlertList === 'function') {
+          window.renderAlertList(container, 'Vui lòng kiểm tra lại thông tin:', [
+            'Vui lòng nhập/chọn đúng số lượng sê-ri cho các dòng theo dõi Lô + Sê-ri trước khi lưu.',
+          ]);
+        }
+        container?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
       }
     });

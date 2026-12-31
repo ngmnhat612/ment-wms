@@ -78,7 +78,7 @@ class DepartmentServiceTest extends TestCase
 
     public function test_delete_removes_department_when_not_in_use(): void
     {
-        $department = new Department(['name' => 'Kho']);
+        $department = new Department(['name' => 'Kế toán']);
         $department->id = 1;
 
         $service = $this->serviceWithUsages(DepartmentService::class, [$this->repo, $this->codeGen], []);
@@ -91,14 +91,14 @@ class DepartmentServiceTest extends TestCase
 
     public function test_delete_throws_exception_when_department_is_in_use(): void
     {
-        $department = new Department(['name' => 'Kho']);
+        $department = new Department(['name' => 'Kế toán']);
         $department->id = 1;
 
         $service = $this->serviceWithUsages(DepartmentService::class, [$this->repo, $this->codeGen], ['Nhân viên']);
         $this->repo->shouldNotReceive('delete');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Không thể xóa Bộ phận "Kho" vì đang được sử dụng bởi: Nhân viên.');
+        $this->expectExceptionMessage('Không thể xóa Bộ phận "Kế toán" vì đang được sử dụng bởi: Nhân viên.');
 
         $service->delete($department);
     }

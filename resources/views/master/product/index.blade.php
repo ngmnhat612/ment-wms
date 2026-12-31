@@ -241,7 +241,7 @@
             <div class="flex-grow-1 min-w-0">
               <div class="d-flex align-items-center gap-2">
                 <input type="file" id="pImage" name="image" class="d-none"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      accept="image/jpeg,image/png,image/webp"
                       onchange="previewImage(this)">
 
                 <label for="pImage" class="input-group input-group-sm mb-0 wms-file-input">
@@ -290,7 +290,7 @@
               @endforeach
             </select>
           </div>
-          <div class="mb-3 d-none" id="alertExpiryWrap">
+          <div class="col-12 mb-3 d-none" id="alertExpiryWrap">
             <label class="form-label">
               Cảnh báo trước hết hạn (ngày) <span class="text-danger">*</span>
             </label>
@@ -393,6 +393,7 @@
               'specification'      => $p->specification ?? '',
               'tracking_type'      => $p->tracking_type?->value ?? 1,
               'stock_rotation'     => $p->stock_rotation?->value ?? 1,
+              'alert_before_expiry'=> $p->alert_before_expiry,
               'status'             => $p->status?->value ?? 1,
               'image_path'         => $p->image_path ?? '',
               'image_url'          => $p->image_path ? Storage::url($p->image_path) : '',
@@ -465,6 +466,17 @@
     if (hint) hint.classList.toggle('d-none', !isInherited);
   }
 
+  function syncRotationExpiry(rotation, value = '') {
+    const wrap = document.getElementById('alertExpiryWrap');
+    const input = document.getElementById('pAlertExpiry');
+    const isFEFO = String(rotation) === '2';
+    wrap?.classList.toggle('d-none', !isFEFO);
+    if (input) {
+      input.required = isFEFO;
+      input.value = isFEFO ? (value ?? '') : '';
+    }
+  }
+
   function openForm(id = null) {
     const offcanvasEl = document.getElementById('productOffcanvas');
     const offcanvas   = new coreui.OffCanvas(offcanvasEl);
@@ -503,6 +515,7 @@
       document.getElementById('pSpec').value      = p.specification;
       document.getElementById('pTracking').value  = p.tracking_type;
       document.getElementById('pRotation').value  = p.stock_rotation;
+      syncRotationExpiry(p.stock_rotation, p.alert_before_expiry ?? '');
       document.getElementById(p.status == 1 ? 'pStatusActive' : 'pStatusInactive').checked = true;
       document.getElementById('pMinQty').value = p.min_qty ?? 0;
       document.getElementById('pMaxQty').value = p.max_qty ?? 0;
@@ -526,6 +539,7 @@
       document.getElementById('pLockVersion').value = '';
 
       unlockCategoryForCreate();
+      syncRotationExpiry('1', '');
       document.getElementById('pMinQty').value = 0;
       document.getElementById('pMaxQty').value = 0;
       document.getElementById('pLocationText').value = '';
@@ -591,29 +605,40 @@
   });
 
   document.getElementById('pRotation').addEventListener('change', function () {
-    const wrap = document.getElementById('alertExpiryWrap');
-    const input = document.getElementById('pAlertExpiry');
-    const isFEFO = this.value == '2'; 
-    wrap.classList.toggle('d-none', !isFEFO);
-    input.required = isFEFO;
-    if (!isFEFO) input.value = '';
+    syncRotationExpiry(this.value, document.getElementById('pAlertExpiry').value);
   });
 
   document.addEventListener('DOMContentLoaded', function () {
     const pfa = (document.body.dataset.pfa || '').trim();
     if (!pfa) return;
 
-    const alertHtml = `
-      <div class="alert alert-danger alert-dismissible mb-3" role="alert">
-        <strong>Kiểm tra lại:</strong>
-        <ul class="mb-0 mt-1 ps-3">
-          @foreach ($errors->all() as $error)
-            <li>{{ $error }}</li>
-          @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-      </div>`;
-    document.getElementById('productForm').insertAdjacentHTML('afterbegin', alertHtml);
+    const serverErrors = @json($errors->all());
+    if (serverErrors.length > 0) {
+      const alertBox = document.createElement('div');
+      alertBox.className = 'alert alert-danger alert-dismissible mb-3';
+      alertBox.setAttribute('role', 'alert');
+
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = 'Kiểm tra lại:';
+      alertBox.appendChild(titleEl);
+
+      const listEl = document.createElement('ul');
+      listEl.className = 'mb-0 mt-1 ps-3';
+      serverErrors.forEach(msg => {
+        const li = document.createElement('li');
+        li.textContent = msg;
+        listEl.appendChild(li);
+      });
+      alertBox.appendChild(listEl);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn-close';
+      closeBtn.setAttribute('data-coreui-dismiss', 'alert');
+      alertBox.appendChild(closeBtn);
+
+      document.getElementById('productForm').prepend(alertBox);
+    }
 
     if (pfa === 'variant') {
 
@@ -625,7 +650,7 @@
       toggleVariantMode(true);
 
       document.getElementById('pParentCode').value  = @json(old('parent_code', ''));
-      document.getElementById('pVariantCode').value = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      document.getElementById('pVariantCode').value = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9.]/g, '');
       document.getElementById('pNameVariant').value = @json(old('name', ''));
       document.getElementById('pSpec').value        = @json(old('specification', ''));
       document.getElementById(
@@ -648,16 +673,20 @@
 
       document.getElementById('productForm').action = `${routeBase}/${id}`;
       document.getElementById('formMethod').value   = 'PUT';
+      document.getElementById('pLockVersion').value = @json(old('lock_version')) ?? (p ? (p.lock_version ?? 1) : '');
 
       const codeInput = document.getElementById('pCode');
       codeInput.setAttribute('readonly', true);
       codeInput.classList.add('bg-body-secondary');
 
-      document.getElementById('pCode').value     = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
-      document.getElementById('pName').value     = @json(old('name', ''));
-      document.getElementById('pSpec').value     = @json(old('specification', ''));
-      document.getElementById('pTracking').value = @json(old('tracking_type', 1));
-      document.getElementById('pRotation').value = @json(old('stock_rotation', 1));
+      const oldCode = @json(old('code'));
+      document.getElementById('pCode').value     = (oldCode !== null ? String(oldCode) : (p?.code ?? '')).toUpperCase().replace(/[^A-Z0-9.]/g, '');
+      document.getElementById('pName').value     = @json(old('name')) ?? (p?.name ?? '');
+      document.getElementById('pSpec').value     = @json(old('specification')) ?? (p?.specification ?? '');
+      document.getElementById('pTracking').value = @json(old('tracking_type')) ?? (p?.tracking_type ?? 1);
+      const rotUpdate = @json(old('stock_rotation')) ?? (p?.stock_rotation ?? 1);
+      document.getElementById('pRotation').value = rotUpdate;
+      syncRotationExpiry(rotUpdate, @json(old('alert_before_expiry')) ?? (p?.alert_before_expiry ?? ''));
       document.getElementById(
         @json(old('status', '1')) == '1' ? 'pStatusActive' : 'pStatusInactive'
       ).checked = true;
@@ -691,7 +720,9 @@
       setUomText(@json(old('uom_name', '')));
       document.getElementById('pSpec').value      = @json(old('specification', ''));
       document.getElementById('pTracking').value  = @json(old('tracking_type', 1));
-      document.getElementById('pRotation').value  = @json(old('stock_rotation', 1));
+      const rotCreate = @json(old('stock_rotation', 1));
+      document.getElementById('pRotation').value  = rotCreate;
+      syncRotationExpiry(rotCreate, @json(old('alert_before_expiry', '')));
       document.getElementById(
         @json(old('status', '1')) == '1' ? 'pStatusActive' : 'pStatusInactive'
       ).checked = true;

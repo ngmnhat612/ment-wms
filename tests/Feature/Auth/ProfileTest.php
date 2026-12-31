@@ -63,7 +63,7 @@ class ProfileTest extends TestCase
             '#<a class="dropdown-item" href="'.preg_quote(route('profile.edit'), '#').'">\s*<svg[^>]*>.*?</svg>\s*Cài đặt#s',
             $html
         );
-        $this->assertStringNotContainsString(route('under-construction').'">', $html);
+        $this->assertStringNotContainsString('under-construction', $html);
     }
 
     public function test_user_can_update_name_and_phone(): void

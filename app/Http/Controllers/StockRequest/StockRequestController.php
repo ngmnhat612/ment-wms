@@ -6,116 +6,133 @@ use App\Enums\DocumentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\StockRequest\StockInRequest;
 use App\Models\StockRequest\StockOutRequest;
-use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
-use App\Repositories\Contracts\StockRequest\StockOutRequestRepositoryInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class StockRequestController extends Controller
 {
-    public function __construct(
-        private StockInRequestRepositoryInterface $inRequestRepository,
-        private StockOutRequestRepositoryInterface $outRequestRepository,
-    ) {}
+    private const PER_PAGE = 20;
+
+    private const ALLOWED_SORTS = [
+        'code',
+        'created_by',
+        'doc_date',
+        'created_at',
+        'note',
+    ];
 
     public function index(Request $request): View
     {
-
         Gate::authorize('viewAny', StockInRequest::class);
         Gate::authorize('viewAny', StockOutRequest::class);
 
         $type = $request->input('request_type');
         $filters = $request->only(['search', 'status', 'date_from', 'date_to']);
 
-        $inRequests = $type === 'out'
-            ? collect()
-            : $this->inRequestRepository->allForMovementList($filters)->map($this->mapInRequest(...));
+        $includeIn = $type !== 'out';
+        $includeOut = $type !== 'in';
 
-        $outRequests = $type === 'in'
-            ? collect()
-            : $this->outRequestRepository->allForMovementList($filters)->map($this->mapOutRequest(...));
+        $baseQuery = $this->buildUnionQuery($includeIn, $includeOut, $filters);
 
-        $all = $inRequests->concat($outRequests);
+        $counts = DB::query()
+            ->fromSub(clone $baseQuery, 'r')
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
 
-        $all = $this->sortRequests($all, $request->input('sort', ''), $request->input('dir', ''));
+        $sort = (string) $request->input('sort', '');
+        $dir = $request->input('dir', '');
 
-        $requests = $this->paginateCollection($all, $request);
+        $listQuery = DB::query()->fromSub($baseQuery, 'r');
+
+        if ($sort !== '' && in_array($sort, self::ALLOWED_SORTS, true) && in_array($dir, ['asc', 'desc'], true)) {
+            $listQuery->orderBy($sort, $dir)->orderByDesc('created_at')->orderByDesc('id');
+        } else {
+            $listQuery->orderByDesc('created_at')->orderByDesc('id');
+        }
+
+        $requests = $listQuery
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (object $row) => (object) [
+                'id' => (int) $row->id,
+                'request_type' => $row->request_type,
+                'code' => $row->code,
+                'warehouse_name' => $row->warehouse_name,
+                'created_by' => $row->created_by,
+                'created_by_code' => $row->created_by_code,
+                'doc_date' => $row->doc_date,
+                'note' => $row->note,
+                'status' => DocumentStatus::from((int) $row->status),
+                'created_at' => $row->created_at,
+            ]);
 
         return view('stock-request.index', [
             'requests' => $requests,
-            'totalCount' => $all->count(),
-            'draftCount' => $all->where('status', DocumentStatus::Draft)->count(),
-            'completedCount' => $all->where('status', DocumentStatus::Completed)->count(),
-            'cancelledCount' => $all->where('status', DocumentStatus::Cancelled)->count(),
+            'totalCount' => (int) $counts->sum(),
+            'draftCount' => (int) ($counts[DocumentStatus::Draft->value] ?? 0),
+            'completedCount' => (int) ($counts[DocumentStatus::Completed->value] ?? 0),
+            'cancelledCount' => (int) ($counts[DocumentStatus::Cancelled->value] ?? 0),
         ]);
     }
 
-    private function sortRequests(Collection $all, ?string $sort, ?string $dir): Collection
+    private function buildUnionQuery(bool $includeIn, bool $includeOut, array $filters): Builder
     {
-        $sort = $sort ?? '';
-        $dir = $dir ?? '';
+        $inQuery = $includeIn ? $this->requestQuery('stock_in_request', 'in', $filters) : null;
+        $outQuery = $includeOut ? $this->requestQuery('stock_out_request', 'out', $filters) : null;
 
-        $allowedSorts = ['code', 'created_by', 'doc_date', 'created_at', 'note'];
-
-        if ($sort === '' || ! in_array($sort, $allowedSorts, true) || $dir === '') {
-            return $all->sortByDesc('created_at')->values();
+        if ($inQuery && $outQuery) {
+            return $inQuery->unionAll($outQuery);
         }
 
-        $sorted = $all->sortBy(
-            fn ($item) => $item->{$sort} ?? '',
-            SORT_FLAG_CASE | SORT_STRING,
-            $dir === 'desc'
-        );
-
-        return $sorted->values();
+        return $inQuery ?? $outQuery;
     }
 
-    private function mapInRequest($stockInRequest): object
+    private function requestQuery(string $table, string $requestType, array $filters): Builder
     {
-        return (object) [
-            'id' => $stockInRequest->id,
-            'request_type' => 'in',
-            'code' => $stockInRequest->code,
-            'warehouse_name' => $stockInRequest->warehouse?->name,
-            'created_by' => $stockInRequest->createdBy?->employee?->name ?? $stockInRequest->createdBy?->username,
-            'created_by_code' => $stockInRequest->createdBy?->employee?->code,
-            'doc_date' => $stockInRequest->request_date,
-            'note' => $stockInRequest->note,
-            'status' => $stockInRequest->status,
-            'created_at' => $stockInRequest->created_at,
-        ];
-    }
+        $query = DB::table("{$table} as req")
+            ->leftJoin('warehouses as w', 'w.id', '=', 'req.warehouse_id')
+            ->leftJoin('accounts as cb', 'cb.id', '=', 'req.created_by')
+            ->leftJoin('employees as cbe', 'cbe.id', '=', 'cb.employee_id')
+            ->selectRaw(
+                "req.id,
+                 '{$requestType}' as request_type,
+                 req.code,
+                 w.name as warehouse_name,
+                 COALESCE(cbe.name, cb.username) as created_by,
+                 cbe.code as created_by_code,
+                 req.request_date as doc_date,
+                 req.note,
+                 req.status,
+                 req.created_at"
+            );
 
-    private function mapOutRequest($stockOutRequest): object
-    {
-        return (object) [
-            'id' => $stockOutRequest->id,
-            'request_type' => 'out',
-            'code' => $stockOutRequest->code,
-            'warehouse_name' => $stockOutRequest->warehouse?->name,
-            'created_by' => $stockOutRequest->createdBy?->employee?->name ?? $stockOutRequest->createdBy?->username,
-            'created_by_code' => $stockOutRequest->createdBy?->employee?->code,
-            'doc_date' => $stockOutRequest->request_date,
-            'note' => $stockOutRequest->note,
-            'status' => $stockOutRequest->status,
-            'created_at' => $stockOutRequest->created_at,
-        ];
-    }
+        if (! empty($filters['search'])) {
+            $query->where('req.code', 'like', "%{$filters['search']}%");
+        }
 
-    private function paginateCollection(Collection $all, Request $request, int $perPage = 20): LengthAwarePaginator
-    {
-        $page = (int) $request->input('page', 1);
-        $items = $all->slice(($page - 1) * $perPage, $perPage)->values();
+        if (isset($filters['status']) && $filters['status'] !== '') {
+            $query->where('req.status', (int) $filters['status']);
+        }
 
-        return new LengthAwarePaginator(
-            items: $items,
-            total: $all->count(),
-            perPage: $perPage,
-            currentPage: $page,
-            options: ['path' => $request->url(), 'query' => $request->query()]
-        );
+        if (! empty($filters['date_from'])) {
+            try {
+                $query->where('req.created_at', '>=', Carbon::parse($filters['date_from'])->startOfDay()->format('Y-m-d H:i:s'));
+            } catch (\Throwable) {
+            }
+        }
+
+        if (! empty($filters['date_to'])) {
+            try {
+                $query->where('req.created_at', '<', Carbon::parse($filters['date_to'])->addDay()->startOfDay()->format('Y-m-d H:i:s'));
+            } catch (\Throwable) {
+            }
+        }
+
+        return $query;
     }
 }

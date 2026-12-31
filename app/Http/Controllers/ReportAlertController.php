@@ -6,6 +6,7 @@ use App\Exports\AlertReportExport;
 use App\Http\Requests\Report\AlertFilterRequest;
 use App\Services\ReorderAlertService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -53,12 +54,12 @@ class ReportAlertController extends Controller
         return $this->downloadExcel('duoi-dinh-muc', $payload);
     }
 
-    public function pdfBelowMin(AlertFilterRequest $request): Response
+    public function pdfBelowMin(AlertFilterRequest $request): Response|RedirectResponse
     {
         Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
-        return $this->downloadPdf('duoi-dinh-muc', $this->belowMinPayload($request->validated()));
+        return $this->downloadPdf('duoi-dinh-muc', $this->belowMinPayload($request->validated()), 'reports.alerts.below_min');
     }
 
     public function exportSlowMoving(AlertFilterRequest $request): BinaryFileResponse
@@ -71,12 +72,12 @@ class ReportAlertController extends Controller
         return $this->downloadExcel('ton-dong', $payload);
     }
 
-    public function pdfSlowMoving(AlertFilterRequest $request): Response
+    public function pdfSlowMoving(AlertFilterRequest $request): Response|RedirectResponse
     {
         Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
-        return $this->downloadPdf('ton-dong', $this->slowMovingPayload($request->validated()));
+        return $this->downloadPdf('ton-dong', $this->slowMovingPayload($request->validated()), 'reports.alerts.slow_moving');
     }
 
     public function exportNearExpiry(AlertFilterRequest $request): BinaryFileResponse
@@ -89,12 +90,12 @@ class ReportAlertController extends Controller
         return $this->downloadExcel('sap-het-han', $payload);
     }
 
-    public function pdfNearExpiry(AlertFilterRequest $request): Response
+    public function pdfNearExpiry(AlertFilterRequest $request): Response|RedirectResponse
     {
         Gate::authorize('report.export');
         Gate::authorize('alert-report.view');
 
-        return $this->downloadPdf('sap-het-han', $this->nearExpiryPayload($request->validated()));
+        return $this->downloadPdf('sap-het-han', $this->nearExpiryPayload($request->validated()), 'reports.alerts.near_expiry');
     }
 
     private function belowMinPayload(array $filters): array
@@ -324,8 +325,16 @@ class ReportAlertController extends Controller
         );
     }
 
-    private function downloadPdf(string $name, array $payload): Response
+    private function downloadPdf(string $name, array $payload, string $fallbackRoute): Response|RedirectResponse
     {
+        $maxPdfRows = (int) config('reports.pdf_max_rows', 1000);
+        $count = $payload['rows']->count();
+
+        if ($maxPdfRows > 0 && $count > $maxPdfRows) {
+            return redirect()->route($fallbackRoute, request()->query())
+                ->with('error', "Báo cáo có {$count} dòng (vượt giới hạn {$maxPdfRows} dòng cho PDF). Vui lòng thu hẹp bộ lọc hoặc xuất Excel.");
+        }
+
         return Pdf::loadView('reports.alerts.pdf', [
             'title' => $payload['reportTitle'],
             'metaLine' => $payload['metaLine'],

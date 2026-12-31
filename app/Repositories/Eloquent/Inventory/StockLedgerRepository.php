@@ -9,6 +9,7 @@ use App\Models\Inventory\StockLedger;
 use App\Repositories\Contracts\Inventory\StockLedgerRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,24 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
         $search = $filters['search'] ?? null;
         $warehouseId = $filters['warehouse_id'] ?? null;
 
+        $fromStart = null;
+        if ($dateFrom) {
+            try {
+                $fromStart = Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s');
+            } catch (\Throwable) {
+                $fromStart = null;
+            }
+        }
+
+        $toExclusive = null;
+        if ($dateTo) {
+            try {
+                $toExclusive = Carbon::parse($dateTo)->addDay()->startOfDay()->format('Y-m-d H:i:s');
+            } catch (\Throwable) {
+                $toExclusive = null;
+            }
+        }
+
         return StockLedger::query()
             ->join('products', 'products.id', '=', 'stock_ledger.product_id')
             ->join('locations', 'locations.id', '=', 'stock_ledger.location_id')
@@ -39,8 +58,8 @@ class StockLedgerRepository implements StockLedgerRepositoryInterface
             ->leftJoin('serials', 'serials.id', '=', 'stock_ledger.serial_id')
             ->leftJoin('accounts', 'accounts.id', '=', 'stock_ledger.created_by')
             ->leftJoin('employees', 'employees.id', '=', 'accounts.employee_id')
-            ->when($dateFrom, fn ($q) => $q->whereDate('stock_ledger.transaction_date', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('stock_ledger.transaction_date', '<=', $dateTo))
+            ->when($fromStart, fn ($q) => $q->where('stock_ledger.transaction_date', '>=', $fromStart))
+            ->when($toExclusive, fn ($q) => $q->where('stock_ledger.transaction_date', '<', $toExclusive))
             ->when($productId, fn ($q) => $q->where('stock_ledger.product_id', $productId))
             ->when($warehouseId, fn ($q) => $q->where('stock_ledger.warehouse_id', $warehouseId))
             ->when($locationId, fn ($q) => $q->where('stock_ledger.location_id', $locationId))

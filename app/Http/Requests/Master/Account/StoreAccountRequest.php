@@ -12,6 +12,14 @@ class StoreAccountRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $routeEmployee = $this->route('employee');
+        if ($routeEmployee) {
+            $this->merge(['employee_id' => $routeEmployee->id]);
+        }
+    }
+
     public function rules(): array
     {
         return [

@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -10,7 +11,7 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
-class AlertReportExport extends BaseReportExport implements FromArray, WithColumnFormatting, WithCustomStartCell, WithEvents
+class AlertReportExport extends BaseReportExport implements FromArray, ShouldAutoSize, WithColumnFormatting, WithCustomStartCell, WithEvents
 {
     public function __construct(
         private readonly array $headings,

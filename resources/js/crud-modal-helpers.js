@@ -56,17 +56,27 @@ function focusOnShown(modalEl, targetEl) {
     modalEl.addEventListener('shown.coreui.modal', () => targetEl.focus(), { once: true });
 }
 
+const originalButtonNodes = new WeakMap();
+
 function setButtonLoading(btn, loading, loadingText = 'Đang lưu...') {
     if (!btn) return;
     if (loading) {
-        if (!btn.dataset.originalHtml) {
-            btn.dataset.originalHtml = btn.innerHTML;
+        if (!originalButtonNodes.has(btn)) {
+            originalButtonNodes.set(btn, Array.from(btn.childNodes).map((n) => n.cloneNode(true)));
         }
         btn.disabled = true;
-        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${loadingText}`;
-    } else if (btn.dataset.originalHtml) {
+        btn.dataset.loading = '1';
+
+        const spinner = document.createElement('span');
+        spinner.className = 'spinner-border spinner-border-sm me-1';
+        spinner.setAttribute('role', 'status');
+        spinner.setAttribute('aria-hidden', 'true');
+        btn.replaceChildren(spinner, document.createTextNode(String(loadingText)));
+    } else if (originalButtonNodes.has(btn)) {
         btn.disabled = false;
-        btn.innerHTML = btn.dataset.originalHtml;
+        delete btn.dataset.loading;
+        btn.replaceChildren(...originalButtonNodes.get(btn));
+        originalButtonNodes.delete(btn);
     }
 }
 
@@ -141,6 +151,7 @@ window.focusOnShown = focusOnShown;
 window.setButtonLoading = setButtonLoading;
 window.bindSubmitLoading = bindSubmitLoading;
 window.openConfirmModal = openConfirmModal;
+window.renderAlertList = renderAlertList;
 
 function fieldMessage(el) {
     const v = el.validity;
@@ -262,6 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('submit', (e) => {
+        if (e.defaultPrevented) return;
         const form = e.target;
         if (!(form instanceof HTMLFormElement)) return;
         const method = (form.getAttribute('method') || 'GET').toUpperCase();
@@ -280,12 +292,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 hidden.type = 'hidden';
                 hidden.name = btn.name;
                 hidden.value = btn.value;
+                hidden.dataset.submitterProxy = '1';
                 form.appendChild(hidden);
             }
-            btn.disabled = true;
+            if (!btn.disabled) {
+                btn.dataset.submitDisabled = '1';
+                btn.disabled = true;
+            }
         });
     });
 });
+
+function resetSubmittingState(root) {
+    if (!root) return;
+    root.querySelectorAll('form[data-submitting]').forEach((form) => {
+        delete form.dataset.submitting;
+        form.querySelectorAll('input[data-submitter-proxy="1"]').forEach((el) => el.remove());
+        form.querySelectorAll('[data-submit-disabled="1"]').forEach((btn) => {
+            btn.disabled = false;
+            delete btn.dataset.submitDisabled;
+        });
+    });
+    root.querySelectorAll('button[data-loading="1"]').forEach((btn) => setButtonLoading(btn, false));
+}
 
 function renderAlertList(container, title, messages) {
     if (!container) return;
@@ -312,6 +341,7 @@ function renderAlertList(container, title, messages) {
     closeBtn.type = 'button';
     closeBtn.className = 'btn-close';
     closeBtn.setAttribute('data-coreui-dismiss', 'alert');
+    closeBtn.setAttribute('aria-label', 'Đóng');
     alertBox.appendChild(closeBtn);
 
     container.appendChild(alertBox);
@@ -321,6 +351,12 @@ function renderAlertList(container, title, messages) {
     document.addEventListener(name, (e) => {
         e.target.querySelectorAll('[data-form-errors]').forEach((el) => el.remove());
         e.target.querySelectorAll('[data-a11-invalid]').forEach(clearFieldError);
-        e.target.querySelectorAll('button[data-original-html]').forEach((btn) => setButtonLoading(btn, false));
+        resetSubmittingState(e.target);
     });
+});
+
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+        resetSubmittingState(document);
+    }
 });

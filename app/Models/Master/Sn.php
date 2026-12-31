@@ -11,7 +11,7 @@ class Sn extends Model
 {
     use HasFactory, LogsMasterActivity;
 
-    protected string $activityNoun = 'serial';
+    protected string $activityNoun = 'dự án';
 
     protected $table = 'sns';
 

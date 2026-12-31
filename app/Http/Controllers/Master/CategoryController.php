@@ -32,10 +32,9 @@ class CategoryController extends Controller
         }
 
         $categories = $this->categoryService->search($filters);
-        $parentOptions = $this->categoryService->getParentOptions();
         $locations = $this->categoryService->activeInternalLocations();
 
-        return view('master.category.index', compact('categories', 'parentOptions', 'locations'));
+        return view('master.category.index', compact('categories', 'locations'));
     }
 
     public function store(StoreCategoryRequest $request): RedirectResponse

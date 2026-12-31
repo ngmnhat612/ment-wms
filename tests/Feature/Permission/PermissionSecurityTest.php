@@ -10,6 +10,7 @@ use App\Models\Master\Account;
 use App\Models\Master\Department;
 use App\Models\Master\Location;
 use App\Models\Master\Product;
+use App\Models\Master\Sn;
 use App\Models\Master\Warehouse;
 use App\Models\Master\WarehouseEmployee;
 use App\Models\StockMovement\StockIssue;
@@ -53,7 +54,7 @@ class PermissionSecurityTest extends TestCase
     {
         $admin = $this->user('admin');
 
-        $admin->update(['is_protected' => false]);
+        $admin->forceFill(['is_protected' => false])->save();
         $employee = $admin->employee;
         $this->assertSame(1, Account::role('Admin')->count());
         $this->actingAs($admin);
@@ -140,13 +141,15 @@ class PermissionSecurityTest extends TestCase
         'master.uom.checkCode', 'master.category.checkCode', 'master.supplier.checkCode',
         'master.employee.checkCode', 'master.employee.account.checkUsername', 'master.location.checkCode',
         'master.product.find', 'master.product.checkCode', 'master.warehouse.checkCode',
-        'master.department.checkCode', 'master.sn.checkCode', 'issues.stock-locations', 'inventory.lotSerials',
+        'master.department.checkCode', 'master.sn.checkCode', 'master.sn.serials',
+        'issues.stock-locations', 'stock-out-requests.stock-lots',
+        'inventory.lotSerials', 'inventory.ledger.serials',
     ];
 
     public function test_tc_sec_012_json_endpoint_list_is_complete(): void
     {
         $found = collect(Route::getRoutes())->map->getName()->filter(
-            fn ($n) => $n && preg_match('/\.(check[A-Z]\w*|find|stock-locations|lotSerials)$/', $n),
+            fn ($n) => $n && preg_match('/\.(check[A-Z]\w*|find|stock-locations|stock-lots|lotSerials|serials)$/', $n),
         )->values()->all();
 
         $this->assertEqualsCanonicalizing(self::JSON_ENDPOINTS, $found);
@@ -161,9 +164,16 @@ class PermissionSecurityTest extends TestCase
     public function test_tc_sec_012_json_endpoint_is_forbidden_without_permission(string $name): void
     {
         $product = Product::factory()->create(['code' => 'BIMAT01', 'name' => 'Vật tư bí mật']);
-        $parameters = $name === 'issues.stock-locations' ? ['product' => $product->id] : [];
+        $sn = Sn::factory()->create(['code' => 'DABIMAT01', 'name' => 'Dự án bí mật']);
+        $parameters = match ($name) {
+            'issues.stock-locations', 'stock-out-requests.stock-lots' => ['product' => $product->id],
+            'master.sn.serials' => ['sn' => $sn->id],
+            'inventory.ledger.serials' => ['ledger' => 1],
+            default => [],
+        };
         $query = ['code' => 'BIMAT01', 'username' => 'admin@warehouse.local', 'q' => 'BIMAT01',
-            'product_id' => $product->id, 'warehouse_id' => 1, 'location_id' => 1];
+            'product_id' => $product->id, 'warehouse_id' => 1, 'location_id' => 1,
+            'direction' => 'in', 'line_id' => 1];
 
         $response = $this->actingAs($this->user('nodepartment'))
             ->getJson(route($name, $parameters + $query));
@@ -180,8 +190,11 @@ class PermissionSecurityTest extends TestCase
             'reports.export' => ['report.export'],
             'reports.pdf' => ['report.export'],
             'reports.alerts.below_min.export' => ['report.view', 'report.export'],
+            'reports.alerts.below_min.pdf' => ['report.view', 'report.export'],
             'reports.alerts.slow_moving.export' => ['report.view', 'report.export'],
+            'reports.alerts.slow_moving.pdf' => ['report.view', 'report.export'],
             'reports.alerts.near_expiry.export' => ['report.view', 'report.export'],
+            'reports.alerts.near_expiry.pdf' => ['report.view', 'report.export'],
             'stock-in-requests.template' => ['stock_request.create'],
             'stock-out-requests.template' => ['stock_request.create'],
         ];

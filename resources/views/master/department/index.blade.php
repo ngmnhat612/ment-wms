@@ -85,7 +85,7 @@
   </div>
 
   <x-ui.form-modal id="departmentModal" form-id="departmentForm" title="Thêm bộ phận" record-id-field="depFormId">
-    <input type="hidden" name="lock_version" id="dLockVersion" value="">
+    <input type="hidden" name="lock_version" id="dLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -136,17 +136,17 @@
   const routeStore = '{{ route('master.department.store') }}';
   const routeBase  = '{{ url('master/department') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
-      const modal   = new coreui.Modal(document.getElementById('departmentModal'));
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null, preserveErrors = false) {
+      const modal   = coreui.Modal.getOrCreateInstance(document.getElementById('departmentModal'));
       const form    = document.getElementById('departmentForm');
       const title   = document.getElementById('departmentModalLabel');
       const method  = document.getElementById('formMethod');
       const codeEl  = document.getElementById('dCode');
 
       setModalFormId('depFormId', id);
-      document.getElementById('dName').value = name;
-      document.getElementById('dNote').value = note;
-      document.getElementById(status == 1 ? 'dStatusActive' : 'dStatusInactive').checked = true;
+      if (!preserveErrors) {
+          clearValidationErrors('departmentForm');
+      }
 
       if (id) {
           title.textContent    = 'Chỉnh sửa bộ phận';
@@ -160,13 +160,16 @@
           title.textContent    = 'Thêm bộ phận';
           form.action          = routeStore;
           method.value         = 'POST';
-          form.reset();
+          if (!preserveErrors) form.reset();
           document.getElementById('dLockVersion').value = '';
-          codeEl.value         = '';
+          codeEl.value         = preserveErrors ? code : '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
-          document.getElementById('dStatusActive').checked = true;
       }
+
+      document.getElementById('dName').value = name;
+      document.getElementById('dNote').value = note;
+      document.getElementById(status == 1 ? 'dStatusActive' : 'dStatusInactive').checked = true;
 
       const modalEl = document.getElementById('departmentModal');
       focusOnShown(modalEl, id ? document.getElementById('dName') : codeEl);
@@ -210,15 +213,19 @@
   }
 
   @if ($errors->any())
-
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
-      openModal(
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }}
-      );
+      const reopen = @json($reopenPayload);
+      openModal(reopen.id, reopen.code, reopen.name, reopen.note, reopen.status, reopen.lock_version, true);
     });
   @endif
 

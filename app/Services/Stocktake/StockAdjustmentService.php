@@ -511,6 +511,12 @@ class StockAdjustmentService
             }
 
             $diff = (float) $detail->diff_qty;
+            if (abs($diff) < 0.0001) {
+                $result->push($detail);
+
+                continue;
+            }
+
             $requiredCount = (int) abs($diff);
 
             if ($diff < 0) {

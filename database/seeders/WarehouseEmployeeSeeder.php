@@ -23,11 +23,13 @@ class WarehouseEmployeeSeeder extends Seeder
                     'warehouse_id' => $warehouse->id,
                     'employee_id' => $employee->id,
                 ],
-                ['is_primary' => true]
+                ['is_primary' => $code === 'NV0002']
             );
         }
 
         $thuKho = Employee::where('code', 'NV0002')->firstOrFail();
-        $warehouse->update(['manager_id' => $thuKho->id]);
+        if (! $warehouse->manager_id) {
+            $warehouse->update(['manager_id' => $thuKho->id]);
+        }
     }
 }

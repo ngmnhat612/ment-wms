@@ -379,21 +379,21 @@ tr:last-child td{border-bottom:none}
         <li><b>Cột tỷ lệ bảng:</b> <code>.col-idx</code> (<code>#</code>), <code>.col-xs</code> (<code>Ảnh</code>/<code>ĐVT</code>), <code>.col-sm</code> (8%), <code>.col-md</code> (12%), <code>.col-lg</code> (18%), <code>.col-xl</code> (22%), <code>.col-status</code>, <code>.col-actions</code>, <code>.col-actions-lg</code>, <code>.col-half</code>.</li>
         <li><b>Độ rộng tối thiểu bảng nhập liệu:</b> <code>.col-min-40</code>, <code>80</code>, <code>100</code>, <code>120</code>, <code>140</code>, <code>150</code>, <code>160</code>, <code>180</code>, <code>200</code>, <code>220</code>, <code>260</code>.</li>
         <li><b>Cắt chữ gọn:</b> <code>.text-truncate</code> kèm <code>.cell-truncate</code> (180px), <code>.cell-truncate-lg</code> (240px), <code>.cell-truncate-xl</code> (280px).</li>
-        <li><b>Ô nhập &amp; Offcanvas:</b> <code>.input-code</code> (tự viết hoa), <code>.input-qty-sm</code> (90px), <code>.wms-offcanvas-wide</code> (500px), <code>.wms-tabular</code>, <code>.wms-cell-sub</code>, <code>.wms-file-input</code>.</li>
+        <li><b>Ô nhập &amp; Offcanvas:</b> <code>.input-code</code> (tự viết hoa), <code>.input-qty-sm</code> (90px), <code>.wms-offcanvas-wide</code> (500px), <code>.wms-cell-sub</code>, <code>.wms-file-input</code>; <code>.wms-tabular</code> nằm ở <code>resources/css/app.css</code>.</li>
       </ul>
     </div>
   </div>
   <div class="card">
-    <div class="card-h">Module JS tự động nạp qua <code>resources/js/app.js</code></div>
+    <div class="card-h">Module JS dùng chung (<code>resources/js/app.js</code> &amp; <code>layouts/partials/footer.blade.php</code>)</div>
     <div class="card-b">
       <ul>
-        <li><b><code>autocomplete.js</code>:</b> Tự nâng cấp <code>select[data-wms-autocomplete]</code> và mọi <code>input[list]</code> (tìm không dấu, tự tắt popup khi chọn, đồng bộ <code>is-invalid</code>).</li>
-        <li><b><code>multi-select.js</code>:</b> Tự nâng cấp <code>[data-wms-multi-select]</code> (tags + tìm kiếm + tạo mới bằng <code>Enter/Space</code>).</li>
-        <li><b><code>datagrid.js</code>:</b> Tự nâng cấp mọi <code>.table-responsive</code> (ẩn/hiện cột, ghim cột, đổi cỡ cột, lưu <code>localStorage</code>). Thêm <code>data-wms-datagrid="false"</code> để tắt.</li>
-        <li><b><code>table-autofill.js</code>:</b> Kéo góc dưới-phải kiểu Excel cho <code>#detailTable</code> hoặc <code>table[data-wms-autofill]</code> (nháy đúp để điền hết cột).</li>
-        <li><b><code>crud-modal-helpers.js</code>:</b> <code>sanitizeCodeInput()</code>, <code>clearValidationErrors()</code>, <code>focusOnShown()</code>, <code>setButtonLoading()</code>, <code>openConfirmModal()</code>, <code>data-submit-loading</code>, <code>data-delete-trigger</code>, <code>data-confirm-trigger</code>, validation ngoài ô (<code>feedbackAnchor</code>).</li>
-        <li><b><code>number-input-guard.js</code>:</b> <code>blockInvalidNumberKeys()</code>, <code>sanitizeNumberInput()</code>, <code>sanitizeDigitsOnly()</code>, <code>sanitizePhone()</code>.</li>
-        <li><b><code>notifications.js</code>:</b> Chuông thông báo + CoreUI 5 Toast realtime (6s) qua Laravel Echo / Reverb.</li>
+        <li><b><code>autocomplete.js</code></b> <i>(app.js)</i>: Tự nâng cấp <code>select[data-wms-autocomplete]</code> và mọi <code>input[list]</code> (tìm không dấu, tự tắt popup khi chọn, đồng bộ <code>is-invalid</code>).</li>
+        <li><b><code>multi-select.js</code></b> <i>(app.js)</i>: Tự nâng cấp <code>[data-wms-multi-select]</code> (tags + tìm kiếm + tạo mới bằng <code>Enter/Space</code>).</li>
+        <li><b><code>datagrid.js</code></b> <i>(app.js)</i>: Tự nâng cấp mọi <code>.table-responsive</code> (ẩn/hiện cột, ghim cột, đổi cỡ cột, lưu <code>localStorage</code>). Thêm <code>data-wms-datagrid="false"</code> để tắt.</li>
+        <li><b><code>table-autofill.js</code></b> <i>(app.js)</i>: Kéo góc dưới-phải kiểu Excel cho <code>#detailTable</code> hoặc <code>table[data-wms-autofill]</code> (nháy đúp để điền hết cột).</li>
+        <li><b><code>notifications.js</code></b> <i>(app.js)</i>: Chuông thông báo + CoreUI 5 Toast realtime (6s) qua Laravel Echo / Reverb.</li>
+        <li><b><code>crud-modal-helpers.js</code></b> <i>(footer.blade.php)</i>: <code>sanitizeCodeInput()</code>, <code>clearValidationErrors()</code>, <code>focusOnShown()</code>, <code>setButtonLoading()</code>, <code>openConfirmModal()</code>, <code>renderAlertList()</code>, <code>data-submit-loading</code>, <code>data-delete-trigger</code>, <code>data-confirm-trigger</code>, validation ngoài ô (<code>feedbackAnchor</code>).</li>
+        <li><b><code>number-input-guard.js</code></b> <i>(footer.blade.php)</i>: <code>blockInvalidNumberKeys()</code>, <code>sanitizeNumberInput()</code>, <code>sanitizeDigitsOnly()</code>, <code>sanitizePhone()</code>.</li>
       </ul>
     </div>
   </div>
@@ -431,7 +431,7 @@ tr:last-child td{border-bottom:none}
   &lt;div class="card"&gt;
     &lt;x-ui.inline-filter :action="route('master.item.index')" :fields="['search', 'status']"&gt;
       &lt;x-ui.search-input name="search" class="wms-filter-search" placeholder="Tìm theo mã hoặc tên" /&gt;
-      &lt;select class="form-select wms-filter-select" name="status" onchange="this.form.submit()"&gt;
+      &lt;select class="form-select wms-filter-select" name="status" aria-label="Trạng thái" onchange="this.form.submit()"&gt;
         &lt;option value=""&gt;Trạng thái&lt;/option&gt;
         @foreach (\App\Enums\ActiveStatus::options() as $v =&gt; $l)
           &lt;option value="{{ $v }}" @selected(request('status') === (string) $v)&gt;{{ $l }}&lt;/option&gt;
@@ -469,6 +469,7 @@ tr:last-child td{border-bottom:none}
   &lt;/div&gt;
 
   &lt;x-ui.form-modal id="itemModal" form-id="itemForm" title="Thêm mới" record-id-field="itemId"&gt;
+    &lt;input type="hidden" name="lock_version" id="itemLockVersion" value="{{ old('lock_version') }}"&gt;
     &lt;div class="mb-3"&gt;&lt;x-ui.form-field name="code" label="Mã" class="input-code" placeholder="Tự động" /&gt;&lt;/div&gt;
     &lt;div class="mb-3"&gt;&lt;x-ui.form-field name="name" label="Tên" required /&gt;&lt;/div&gt;
     &lt;x-ui.status-radio name="status" id-prefix="itemStatus" /&gt;

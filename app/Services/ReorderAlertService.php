@@ -77,28 +77,8 @@ class ReorderAlertService
 
     private function categoryIds(array $filters): array
     {
-        if (empty($filters['category_id'])) {
-            return [];
-        }
-
-        $children = $this->repository->categories()->groupBy('parent_id');
-        $ids = [];
-        $queue = [(int) $filters['category_id']];
-
-        while ($queue) {
-            $id = array_shift($queue);
-
-            if (in_array($id, $ids, true)) {
-                continue;
-            }
-
-            $ids[] = $id;
-
-            foreach ($children->get($id, []) as $child) {
-                $queue[] = (int) $child->id;
-            }
-        }
-
-        return $ids;
+        return empty($filters['category_id'])
+            ? []
+            : $this->repository->categoryTreeIds((int) $filters['category_id']);
     }
 }

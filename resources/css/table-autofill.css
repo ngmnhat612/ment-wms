@@ -2,7 +2,7 @@
 
 .wms-af-handle {
   position: fixed;
-  z-index: 1055;
+  z-index: 20;
   width: 9px;
   height: 9px;
   background-color: var(--cui-primary);
@@ -25,28 +25,29 @@ body.wms-af-dragging {
   user-select: none !important;
 }
 
-#detailTable tbody td.wms-af-source {
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-source {
   box-shadow: inset 0 0 0 2px var(--cui-primary);
 }
 
-#detailTable tbody td.wms-af-target {
-  background-color: rgba(var(--cui-primary-rgb), 0.1) !important;
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-target {
+  --cui-table-bg: rgba(var(--cui-primary-rgb), 0.1);
+  background-color: rgba(var(--cui-primary-rgb), 0.1);
   box-shadow: inset 2px 0 0 var(--cui-primary), inset -2px 0 0 var(--cui-primary);
 }
 
-#detailTable tbody td.wms-af-target-first {
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-target-first {
   box-shadow: inset 2px 2px 0 var(--cui-primary), inset -2px 0 0 var(--cui-primary);
 }
 
-#detailTable tbody td.wms-af-target-last {
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-target-last {
   box-shadow: inset 2px 0 0 var(--cui-primary), inset -2px -2px 0 var(--cui-primary);
 }
 
-#detailTable tbody td.wms-af-target-first.wms-af-target-last {
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-target-first.wms-af-target-last {
   box-shadow: inset 0 0 0 2px var(--cui-primary);
 }
 
-#detailTable tbody td.wms-af-filled {
+:is(#detailTable, table[data-wms-autofill]) tbody td.wms-af-filled {
   animation: wmsAfFlash 0.45s ease;
 }
 

@@ -7,24 +7,10 @@ use App\Models\StockMovement\StockIssueDetail;
 use App\Models\StockMovement\StockIssueLine;
 use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
 use App\Services\Concurrency\SequenceGenerator;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class StockIssueRepository implements StockIssueRepositoryInterface
 {
-    public function paginate(array $filters, int $perPage = 20): LengthAwarePaginator
-    {
-        $query = StockIssue::query()
-            ->with(['createdBy.employee', 'approvedBy.employee'])
-            ->withCount('details');
-
-        $this->applyFilters($query, $filters);
-
-        return $query->orderByDesc('created_at')
-            ->paginate($perPage)
-            ->withQueryString();
-    }
-
     public function findWithDetails(int $id): ?StockIssue
     {
         return StockIssue::with([
@@ -96,8 +82,7 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function allForMovementList(array $filters): Collection
     {
         $query = StockIssue::query()
-            ->with(['createdBy.employee', 'approvedBy.employee', 'stockOutRequest'])
-            ->withCount('details');
+            ->with(['createdBy.employee', 'approvedBy.employee', 'stockOutRequest']);
 
         $this->applyFilters($query, $filters);
 
@@ -137,35 +122,5 @@ class StockIssueRepository implements StockIssueRepositoryInterface
     public function totalCount(): int
     {
         return StockIssue::count();
-    }
-
-    public function reservedQtyByLotLocation(int $issueId, int $productId): array
-    {
-        $lines = StockIssueLine::where('stock_issue_id', $issueId)
-            ->where('product_id', $productId)
-            ->with('details')
-            ->get();
-
-        $result = [];
-
-        foreach ($lines as $line) {
-            $details = $line->details;
-            $isSerialTracked = $details->count() > 1 || $details->first()?->serial_id;
-
-            foreach ($details as $detail) {
-                if (! $detail->location_id || ! $detail->lot_id) {
-                    continue;
-                }
-
-                $qty = $isSerialTracked
-                    ? (float) ($detail->actual_qty ?: 1)
-                    : (float) $line->expected_qty;
-
-                $key = $detail->location_id.':'.$detail->lot_id;
-                $result[$key] = ($result[$key] ?? 0) + $qty;
-            }
-        }
-
-        return $result;
     }
 }

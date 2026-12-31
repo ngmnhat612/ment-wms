@@ -7,6 +7,7 @@ use App\Models\Inventory\StockLedger;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomChunkSize;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -15,7 +16,7 @@ use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
-class StockLedgerExport extends BaseReportExport implements FromQuery, WithColumnFormatting, WithCustomChunkSize, WithCustomStartCell, WithEvents, WithMapping
+class StockLedgerExport extends BaseReportExport implements FromQuery, WithColumnFormatting, WithColumnWidths, WithCustomChunkSize, WithCustomStartCell, WithEvents, WithMapping
 {
     private int $rowNumber = 0;
 
@@ -117,6 +118,41 @@ class StockLedgerExport extends BaseReportExport implements FromQuery, WithColum
             $causer,
             $row->note ?? '',
         ]);
+    }
+
+    public function columnWidths(): array
+    {
+        $widths = [
+            6,  // STT
+            18, // Thời gian
+            16, // Loại giao dịch
+            20, // Mã phiếu
+            16, // Mã MenT
+            32, // Tên vật tư
+        ];
+
+        if ($this->showWarehouse) {
+            $widths[] = 18; // Kho
+        }
+
+        $widths = array_merge($widths, [
+            22, // Vị trí
+            10, // Lô
+            28, // Sê-ri
+            10, // ĐVT
+            14, // Số lượng
+            14, // Tồn trước
+            14, // Tồn sau
+            24, // Người thực hiện
+            30, // Ghi chú
+        ]);
+
+        $map = [];
+        foreach ($widths as $idx => $width) {
+            $map[Coordinate::stringFromColumnIndex($idx + 1)] = $width;
+        }
+
+        return $map;
     }
 
     public function columnFormats(): array

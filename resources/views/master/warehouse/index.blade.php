@@ -11,7 +11,9 @@
 
   <x-ui.page-header>
     <x-slot:actions>
-      <x-ui.button variant="add" onclick="openModal()" />
+      @can('warehouse.create')
+        <x-ui.button variant="add" onclick="openModal()" />
+      @endcan
     </x-slot:actions>
   </x-ui.page-header>
 
@@ -84,8 +86,12 @@
           </td>
           <td class="text-center">
             <x-ui.row-actions>
-              <x-ui.row-action type="edit" :data-edit-warehouse="json_encode($whPayload)" />
-              <x-ui.row-action type="delete" :delete-id="$wh->id" :delete-name="$wh->name" />
+              @can('warehouse.edit')
+                <x-ui.row-action type="edit" :data-edit-warehouse="json_encode($whPayload)" />
+              @endcan
+              @can('warehouse.delete')
+                <x-ui.row-action type="delete" :delete-id="$wh->id" :delete-name="$wh->name" />
+              @endcan
             </x-ui.row-actions>
           </td>
         </tr>
@@ -96,7 +102,7 @@
   </div>
 
   <x-ui.form-modal id="warehouseModal" form-id="warehouseForm" title="Thêm kho hàng" record-id-field="whFormId">
-    <input type="hidden" name="lock_version" id="wLockVersion" value="">
+    <input type="hidden" name="lock_version" id="wLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -172,7 +178,7 @@
       <label class="form-label fw-medium">Ghi chú</label>
       <textarea class="form-control {{ $errors->has('note') ? 'is-invalid' : '' }}"
                 id="wNote" name="note"
-                rows="2" maxlength="500"></textarea>
+                rows="2" maxlength="500">{{ old('note') }}</textarea>
       @error('note')
           <div class="invalid-feedback">{{ $message }}</div>
       @enderror
@@ -198,15 +204,17 @@
   const routeStore = '{{ route('master.warehouse.store') }}';
   const routeBase  = '{{ url('master/warehouse') }}';
 
-  function openModal(id = null, code = '', name = '', managerId = null, phone = '', address = '', note = '', status = 1, lockVersion = null) {
-    const modal  = new coreui.Modal(document.getElementById('warehouseModal'));
+  function openModal(id = null, code = '', name = '', managerId = null, phone = '', address = '', note = '', status = 1, lockVersion = null, preserveErrors = false) {
+    const modal  = coreui.Modal.getOrCreateInstance(document.getElementById('warehouseModal'));
     const form   = document.getElementById('warehouseForm');
     const title  = document.getElementById('warehouseModalLabel');
     const method = document.getElementById('formMethod');
     const codeEl = document.getElementById('wCode');
 
-    clearValidationErrors('warehouseForm');
-      setModalFormId('whFormId', id);
+    if (!preserveErrors) {
+        clearValidationErrors('warehouseForm');
+    }
+    setModalFormId('whFormId', id);
 
     if (id) {
         title.textContent = 'Chỉnh sửa kho hàng';
@@ -220,7 +228,7 @@
         title.textContent = 'Thêm kho hàng';
         form.action       = routeStore;
         method.value      = 'POST';
-        form.reset();
+        if (!preserveErrors) form.reset();
         document.getElementById('wLockVersion').value = '';
         codeEl.readOnly   = false;
         codeEl.classList.remove('bg-body-secondary');
@@ -277,17 +285,32 @@
   }
 
   @if ($errors->any())
-
+      @php
+        $reopenPayload = [
+          'id' => old('id') ?: null,
+          'code' => (string) old('code', ''),
+          'name' => (string) old('name', ''),
+          'manager_id' => old('manager_id') ?: null,
+          'phone' => (string) old('phone', ''),
+          'address' => (string) old('address', ''),
+          'note' => (string) old('note', ''),
+          'status' => (int) old('status', 1),
+          'lock_version' => old('lock_version') ?: null,
+        ];
+      @endphp
       document.addEventListener('DOMContentLoaded', function () {
+        const reopen = @json($reopenPayload);
         openModal(
-            {{ old('id') ?: 'null' }},
-            '{{ old("code") }}',
-            '{{ addslashes(old("name")) }}',
-            {{ old("manager_id") ? old("manager_id") : 'null' }},
-            '{{ addslashes(old("phone")) }}',
-            '{{ addslashes(old("address")) }}',
-            '{{ addslashes(old("note")) }}',
-            {{ old("status", 1) }}
+            reopen.id,
+            reopen.code,
+            reopen.name,
+            reopen.manager_id,
+            reopen.phone,
+            reopen.address,
+            reopen.note,
+            reopen.status,
+            reopen.lock_version,
+            true
         );
       });
   @endif

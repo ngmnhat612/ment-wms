@@ -12,7 +12,10 @@ class EnsureAccountActive
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()?->status !== ActiveStatus::Inactive) {
+        $user = $request->user();
+        $employeeInactive = $user?->employee !== null && ! $user->employee->isActive();
+
+        if ($user?->status !== ActiveStatus::Inactive && ! $employeeInactive) {
             return $next($request);
         }
 

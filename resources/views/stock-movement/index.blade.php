@@ -29,8 +29,12 @@
         <div class="col-md-6 col-xl-2">
           <select class="form-select" name="movement_type" aria-label="Loại" onchange="this.form.submit()">
             <option value="">Loại</option>
-            <option value="receipt" @selected(request('movement_type') == 'receipt')>Nhập</option>
-            <option value="issue" @selected(request('movement_type') == 'issue')>Xuất</option>
+            @can('receipt.view')
+              <option value="receipt" @selected(request('movement_type') == 'receipt')>Nhập</option>
+            @endcan
+            @can('issue.view')
+              <option value="issue" @selected(request('movement_type') == 'issue')>Xuất</option>
+            @endcan
           </select>
         </div>
         <div class="col-md-6 col-xl-2">

@@ -40,7 +40,16 @@ class SnController extends Controller
     {
         Gate::authorize('view', $sn);
 
-        $filters = $request->only(['direction', 'search', 'date_from', 'date_to', 'sort', 'dir']);
+        $validated = $request->validate([
+            'direction' => 'nullable|in:in,out',
+            'search' => 'nullable|string|max:200',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
+            'sort' => 'nullable|string|max:50',
+            'dir' => 'nullable|in:asc,desc',
+        ]);
+
+        $filters = array_filter($validated, fn ($v) => $v !== null && $v !== '');
 
         $ledgers = $this->snService->getLedgerForSn($sn->id, $filters);
 

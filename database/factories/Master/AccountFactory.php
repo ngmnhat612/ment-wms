@@ -12,14 +12,26 @@ class AccountFactory extends Factory
 {
     protected $model = Account::class;
 
+    protected static ?string $password = null;
+
     public function definition(): array
     {
         return [
             'employee_id' => Employee::factory(),
             'username' => $this->faker->unique()->userName(),
-            'password' => Hash::make('password'),
+            'password' => static::$password ??= Hash::make('password'),
             'status' => ActiveStatus::Active->value,
             'is_protected' => false,
         ];
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn () => ['status' => ActiveStatus::Inactive->value]);
+    }
+
+    public function protected(): static
+    {
+        return $this->state(fn () => ['is_protected' => true]);
     }
 }

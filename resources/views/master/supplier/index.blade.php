@@ -120,8 +120,8 @@
     </x-ui.data-table>
   </div>
 
-  <x-ui.form-modal id="supplierModal" form-id="supplierForm" title="Thêm nhà cung cấp" record-id-field="snFormId">
-    <input type="hidden" name="lock_version" id="supLockVersion" value="">
+  <x-ui.form-modal id="supplierModal" form-id="supplierForm" title="Thêm nhà cung cấp" record-id-field="supFormId">
+    <input type="hidden" name="lock_version" id="supLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -165,10 +165,8 @@
             id="sPhone" name="phone"
             value="{{ old('phone') }}"
             placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
-            inputmode="numeric"
-            onkeydown="blockInvalidNumberKeys(event)"
-            onpaste="blockInvalidNumberPaste(event)"
-            oninput="sanitizeDigitsOnly(this); this.classList.remove('is-invalid')">
+            inputmode="tel"
+            oninput="sanitizePhone(this); this.classList.remove('is-invalid')">
       @error('phone')
         <div class="invalid-feedback">{{ $message }}</div>
       @enderror
@@ -218,21 +216,17 @@
   const routeStore = '{{ route('master.supplier.store') }}';
   const routeBase  = '{{ url('master/supplier') }}';
 
-  function openModal(id = null, code = '', name = '', taxCode = '', phone = '', email = '', address = '', note = '', status = 1, lockVersion = null) {
-      const modal   = new coreui.Modal(document.getElementById('supplierModal'));
+  function openModal(id = null, code = '', name = '', taxCode = '', phone = '', email = '', address = '', note = '', status = 1, lockVersion = null, preserveErrors = false) {
+      const modal   = coreui.Modal.getOrCreateInstance(document.getElementById('supplierModal'));
       const form    = document.getElementById('supplierForm');
       const title   = document.getElementById('supplierModalLabel');
       const method  = document.getElementById('formMethod');
       const codeEl  = document.getElementById('sCode');
 
-      setModalFormId('snFormId', id);
-      document.getElementById('sName').value    = name;
-      document.getElementById('sTaxCode').value = taxCode;
-      document.getElementById('sPhone').value   = phone;
-      document.getElementById('sEmail').value   = email;
-      document.getElementById('sAddress').value = address;
-      document.getElementById('sNote').value    = note;
-      document.getElementById(status == 1 ? 'sStatusActive' : 'sStatusInactive').checked = true;
+      setModalFormId('supFormId', id);
+      if (!preserveErrors) {
+          clearValidationErrors('supplierForm');
+      }
 
       if (id) {
           title.textContent    = 'Chỉnh sửa nhà cung cấp';
@@ -246,13 +240,20 @@
           title.textContent    = 'Thêm nhà cung cấp';
           form.action          = routeStore;
           method.value         = 'POST';
-          form.reset();
+          if (!preserveErrors) form.reset();
           document.getElementById('supLockVersion').value = '';
-          codeEl.value         = '';
+          codeEl.value         = preserveErrors ? code : '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
-          document.getElementById('sStatusActive').checked = true;
       }
+
+      document.getElementById('sName').value    = name;
+      document.getElementById('sTaxCode').value = taxCode;
+      document.getElementById('sPhone').value   = phone;
+      document.getElementById('sEmail').value   = email;
+      document.getElementById('sAddress').value = address;
+      document.getElementById('sNote').value    = note;
+      document.getElementById(status == 1 ? 'sStatusActive' : 'sStatusInactive').checked = true;
 
       const modalEl = document.getElementById('supplierModal');
       focusOnShown(modalEl, id ? document.getElementById('sName') : codeEl);
@@ -296,19 +297,34 @@
   }
 
   @if ($errors->any())
-
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'tax_code' => (string) old('tax_code', ''),
+        'phone' => (string) old('phone', ''),
+        'email' => (string) old('email', ''),
+        'address' => (string) old('address', ''),
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($reopenPayload);
       openModal(
-
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("tax_code")) }}',
-        '{{ addslashes(old("phone")) }}',
-        '{{ addslashes(old("email")) }}',
-        '{{ addslashes(old("address")) }}',
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }}
+        reopen.id,
+        reopen.code,
+        reopen.name,
+        reopen.tax_code,
+        reopen.phone,
+        reopen.email,
+        reopen.address,
+        reopen.note,
+        reopen.status,
+        reopen.lock_version,
+        true
       );
     });
   @endif

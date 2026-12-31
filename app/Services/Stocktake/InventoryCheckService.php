@@ -16,6 +16,7 @@ use App\Services\Concerns\HandlesDocumentConcurrency;
 use App\Services\Concerns\NotifiesStockChanges;
 use App\Services\Concerns\TranslatesDatabaseExceptions;
 use App\Services\Concurrency\LockManager;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
@@ -306,6 +307,18 @@ class InventoryCheckService
 
             $this->authorizeLocked('recordCount', $locked, $enforcePolicy);
             $this->assertStatus($locked, InventoryCheckStatus::InProgress, 'cập nhật số liệu đếm');
+
+            if ($enforcePolicy && Auth::check() && ! Auth::user()->can('stocktake.manage')) {
+                $employeeId = Auth::user()->employee_id;
+                foreach ($candidateRows as $row) {
+                    $detail = $details->get((int) $row['id']);
+                    if ($detail && ($employeeId === null || (int) $detail->assignment_id !== (int) $employeeId)) {
+                        throw new AuthorizationException(
+                            'Bạn chỉ có thể nhập số liệu đếm cho các dòng được phân công cho mình.'
+                        );
+                    }
+                }
+            }
 
             $old = $new = [];
             $anyRowSaved = false;

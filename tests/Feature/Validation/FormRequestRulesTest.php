@@ -71,7 +71,7 @@ class FormRequestRulesTest extends TestCase
                 'location_id' => 'exists:locations',
             ],
             'Master\\Category\\UpdateCategoryRequest' => [
-                'code' => 'required|string|max:50|regex:/^[A-Za-z0-9]+$/|unique:categories',
+                'code' => 'required|string|max:20|regex:/^[A-Za-z0-9]+$/|unique:categories',
                 'name' => 'required|string|max:200',
                 'parent_id' => 'exists:categories',
                 'note' => 'string|max:500',
@@ -205,7 +205,7 @@ class FormRequestRulesTest extends TestCase
             ],
             'Master\\Sn\\UpdateSnRequest' => [
                 'name' => 'required|string|max:200',
-                'code' => 'string|max:20|regex:/^[A-Za-z0-9]+$/|unique:sns',
+                'code' => 'string|max:20|regex:/^[A-Za-z0-9_]+$/|unique:sns',
                 'note' => 'string|max:500',
                 'status' => 'required|in:0,1',
             ],
@@ -252,7 +252,7 @@ class FormRequestRulesTest extends TestCase
                 'is_primary' => 'boolean',
             ],
             'Master\\Warehouse\\StoreWarehouseRequest' => [
-                'code' => 'string|max:50|unique:warehouses',
+                'code' => 'string|max:20|unique:warehouses',
                 'name' => 'required|string|max:200',
                 'manager_id' => 'required|exists:employees',
                 'phone' => 'string|max:20|regex:/^[0-9+\\- ]+$/',
@@ -261,7 +261,7 @@ class FormRequestRulesTest extends TestCase
                 'status' => 'required|in:0,1',
             ],
             'Master\\Warehouse\\UpdateWarehouseRequest' => [
-                'code' => 'required|string|max:50|unique:warehouses',
+                'code' => 'required|string|max:20|unique:warehouses',
                 'name' => 'required|string|max:200',
                 'manager_id' => 'required|exists:employees',
                 'phone' => 'string|max:20|regex:/^[0-9+\\- ]+$/',

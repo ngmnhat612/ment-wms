@@ -48,7 +48,7 @@ class AccountPolicy
             return false;
         }
 
-        if ($target->hasRole('Admin') && Account::role('Admin')->count() <= 1) {
+        if ($target->hasRole('Admin') && Account::active()->role('Admin')->count() <= 1) {
             return false;
         }
 

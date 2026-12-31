@@ -28,22 +28,6 @@ class StockIssueController extends Controller
         private StockOutRequestRepositoryInterface $outRequestRepository,
     ) {}
 
-    public function index(Request $request)
-    {
-        Gate::authorize('viewAny', StockIssue::class);
-
-        $filters = $request->only(['search', 'status', 'date_from', 'date_to']);
-        $issues = $this->issueRepository->paginate($filters);
-
-        return view('stock-movement.issue.index', [
-            'issues' => $issues,
-            'totalCount' => $this->issueRepository->totalCount(),
-            'draftCount' => $this->issueRepository->countByStatus(DocumentStatus::Draft->value),
-            'completedCount' => $this->issueRepository->countByStatus(DocumentStatus::Completed->value),
-            'cancelledCount' => $this->issueRepository->countByStatus(DocumentStatus::Cancelled->value),
-        ]);
-    }
-
     public function create(Request $request)
     {
         Gate::authorize('create', StockIssue::class);
@@ -281,7 +265,10 @@ class StockIssueController extends Controller
 
     public function stockLocations(Request $request, int $productId)
     {
-        Gate::authorize('create', StockIssue::class);
+        abort_unless(
+            $request->user()->can('issue.create') || $request->user()->can('issue.edit'),
+            403
+        );
 
         $issueId = $request->integer('issue_id') ?: null;
 

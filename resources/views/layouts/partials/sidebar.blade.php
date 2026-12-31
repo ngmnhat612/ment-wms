@@ -6,8 +6,8 @@
     </div>
     <button class="btn-close d-lg-none" type="button"
       data-coreui-theme="dark"
-      aria-label="Close"
-      onclick="coreui.Sidebar.getInstance(document.querySelector('#sidebar')).toggle()">
+      aria-label="Đóng"
+      onclick="coreui.Sidebar.getOrCreateInstance(document.querySelector('#sidebar')).toggle()">
     </button>
   </div>
 
@@ -40,7 +40,7 @@
 
     @can('stock_request.view')
     <li class="nav-item">
-      <a class="nav-link {{ request()->routeIs('stock-requests.*') ? 'active' : '' }}"
+      <a class="nav-link {{ request()->routeIs('stock-requests.*', 'stock-in-requests.*', 'stock-out-requests.*') ? 'active' : '' }}"
          href="{{ route('stock-requests.index') }}">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-description') }}"></use>
@@ -52,7 +52,7 @@
 
     @canany(['receipt.view', 'issue.view'])
     <li class="nav-item">
-      <a class="nav-link {{ request()->routeIs('stock-movements.*') ? 'active' : '' }}"
+      <a class="nav-link {{ request()->routeIs('stock-movements.*', 'receipts.*', 'issues.*') ? 'active' : '' }}"
          href="{{ route('stock-movements.index') }}">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-truck') }}"></use>
@@ -119,7 +119,7 @@
     @endcan
 
     @canany(['product.view', 'category.view', 'reorder_rule.view', 'putaway_rule.view'])
-    <li class="nav-group {{ request()->routeIs('master.product.*', 'master.category.*', 'master.uom*', 'master.brand.*', 'master.reorder-rule.*', 'master.putaway-rule.*') ? 'show' : '' }}">
+    <li class="nav-group {{ request()->routeIs('master.product.*', 'master.category.*', 'master.reorder-rule.*', 'master.putaway-rule.*') ? 'show' : '' }}">
       <a class="nav-link nav-group-toggle" href="#">
         <svg class="nav-icon">
           <use xlink:href="{{ asset('vendor/coreui/icons/sprites/free.svg#cil-tags') }}"></use>

@@ -27,6 +27,12 @@ class Stock extends Model
     protected function casts(): array
     {
         return [
+            'warehouse_id' => 'integer',
+            'product_id' => 'integer',
+            'previous_location_id' => 'integer',
+            'current_location_id' => 'integer',
+            'lot_id' => 'integer',
+            'serial_id' => 'integer',
             'quantity' => 'decimal:3',
             'reserved_qty' => 'decimal:3',
             'created_at' => 'datetime',
@@ -67,30 +73,33 @@ class Stock extends Model
 
     public function scopeAvailable($query)
     {
-        return $query->where('available_qty', '>', 0);
+        return $query->where('stocks.available_qty', '>', 0);
     }
 
     public function scopeAtLocation($query, int $locationId)
     {
-        return $query->where('current_location_id', $locationId);
+        return $query->where('stocks.current_location_id', $locationId);
     }
 
     public function scopeForProduct($query, int $productId)
     {
-        return $query->where('product_id', $productId);
+        return $query->where('stocks.product_id', $productId);
     }
 
     public function scopeFefo($query)
     {
-        return $query->join('lots', 'stocks.lot_id', '=', 'lots.id')
+        return $query->select('stocks.*')
+            ->join('lots', 'stocks.lot_id', '=', 'lots.id')
             ->orderByRaw('CASE WHEN lots.expiry_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('lots.expiry_date')
-            ->orderBy('lots.received_date');
+            ->orderBy('lots.received_date')
+            ->orderBy('stocks.id');
     }
 
     public function scopeFifo($query)
     {
-        return $query->join('lots', 'stocks.lot_id', '=', 'lots.id')
+        return $query->select('stocks.*')
+            ->join('lots', 'stocks.lot_id', '=', 'lots.id')
             ->orderBy('lots.received_date')
             ->orderBy('stocks.id');
     }

@@ -36,11 +36,15 @@ class DatabaseSeeder extends Seeder
 
             BrandSeeder::class,
             SupplierSeeder::class,
-            LotSerialSeeder::class,
-            ReorderRuleSeeder::class,
-            DemoStocktakeSeeder::class,
-            DemoWorkflowSeeder::class,
-
         ]);
+
+        if (! app()->isProduction() || config('app.seed_demo', false)) {
+            $this->call([
+                LotSerialSeeder::class,
+                ReorderRuleSeeder::class,
+                DemoStocktakeSeeder::class,
+                DemoWorkflowSeeder::class,
+            ]);
+        }
     }
 }

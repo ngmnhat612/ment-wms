@@ -124,19 +124,20 @@ class EmployeeServiceTest extends TestCase
         $this->service->update($employee, ['name' => 'Tên A', 'status' => 0, 'department_id' => null]);
     }
 
-    public function test_update_does_not_deactivate_protected_account_when_becoming_inactive(): void
+    public function test_update_blocks_deactivating_employee_with_protected_account(): void
     {
         $account = Mockery::mock(Account::class)->makePartial();
         $account->is_protected = true;
 
         $employee = Mockery::mock(Employee::class)->makePartial();
-        $employee->shouldReceive('fresh')->once()->andReturn($employee);
         $employee->code = 'NV0001';
         $employee->account = $account;
 
-        $this->repo->shouldReceive('update')->once()->andReturn(true);
-
+        $this->repo->shouldNotReceive('update');
         $this->accountService->shouldNotReceive('deactivate');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('bảo vệ');
 
         $this->service->update($employee, ['name' => 'Tên A', 'status' => 0, 'department_id' => null]);
     }

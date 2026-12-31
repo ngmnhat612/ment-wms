@@ -33,6 +33,7 @@ docker-compose.yml
 /storage/framework/sessions/*
 /storage/framework/views/*
 /storage/logs/*
+/storage/backups/*
 
 # Keep folder structure
 !/storage/app/public/.gitkeep

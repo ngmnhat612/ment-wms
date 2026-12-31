@@ -13,6 +13,7 @@ use App\Services\DashboardService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
@@ -124,5 +125,23 @@ class DashboardTest extends TestCase
         app(DashboardService::class)->getSummary();
 
         $this->assertLessThanOrEqual(22, count(DB::getQueryLog()));
+    }
+
+    public function test_summary_uses_cache_when_ttl_is_positive(): void
+    {
+        config()->set('reports.dashboard_cache_ttl', 60);
+        Cache::forget(DashboardService::CACHE_KEY);
+
+        $first = app(DashboardService::class)->getSummary();
+        $this->assertSame(0, $first['cards']['products']);
+
+        Product::factory()->create();
+
+        // Still serves cached summary until TTL expires or fresh=true
+        $cached = app(DashboardService::class)->getSummary();
+        $this->assertSame(0, $cached['cards']['products']);
+
+        $fresh = app(DashboardService::class)->getSummary(fresh: true);
+        $this->assertSame(1, $fresh['cards']['products']);
     }
 }

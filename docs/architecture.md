@@ -11,7 +11,7 @@ MenT WMS được xây dựng theo kiến trúc **Modular Monolith** trên nền
 | Thành phần | Công nghệ / Thư viện | Vai trò |
 | :--- | :--- | :--- |
 | **Backend** | PHP `^8.2` (`8.2.37+`), Laravel `12.78` | Framework chính, Routing, Eloquent ORM, Validation, Gate/Policy, `SecurityHeaders` |
-| **CSDL** | SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (51 migrations + `DemoWorkflowSeeder` đầy đủ luồng demo) |
+| **CSDL** | SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (56 migrations + `DemoWorkflowSeeder` đầy đủ luồng demo) |
 | **Phân quyền** | `spatie/laravel-permission ^6.25` + `PermissionResolver` tùy biến | RBAC theo Chức vụ × Bộ phận + Ghi đè theo tài khoản (87 quyền) |
 | **Nhật ký hệ thống** | `spatie/laravel-activitylog ^4.12` + `ActivityLogPresenter` | Audit trail tự động cho chứng từ, danh mục, phân quyền, xác thực |
 | **Thời gian thực** | `laravel/reverb ^1.10`, `laravel-echo`, `pusher-js` | Đẩy thông báo nghiệp vụ kho theo thời gian thực qua WebSocket |
@@ -24,7 +24,7 @@ MenT WMS được xây dựng theo kiến trúc **Modular Monolith** trên nền
 
 ## 2. Kiến trúc phân tầng (Layered Architecture)
 
-Mã nguồn tách biệt rõ trách nhiệm qua 5 tầng, trong đó **Service** nắm toàn bộ luật nghiệp vụ + transaction và giao tiếp với tầng dữ liệu thông qua **Repository Interface** (đăng ký IoC trong `AppServiceProvider`):
+Mã nguồn tách biệt rõ trách nhiệm qua 5 tầng, trong đó **Service** nắm toàn bộ luật nghiệp vụ + transaction cho các luồng ghi dữ liệu, và các **Repository Interface** (đăng ký IoC trong `RepositoryServiceProvider`) cung cấp truy vấn đọc/ghi tái sử dụng cho Controller và Service:
 
 ```mermaid
 flowchart LR
@@ -104,8 +104,13 @@ stateDiagram-v2
 - **Khóa bi quan (`lockForUpdate`) & kiểm tra lại trong transaction:** Mọi thao tác sửa, duyệt, hoàn thành, hủy, xóa, bắt đầu đếm, nhập số đếm, phân công đều chạy trong `DB::transaction(..., 3)` (tự thử lại tối đa 3 lần khi gặp deadlock). Việc đầu tiên là `lockForUpdate()` dòng phiếu từ DB, sau đó kiểm tra `lock_version`, **Policy** và **trạng thái** trực tiếp trên bản ghi vừa khóa.
 - **Khóa lạc quan (`lock_version`):** Tất cả 6 bảng phiếu và bảng `inventory_check_detail` có cột `lock_version` (mặc định `1`). Mọi form/nút thao tác gửi kèm phiên bản đang xem; thiếu hoặc lệch phiên bản đều bị từ chối (HTTP `409` cho AJAX, hoặc redirect giữ nguyên dữ liệu vừa nhập kèm nút **Tải bản mới** cho form). Sửa bảng chi tiết cũng tăng `lock_version` của phiếu cha.
 - **Đếm kiểm kê theo từng dòng:** `InventoryCheckService::updateDetails()` kiểm tra `lock_version` riêng trên từng dòng `inventory_check_detail` có chỉnh sửa, giúp hai người đếm hai dòng khác nhau không chặn nhau, trong khi cùng một dòng không bị ghi đè im lặng.
-- **Thứ tự khóa thống nhất chống deadlock:** `phiếu cha (inventory_check) → phiếu → kho (warehouses) → tồn kho (stocks theo id tăng dần)`. Thông báo/broadcast chỉ gửi **sau khi transaction commit**.
-- **Chống gửi trùng khi tạo phiếu:** Khóa nút submit bằng JS (`crud-modal-helpers.js`), token dùng một lần (`SubmissionToken` / `<x-ui.submission-token />`) cho form tạo mới, và ràng buộc `UNIQUE(code)` ở CSDL.
+- **Thứ tự khóa 5 tầng thống nhất chống deadlock (`App\Services\Concurrency\LockManager`):**
+  1. **Tier 1 (Master / Scope):** `warehouses` → `locations` → `employees` → `accounts` → `products` / `categories` / `departments` / `roles` (luôn khóa theo `id ASC`).
+  2. **Tier 2 (Chứng từ):** phiếu cha (`inventory_check`) → phiếu con (`stock_adjustment`, `inventory_freeze`, `inventory_check_detail`) hoặc phiếu độc lập (`stock_receipt`, `stock_issue`, `stock_in_request`, `stock_out_request`).
+  3. **Tier 3 (Tồn kho):** `lots` (`id ASC`) → `serials` (`id ASC`) → `stocks` (`id ASC`) → `stock_ledger` (append-only).
+  4. **Tier 4 (Phân quyền):** thực thể cha ở Tier 1 rồi đến bảng quyền theo `permission_id ASC`.
+  5. **Tier 5 (Phụ trợ & hậu commit):** `code_sequences` (`SequenceGenerator` dùng `MERGE ... WITH (HOLDLOCK)`), dọn lô/sê-ri mồ côi (`LotSerialCleanupService`), xóa file ảnh và gửi thông báo/broadcast đều chạy **sau khi transaction commit**.
+- **Chống gửi trùng khi tạo phiếu:** Khóa nút submit bằng JS (`crud-modal-helpers.js`), token dùng một lần (`SubmissionToken` / `<x-ui.submission-token />`, lưu bảng `submission_tokens` dùng chung mọi worker) cho form tạo mới, và ràng buộc `UNIQUE(code)` ở CSDL.
 
 ---
 
@@ -146,7 +151,7 @@ flowchart TD
 
 ## 6. Thông báo thời gian thực (Realtime Notifications)
 
-- Trait `NotifiesStockChanges` phát thông báo khi có thao tác trên Yêu cầu Nhập/Xuất và Phiếu Nhập/Xuất (bỏ qua nếu người thao tác chính là Quản lý Kho tự làm).
+- Trait `NotifiesStockChanges` phát thông báo khi có thao tác trên Yêu cầu Nhập/Xuất, Phiếu Nhập/Xuất, Phiếu Kiểm kê và Phiếu Điều chỉnh (bỏ qua duyệt/hoàn thành/bắt đầu và bỏ qua nếu chính Quản lý Kho thao tác; xem chi tiết tại [`docs/permissions-and-notifications.md`](permissions-and-notifications.md)).
 - Kênh lưu trữ: **Database** (`notifications` table) kết hợp **Broadcast** qua **Laravel Reverb** (`private-App.Models.Master.Account.{id}`).
 - Phía trình duyệt (`resources/js/notifications.js`): lắng nghe Laravel Echo, cập nhật badge số chưa đọc trên chuông thông báo và hiển thị **CoreUI 5 Toast** ở góc dưới phải (tự ẩn sau 6 giây, bấm mở thẳng chứng từ). Nếu Reverb ngừng chạy, thao tác nghiệp vụ vẫn hoàn thành bình thường không bị gián đoạn.
 
@@ -178,5 +183,6 @@ Bộ kiểm thử chạy trên SQLite `:memory:` với `RefreshDatabase`, tổ c
   - `Permission/` — Ma trận đầy đủ 87 quyền × 6 nhóm người dùng (HTTP + hiển thị menu/nút trên HTML), bảng quyết định `PermissionResolver`, kiểm thử bảo mật & ràng buộc.
   - `Notification/` — Luồng gửi thông báo, ca phủ định và mốc biên.
   - `ActivityLog/`, `Reports/`, `Dashboard/`, `Validation/` — Kiểm thử audit trail, báo cáo Excel/PDF, giới hạn số lượng query (chống N+1), và toàn bộ quy tắc `FormRequest`.
-  - `Concurrency/` — Kiểm thử xung đột phiên bản (`lock_version`), tranh chấp Sửa/Duyệt/Hủy/Xóa/Đếm kiểm kê/Điều chỉnh/Tồn kho (`DocumentConcurrencyTest`), và kiểm chứng khóa dòng thực sự bằng **2 kết nối độc lập trên SQL Server** (`SqlServerRowLockTest`).
-  - `Ui/SharedComponentsTest.php` — Kiểm thử tự động các component `x-ui.*` và bộ quy tắc UI Guardrails trên toàn bộ Blade views.
+  - `Concurrency/` - Kiểm thử xung đột phiên bản (`lock_version`), tranh chấp Sửa/Duyệt/Hủy/Xóa/Đếm kiểm kê/Điều chỉnh/Tồn kho (`DocumentConcurrencyTest`, `ConcurrencyHardeningFeatureTest`), và kiểm chứng khóa dòng thực sự bằng **2 kết nối & 2 tiến trình độc lập trên SQL Server** (`SqlServerRowLockTest`, `SqlServerConcurrencyFixTest`).
+  - `Ui/SharedComponentsTest.php` - Kiểm thử tự động các component `x-ui.*` và bộ quy tắc UI Guardrails trên toàn bộ Blade views.
+- **Tự động hóa CI (`.github/workflows/ci.yml`):** Chạy `composer audit`, `pint --test`, `npm run build` và `php artisan test --parallel` trên mọi PR vào `main`. Hỗ trợ chạy nhanh `php artisan test --parallel --exclude-group=slow` khi phát triển cục bộ.

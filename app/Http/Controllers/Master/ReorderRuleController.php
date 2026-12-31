@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\ActiveStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\ReorderRule\StoreReorderRuleRequest;
 use App\Http\Requests\Master\ReorderRule\UpdateReorderRuleRequest;
@@ -31,19 +32,17 @@ class ReorderRuleController extends Controller
         }
 
         $rules = $this->reorderRuleService->search($filters);
-        $totalCount = $this->reorderRuleService->totalCount();
-        $activeCount = $this->reorderRuleService->activeCount();
-
-        $products = $this->reorderRuleService->activeProducts();
-        $employees = $this->reorderRuleService->activeNonAdminEmployees();
 
         $allProducts = $this->reorderRuleService->allProducts();
         $allEmployees = $this->reorderRuleService->allNonAdminEmployees();
 
+        $products = $allProducts->filter(fn ($p) => $p->status === ActiveStatus::Active)->values();
+        $employees = $allEmployees->filter(fn ($e) => $e->status === ActiveStatus::Active)->values();
+
         $defaultWarehouse = $this->reorderRuleService->defaultWarehouse();
 
         return view('master.reorder-rule.index', compact(
-            'rules', 'totalCount', 'activeCount',
+            'rules',
             'products', 'employees', 'allProducts', 'allEmployees', 'defaultWarehouse'
         ));
     }

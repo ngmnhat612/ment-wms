@@ -10,7 +10,10 @@ use App\Services\Concerns\RunsMasterTransaction;
 use App\Services\Concerns\TranslatesDatabaseExceptions;
 use App\Services\Concurrency\LockManager;
 use App\Services\Permission\PermissionResolver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 class AccountService
@@ -51,6 +54,10 @@ class AccountService
                     : $employee;
                 if (! $lockedEmployee) {
                     throw new \RuntimeException('Hồ sơ nhân viên không tồn tại hoặc đã bị xóa.');
+                }
+
+                if ($lockedEmployee->status === ActiveStatus::Inactive) {
+                    throw new \RuntimeException("Không thể tạo tài khoản cho nhân viên \"{$lockedEmployee->name}\" đã ngưng hoạt động.");
                 }
 
                 if ($lockedEmployee->account()->exists()) {
@@ -108,6 +115,10 @@ class AccountService
             $becomingNonAdmin = $data['role'] !== 'Admin';
             $becomingInactive = (int) $data['account_status'] === ActiveStatus::Inactive->value;
 
+            if (! $becomingInactive && $target->employee && ! $target->employee->isActive()) {
+                throw new \RuntimeException('Không thể kích hoạt tài khoản khi hồ sơ nhân viên đang ngưng hoạt động.');
+            }
+
             if ($locked && $target->hasRole('Admin') && ($becomingNonAdmin || $becomingInactive)) {
                 $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
             }
@@ -122,6 +133,10 @@ class AccountService
 
             $this->accountRepository->update($account, $payload);
             $this->bumpLockVersion($locked);
+
+            if ($hashedPassword !== null || $becomingInactive) {
+                $this->invalidateSessionsAndRememberToken((int) $target->id);
+            }
 
             if ($hashedPassword !== null) {
                 $this->logPasswordChange($account, 'Đặt lại mật khẩu');
@@ -151,6 +166,9 @@ class AccountService
                 'password' => $hashedPassword,
             ]);
             $this->bumpLockVersion($locked);
+
+            $currentSessionId = app()->bound('session') ? session()->getId() : null;
+            $this->invalidateSessionsAndRememberToken((int) ($locked?->id ?? $account->id), $currentSessionId);
 
             $this->logPasswordChange($account);
         });
@@ -221,26 +239,51 @@ class AccountService
 
     public function deactivate(Account $account): void
     {
-        $lockedAdmins = $this->hasDatabase() ? $this->locks()->lockAdminAccounts() : [];
-        $locked = ($this->hasDatabase() && $account->exists)
-            ? Account::query()->whereKey($account->id)->lockForUpdate()->first()
-            : null;
-        $target = $locked ?? $account;
+        $this->runMasterTransaction(function () use ($account) {
+            // Tier 1.3: lock Admin accounts (id ASC) BEFORE target account to avoid AB-BA deadlock
+            $lockedAdmins = $this->hasDatabase() ? $this->locks()->lockAdminAccounts() : [];
+            $locked = ($this->hasDatabase() && $account->exists)
+                ? Account::query()->whereKey($account->id)->lockForUpdate()->first()
+                : null;
+            $target = $locked ?? $account;
 
-        if (($this->hasDatabase() && $account->exists && ! $locked) || $target->is_protected) {
+            if (($this->hasDatabase() && $account->exists && ! $locked) || $target->is_protected) {
+                return;
+            }
+
+            if ($locked && $target->hasRole('Admin')) {
+                $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
+            }
+
+            $this->accountRepository->update($account, [
+                'status' => ActiveStatus::Inactive->value,
+            ]);
+            $this->bumpLockVersion($locked);
+            $this->invalidateSessionsAndRememberToken((int) $target->id);
+        });
+
+        $this->flushPermissions();
+    }
+
+    private function invalidateSessionsAndRememberToken(int $accountId, ?string $exceptSessionId = null): void
+    {
+        if (! $this->hasDatabase() || $accountId <= 0) {
             return;
         }
 
-        if ($locked && $target->hasRole('Admin')) {
-            $this->assertAnotherActiveAdminExists($lockedAdmins, (int) $target->id);
+        DB::table('accounts')
+            ->where('id', $accountId)
+            ->update(['remember_token' => Str::random(60)]);
+
+        if (config('session.driver') === 'database') {
+            $table = (string) config('session.table', 'sessions');
+            if (Schema::hasTable($table)) {
+                DB::table($table)
+                    ->where('user_id', $accountId)
+                    ->when($exceptSessionId, fn ($q) => $q->where('id', '!=', $exceptSessionId))
+                    ->delete();
+            }
         }
-
-        $this->accountRepository->update($account, [
-            'status' => ActiveStatus::Inactive->value,
-        ]);
-        $this->bumpLockVersion($locked);
-
-        $this->flushPermissions();
     }
 
     public function assertNotLastAdminForAccount(Account $account): void

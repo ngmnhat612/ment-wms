@@ -235,9 +235,6 @@ Route::middleware('auth')->group(function () {
     Route::get('reports/export', [ReportController::class, 'exportExcel'])->name('reports.export');
     Route::get('reports/pdf', [ReportController::class, 'exportPdf'])->name('reports.pdf');
 
-    Route::get('under-construction', fn () => view('under-construction'))
-        ->name('under-construction');
-
     if (app()->isLocal()) {
         Route::get('dev/design-system', fn () => view('dev.design-system'))
             ->name('dev.design-system');

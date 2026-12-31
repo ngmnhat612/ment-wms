@@ -11,6 +11,7 @@ use App\Enums\LocationType;
 use App\Models\Master\Product;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
@@ -19,13 +20,28 @@ class DashboardService
 
     public const RECENT_LIMIT = 20;
 
+    public const RECENT_DAYS = 30;
+
+    public const CACHE_KEY = 'wms:dashboard:summary';
+
     public const TASK_LIST_LIMIT = 5;
 
     public const ALERT_LIST_LIMIT = 5;
 
     public function __construct(private readonly ReorderAlertService $alerts) {}
 
-    public function getSummary(): array
+    public function getSummary(bool $fresh = false): array
+    {
+        $ttl = (int) config('reports.dashboard_cache_ttl', 45);
+
+        if ($fresh || $ttl <= 0) {
+            return $this->computeSummary();
+        }
+
+        return Cache::remember(self::CACHE_KEY, now()->addSeconds($ttl), fn () => $this->computeSummary());
+    }
+
+    private function computeSummary(): array
     {
         $now = Carbon::now();
         $monthStart = $now->copy()->startOfMonth()->toDateString();
@@ -231,11 +247,24 @@ class DashboardService
 
     private function recent(): Collection
     {
+        $cutoff = Carbon::now()->subDays(self::RECENT_DAYS)->format('Y-m-d H:i:s');
+        $rows = $this->recentQuery($cutoff)->get();
+
+        if ($rows->count() >= self::RECENT_LIMIT) {
+            return $rows;
+        }
+
+        return $this->recentQuery(null)->get();
+    }
+
+    private function recentQuery(?string $since)
+    {
         return DB::table('stock_ledger as l')
             ->join('products as p', 'p.id', '=', 'l.product_id')
             ->leftJoin('uoms as u', 'u.id', '=', 'p.uom_id')
             ->leftJoin('accounts as a', 'a.id', '=', 'l.created_by')
             ->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
+            ->when($since !== null, fn ($q) => $q->where('l.transaction_date', '>=', $since))
             ->selectRaw(
                 'MAX(l.id) as id,
                  MAX(l.transaction_date) as transaction_date,
@@ -268,7 +297,6 @@ class DashboardService
             ])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
-            ->limit(self::RECENT_LIMIT)
-            ->get();
+            ->limit(self::RECENT_LIMIT);
     }
 }

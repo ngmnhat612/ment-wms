@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Master\Category;
 
+use App\Enums\LocationType;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCategoryRequest extends FormRequest
 {
@@ -19,7 +21,10 @@ class StoreCategoryRequest extends FormRequest
             'parent_id' => 'nullable|exists:categories,id',
             'note' => 'nullable|string|max:500',
             'status' => 'required|in:0,1',
-            'location_id' => 'nullable|exists:locations,id',
+            'location_id' => [
+                'nullable',
+                Rule::exists('locations', 'id')->where('type', LocationType::Internal->value),
+            ],
         ];
     }
 

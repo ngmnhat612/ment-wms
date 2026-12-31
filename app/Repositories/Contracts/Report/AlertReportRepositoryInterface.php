@@ -17,4 +17,6 @@ interface AlertReportRepositoryInterface
     public function warehouses(): Collection;
 
     public function categories(): Collection;
+
+    public function categoryTreeIds(?int $categoryId): array;
 }

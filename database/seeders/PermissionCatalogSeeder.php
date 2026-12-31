@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Master\Department;
 use App\Rules\ReservedWarehouseDepartmentName;
+use App\Services\Permission\PermissionResolver;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
@@ -14,8 +15,6 @@ class PermissionCatalogSeeder extends Seeder
 {
     public function run(): void
     {
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-
         DB::transaction(function () {
             $catalog = config('permission_catalog');
             $permissions = [];
@@ -44,10 +43,13 @@ class PermissionCatalogSeeder extends Seeder
                     }
 
                     if ($rows) {
-                        DB::table('role_department_permissions')->insert($rows);
+                        DB::table('role_department_permissions')->insertOrIgnore($rows);
                     }
                 }
             }
         });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionResolver::class)->flush();
     }
 }

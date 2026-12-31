@@ -326,27 +326,35 @@ class ReorderRuleTest extends TestCase
     public function test_quan_ly_outside_kho_department_can_create_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
+        $payload = $this->rulePayload();
 
-        $response = $this->post(route('master.reorder-rule.store'), $this->rulePayload());
+        $response = $this->post(route('master.reorder-rule.store'), $payload);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseHas('reorder_rules', [
+            'product_id' => $payload['product_id'],
+            'warehouse_id' => $payload['warehouse_id'],
+        ]);
     }
 
     public function test_quan_ly_outside_kho_department_can_update_reorder_rule(): void
     {
         $this->actingAsQuanLy('Kế toán');
-        $rule = ReorderRule::factory()->create();
+        $rule = ReorderRule::factory()->create(['min_qty' => 5, 'max_qty' => 20]);
 
         $response = $this->put(route('master.reorder-rule.update', $rule), [
             'product_id' => $rule->product_id,
             'warehouse_id' => $rule->warehouse_id,
             'employee_id' => $rule->employee_id,
-            'min_qty' => $rule->min_qty,
-            'max_qty' => $rule->max_qty,
+            'min_qty' => 10,
+            'max_qty' => 55,
             'status' => 1,
         ]);
 
         $response->assertRedirect(route('master.reorder-rule.index'));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseHas('reorder_rules', ['id' => $rule->id, 'min_qty' => 10, 'max_qty' => 55]);
     }
 
     public function test_quan_ly_outside_kho_department_can_delete_reorder_rule(): void
@@ -357,6 +365,8 @@ class ReorderRuleTest extends TestCase
         $response = $this->delete(route('master.reorder-rule.destroy', $rule));
 
         $response->assertRedirect(route('master.reorder-rule.index'));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseMissing('reorder_rules', ['id' => $rule->id]);
     }
 
     public function test_quan_ly_without_department_cannot_create_reorder_rule(): void

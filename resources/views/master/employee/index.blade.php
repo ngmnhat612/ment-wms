@@ -165,13 +165,13 @@
           :colspan="10"
           icon="cil-people"
           text="Chưa có nhân viên nào"
-          :hint="request('search') ? 'Không tìm thấy kết quả cho &quot;' . request('search') . '&quot;' : null" />
+          :hint="request('search') ? 'Không tìm thấy kết quả cho \"' . request('search') . '\"' : null" />
       @endforelse
     </x-ui.data-table>
   </div>
 
   <x-ui.form-modal id="employeeModal" form-id="employeeForm" title="Thêm nhân viên" method-id="empMethod" record-id-field="empFormId">
-    <input type="hidden" name="lock_version" id="empLockVersion" value="">
+    <input type="hidden" name="lock_version" id="empLockVersion" value="{{ old('lock_version') }}">
     <div class="row g-3">
       <div class="col-sm-4">
         <label class="form-label fw-medium">Mã</label>
@@ -227,10 +227,8 @@
               name="phone_number" id="empPhone"
               value="{{ old('phone_number') }}"
               placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
-              inputmode="numeric"
-              onkeydown="blockInvalidNumberKeys(event)"
-              onpaste="blockInvalidNumberPaste(event)"
-              oninput="sanitizeDigitsOnly(this)">
+              inputmode="tel"
+              oninput="sanitizePhone(this)">
         @error('phone_number')
           <div class="invalid-feedback">{{ $message }}</div>
         @enderror
@@ -254,7 +252,7 @@
 
   <x-ui.form-modal id="accountModal" form-id="accountForm" title="Thêm tài khoản" method-id="accMethod">
     <input type="hidden" name="employee_id" id="accEmployeeId">
-    <input type="hidden" name="lock_version" id="accLockVersion" value="">
+    <input type="hidden" name="lock_version" id="accLockVersion" value="{{ old('lock_version') }}">
     <x-ui.alert type="info" class="mb-3"><strong id="accEmpName"></strong></x-ui.alert>
 
     <div class="row g-3">
@@ -282,10 +280,10 @@
           </button>
         </div>
         @error('password')
-          <div class="invalid-feedback">{{ $message }}</div>
+          <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
         @error('new_password')
-          <div class="invalid-feedback">{{ $message }}</div>
+          <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
       </div>
 
@@ -339,12 +337,14 @@
 
   function showFieldError(el, msg) {
     el.classList.add('is-invalid');
-    let feedback = el.nextElementSibling;
+    const anchor = el.closest('.input-group') || el;
+    let feedback = anchor.nextElementSibling;
     if (!feedback || !feedback.classList.contains('invalid-feedback')) {
       feedback = document.createElement('div');
-      feedback.className = 'invalid-feedback';
-      el.insertAdjacentElement('afterend', feedback);
+      feedback.className = 'invalid-feedback d-block';
+      anchor.insertAdjacentElement('afterend', feedback);
     }
+    feedback.classList.add('d-block');
     feedback.textContent = msg;
   }
 
@@ -461,18 +461,30 @@
     }
 
   @if ($errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status']))
-
+    @php
+      $empReopenPayload = [
+        'id' => old('id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'phone_number' => (string) old('phone_number', ''),
+        'department_id' => old('department_id') ?: null,
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($empReopenPayload);
       openEmployeeModal(
-
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("phone_number")) }}',
-        {{ old("department_id") ? old("department_id") : 'null' }},
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }},
-        true   
+        reopen.id,
+        reopen.code,
+        reopen.name,
+        reopen.phone_number,
+        reopen.department_id,
+        reopen.note,
+        reopen.status,
+        true,
+        reopen.lock_version
       );
     });
   @endif
@@ -482,24 +494,27 @@
       $errEmployeeId = old('employee_id') ?? request()->route('employee')?->id;
       $errEmployee   = $errEmployeeId ? \App\Models\Master\Employee::with('account.roles')->find($errEmployeeId) : null;
       $errAccount    = $errEmployee?->account;
-@endphp
+      $accountReopen = [
+        'employee_id' => $errEmployeeId ? (int) $errEmployeeId : null,
+        'employee_name' => $errEmployee->name ?? '',
+        'employee_code' => $errEmployee->code ?? '',
+        'account' => $errAccount ? [
+          'username' => $errAccount->username,
+          'role' => old('role', $errAccount->getRoleNames()->first()),
+          'status' => (int) old('account_status', $errAccount->status->value ?? 1),
+          'lock_version' => old('lock_version', (int) ($errAccount->lock_version ?? 1)),
+        ] : null,
+      ];
+    @endphp
 
     document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($accountReopen);
       openAccountModal(
-        {{ $errEmployeeId ?? 'null' }},
-        '{{ addslashes($errEmployee->name ?? '') }}',
-        '{{ addslashes($errEmployee->code ?? '') }}',
-        @if ($errAccount)
-          {
-            username: '{{ addslashes($errAccount->username) }}',
-            role: '{{ $errAccount->getRoleNames()->first() }}',
-            status: {{ $errAccount->status->value ?? 1 }}
-          }
-        @else
-          null
-        @endif
-        ,
-        true   
+        reopen.employee_id,
+        reopen.employee_name,
+        reopen.employee_code,
+        reopen.account,
+        true
       );
     });
   @endif
@@ -523,10 +538,6 @@
     if (!nameEl.value.trim()) {
       showFieldError(nameEl, 'Vui lòng nhập họ và tên.');
       firstInvalid = firstInvalid || nameEl;
-    }
-    if (!deptEl.value) {
-      showFieldError(deptEl, 'Vui lòng chọn bộ phận.');
-      firstInvalid = firstInvalid || deptEl;
     }
 
     if (firstInvalid) {

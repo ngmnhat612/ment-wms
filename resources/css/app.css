@@ -71,3 +71,32 @@
   height: 80px;
   color: var(--cui-primary);
 }
+
+@media print {
+  #sidebar,
+  .header,
+  .footer,
+  .wms-dg-col-toggle-btn,
+  .wms-dg-col-menu-btn,
+  .wms-dg-resizer,
+  .wms-dg-popover,
+  .wms-af-handle,
+  .toast-container,
+  .wms-toast-container {
+    display: none !important;
+  }
+
+  .wrapper {
+    padding-left: 0 !important;
+  }
+
+  .wms-dg-viewport {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .wms-dg-pinned-start,
+  .wms-dg-pinned-end {
+    position: static !important;
+  }
+}

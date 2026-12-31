@@ -222,14 +222,12 @@
     </div>
   </div>
 
-  <div class="modal fade" id="editLocationModal" tabindex="-1">
+  @can('inventory.relocate')
+  <div class="modal fade" id="editLocationModal" tabindex="-1" aria-hidden="true" aria-labelledby="editLocationModalLabel">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation') }}" data-submit-loading="Đang lưu...">
+        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation', request()->only(['search', 'category_id', 'location_id', 'status', 'sort', 'dir', 'page'])) }}" data-submit-loading="Đang lưu...">
           @csrf
-          @foreach(request()->query() as $qKey => $qVal)
-            <input type="hidden" name="{{ $qKey }}" value="{{ $qVal }}">
-          @endforeach
           <input type="hidden" name="product_id" id="editProductId">
           <input type="hidden" name="lot_id" id="editLotId">
           <input type="hidden" name="from_location_id" id="editFromLocationId">
@@ -282,6 +280,7 @@
       </div>
     </div>
   </div>
+  @endcan
 
 @endsection
 
