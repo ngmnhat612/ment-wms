@@ -13,7 +13,10 @@ class ActivityLog extends Activity
             $extra = [];
 
             if ($causer = $log->causer) {
-                if (method_exists($causer, 'employee') && $causer->relationLoaded('employee')) {
+                if (method_exists($causer, 'employee') && ! empty($causer->employee_id)) {
+                    if (! $causer->relationLoaded('employee')) {
+                        $causer->load('employee');
+                    }
                     $extra['causer_name'] = $causer->employee?->unique_name ?? $causer->username ?? null;
                 } elseif (! empty($causer->employee_id)) {
                     $extra['causer_name'] = Employee::query()->whereKey($causer->employee_id)->value('unique_name')

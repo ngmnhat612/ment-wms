@@ -145,14 +145,19 @@
         <td class="text-center">
           <x-ui.row-actions>
             @if($hasSerials)
+              @php
+                $serialParams = array_filter([
+                  'product_id' => $row->product_id,
+                  'location_id' => $row->current_location_id,
+                  'lot_id' => $row->lot_id,
+                ], fn ($v) => $v !== null && $v !== '');
+                $serialMeta = ($row->lot_number ? 'Lô ' . $row->lot_number . ' - ' : '')
+                  . ($row->product_name ?? '-')
+                  . ($row->product_code ? ' (' . $row->product_code . ')' : '');
+              @endphp
               <x-ui.row-action type="detail" title="Xem chi tiết Sê-ri"
-                  :data-product-id="$row->product_id"
-                  :data-location-id="$row->current_location_id"
-                  :data-lot-id="$row->lot_id"
-                  :data-product-name="$row->product_name"
-                  :data-product-code="$row->product_code"
-                  :data-lot-number="$row->lot_number"
-                  onclick="openSerialDetailModal(this)" />
+                  :data-serial-modal-url="route('inventory.lotSerials', $serialParams)"
+                  :data-serial-modal-meta="$serialMeta" />
             @endif
             @can('inventory.relocate')
               <x-ui.row-action type="edit" title="Chỉnh sửa vị trí"
@@ -187,49 +192,14 @@
     </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="serialDetailModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h6 class="modal-title fw-semibold">Chi tiết Sê-ri</h6>
-          <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
-        </div>
-        <div class="modal-body">
-          <x-ui.alert type="info" class="mb-3"><strong id="serialDetailInfo"></strong></x-ui.alert>
-          <div id="serialDetailLoading" class="text-center py-4 text-body-secondary">
-            <div class="spinner-border spinner-border-sm me-2"></div> Đang tải...
-          </div>
-          <div id="serialDetailError" class="alert alert-danger small d-none mb-0"></div>
-          <div id="serialDetailList" class="d-none">
-            <div class="table-responsive border rounded">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Sê-ri</th>
-                    <th class="text-center col-status">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody id="serialDetailTbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <x-ui.serial-detail-modal show-status />
 
-  <div class="modal fade" id="editLocationModal" tabindex="-1">
+  @can('inventory.relocate')
+  <div class="modal fade" id="editLocationModal" tabindex="-1" aria-hidden="true" aria-labelledby="editLocationModalLabel">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation') }}" data-submit-loading="Đang lưu...">
+        <form id="editLocationForm" method="POST" action="{{ route('inventory.updateLocation', request()->only(['search', 'category_id', 'location_id', 'status', 'sort', 'dir', 'page'])) }}" data-submit-loading="Đang lưu...">
           @csrf
-          @foreach(request()->query() as $qKey => $qVal)
-            <input type="hidden" name="{{ $qKey }}" value="{{ $qVal }}">
-          @endforeach
           <input type="hidden" name="product_id" id="editProductId">
           <input type="hidden" name="lot_id" id="editLotId">
           <input type="hidden" name="from_location_id" id="editFromLocationId">
@@ -282,91 +252,12 @@
       </div>
     </div>
   </div>
+  @endcan
 
 @endsection
 
 @push('scripts')
 <script>
-  function openSerialDetailModal(btn) {
-    const productId    = btn.dataset.productId;
-    const locationId    = btn.dataset.locationId;
-    const lotId         = btn.dataset.lotId;
-    const productName   = btn.dataset.productName;
-    const productCode   = btn.dataset.productCode;
-    const lotNumber     = btn.dataset.lotNumber;
-
-    const lotPart = lotNumber ? 'Lô ' + lotNumber + ' - ' : '';
-    document.getElementById('serialDetailInfo').textContent =
-      lotPart + productName + (productCode ? ' (' + productCode + ')' : '');
-
-    const loadingEl = document.getElementById('serialDetailLoading');
-    const errorEl   = document.getElementById('serialDetailError');
-    const listEl    = document.getElementById('serialDetailList');
-    const tbody     = document.getElementById('serialDetailTbody');
-
-    loadingEl.classList.remove('d-none');
-    errorEl.classList.add('d-none');
-    listEl.classList.add('d-none');
-    tbody.innerHTML = '';
-
-    const modalEl = document.getElementById('serialDetailModal');
-    coreui.Modal.getOrCreateInstance(modalEl).show();
-
-    const params = new URLSearchParams({
-      product_id: productId,
-      location_id: locationId,
-    });
-    if (lotId) params.append('lot_id', lotId);
-
-    fetch("{{ route('inventory.lotSerials') }}?" + params.toString(), {
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('Không tải được dữ liệu.');
-        return res.json();
-      })
-      .then(data => {
-        loadingEl.classList.add('d-none');
-        if (!data.serials || data.serials.length === 0) {
-          errorEl.textContent = 'Không có Sê-ri nào.';
-          errorEl.classList.remove('d-none');
-          return;
-        }
-        data.serials.forEach((s, index) => {
-          const tr = document.createElement('tr');
-
-          const th = document.createElement('th');
-          th.scope = 'row';
-          th.className = 'text-center';
-          th.textContent = String(index + 1);
-
-          const tdSerial = document.createElement('td');
-          const code = document.createElement('code');
-          code.className = 'text-primary fw-medium';
-          code.textContent = s.serial_number ?? '';
-          tdSerial.appendChild(code);
-
-          const tdStatus = document.createElement('td');
-          tdStatus.className = 'text-center';
-          const badge = document.createElement('span');
-          badge.className = s.status_badge ?? 'badge bg-secondary-subtle';
-          badge.textContent = s.status_label ?? '';
-          tdStatus.appendChild(badge);
-
-          tr.appendChild(th);
-          tr.appendChild(tdSerial);
-          tr.appendChild(tdStatus);
-          tbody.appendChild(tr);
-        });
-        listEl.classList.remove('d-none');
-      })
-      .catch(() => {
-        loadingEl.classList.add('d-none');
-        errorEl.textContent = 'Có lỗi xảy ra khi tải dữ liệu Sê-ri.';
-        errorEl.classList.remove('d-none');
-      });
-  }
-
   function openEditLocationModal(btn) {
     document.getElementById('editProductId').value = btn.dataset.productId;
     document.getElementById('editLotId').value = btn.dataset.lotId || '';

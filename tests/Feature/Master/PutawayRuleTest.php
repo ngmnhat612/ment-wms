@@ -60,22 +60,26 @@ class PutawayRuleTest extends TestCase
 
     private function productRulePayload(?Warehouse $warehouse = null, ?Product $product = null, ?Location $location = null): array
     {
+        $wh = $warehouse ?? Warehouse::factory()->create();
+
         return [
             'apply_on' => 'product',
             'product_id' => ($product ?? Product::factory()->create())->id,
-            'warehouse_id' => ($warehouse ?? Warehouse::factory()->create())->id,
-            'location_id' => ($location ?? Location::factory()->create())->id,
+            'warehouse_id' => $wh->id,
+            'location_id' => ($location ?? Location::factory()->forWarehouse($wh)->create())->id,
             'status' => 1,
         ];
     }
 
     private function categoryRulePayload(?Warehouse $warehouse = null, ?Category $category = null, ?Location $location = null): array
     {
+        $wh = $warehouse ?? Warehouse::factory()->create();
+
         return [
             'apply_on' => 'category',
             'category_id' => ($category ?? Category::factory()->create())->id,
-            'warehouse_id' => ($warehouse ?? Warehouse::factory()->create())->id,
-            'location_id' => ($location ?? Location::factory()->create())->id,
+            'warehouse_id' => $wh->id,
+            'location_id' => ($location ?? Location::factory()->forWarehouse($wh)->create())->id,
             'status' => 1,
         ];
     }
@@ -239,7 +243,7 @@ class PutawayRuleTest extends TestCase
         $oldRule = PutawayRule::factory()->create(['warehouse_id' => $warehouse->id, 'product_id' => $product->id]);
         $oldRule->delete();
 
-        $newLocation = Location::factory()->create();
+        $newLocation = Location::factory()->forWarehouse($warehouse)->create();
 
         $response = $this->post(route('master.putaway-rule.store'), $this->productRulePayload($warehouse, $product, $newLocation));
 
@@ -256,7 +260,7 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsAdmin();
         $rule = PutawayRule::factory()->create();
-        $newLocation = Location::factory()->create();
+        $newLocation = Location::factory()->create(['warehouse_id' => $rule->warehouse_id]);
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
             'product_id' => $rule->product_id,
@@ -349,7 +353,7 @@ class PutawayRuleTest extends TestCase
     {
         $this->actingAsQuanLy('Kho');
         $rule = PutawayRule::factory()->create();
-        $newLocation = Location::factory()->create();
+        $newLocation = Location::factory()->create(['warehouse_id' => $rule->warehouse_id]);
 
         $response = $this->put(route('master.putaway-rule.update', $rule), [
             'product_id' => $rule->product_id,

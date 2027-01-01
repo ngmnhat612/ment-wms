@@ -31,7 +31,7 @@ trait LogsDocumentActivity
         }
 
         $action = match ($this->status->name) {
-            'Completed' => [$this->completedEvent(), $this->completedEvent() === 'approved' ? 'Duyệt' : 'Hoàn thành'],
+            'Completed', 'Adjusting' => [$this->completedEvent(), $this->completedEvent() === 'approved' ? 'Duyệt' : 'Hoàn thành'],
             'Cancelled' => ['cancelled', 'Hủy'],
             'InProgress' => ['started', 'Bắt đầu'],
             default => null,

@@ -308,6 +308,22 @@ class StockSummaryReportTest extends TestCase
         $this->assertStringContainsString('nhap-xuat-ton-20261201-20261231.pdf', (string) $response->headers->get('content-disposition'));
     }
 
+    public function test_pdf_blocks_export_when_row_count_exceeds_configured_limit(): void
+    {
+        config()->set('reports.pdf_max_rows', 1);
+
+        $p1 = Product::factory()->create(['code' => 'P1']);
+        $p2 = Product::factory()->create(['code' => 'P2']);
+        $this->entry($p1, LedgerDirection::In, 10, '2026-12-05 09:00:00');
+        $this->entry($p2, LedgerDirection::In, 20, '2026-12-06 09:00:00');
+
+        $this->actingAs($this->memberOf('Kho', 'Quản lý'));
+
+        $this->get(route('reports.pdf', ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']))
+            ->assertRedirect(route('reports.index', ['date_from' => '2026-12-01', 'date_to' => '2026-12-31']))
+            ->assertSessionHas('error');
+    }
+
     private function document(string $table, string $dateColumn, string $model, Product $product, Lot $lot, Account $account, float $qty)
     {
         $id = DB::table($table)->insertGetId([

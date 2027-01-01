@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\ActiveStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\Employee\StoreEmployeeRequest;
 use App\Http\Requests\Master\Employee\UpdateEmployeeRequest;
@@ -13,7 +14,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
-use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
 {
@@ -35,15 +35,36 @@ class EmployeeController extends Controller
         }
 
         $employees = $this->employeeService->search($filters);
-        $totalCount = $this->employeeService->totalCount();
-        $activeCount = $this->employeeService->activeCount();
-        $accountCount = $this->employeeService->accountCount();
-        $departments = $this->departmentService->getActive();
         $departmentsAllIds = $this->departmentService->getAllIncludingInactive();
-        $roles = Role::pluck('name');
+        $departments = $departmentsAllIds
+            ->filter(fn ($department) => $department->status === ActiveStatus::Active)
+            ->values();
+        $roles = $this->employeeService->availableRoles();
+
+        $accountReopen = null;
+        $errorBag = $request->session()->get('errors');
+        if ($errorBag && $errorBag->hasAny(['username', 'password', 'password_confirmation', 'new_password', 'new_password_confirmation', 'role', 'account_status'])) {
+            $errEmployeeId = $request->old('employee_id');
+            $errEmployee = $errEmployeeId
+                ? $this->employeeService->findWithAccountRoles((int) $errEmployeeId)
+                : null;
+            $errAccount = $errEmployee?->account;
+
+            $accountReopen = [
+                'employee_id' => $errEmployeeId ? (int) $errEmployeeId : null,
+                'employee_name' => $errEmployee->name ?? '',
+                'employee_code' => $errEmployee->code ?? '',
+                'account' => $errAccount ? [
+                    'username' => $errAccount->username,
+                    'role' => $request->old('role', $errAccount->getRoleNames()->first()),
+                    'status' => (int) $request->old('account_status', $errAccount->status->value ?? 1),
+                    'lock_version' => $request->old('lock_version', (int) ($errAccount->lock_version ?? 1)),
+                ] : null,
+            ];
+        }
 
         return view('master.employee.index', compact(
-            'employees', 'totalCount', 'activeCount', 'accountCount', 'departments', 'departmentsAllIds', 'roles'
+            'employees', 'departments', 'departmentsAllIds', 'roles', 'accountReopen'
         ));
     }
 

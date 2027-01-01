@@ -256,11 +256,11 @@ class StockInRequestService
             try {
                 $this->productService->create($payload);
             } catch (\RuntimeException $e) {
-                throw new \DomainException(
-                    "Không thể hoàn thành: Mã mới \"{$code}\" đã tồn tại trong danh mục vật tư.",
-                    0,
-                    $e
-                );
+                $message = $e->getMessage() === 'Mã vật tư đã tồn tại.'
+                    ? "Không thể hoàn thành: Mã mới \"{$code}\" đã tồn tại trong danh mục vật tư."
+                    : "Không thể hoàn thành tạo vật tư \"{$code}\": {$e->getMessage()}";
+
+                throw new \DomainException($message, 0, $e);
             } catch (Throwable $e) {
                 if ($this->isUniqueViolation($e)) {
                     throw new \DomainException(

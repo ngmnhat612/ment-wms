@@ -304,6 +304,17 @@ class SharedComponentsTest extends TestCase
             ->assertSee('data-wms-datagrid="false"', false)
             ->assertSee('id="detailTable"', false)
             ->assertSee('data-wms-autofill', false);
+
+        $this->blade('<x-ui.serial-detail-modal />')
+            ->assertSee('id="serialDetailModal"', false)
+            ->assertSee('data-wms-serial-modal', false)
+            ->assertSee('data-show-status="0"', false)
+            ->assertDontSee('Trạng thái');
+
+        $this->blade('<x-ui.serial-detail-modal id="invSerials" show-status />')
+            ->assertSee('id="invSerials"', false)
+            ->assertSee('data-show-status="1"', false)
+            ->assertSee('Trạng thái');
     }
 
     public function test_design_system_showcase_view_renders_cleanly(): void
@@ -317,7 +328,8 @@ class SharedComponentsTest extends TestCase
 
         $html = view('dev.design-system')->render();
 
-        $this->assertStringContainsString('Design System (33 Component x-ui.*)', $html);
+        $this->assertStringContainsString('Design System (34 Component x-ui.*)', $html);
+        $this->assertStringContainsString('demoSerialDetailModal', $html);
         $this->assertStringContainsString('data-wms-autofill', $html);
         $this->assertStringContainsString('demoFormModal', $html);
         $this->assertStringContainsString('demoOffcanvas', $html);

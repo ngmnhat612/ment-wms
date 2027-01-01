@@ -86,8 +86,15 @@ class ReportController extends Controller
     {
         Gate::authorize('report.export');
 
-        return $this->summary($request, function (array $report) {
+        return $this->summary($request, function (array $report) use ($request) {
             $rows = $this->applySort($report['rows']);
+            $maxPdfRows = (int) config('reports.pdf_max_rows', 1000);
+
+            if ($maxPdfRows > 0 && $rows->count() > $maxPdfRows) {
+                return redirect()->route('reports.index', $request->query())
+                    ->with('error', "Báo cáo có {$rows->count()} dòng (vượt giới hạn {$maxPdfRows} dòng cho PDF). Vui lòng thu hẹp bộ lọc hoặc xuất Excel.");
+            }
+
             $showWarehouse = $this->service->hasMultipleWarehouses();
 
             return Pdf::loadView('reports.pdf', [

@@ -165,13 +165,13 @@
           :colspan="10"
           icon="cil-people"
           text="Chưa có nhân viên nào"
-          :hint="request('search') ? 'Không tìm thấy kết quả cho &quot;' . request('search') . '&quot;' : null" />
+          :hint="request('search') ? 'Không tìm thấy kết quả cho \"' . request('search') . '\"' : null" />
       @endforelse
     </x-ui.data-table>
   </div>
 
   <x-ui.form-modal id="employeeModal" form-id="employeeForm" title="Thêm nhân viên" method-id="empMethod" record-id-field="empFormId">
-    <input type="hidden" name="lock_version" id="empLockVersion" value="">
+    <input type="hidden" name="lock_version" id="empLockVersion" value="{{ old('lock_version') }}">
     <div class="row g-3">
       <div class="col-sm-4">
         <label class="form-label fw-medium">Mã</label>
@@ -227,10 +227,8 @@
               name="phone_number" id="empPhone"
               value="{{ old('phone_number') }}"
               placeholder="Nhập số điện thoại" maxlength="20" pattern="[0-9+\- ]+" title="Chỉ gồm chữ số, dấu cách, + và -."
-              inputmode="numeric"
-              onkeydown="blockInvalidNumberKeys(event)"
-              onpaste="blockInvalidNumberPaste(event)"
-              oninput="sanitizeDigitsOnly(this)">
+              inputmode="tel"
+              oninput="sanitizePhone(this)">
         @error('phone_number')
           <div class="invalid-feedback">{{ $message }}</div>
         @enderror
@@ -254,7 +252,7 @@
 
   <x-ui.form-modal id="accountModal" form-id="accountForm" title="Thêm tài khoản" method-id="accMethod">
     <input type="hidden" name="employee_id" id="accEmployeeId">
-    <input type="hidden" name="lock_version" id="accLockVersion" value="">
+    <input type="hidden" name="lock_version" id="accLockVersion" value="{{ old('lock_version') }}">
     <x-ui.alert type="info" class="mb-3"><strong id="accEmpName"></strong></x-ui.alert>
 
     <div class="row g-3">
@@ -273,7 +271,7 @@
         <div class="input-group">
           <input type="password"
                 class="form-control @error('password') is-invalid @enderror @error('new_password') is-invalid @enderror"
-                name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="500"
+                name="password" id="accPassword" placeholder="Tối thiểu 8 ký tự" maxlength="72"
                 autocomplete="new-password"
                 oninput="this.classList.remove('is-invalid'); document.getElementById('accPasswordConfirm').classList.remove('is-invalid')">
           <button type="button" id="accPasswordToggleBtn" class="btn btn-secondary" tabindex="-1"
@@ -282,10 +280,10 @@
           </button>
         </div>
         @error('password')
-          <div class="invalid-feedback">{{ $message }}</div>
+          <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
         @error('new_password')
-          <div class="invalid-feedback">{{ $message }}</div>
+          <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
       </div>
 
@@ -293,7 +291,7 @@
         <label class="form-label fw-medium">Xác nhận mật khẩu <span class="text-danger" id="accPasswordConfirmRequired">*</span></label>
         <input type="password"
               class="form-control @error('password_confirmation') is-invalid @enderror @error('new_password_confirmation') is-invalid @enderror"
-              name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="500"
+              name="password_confirmation" id="accPasswordConfirm" placeholder="Nhập lại mật khẩu" maxlength="72"
               autocomplete="new-password"
               oninput="this.classList.remove('is-invalid'); document.getElementById('accPassword').classList.remove('is-invalid')">
         @error('password_confirmation')
@@ -332,420 +330,30 @@
 @endsection
 
 @push('scripts')
-<script>
-  const routeStore   = '{{ route('master.employee.store') }}';
-  const routeBase    = '{{ url('master/employee') }}';
-  const routeAccBase = '{{ url('master/employee') }}'; 
-
-  function showFieldError(el, msg) {
-    el.classList.add('is-invalid');
-    let feedback = el.nextElementSibling;
-    if (!feedback || !feedback.classList.contains('invalid-feedback')) {
-      feedback = document.createElement('div');
-      feedback.className = 'invalid-feedback';
-      el.insertAdjacentElement('afterend', feedback);
-    }
-    feedback.textContent = msg;
-  }
-
-  function clearFieldError(el) {
-    el.classList.remove('is-invalid');
-  }
-
-  function openEmployeeModal(id = null, code = '', name = '', phone = '', departmentId = null, note = '', status = 1, keepErrors = false, lockVersion = null) {
-    const modal   = new coreui.Modal(document.getElementById('employeeModal'));
-    const form    = document.getElementById('employeeForm');
-    const title   = document.getElementById('employeeModalLabel');
-    const method  = document.getElementById('empMethod');
-    const codeEl  = document.getElementById('empCode');
-
-    setModalFormId('empFormId', id);
-
-    if (!keepErrors) {
-      form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-      form.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
-    }
-
-    document.getElementById('empName').value       = name;
-    document.getElementById('empPhone').value      = phone;
-
-    const deptSelect = document.getElementById('empDepartment');
-    const deptMatched = departmentId ? deptSelect.querySelector(`option[value="${departmentId}"]`) : null;
-    if (deptMatched && deptMatched.dataset.inactive === '1') {
-      deptMatched.classList.remove('d-none');
-    }
-    deptSelect.value = departmentId ?? '';
-
-    document.getElementById('empNote').value       = note;
-    document.getElementById(status == 1 ? 'empStatusActive' : 'empStatusInactive').checked = true;
-
-    if (id) {
-      title.textContent = 'Chỉnh sửa nhân viên';
-      form.action        = `${routeBase}/${id}`;
-      method.value       = 'PUT';
-      document.getElementById('empLockVersion').value = lockVersion ?? '';
-      codeEl.value        = code;
-      codeEl.readOnly      = true;
-      codeEl.classList.add('bg-body-secondary');
-    } else {
-      title.textContent = 'Thêm nhân viên';
-      form.action        = routeStore;
-      method.value       = 'POST';
-      if (!keepErrors) form.reset();
-      document.getElementById('empLockVersion').value = '';
-      codeEl.value         = keepErrors ? code : '';
-      codeEl.readOnly      = false;
-      codeEl.classList.remove('bg-body-secondary');
-      if (!keepErrors) document.getElementById('empStatusActive').checked = true;
-    }
-
-    modal.show();
-    setTimeout(() => (id ? document.getElementById('empName') : codeEl).focus(), 300);
-  }
-
-  document.getElementById('empCode').addEventListener('input', function () {
-    sanitizeCodeInput(this);
-    this.classList.remove('is-invalid');
-    const errEl = document.getElementById('empCodeError');
-    if (errEl) errEl.textContent = '';
-  });
-
-  async function checkEmployeeCodeUnique(inputEl, errorId) {
-  const code = inputEl.value.trim();
-
-  inputEl.classList.remove('is-invalid');
-  clearFieldErrorEl(inputEl, errorId);
-  if (!code || inputEl.readOnly) return;
-
-  try {
-    const res = await fetch(
-      `{{ route('master.employee.checkCode') }}?code=${encodeURIComponent(code)}`,
-      { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
-    );
-
-    if (!res.ok) {
-      console.error(
-        `[checkEmployeeCodeUnique] AJAX thất bại: HTTP ${res.status} ${res.statusText}. ` +
-        `Việc kiểm tra trùng mã lúc blur bị bỏ qua, backend sẽ chặn thật lúc Lưu.`
-      );
-      return;
-    }
-
-    const data = await res.json();
-
-    if (!document.body.contains(inputEl)) return;
-
-    if (data.exists) {
-      inputEl.classList.add('is-invalid');
-      showFieldErrorEl(inputEl, errorId, 'Mã nhân viên đã tồn tại.');
-    }
-  } catch (err) {
-    console.error('[checkEmployeeCodeUnique] Lỗi khi gọi AJAX kiểm tra mã:', err);
-  }
-}
-
-    function showFieldErrorEl(inputEl, errorId, msg) {
-    let el = document.getElementById(errorId);
-    if (!el) {
-        el = document.createElement('div');
-        el.className = 'invalid-feedback';
-        el.id = errorId;
-        inputEl.insertAdjacentElement('afterend', el);
-    }
-    el.textContent = msg;
-    }
-
-    function clearFieldErrorEl(inputEl, errorId) {
-    const el = document.getElementById(errorId);
-    if (el) el.textContent = '';
-    }
-
-  @if ($errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status']))
-
-    document.addEventListener('DOMContentLoaded', function () {
-      openEmployeeModal(
-
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("phone_number")) }}',
-        {{ old("department_id") ? old("department_id") : 'null' }},
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }},
-        true   
-      );
-    });
-  @endif
-
-  @if ($errors->hasAny(['username', 'password', 'password_confirmation', 'new_password', 'new_password_confirmation', 'role', 'account_status']))
-    @php
-      $errEmployeeId = old('employee_id') ?? request()->route('employee')?->id;
-      $errEmployee   = $errEmployeeId ? \App\Models\Master\Employee::with('account.roles')->find($errEmployeeId) : null;
-      $errAccount    = $errEmployee?->account;
-@endphp
-
-    document.addEventListener('DOMContentLoaded', function () {
-      openAccountModal(
-        {{ $errEmployeeId ?? 'null' }},
-        '{{ addslashes($errEmployee->name ?? '') }}',
-        '{{ addslashes($errEmployee->code ?? '') }}',
-        @if ($errAccount)
-          {
-            username: '{{ addslashes($errAccount->username) }}',
-            role: '{{ $errAccount->getRoleNames()->first() }}',
-            status: {{ $errAccount->status->value ?? 1 }}
-          }
-        @else
-          null
-        @endif
-        ,
-        true   
-      );
-    });
-  @endif
-
-  document.getElementById('employeeForm').addEventListener('submit', function (e) {
-    const empCodeEl = document.getElementById('empCode');
-    if (empCodeEl.classList.contains('is-invalid')) {
-      e.preventDefault();
-      empCodeEl.focus();
-      return;
-    }
-
-    const nameEl = document.getElementById('empName');
-    const deptEl = document.getElementById('empDepartment');
-
-    clearFieldError(nameEl);
-    clearFieldError(deptEl);
-
-    let firstInvalid = null;
-
-    if (!nameEl.value.trim()) {
-      showFieldError(nameEl, 'Vui lòng nhập họ và tên.');
-      firstInvalid = firstInvalid || nameEl;
-    }
-    if (!deptEl.value) {
-      showFieldError(deptEl, 'Vui lòng chọn bộ phận.');
-      firstInvalid = firstInvalid || deptEl;
-    }
-
-    if (firstInvalid) {
-      e.preventDefault();
-      firstInvalid.focus();
-      return;
-    }
-
-    const btn     = document.getElementById('empSubmitBtn');
-    const spinner = document.getElementById('empSubmitSpinner');
-    const label   = document.getElementById('empSubmitLabel');
-
-    btn.disabled = true;
-    spinner.classList.remove('d-none');
-    label.textContent = 'Đang lưu...';
-  });
-
-  document.getElementById('employeeModal').addEventListener('hidden.coreui.modal', function () {
-    const btn     = document.getElementById('empSubmitBtn');
-    const spinner = document.getElementById('empSubmitSpinner');
-    const label   = document.getElementById('empSubmitLabel');
-
-    btn.disabled = false;
-    spinner.classList.add('d-none');
-    label.textContent = 'Lưu';
-  });
-
-  function openAccountModal(empId, empName, empCode, account = null, keepErrors = false) {
-    const modalEl = document.getElementById('accountModal');
-    const modal   = coreui.Modal.getOrCreateInstance(modalEl);
-    const form    = document.getElementById('accountForm');
-    const title   = document.getElementById('accountModalLabel');
-    const method  = document.getElementById('accMethod');
-    const userEl  = document.getElementById('accUsername');
-
-    if (!keepErrors) {
-      form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-      form.querySelectorAll('.invalid-feedback').forEach(el => {
-        if (el.id) {
-          el.textContent = '';
-        } else {
-          el.remove();
-        }
-      });
-      form.reset();
-    }
-
-    const pwdEl = document.getElementById('accPassword');
-    const pwdToggleBtn = document.getElementById('accPasswordToggleBtn');
-    if (pwdEl) pwdEl.type = 'password';
-    if (pwdToggleBtn) {
-      pwdToggleBtn.classList.add('btn-secondary');
-      pwdToggleBtn.classList.remove('btn-outline-secondary');
-    }
-
-    document.getElementById('accEmployeeId').value = empId;
-    form.action = `${routeAccBase}/${empId}/account`;
-    document.getElementById('accEmpName').textContent = empCode ? `${empName} (${empCode})` : empName;
-
-    if (account) {
-      title.textContent = 'Chỉnh sửa tài khoản';
-      method.value       = 'PUT';
-      document.getElementById('accLockVersion').value = account.lock_version ?? '';
-
-      userEl.disabled = true;
-      userEl.removeAttribute('name');
-      userEl.value    = account.username;
-      userEl.classList.remove('is-invalid');
-      clearFieldErrorEl(userEl, 'accUsernameError');
-      document.getElementById('accUsernameRequired').classList.add('d-none');
-
-      document.getElementById('accPasswordLabel').innerHTML =
-        'Mật khẩu mới <span class="text-body-secondary fw-normal">(để trống nếu không đổi)</span>';
-      document.getElementById('accPassword').name = 'new_password';
-      document.getElementById('accPasswordConfirm').name = 'new_password_confirmation';
-      document.getElementById('accPasswordConfirmRequired').classList.add('d-none');
-
-      document.getElementById('accRole').value = account.role;
-      document.getElementById(account.status == 1 ? 'accStatusActive' : 'accStatusInactive').checked = true;
-    } else {
-      title.textContent = 'Thêm tài khoản';
-      method.value       = 'POST';
-      document.getElementById('accLockVersion').value = '';
-
-      userEl.disabled = false;
-      userEl.setAttribute('name', 'username');
-      document.getElementById('accUsernameRequired').classList.remove('d-none');
-
-      document.getElementById('accPasswordLabel').innerHTML = 'Mật khẩu <span class="text-danger">*</span>';
-      document.getElementById('accPassword').name = 'password';
-      document.getElementById('accPasswordConfirm').name = 'password_confirmation';
-      document.getElementById('accPasswordConfirmRequired').classList.remove('d-none');
-
-      document.getElementById('accStatusActive').checked = true;
-    }
-
-    focusOnShown(modalEl, account ? pwdEl : userEl);
-    modal.show();
-  }
-
-  function togglePasswordVisibility(inputId, btnEl) {
-    const input = document.getElementById(inputId);
-    const isShowing = input.type === 'password';
-    input.type = isShowing ? 'text' : 'password';
-    btnEl.classList.toggle('btn-outline-secondary', isShowing);
-    btnEl.classList.toggle('btn-secondary', !isShowing);
-  }
-
-  async function checkAccountUsernameUnique(inputEl, errorId) {
-    const username = inputEl.value.trim();
-    const isCreate = document.getElementById('accMethod')?.value === 'POST';
-
-    inputEl.classList.remove('is-invalid');
-    clearFieldErrorEl(inputEl, errorId);
-    if (!isCreate || !username || inputEl.disabled) return;
-
-    try {
-      const res = await fetch(
-        `{{ route('master.employee.account.checkUsername') }}?username=${encodeURIComponent(username)}`,
-        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
-      );
-
-      if (!res.ok) {
-        console.error(
-          `[checkAccountUsernameUnique] AJAX thất bại: HTTP ${res.status} ${res.statusText}. ` +
-          `Việc kiểm tra trùng tên đăng nhập lúc blur bị bỏ qua, backend sẽ chặn thật lúc Lưu.`
-        );
-        return;
-      }
-
-      const data = await res.json();
-
-      if (
-        !document.body.contains(inputEl) ||
-        inputEl.disabled ||
-        document.getElementById('accMethod')?.value !== 'POST' ||
-        inputEl.value.trim() !== username
-      ) {
-        return;
-      }
-
-      if (data.exists) {
-        inputEl.classList.add('is-invalid');
-        showFieldErrorEl(inputEl, errorId, 'Tên đăng nhập đã tồn tại.');
-      }
-    } catch (err) {
-      console.error('[checkAccountUsernameUnique] Lỗi khi gọi AJAX kiểm tra tên đăng nhập:', err);
-    }
-  }
-
-  document.getElementById('accountForm').addEventListener('submit', function (e) {
-    const isCreate      = document.getElementById('accMethod').value === 'POST';
-    const userEl        = document.getElementById('accUsername');
-    const passEl        = document.getElementById('accPassword');
-    const passConfirmEl = document.getElementById('accPasswordConfirm');
-    const roleEl        = document.getElementById('accRole');
-
-    [userEl, passEl, passConfirmEl, roleEl].forEach(clearFieldError);
-
-    let firstInvalid = null;
-    const markInvalid = function (el, msg) {
-      showFieldError(el, msg);
-      firstInvalid = firstInvalid || el;
-    };
-
-    if (isCreate && !userEl.value.trim()) {
-      markInvalid(userEl, 'Vui lòng nhập tên đăng nhập.');
-    } else if (isCreate && !/^[a-z0-9@_.]+$/.test(userEl.value.trim())) {
-
-      markInvalid(userEl, 'Tên đăng nhập chỉ được chứa chữ thường, số và các ký tự @ _ .');
-    }
-
-    if (isCreate && !passEl.value) {
-      markInvalid(passEl, 'Vui lòng nhập mật khẩu.');
-    } else if (passEl.value && passEl.value.length < 8) {
-      markInvalid(passEl, 'Mật khẩu phải có ít nhất 8 ký tự.');
-    }
-
-    if (passEl.value && passEl.value !== passConfirmEl.value) {
-      markInvalid(passConfirmEl, 'Xác nhận mật khẩu không khớp.');
-    } else if (isCreate && !passConfirmEl.value) {
-      markInvalid(passConfirmEl, 'Vui lòng xác nhận mật khẩu.');
-    }
-
-    if (!roleEl.value) {
-      markInvalid(roleEl, 'Vui lòng chọn vai trò.');
-    }
-
-    if (firstInvalid) {
-      e.preventDefault();
-      firstInvalid.focus();
-      return;
-    }
-  });
-
-  function toggleAccountWarning(hasAccount) {
-    document.getElementById('deleteAccountWarning').classList.toggle('d-none', !hasAccount);
-  }
-
-  document.addEventListener('click', (e) => {
-    const editEmp = e.target.closest('[data-edit-employee]');
-    if (editEmp) {
-      const item = JSON.parse(editEmp.dataset.editEmployee);
-      openEmployeeModal(item.id, item.code, item.name, item.phone_number, item.department_id, item.note, item.status, false, item.lock_version);
-      return;
-    }
-
-    const editAcc = e.target.closest('[data-edit-account]');
-    if (editAcc) {
-      const item = JSON.parse(editAcc.dataset.editAccount);
-      openAccountModal(item.id, item.name, item.code, item.account || null);
-      return;
-    }
-
-    const delEmp = e.target.closest('[data-delete-emp-id]');
-    if (delEmp) {
-      toggleAccountWarning(delEmp.dataset.deleteEmpAccount === '1');
-      confirmDelete(delEmp.dataset.deleteEmpId, delEmp.dataset.deleteEmpName);
-    }
-  });
-</script>
+  @php
+    $empReopen = $errors->hasAny(['code', 'name', 'phone_number', 'department_id', 'note', 'status'])
+      ? [
+          'id' => old('id') ?: null,
+          'code' => (string) old('code', ''),
+          'name' => (string) old('name', ''),
+          'phone_number' => (string) old('phone_number', ''),
+          'department_id' => old('department_id') ?: null,
+          'note' => (string) old('note', ''),
+          'status' => (int) old('status', 1),
+          'lock_version' => old('lock_version') ?: null,
+        ]
+      : null;
+
+    $employeeIndexConfig = [
+      'routeStore' => route('master.employee.store'),
+      'routeBase' => url('master/employee'),
+      'routeCheckCode' => route('master.employee.checkCode'),
+      'routeCheckUsername' => route('master.employee.account.checkUsername'),
+      'empReopen' => $empReopen,
+      'accountReopen' => $accountReopen ?? null,
+    ];
+  @endphp
+
+  <script type="application/json" id="employee-index-config">@json($employeeIndexConfig)</script>
+  @vite('resources/js/pages/employee-index.js')
 @endpush

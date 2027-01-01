@@ -7,12 +7,16 @@ use App\Repositories\Contracts\Master\SnLedgerRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class SnLedgerRepository implements SnLedgerRepositoryInterface
 {
-    private function receiptQuery(int $snId, ?string $search = null): Builder
+    private function receiptQuery(int $snId, ?string $search = null, ?string $dateFrom = null, ?string $dateTo = null): Builder
     {
+        $fromStart = $dateFrom ? Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s') : null;
+        $toNextDay = $dateTo ? Carbon::parse($dateTo)->addDay()->startOfDay()->format('Y-m-d H:i:s') : null;
+
         return DB::table('stock_receipt_detail as d')
             ->join('stock_receipt_line as l', 'l.id', '=', 'd.stock_receipt_line_id')
             ->join('stock_receipt as h', 'h.id', '=', 'l.stock_receipt_id')
@@ -23,6 +27,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ->leftJoin('serials as ser', 'ser.id', '=', 'd.serial_id')
             ->where('l.sn_id', $snId)
             ->where('h.status', DocumentStatus::Completed->value)
+            ->when($fromStart, fn ($q) => $q->where('h.receipt_date', '>=', $fromStart))
+            ->when($toNextDay, fn ($q) => $q->where('h.receipt_date', '<', $toNextDay))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($qq) use ($search) {
                     $qq->where('h.code', 'like', "%{$search}%")
@@ -46,6 +52,9 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name',
                 'p.specification',
                 'u.name',
+                'e.id',
+                'e.name',
+                'e.code',
             ])
             ->select([
                 DB::raw("'in' as direction"),
@@ -57,8 +66,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                DB::raw('MAX(e.name) as receiver_name'),
-                DB::raw('MAX(e.code) as receiver_code'),
+                'e.name as receiver_name',
+                'e.code as receiver_code',
                 DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
                 DB::raw('SUM(d.actual_qty) as quantity'),
                 DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),
@@ -67,8 +76,11 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ]);
     }
 
-    private function issueQuery(int $snId, ?string $search = null): Builder
+    private function issueQuery(int $snId, ?string $search = null, ?string $dateFrom = null, ?string $dateTo = null): Builder
     {
+        $fromStart = $dateFrom ? Carbon::parse($dateFrom)->startOfDay()->format('Y-m-d H:i:s') : null;
+        $toNextDay = $dateTo ? Carbon::parse($dateTo)->addDay()->startOfDay()->format('Y-m-d H:i:s') : null;
+
         return DB::table('stock_issue_detail as d')
             ->join('stock_issue_line as l', 'l.id', '=', 'd.stock_issue_line_id')
             ->join('stock_issue as h', 'h.id', '=', 'l.stock_issue_id')
@@ -79,6 +91,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             ->leftJoin('serials as ser', 'ser.id', '=', 'd.serial_id')
             ->where('l.sn_id', $snId)
             ->where('h.status', DocumentStatus::Completed->value)
+            ->when($fromStart, fn ($q) => $q->where('h.issue_date', '>=', $fromStart))
+            ->when($toNextDay, fn ($q) => $q->where('h.issue_date', '<', $toNextDay))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($qq) use ($search) {
                     $qq->where('h.code', 'like', "%{$search}%")
@@ -102,6 +116,9 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name',
                 'p.specification',
                 'u.name',
+                'e.id',
+                'e.name',
+                'e.code',
             ])
             ->select([
                 DB::raw("'out' as direction"),
@@ -113,8 +130,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                DB::raw('MAX(e.name) as receiver_name'),
-                DB::raw('MAX(e.code) as receiver_code'),
+                'e.name as receiver_name',
+                'e.code as receiver_code',
                 DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
                 DB::raw('SUM(d.actual_qty) as quantity'),
                 DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),
@@ -130,8 +147,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
         $dateFrom = $filters['date_from'] ?? null;
         $dateTo = $filters['date_to'] ?? null;
 
-        $receipt = $this->receiptQuery($snId, $search);
-        $issue = $this->issueQuery($snId, $search);
+        $receipt = $this->receiptQuery($snId, $search, $dateFrom, $dateTo);
+        $issue = $this->issueQuery($snId, $search, $dateFrom, $dateTo);
 
         if ($direction === 'in') {
             $union = $receipt;
@@ -156,9 +173,7 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
             'purpose' => 'ledger.purpose',
         ];
 
-        $query = DB::query()->fromSub($union, 'ledger')
-            ->when($dateFrom, fn ($q) => $q->whereDate('ledger.transaction_date', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('ledger.transaction_date', '<=', $dateTo));
+        $query = DB::query()->fromSub($union, 'ledger');
 
         if (isset($sortable[$sortReq])) {
             $query->orderBy($sortable[$sortReq], $sortDir)
@@ -168,7 +183,7 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 ->orderByDesc('ledger.detail_id');
         }
 
-        $page = request()->integer('page', 1);
+        $page = max(1, request()->integer('page', 1));
         $total = (clone $query)->count();
         $results = $query->forPage($page, $perPage)->get();
 

@@ -3,9 +3,22 @@
 @section('title', 'Phiếu điều chỉnh ' . $adjustment->code)
 
 @section('breadcrumb')
+  @php $canViewStocktake = auth()->user()?->can('view', $inventoryCheck) ?? false; @endphp
   <li class="breadcrumb-item">Nghiệp vụ kho</li>
-  <li class="breadcrumb-item"><a href="{{ route('stocktakes.index') }}">Kiểm kê</a></li>
-  <li class="breadcrumb-item"><a href="{{ route('stocktakes.show', $inventoryCheck) }}">{{ $inventoryCheck->code }}</a></li>
+  <li class="breadcrumb-item">
+    @if($canViewStocktake)
+      <a href="{{ route('stocktakes.index') }}">Kiểm kê</a>
+    @else
+      Kiểm kê
+    @endif
+  </li>
+  <li class="breadcrumb-item">
+    @if($canViewStocktake)
+      <a href="{{ route('stocktakes.show', $inventoryCheck) }}">{{ $inventoryCheck->code }}</a>
+    @else
+      {{ $inventoryCheck->code }}
+    @endif
+  </li>
   <li class="breadcrumb-item active">{{ $adjustment->code }}</li>
 @endsection
 
@@ -43,7 +56,11 @@
       @endcan
     @endif
 
-    <x-ui.button variant="back" :href="route('stocktakes.show', $inventoryCheck)" />
+    @if(auth()->user()?->can('view', $inventoryCheck))
+      <x-ui.button variant="back" :href="route('stocktakes.show', $inventoryCheck)" />
+    @else
+      <x-ui.button variant="back" :href="route('home')" />
+    @endif
   </x-slot:actions>
 </x-ui.page-header>
 
@@ -53,7 +70,12 @@
       <x-ui.code :value="$adjustment->code" />
     </x-ui.meta-item>
     <x-ui.meta-item label="Từ phiếu kiểm kê" class="col-md-3">
-      <x-ui.code :value="$inventoryCheck->code" :href="route('stocktakes.show', $inventoryCheck)" />
+      @php
+        $checkUrl = auth()->user()?->can('view', $inventoryCheck)
+          ? route('stocktakes.show', $inventoryCheck)
+          : null;
+      @endphp
+      <x-ui.code :value="$inventoryCheck->code" :href="$checkUrl" />
     </x-ui.meta-item>
     <x-ui.meta-item label="Ngày điều chỉnh" :value="format_date($adjustment->adjustment_date)" class="col-md-3" />
     <x-ui.meta-item label="Ghi chú" :value="$adjustment->note" class="col-md-3" />

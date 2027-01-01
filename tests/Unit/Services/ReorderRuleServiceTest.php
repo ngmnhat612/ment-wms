@@ -77,7 +77,6 @@ class ReorderRuleServiceTest extends TestCase
     public function test_sync_for_product_updates_existing_rule_min_max_only(): void
     {
         $existing = Mockery::mock(ReorderRule::class)->makePartial();
-        $existing->shouldReceive('fresh')->once()->andReturn($existing);
 
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn($existing);
         $this->repo->shouldReceive('update')->once()->with($existing, ['min_qty' => 5, 'max_qty' => 20])->andReturn(true);
@@ -94,10 +93,18 @@ class ReorderRuleServiceTest extends TestCase
             ->with(Mockery::on(fn ($data) => $data['product_id'] === 2
                 && $data['warehouse_id'] === 1
                 && $data['employee_id'] === null
-                && $data['min_qty'] === 0
-                && $data['max_qty'] === 0
+                && $data['min_qty'] === 5
+                && $data['max_qty'] === 20
             ))
             ->andReturn(new ReorderRule(['product_id' => 2]));
+
+        $this->service->syncForProduct(2, 1, 5, 20);
+    }
+
+    public function test_sync_for_product_skips_creating_zero_zero_rule_when_none_exists(): void
+    {
+        $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn(null);
+        $this->repo->shouldNotReceive('create');
 
         $this->service->syncForProduct(2, 1, 0, 0);
     }

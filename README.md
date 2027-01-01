@@ -5,7 +5,7 @@ Laravel 12 · Blade + CoreUI 5 · SQL Server · Vite · Laravel Reverb.
 
 ## Tính năng chính
 
-- **Danh mục & Cấu hình kho**: Vật tư (biến thể, quản lý Lô / Lô+Sê-ri, quy tắc xuất FIFO / FEFO / Chỉ định), Danh mục, ĐVT, Thương hiệu, Nhà cung cấp, Vị trí kho dạng cây, Dự án (SN) kèm lịch sử nhập/xuất & chi tiết Sê-ri, Quy tắc Min/Max, Gán gợi ý vị trí nhập (ưu tiên Theo vật tư > Theo danh mục).
+- **Danh mục & Cấu hình kho**: Vật tư (biến thể, quản lý Lô / Lô+Sê-ri, quy tắc xuất FIFO / FEFO / Chỉ định), Danh mục, ĐVT, Nhà cung cấp, Vị trí kho dạng cây, Dự án (SN) kèm lịch sử nhập/xuất & chi tiết Sê-ri, Quy tắc Min/Max, Gán gợi ý vị trí nhập (ưu tiên Theo vật tư > Theo danh mục).
 - **Nghiệp vụ kho**:
   - Yêu cầu nhập kho / xuất kho: nhập liệu dạng bảng có auto-fill kéo ô, import/tải mẫu Excel, tự động tạo Vật tư mới & ĐVT mới khi hoàn thành Yêu cầu nhập, chuyển trực tiếp sang Phiếu nhập/xuất.
   - Phiếu nhập / Phiếu xuất: gợi ý vị trí nhập theo quy tắc, sắp xếp Lô tự động theo FIFO/FEFO, giữ chỗ tồn kho khi Nháp, kiểm soát xung đột đồng thời (`lock_version`), in phiếu A4 ngang.
@@ -58,7 +58,7 @@ cp .env.example .env        # Windows CMD: copy .env.example .env
 php artisan key:generate
 ```
 
-File mẫu mặc định dùng SQLite. Sửa lại phần database:
+File mẫu `.env.example` đã đặt sẵn cấu hình SQL Server (`DB_CONNECTION=sqlsrv`) và xoay vòng log theo ngày (`LOG_STACK=daily`). Cập nhật thông tin kết nối phù hợp với máy chủ:
 
 ```ini
 APP_NAME="MENT WMS"
@@ -141,9 +141,10 @@ trên Windows**. Trên Windows hãy chạy từng lệnh như trên.
 Bỏ qua phần này thì ứng dụng vẫn chạy, thông báo hiện khi tải lại trang.
 
 Quản lý Kho (chức vụ Quản lý, bộ phận "Kho", tài khoản đang hoạt động) nhận thông
-báo khi người khác tạo/sửa/hủy Yêu cầu Nhập/Xuất và phiếu Nhập/Xuất, hoặc
-xóa/hoàn thành Yêu cầu. Admin không nhận. Duyệt phiếu nhập và hoàn thành phiếu
-xuất không sinh thông báo.
+báo khi người khác tạo/sửa/hủy Yêu cầu Nhập/Xuất, Phiếu Nhập/Xuất, Kiểm kê và
+Điều chỉnh (cùng hoàn thành/xóa Yêu cầu). Admin không nhận. Các thao tác Duyệt
+phiếu nhập/xuất/điều chỉnh và Bắt đầu/Hoàn thành kiểm kê không sinh thông báo
+(xem đầy đủ tại `docs/permissions-and-notifications.md`).
 
 1. Trong `.env`, điền `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`
    (chuỗi ngẫu nhiên, tự đặt), rồi đặt `BROADCAST_CONNECTION=reverb`.
@@ -157,11 +158,14 @@ xuất không sinh thông báo.
 
 ```bash
 npm run build
-php artisan test
+php artisan test --parallel                       # chạy toàn bộ song song (nhanh hơn nhiều)
+php artisan test --parallel --exclude-group=slow  # chạy nhanh khi đang phát triển
 ```
 
 Một số test mở trang cần bản build, thiếu sẽ lỗi `Vite manifest not found`.
 Có thể chạy riêng test toàn bộ luồng demo: `php artisan test tests/Feature/Flow/DemoWorkflowTest.php`.
+Khi muốn bắt buộc chạy test khóa dòng trên SQL Server (fail thay vì skip nếu không kết nối được), đặt `REQUIRE_SQLSRV_TESTS=1`.
+Để chạy bộ smoke test trình duyệt Playwright (`tests/e2e/smoke.spec.mjs`) khi server đang chạy ở `http://127.0.0.1:8000`: `npm run test:e2e` (cần `npx playwright install chromium` ở lần đầu).
 
 ## 6. Sau khi `git pull`
 
@@ -177,13 +181,32 @@ php artisan queue:restart
 
 ## 7. Triển khai máy chủ & Bảo mật
 
-### Checklist cấu hình `.env` trên server
+### Checklist cấu hình `.env` & Go-Live trên server
 
-- Đặt `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `APP_URL` đúng tên miền.
-- Khi chạy HTTPS: đặt `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`.
+- Đặt `APP_ENV=production`, `APP_DEBUG=false`, `LOG_STACK=daily`, `LOG_DAILY_DAYS=14`, `LOG_LEVEL=warning`, `APP_URL` đúng tên miền.
+- Khởi tạo tài khoản quản trị lần đầu trên production bằng `SEED_DEMO_DATA=false`, `SEED_ADMIN_USERNAME` và `SEED_ADMIN_PASSWORD` (tối thiểu 12 ký tự) trước khi chạy `php artisan db:seed`. `AccountSeeder` đọc qua `config('app.seed_admin_*')` nên tương thích hoàn toàn với `php artisan config:cache`.
+- Khi chạy HTTPS: đặt `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`. Khi SQL Server có chứng chỉ TLS tin cậy: đặt `DB_ENCRYPT=yes`, `DB_TRUST_SERVER_CERTIFICATE=false`.
+- Sau mỗi lần triển khai: chạy `php artisan optimize` (gồm `config:cache`, `route:cache`, `view:cache`) để tối ưu khởi động; chạy `php artisan optimize:clear` khi đổi `.env`.
+- Giám sát hoạt động (uptime probe): dùng `GET /health` (kiểm tra kết nối ứng dụng + `SELECT 1` trên SQL Server, không đụng bảng session, trả về `200 {"status":"ok","database":"ok"}` hoặc `503 {"status":"error","database":"unavailable"}`) song song với `/up`.
 - Trỏ DocumentRoot của web server vào thư mục `public/` (không để lộ `.env`, `storage/`, `vendor/`).
 - Đổi mật khẩu tài khoản `admin@warehouse.local` (và tắt/xóa các tài khoản mẫu nếu mở public).
-- Ứng dụng đã gắn sẵn `SecurityHeaders` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`). Lưu ý trong `bootstrap/app.php` đang bật `trustProxies(at: '*')` cho môi trường đứng sau reverse proxy (Nginx/Cloudflare/PaaS); nếu chạy trực tiếp không qua proxy, hãy thu hẹp lại IP proxy tin cậy.
+- Ứng dụng đã gắn sẵn `SecurityHeaders` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`). Reverse proxy tin cậy được cấu hình qua `TRUSTED_PROXIES` trong `.env` (`config/trustedproxy.php`): để trống nếu chạy trực tiếp không qua proxy; đặt IP proxy (ví dụ `127.0.0.1`) hoặc `*` nếu chạy sau Nginx/Cloudflare đã chặn truy cập trực tiếp.
+
+### Sao lưu & diễn tập khôi phục SQL Server
+
+Dự án có sẵn 2 script PowerShell trong thư mục `scripts/` hỗ trợ cả SQL Server cài trực tiếp (`sqlcmd`) lẫn Docker (`-DockerContainer`):
+
+```powershell
+# Sao lưu nén có CHECKSUM, tự kiểm tra RESTORE VERIFYONLY và giữ 14 ngày gần nhất:
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-sqlserver.ps1 -BackupDir "D:\Backups\ment-wms" -RetentionDays 14
+
+# Diễn tập khôi phục định kỳ hằng tháng vào DB tạm (không đụng DB vận hành):
+powershell -ExecutionPolicy Bypass -File .\scripts\restore-sqlserver.ps1 -BackupFile "D:\Backups\ment-wms\ment_wms_YYYYMMDD_HHMMSS.bak" -TargetDatabase "ment_wms_restore_drill"
+```
+
+Khuyến nghị tạo 2 tác vụ Windows Task Scheduler (hoặc cron trên Linux):
+1. Chạy `backup-sqlserver.ps1` lúc `02:30` hằng ngày, đồng bộ thư mục sao lưu ra ổ đĩa/NAS/cloud tách biệt (off-site) và diễn tập `restore-sqlserver.ps1` vào DB tạm tối thiểu 1 lần/tháng.
+2. Chạy `php artisan schedule:run` mỗi phút (trên Windows Task Scheduler: lặp lại mỗi 1 phút vô thời hạn) để tự động chạy `notifications:prune` lúc `02:00` hằng ngày.
 
 ### Các tiến trình chạy thường trực
 

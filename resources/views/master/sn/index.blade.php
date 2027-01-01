@@ -85,7 +85,7 @@
   </div>
 
   <x-ui.form-modal id="snModal" form-id="snForm" title="Thêm dự án" record-id-field="snFormId">
-    <input type="hidden" name="lock_version" id="sLockVersion" value="">
+    <input type="hidden" name="lock_version" id="sLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -136,17 +136,17 @@
   const routeStore = '{{ route('master.sn.store') }}';
   const routeBase  = '{{ url('master/sn') }}';
 
-  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null) {
-      const modal   = new coreui.Modal(document.getElementById('snModal'));
+  function openModal(id = null, code = '', name = '', note = '', status = 1, lockVersion = null, preserveErrors = false) {
+      const modal   = coreui.Modal.getOrCreateInstance(document.getElementById('snModal'));
       const form    = document.getElementById('snForm');
       const title   = document.getElementById('snModalLabel');
       const method  = document.getElementById('formMethod');
       const codeEl  = document.getElementById('sCode');
 
       setModalFormId('snFormId', id);
-      document.getElementById('sName').value = name;
-      document.getElementById('sNote').value = note;
-      document.getElementById(status == 1 ? 'sStatusActive' : 'sStatusInactive').checked = true;
+      if (!preserveErrors) {
+          clearValidationErrors('snForm');
+      }
 
       if (id) {
           title.textContent    = 'Chỉnh sửa dự án';
@@ -160,13 +160,16 @@
           title.textContent    = 'Thêm dự án';
           form.action          = routeStore;
           method.value         = 'POST';
-          form.reset();
+          if (!preserveErrors) form.reset();
           document.getElementById('sLockVersion').value = '';
-          codeEl.value         = '';
+          codeEl.value         = preserveErrors ? code : '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
-          document.getElementById('sStatusActive').checked = true;
       }
+
+      document.getElementById('sName').value = name;
+      document.getElementById('sNote').value = note;
+      document.getElementById(status == 1 ? 'sStatusActive' : 'sStatusInactive').checked = true;
 
       const modalEl = document.getElementById('snModal');
       focusOnShown(modalEl, id ? document.getElementById('sName') : codeEl);
@@ -210,15 +213,19 @@
   }
 
   @if ($errors->any())
-
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
-      openModal(
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }}
-      );
+      const reopen = @json($reopenPayload);
+      openModal(reopen.id, reopen.code, reopen.name, reopen.note, reopen.status, reopen.lock_version, true);
     });
   @endif
 

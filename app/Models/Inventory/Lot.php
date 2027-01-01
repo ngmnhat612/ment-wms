@@ -72,12 +72,12 @@ class Lot extends Model
     public function scopeExpiringSoon($query, int $days = 30)
     {
         return $query->whereNotNull('expiry_date')
-            ->whereBetween('expiry_date', [now(), now()->addDays($days)]);
+            ->whereBetween('expiry_date', [today()->toDateString(), today()->addDays($days)->toDateString()]);
     }
 
     public function isExpired(): bool
     {
-        return $this->expiry_date && $this->expiry_date->isPast();
+        return $this->expiry_date !== null && $this->expiry_date->lt(today());
     }
 
     public function getStatusLabelAttribute(): string

@@ -21,6 +21,8 @@ class Serial extends Model
     protected function casts(): array
     {
         return [
+            'product_id' => 'integer',
+            'lot_id' => 'integer',
             'status' => LotSerialStatus::class,
         ];
     }

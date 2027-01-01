@@ -181,7 +181,25 @@ class WarehouseService
                     );
                 }
 
-                $this->guardNotInUse('warehouses', 'id', $target->id, 'Kho', $target->name);
+                $hasNonRootLocations = $this->hasDatabase() && $target->locations()
+                    ->when($target->root_location_id, fn ($q) => $q->where('id', '!=', $target->root_location_id))
+                    ->exists();
+
+                if ($hasNonRootLocations) {
+                    $this->guardNotInUse('warehouses', 'id', $target->id, 'Kho', $target->name);
+                } else {
+                    if ($target->root_location_id) {
+                        $this->guardNotInUse('locations', 'id', (int) $target->root_location_id, 'Kho', $target->name, ['warehouses']);
+                    }
+
+                    $this->guardNotInUse('warehouses', 'id', $target->id, 'Kho', $target->name, ['locations']);
+
+                    if ($target->root_location_id) {
+                        $rootLocationId = (int) $target->root_location_id;
+                        $target->update(['root_location_id' => null]);
+                        $target->locations()->whereKey($rootLocationId)->delete();
+                    }
+                }
 
                 $this->warehouseRepository->delete($warehouse);
             });

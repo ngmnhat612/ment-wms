@@ -154,6 +154,11 @@ class WmsDataGridInstance {
       this.host.parentNode.insertBefore(this.shell, this.host);
       this.viewport.appendChild(this.table);
     } else {
+      [...this.host.classList].forEach((cls) => {
+        if (cls !== 'table-responsive' && !cls.startsWith('table-responsive-')) {
+          this.shell.classList.add(cls);
+        }
+      });
       this.host.parentNode.insertBefore(this.shell, this.host);
       this.viewport.appendChild(this.table);
       this.host.remove();
@@ -206,12 +211,12 @@ class WmsDataGridInstance {
   }
 
   getDataRows() {
-    return [...this.tbody.children].filter((tr) => tr.children.length === this.colCount);
+    return [...this.tbody.children].filter((tr) => tr.cells && tr.cells.length === this.colCount);
   }
 
   getAllRows() {
     const footerRows = [...this.table.querySelectorAll(':scope > tfoot > tr')].filter(
-      (tr) => tr.children.length === this.colCount
+      (tr) => tr.cells && tr.cells.length === this.colCount
     );
     return [this.theadRow, ...this.getDataRows(), ...footerRows];
   }
@@ -419,7 +424,7 @@ class WmsDataGridInstance {
   applyVisibility() {
     const hiddenSet = new Set(this.state.hiddenCols);
     this.getAllRows().forEach((tr) => {
-      [...tr.children].forEach((cell, idx) => {
+      [...tr.cells].forEach((cell, idx) => {
         cell.classList.toggle('wms-dg-col-hidden', hiddenSet.has(idx));
       });
     });
@@ -437,7 +442,7 @@ class WmsDataGridInstance {
     const rows = this.getAllRows();
 
     rows.forEach((tr) => {
-      [...tr.children].forEach((cell) => {
+      [...tr.cells].forEach((cell) => {
         cell.classList.remove(
           'wms-dg-pinned-start',
           'wms-dg-pinned-end',
@@ -454,28 +459,30 @@ class WmsDataGridInstance {
 
     let leftOffset = 0;
     startCols.forEach((colIdx, pos) => {
-      const width = Math.round(this.headers[colIdx]?.getBoundingClientRect().width || 0);
+      const width = this.headers[colIdx]?.getBoundingClientRect().width || 0;
       const isEdge = pos === startCols.length - 1;
+      const roundedOffset = Math.round(leftOffset);
       rows.forEach((tr) => {
-        const cell = tr.children[colIdx];
+        const cell = tr.cells[colIdx];
         if (!cell) return;
         cell.classList.add('wms-dg-pinned-start');
         if (isEdge) cell.classList.add('wms-dg-pinned-start-edge');
-        cell.style.left = `${leftOffset}px`;
+        cell.style.left = `${roundedOffset}px`;
       });
       leftOffset += width;
     });
 
     let rightOffset = 0;
     endCols.forEach((colIdx, pos) => {
-      const width = Math.round(this.headers[colIdx]?.getBoundingClientRect().width || 0);
+      const width = this.headers[colIdx]?.getBoundingClientRect().width || 0;
       const isEdge = pos === endCols.length - 1;
+      const roundedOffset = Math.round(rightOffset);
       rows.forEach((tr) => {
-        const cell = tr.children[colIdx];
+        const cell = tr.cells[colIdx];
         if (!cell) return;
         cell.classList.add('wms-dg-pinned-end');
         if (isEdge) cell.classList.add('wms-dg-pinned-end-edge');
-        cell.style.right = `${rightOffset}px`;
+        cell.style.right = `${roundedOffset}px`;
       });
       rightOffset += width;
     });

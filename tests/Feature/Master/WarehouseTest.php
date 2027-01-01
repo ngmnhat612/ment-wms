@@ -9,11 +9,13 @@ use App\Models\Master\Location;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class WarehouseTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     private Employee $manager;
 

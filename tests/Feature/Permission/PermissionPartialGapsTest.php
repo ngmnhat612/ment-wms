@@ -52,7 +52,7 @@ class PermissionPartialGapsTest extends TestCase
 
         $other = Employee::factory()->create();
         $this->post(route('master.employee.account.store', $employee), ['employee_id' => $other->id] + $payload)
-            ->assertSessionHas('error');
+            ->assertSessionHasErrors('employee_id');
 
         $this->assertSame($total, Account::count());
         $this->assertSame([$account->id], Account::where('employee_id', $employee->id)->pluck('id')->all());

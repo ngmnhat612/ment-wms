@@ -319,9 +319,10 @@ class ProductService
 
     private function storeImage(UploadedFile $file, string $productName, string $productCode): string
     {
-        $extension = $file->getClientOriginalExtension();
-        $slug = Str::slug($productName);
-        $filename = $slug.'_'.strtoupper($productCode).'.'.$extension;
+        $extension = $file->extension() ?: $file->getClientOriginalExtension();
+        $slug = Str::slug($productName) ?: 'product';
+        $suffix = Str::lower(Str::random(8));
+        $filename = $slug.'_'.strtoupper($productCode).'_'.$suffix.'.'.$extension;
 
         return $file->storeAs('products', $filename, 'public');
     }

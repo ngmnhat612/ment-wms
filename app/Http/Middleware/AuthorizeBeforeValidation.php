@@ -21,6 +21,7 @@ class AuthorizeBeforeValidation
         'master.employee.update' => ['employee.edit'],
         'master.employee.account.store' => ['account.create'],
         'master.employee.account.update' => ['account.edit'],
+        'master.employee.account.destroy' => ['account.delete'],
         'master.location.store' => ['location.create'],
         'master.location.update' => ['location.edit'],
         'master.product.store' => ['product.create'],

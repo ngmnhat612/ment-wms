@@ -33,7 +33,7 @@ class AlertReportTest extends TestCase
         parent::setUp();
         Carbon::setTestNow('2026-12-16 10:00:00');
         $this->warehouse = Warehouse::factory()->create();
-        $this->location = Location::factory()->create();
+        $this->location = Location::factory()->forWarehouse($this->warehouse)->create();
     }
 
     private function service(): ReorderAlertService

@@ -196,7 +196,7 @@
 .wms-img-preview-popup {
   display: none;
   position: fixed;
-  z-index: 9999;
+  z-index: 1075;
   background-color: var(--cui-body-bg);
   border: 1px solid var(--cui-border-color);
   border-radius: var(--cui-border-radius);
@@ -208,6 +208,8 @@
 .wms-img-preview-popup img {
   width: 500px;
   height: 500px;
+  max-width: min(500px, calc(100vw - 2rem));
+  max-height: min(500px, calc(100vh - 2rem));
   object-fit: contain;
 }
 

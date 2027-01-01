@@ -2,126 +2,41 @@
 
 namespace App\Http\Controllers\StockMovement;
 
-use App\Enums\DocumentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\StockMovement\StockIssue;
 use App\Models\StockMovement\StockReceipt;
-use App\Repositories\Contracts\StockMovement\StockIssueRepositoryInterface;
-use App\Repositories\Contracts\StockMovement\StockReceiptRepositoryInterface;
+use App\Services\StockMovement\StockMovementQueryService;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class StockMovementController extends Controller
 {
     public function __construct(
-        private StockReceiptRepositoryInterface $receiptRepository,
-        private StockIssueRepositoryInterface $issueRepository,
+        private readonly StockMovementQueryService $queryService,
     ) {}
 
     public function index(Request $request): View
     {
-
-        Gate::authorize('viewAny', StockReceipt::class);
-        Gate::authorize('viewAny', StockIssue::class);
+        $canViewReceipts = $request->user()->can('viewAny', StockReceipt::class);
+        $canViewIssues = $request->user()->can('viewAny', StockIssue::class);
+        abort_unless($canViewReceipts || $canViewIssues, 403);
 
         $type = $request->input('movement_type');
-        $filters = $request->only(['search', 'status', 'date_from', 'date_to']);
+        $includeReceipts = $canViewReceipts && $type !== 'issue';
+        $includeIssues = $canViewIssues && $type !== 'receipt';
 
-        $receipts = $type === 'issue'
-            ? collect()
-            : $this->receiptRepository->allForMovementList($filters)->map($this->mapReceipt(...));
-
-        $issues = $type === 'receipt'
-            ? collect()
-            : $this->issueRepository->allForMovementList($filters)->map($this->mapIssue(...));
-
-        $all = $receipts->concat($issues);
-
-        $all = $this->sortMovements($all, $request->input('sort', ''), $request->input('dir', ''));
-
-        $movements = $this->paginateCollection($all, $request);
+        $movements = $this->queryService->paginate(
+            includeReceipts: $includeReceipts,
+            includeIssues: $includeIssues,
+            filters: $request->only(['search', 'status', 'date_from', 'date_to']),
+            sort: (string) $request->input('sort', ''),
+            dir: (string) $request->input('dir', ''),
+            path: $request->url(),
+            query: $request->query(),
+        );
 
         return view('stock-movement.index', [
             'movements' => $movements,
-            'totalCount' => $all->count(),
-            'draftCount' => $all->where('status', DocumentStatus::Draft)->count(),
-            'completedCount' => $all->where('status', DocumentStatus::Completed)->count(),
-            'cancelledCount' => $all->where('status', DocumentStatus::Cancelled)->count(),
         ]);
-    }
-
-    private function sortMovements(Collection $all, ?string $sort, ?string $dir): Collection
-    {
-        $sort = $sort ?? '';
-        $dir = $dir ?? '';
-
-        $allowedSorts = ['code', 'linked_code', 'created_by', 'approved_by', 'doc_date', 'created_at', 'note'];
-
-        if ($sort === '' || ! in_array($sort, $allowedSorts, true) || $dir === '') {
-            return $all->sortByDesc('created_at')->values();
-        }
-
-        $sorted = $all->sortBy(
-            fn ($item) => $item->{$sort} ?? '',
-            SORT_FLAG_CASE | SORT_STRING,
-            $dir === 'desc'
-        );
-
-        return $sorted->values();
-    }
-
-    private function mapReceipt($receipt): object
-    {
-        return (object) [
-            'id' => $receipt->id,
-            'movement_type' => 'receipt',
-            'code' => $receipt->code,
-            'linked_id' => $receipt->stockInRequest?->id,
-            'linked_code' => $receipt->stockInRequest?->code,
-            'created_by' => $receipt->createdBy?->employee?->name ?? $receipt->createdBy?->username,
-            'created_by_code' => $receipt->createdBy?->employee?->code,
-            'approved_by' => $receipt->approvedBy?->employee?->name ?? $receipt->approvedBy?->username,
-            'approved_by_code' => $receipt->approvedBy?->employee?->code,
-            'doc_date' => $receipt->receipt_date,
-            'note' => $receipt->note,
-            'status' => $receipt->status,
-            'created_at' => $receipt->created_at,
-        ];
-    }
-
-    private function mapIssue($issue): object
-    {
-        return (object) [
-            'id' => $issue->id,
-            'movement_type' => 'issue',
-            'code' => $issue->code,
-            'linked_id' => $issue->stockOutRequest?->id,
-            'linked_code' => $issue->stockOutRequest?->code,
-            'created_by' => $issue->createdBy?->employee?->name ?? $issue->createdBy?->username,
-            'created_by_code' => $issue->createdBy?->employee?->code,
-            'approved_by' => $issue->approvedBy?->employee?->name ?? $issue->approvedBy?->username,
-            'approved_by_code' => $issue->approvedBy?->employee?->code,
-            'doc_date' => $issue->issue_date,
-            'note' => $issue->note,
-            'status' => $issue->status,
-            'created_at' => $issue->created_at,
-        ];
-    }
-
-    private function paginateCollection(Collection $all, Request $request, int $perPage = 20): LengthAwarePaginator
-    {
-        $page = (int) $request->input('page', 1);
-        $items = $all->slice(($page - 1) * $perPage, $perPage)->values();
-
-        return new LengthAwarePaginator(
-            items: $items,
-            total: $all->count(),
-            perPage: $perPage,
-            currentPage: $page,
-            options: ['path' => $request->url(), 'query' => $request->query()]
-        );
     }
 }

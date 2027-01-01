@@ -80,25 +80,27 @@ class ReorderRule extends Model
             ->whereRaw('COALESCE(s.total_qty, 0) < reorder_rules.min_qty');
     }
 
-    public function getQtyToOrderAttribute(): float
+    private function resolveCurrentStock(): float
     {
-        $currentQty = DB::table('stocks')
+        if (array_key_exists('current_stock', $this->attributes)) {
+            return (float) $this->attributes['current_stock'];
+        }
+
+        return (float) DB::table('stocks')
             ->where('product_id', $this->product_id)
             ->where('warehouse_id', $this->warehouse_id)
             ->sum('available_qty');
+    }
 
-        $needed = (float) $this->max_qty - (float) $currentQty;
+    public function getQtyToOrderAttribute(): float
+    {
+        $needed = (float) $this->max_qty - $this->resolveCurrentStock();
 
         return $needed > 0 ? $needed : 0.0;
     }
 
     public function isBelowMin(): bool
     {
-        $currentQty = DB::table('stocks')
-            ->where('product_id', $this->product_id)
-            ->where('warehouse_id', $this->warehouse_id)
-            ->sum('available_qty');
-
-        return (float) $currentQty < (float) $this->min_qty;
+        return $this->resolveCurrentStock() < (float) $this->min_qty;
     }
 }

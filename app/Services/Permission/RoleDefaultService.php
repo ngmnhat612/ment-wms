@@ -93,6 +93,12 @@ class RoleDefaultService
 
             $pair = ['role_id' => $role->id, 'department_id' => $department->id];
 
+            if (! DB::table('role_department_permission_states')->where($pair)->exists()) {
+                DB::table('role_department_permission_states')->insert(
+                    $pair + ['seeded_at' => now()]
+                );
+            }
+
             if ($removed !== []) {
                 $removeIds = array_map(fn ($n) => (int) $ids[$n], $removed);
                 sort($removeIds, SORT_NUMERIC);

@@ -71,10 +71,11 @@ class LocationService
 
     public function create(array $data): Location
     {
-        $this->guardVirtualParent($data);
+        $type = $data['type'] ?? LocationType::Internal->value;
+        $this->guardVirtualParent($type, $data['parent_id'] ?? null);
 
         try {
-            return $this->runMasterTransaction(function () use ($data) {
+            return $this->runMasterTransaction(function () use ($data, $type) {
                 if ($this->hasDatabase() && ! empty($data['warehouse_id'])) {
                     $this->locks()->lockWarehouse((int) $data['warehouse_id']);
                 }
@@ -82,15 +83,22 @@ class LocationService
                     $this->locks()->lockLocations([(int) $data['parent_id']]);
                 }
 
+                $warehouseId = ! empty($data['warehouse_id']) ? (int) $data['warehouse_id'] : null;
+                $parentId = ($type == LocationType::Internal->value && ! empty($data['parent_id']))
+                    ? (int) $data['parent_id']
+                    : null;
+
+                if ($parentId !== null) {
+                    $this->guardParentInSameWarehouse($parentId, $warehouseId);
+                }
+
                 $code = ! empty($data['code'])
                     ? strtoupper(trim($data['code']))
                     : $this->codeGeneratorService->generateCode('locations', 'code', 'VT', 4);
 
-                $type = $data['type'] ?? LocationType::Internal->value;
-
                 return $this->locationRepository->create([
-                    'parent_id' => ($type == 1) ? ($data['parent_id'] ?? null) : null,
-                    'warehouse_id' => $data['warehouse_id'] ?? null,
+                    'parent_id' => $parentId,
+                    'warehouse_id' => $warehouseId,
                     'code' => $code,
                     'name' => $data['name'],
                     'type' => $type,
@@ -112,11 +120,8 @@ class LocationService
 
     public function update(Location $location, array $data, ?int $expectedVersion = null): Location
     {
-        $type = $data['type'] ?? $location->type->value;
-        $this->guardVirtualParent($data);
-
         try {
-            $this->runMasterTransaction(function () use ($location, $data, $type, $expectedVersion) {
+            $this->runMasterTransaction(function () use ($location, $data, $expectedVersion) {
                 if ($this->hasDatabase() && $location->exists) {
                     // Tier 1.1: lock warehouse(s) FIRST to serialize all tree hierarchy mutations (eliminates RC-07 cycle!)
                     $warehouseIds = array_filter([
@@ -139,16 +144,37 @@ class LocationService
                 );
                 $target = $locked ?? $location;
 
-                $newWarehouseId = $data['warehouse_id'] ?? null;
-                if ($locked && $locked->warehouse_id !== null && (int) $newWarehouseId !== (int) $locked->warehouse_id) {
+                $type = (int) ($data['type'] ?? $target->type->value);
+                $this->guardVirtualParent($type, $data['parent_id'] ?? null);
+
+                $newWarehouseId = ! empty($data['warehouse_id']) ? (int) $data['warehouse_id'] : null;
+                $newParentId = ($type === LocationType::Internal->value && ! empty($data['parent_id']))
+                    ? (int) $data['parent_id']
+                    : null;
+
+                if ($this->hasDatabase() && $target->exists && $this->locationRepository->isRootLocation($target)) {
+                    if (
+                        $type !== LocationType::Virtual->value
+                        || $newParentId !== null
+                        || (int) $newWarehouseId !== (int) $target->warehouse_id
+                        || (int) $data['status'] !== ActiveStatus::Active->value
+                    ) {
+                        throw new \RuntimeException('Không thể thay đổi loại, kho, vị trí cha hoặc ngưng hoạt động vị trí gốc của kho.');
+                    }
+                }
+
+                if ($locked && $locked->warehouse_id !== null && $newWarehouseId !== (int) $locked->warehouse_id) {
+                    if ($this->locationRepository->hasChildren($target)) {
+                        throw new \RuntimeException('Không thể chuyển vị trí sang kho khác vì đang có vị trí con.');
+                    }
                     if (Stock::query()->where('current_location_id', $locked->id)->exists()) {
                         throw new \RuntimeException('Không thể chuyển vị trí sang kho khác vì đang có tồn kho tại vị trí này.');
                     }
                 }
 
-                $newParentId = ($type == 1) ? ($data['parent_id'] ?? null) : null;
-                if (! empty($newParentId)) {
-                    $this->guardCircularParent($target, (int) $newParentId);
+                if ($newParentId !== null) {
+                    $this->guardParentInSameWarehouse($newParentId, $newWarehouseId);
+                    $this->guardCircularParent($target, $newParentId);
                 }
 
                 $this->locationRepository->update($location, [
@@ -230,12 +256,24 @@ class LocationService
         );
     }
 
-    private function guardVirtualParent(array $data): void
+    private function guardVirtualParent(int|string|null $type, mixed $parentId): void
     {
-        if (($data['type'] ?? null) == 2 && ! empty($data['parent_id'])) {
+        if ((int) $type === LocationType::Virtual->value && ! empty($parentId)) {
             throw new \RuntimeException(
                 'Vị trí ảo (Virtual) không thể có vị trí cha.'
             );
+        }
+    }
+
+    private function guardParentInSameWarehouse(int $parentId, ?int $warehouseId): void
+    {
+        if (! $this->hasDatabase() || $warehouseId === null) {
+            return;
+        }
+
+        $parentWarehouseId = Location::query()->whereKey($parentId)->value('warehouse_id');
+        if ($parentWarehouseId !== null && (int) $parentWarehouseId !== $warehouseId) {
+            throw new \RuntimeException('Vị trí cha phải thuộc cùng kho hàng.');
         }
     }
 

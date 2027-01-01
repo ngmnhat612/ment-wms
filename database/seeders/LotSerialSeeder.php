@@ -30,10 +30,15 @@ class LotSerialSeeder extends Seeder
 
     public function run(StockReceiptService $receipts, StockIssueService $issues): void
     {
-        if (StockReceipt::where('note', 'like', self::MARKER.'%')->exists()) {
+        if (app()->isProduction() && ! config('app.seed_demo', false)) {
             return;
         }
 
+        if (StockReceipt::where('note', 'like', self::MARKER.' %')->exists()) {
+            return;
+        }
+
+        $previousUser = Auth::user();
         Auth::setUser(Account::where('username', 'admin@warehouse.local')->firstOrFail());
 
         $previousTestNow = Carbon::getTestNow();
@@ -46,6 +51,11 @@ class LotSerialSeeder extends Seeder
             ), [StockDocumentChanged::class]);
         } finally {
             Carbon::setTestNow($previousTestNow);
+            if ($previousUser) {
+                Auth::setUser($previousUser);
+            } else {
+                Auth::logout();
+            }
         }
     }
 

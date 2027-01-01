@@ -13,6 +13,10 @@ class ReorderRuleSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction() && ! config('app.seed_demo', false)) {
+            return;
+        }
+
         $warehouseId = Warehouse::where('code', 'WH0001')->firstOrFail()->id;
         $employeeId = Employee::where('code', 'NV0002')->value('id');
 

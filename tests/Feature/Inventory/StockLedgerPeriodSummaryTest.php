@@ -12,7 +12,6 @@ use App\Models\Master\Warehouse;
 use App\Services\Inventory\StockLedgerService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class StockLedgerPeriodSummaryTest extends TestCase
@@ -29,7 +28,7 @@ class StockLedgerPeriodSummaryTest extends TestCase
     {
         parent::setUp();
         $this->warehouse = Warehouse::factory()->create();
-        $this->location = Location::factory()->create();
+        $this->location = Location::factory()->forWarehouse($this->warehouse)->create();
         $this->service = app(StockLedgerService::class);
     }
 
@@ -138,8 +137,7 @@ class StockLedgerPeriodSummaryTest extends TestCase
 
     public function test_virtual_locations_are_ignored(): void
     {
-        $virtual = Location::factory()->create();
-        DB::table('locations')->where('id', $virtual->id)->update(['type' => 2]);
+        $virtual = Location::factory()->forWarehouse($this->warehouse)->virtual()->create();
         $p = Product::factory()->create();
         $this->entry($p, LedgerDirection::In, 10, '2026-12-02 08:00:00');
         $this->entry($p, LedgerDirection::In, 999, '2026-12-02 09:00:00', location: $virtual);

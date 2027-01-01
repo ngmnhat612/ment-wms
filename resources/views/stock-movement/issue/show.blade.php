@@ -41,9 +41,14 @@
             <x-ui.code :value="$issue->code" />
         </x-ui.meta-item>
         <x-ui.meta-item label="Phiếu liên kết" class="col-md-3">
+            @php
+                $linkedRequestUrl = ($issue->stockOutRequest && auth()->user()?->can('view', $issue->stockOutRequest))
+                    ? route('stock-out-requests.show', $issue->stockOutRequest)
+                    : null;
+            @endphp
             <x-ui.code
                 :value="$issue->stockOutRequest?->code"
-                :href="$issue->stockOutRequest ? route('stock-out-requests.show', $issue->stockOutRequest) : null" />
+                :href="$linkedRequestUrl" />
         </x-ui.meta-item>
         <x-ui.meta-item label="Ngày xuất" :value="format_date($issue->issue_date)" class="col-md-3" />
         <x-ui.meta-item label="Ghi chú" :value="$issue->note" class="col-md-3" />

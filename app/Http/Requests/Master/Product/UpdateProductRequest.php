@@ -28,7 +28,10 @@ class UpdateProductRequest extends FormRequest
             : $this->route('product');
 
         return [
-            'code' => "nullable|string|max:20|unique:products,code,{$productId}",
+            'code' => [
+                'nullable', 'string', 'max:20',
+                Rule::unique('products', 'code')->ignore($productId),
+            ],
             'name' => 'required|string|max:200',
             'category_id' => 'required|exists:categories,id',
 
@@ -54,6 +57,8 @@ class UpdateProductRequest extends FormRequest
         return [
             'name.required' => 'Vui lòng nhập tên vật tư.',
             'name.max' => 'Tên vật tư không được vượt quá 200 ký tự.',
+            'category_id.required' => 'Vui lòng chọn danh mục vật tư.',
+            'category_id.exists' => 'Danh mục vật tư không hợp lệ.',
             'uom_name.required' => 'Vui lòng nhập đơn vị tính.',
             'uom_name.max' => 'Đơn vị tính không được vượt quá 50 ký tự.',
             'specification.max' => 'Thông số kỹ thuật không được vượt quá 500 ký tự.',
@@ -72,7 +77,7 @@ class UpdateProductRequest extends FormRequest
             'max_qty.gte' => 'Ngưỡng tối thiểu không được vượt quá ngưỡng tối đa.',
             'min_qty.max' => 'Ngưỡng tối thiểu phải bé hơn 99999999.',
             'max_qty.max' => 'Ngưỡng tối đa phải bé hơn 99999999.',
-            'location_id' => 'nullable|exists:locations,id',
+            'location_id.exists' => 'Vị trí gợi ý nhập không hợp lệ.',
         ];
     }
 

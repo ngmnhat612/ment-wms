@@ -79,8 +79,11 @@ class SnService
                     'Dự án vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
                 );
 
+                $target = $locked ?? $sn;
+                $code = ! empty($data['code']) ? trim($data['code']) : $target->code;
+
                 $this->snRepository->update($sn, [
-                    'code' => trim($data['code']),
+                    'code' => $code,
                     'name' => $data['name'],
                     'note' => $data['note'] ?? null,
                     'status' => $data['status'],

@@ -130,6 +130,22 @@ class PermissionWriteActionTest extends TestCase
         $this->getJson(route('master.warehouse.checkCode', ['code' => 'X']))->assertForbidden();
     }
 
+    public function test_stock_locations_endpoint_allows_issue_edit_only_override(): void
+    {
+        $admin = $this->actingAsAdmin();
+        $staff = $this->memberOf('Điện');
+        $product = Product::factory()->create();
+
+        app(PermissionOverrideService::class)->apply($admin, $staff, [
+            'issue.create' => 'deny',
+            'issue.edit' => 'allow',
+        ], 'Chỉ cho sửa phiếu xuất');
+
+        $this->actingAs($staff->fresh())
+            ->getJson(route('issues.stock-locations', $product))
+            ->assertOk();
+    }
+
     public function test_account_override_opens_and_closes_a_real_route(): void
     {
         $admin = $this->actingAsAdmin();

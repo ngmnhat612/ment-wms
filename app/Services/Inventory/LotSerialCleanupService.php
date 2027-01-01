@@ -49,6 +49,10 @@ class LotSerialCleanupService
 
             foreach ($lockedSerials as $serialId) {
                 if ($this->isSerialUnused((int) $serialId)) {
+                    DB::table('stock_adjustment_details')
+                        ->where('serial_id', $serialId)
+                        ->update(['serial_id' => null]);
+
                     Serial::query()->whereKey($serialId)->delete();
                 }
             }
@@ -57,6 +61,10 @@ class LotSerialCleanupService
 
             foreach ($lockedLots as $lotId) {
                 if ($this->isLotUnused((int) $lotId)) {
+                    DB::table('stock_adjustment_details')
+                        ->where('lot_id', $lotId)
+                        ->update(['lot_id' => null]);
+
                     $productId = Lot::query()->whereKey($lotId)->value('product_id');
                     Lot::query()->whereKey($lotId)->delete();
                     if ($productId) {

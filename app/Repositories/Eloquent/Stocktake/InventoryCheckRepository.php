@@ -48,10 +48,11 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
     public function findWithDetails(int $id): ?InventoryCheck
     {
         return InventoryCheck::with([
-            'warehouse', 'createdBy.employee',
+            'warehouse', 'createdBy.employee', 'activeFreeze',
             'freezes.frozenBy.employee',
             'adjustments.createdBy.employee',
-            'details.product', 'details.lot', 'details.uom',
+            'adjustments.approvedBy.employee',
+            'details.product', 'details.lot', 'details.serial', 'details.uom',
             'details.systemLocation', 'details.actualLocation',
             'details.assignment',
         ])->find($id);
@@ -508,7 +509,7 @@ class InventoryCheckRepository implements InventoryCheckRepositoryInterface
             ->whereColumn('actual_location_id', '!=', 'system_location_id');
 
         $query = InventoryCheckDetail::query()
-            ->with(['product', 'lot', 'systemLocation', 'actualLocation', 'assignment'])
+            ->with(['product', 'lot', 'serial', 'uom', 'systemLocation', 'actualLocation', 'assignment'])
             ->where('inventory_check_id', $inventoryCheck->id);
 
         match ($type) {

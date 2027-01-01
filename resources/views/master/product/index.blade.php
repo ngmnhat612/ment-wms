@@ -241,7 +241,7 @@
             <div class="flex-grow-1 min-w-0">
               <div class="d-flex align-items-center gap-2">
                 <input type="file" id="pImage" name="image" class="d-none"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      accept="image/jpeg,image/png,image/webp"
                       onchange="previewImage(this)">
 
                 <label for="pImage" class="input-group input-group-sm mb-0 wms-file-input">
@@ -290,7 +290,7 @@
               @endforeach
             </select>
           </div>
-          <div class="mb-3 d-none" id="alertExpiryWrap">
+          <div class="col-12 mb-3 d-none" id="alertExpiryWrap">
             <label class="form-label">
               Cảnh báo trước hết hạn (ngày) <span class="text-danger">*</span>
             </label>
@@ -371,607 +371,67 @@
 @endsection
 
 @push('scripts')
-<script>
-  const routeStore        = '{{ route('master.product.store') }}';
-  const routeStoreVariant = '{{ route('master.product.storeVariant') }}';
-  const routeBase         = '{{ url('master/product') }}';
-
   @php
-      $productsMapData = $products->mapWithKeys(function ($p) {
-          $ownRule           = $p->putawayRule;
-          $catRule           = $p->category?->putawayRule;
-          $effectiveLocation = $ownRule?->destinationLocation ?? $catRule?->destinationLocation;
-          $isInherited       = !$ownRule && $catRule && $catRule->location_id;
+    $productsMapData = $products->mapWithKeys(function ($p) {
+        $ownRule           = $p->putawayRule;
+        $catRule           = $p->category?->putawayRule;
+        $effectiveLocation = $ownRule?->destinationLocation ?? $catRule?->destinationLocation;
+        $isInherited       = ! $ownRule && $catRule && $catRule->location_id;
 
-          return [$p->id => [
-              'id'                 => $p->id,
-              'code'               => $p->code,
-              'name'               => $p->name,
-              'category_id'        => $p->category_id,
-              'uom_id'             => $p->uom_id,
-              'uom_name'           => $p->uom?->name ?? '',
-              'specification'      => $p->specification ?? '',
-              'tracking_type'      => $p->tracking_type?->value ?? 1,
-              'stock_rotation'     => $p->stock_rotation?->value ?? 1,
-              'status'             => $p->status?->value ?? 1,
-              'image_path'         => $p->image_path ?? '',
-              'image_url'          => $p->image_path ? Storage::url($p->image_path) : '',
-              'image_name'         => $p->image_path ? basename($p->image_path) : '',
-              'min_qty'            => (int) ($p->reorderRule->min_qty ?? 0),
-              'max_qty'            => (int) ($p->reorderRule->max_qty ?? 0),
-              'location_id'        => $effectiveLocation->id ?? null,
-              'location_text'      => $effectiveLocation
-                                          ? '[' . $effectiveLocation->code . '] ' . $effectiveLocation->name
-                                          : '',
-              'location_inherited' => $isInherited,
-              'lock_version'       => (int) ($p->lock_version ?? 1),
-          ]];
-      });
-@endphp
-
-  const productsMap = @json($productsMapData);
-
-  const locations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
-  const uoms      = @json($uomsAllIds->map(fn($u) => ['id' => $u->id, 'name' => $u->name]));
-
-  function lockCategoryForEdit(categoryId) {
-    const catSelect = document.getElementById('pCategory');
-    const catHidden = document.getElementById('pCategoryHidden');
-
-    const matched = catSelect.querySelector(`option[value="${categoryId}"]`);
-    if (matched && matched.dataset.inactive === '1') {
-      matched.classList.remove('d-none');
-    }
-
-    catSelect.value    = categoryId ?? '';
-    catSelect.disabled = true;
-    catSelect.classList.add('bg-body-secondary');
-    catHidden.name  = 'category_id';
-    catHidden.value = categoryId ?? '';
-  }
-
-  function unlockCategoryForCreate() {
-    const catSelect = document.getElementById('pCategory');
-    const catHidden = document.getElementById('pCategoryHidden');
-
-    catSelect.querySelectorAll('option[data-inactive="1"]').forEach(opt => {
-      opt.classList.add('d-none');
+        return [$p->id => [
+            'id'                  => $p->id,
+            'code'                => $p->code,
+            'name'                => $p->name,
+            'category_id'         => $p->category_id,
+            'uom_id'              => $p->uom_id,
+            'uom_name'            => $p->uom?->name ?? '',
+            'specification'       => $p->specification ?? '',
+            'tracking_type'       => $p->tracking_type?->value ?? 1,
+            'stock_rotation'      => $p->stock_rotation?->value ?? 1,
+            'alert_before_expiry' => $p->alert_before_expiry,
+            'status'              => $p->status?->value ?? 1,
+            'image_path'          => $p->image_path ?? '',
+            'image_url'           => $p->image_path ? Storage::url($p->image_path) : '',
+            'image_name'          => $p->image_path ? basename($p->image_path) : '',
+            'min_qty'             => (int) ($p->reorderRule->min_qty ?? 0),
+            'max_qty'             => (int) ($p->reorderRule->max_qty ?? 0),
+            'location_id'         => $effectiveLocation->id ?? null,
+            'location_text'       => $effectiveLocation
+                                        ? '[' . $effectiveLocation->code . '] ' . $effectiveLocation->name
+                                        : '',
+            'location_inherited'  => $isInherited,
+            'lock_version'        => (int) ($p->lock_version ?? 1),
+        ]];
     });
 
-    catSelect.disabled = false;
-    catSelect.classList.remove('bg-body-secondary');
-    catHidden.name  = '';
-    catHidden.value = '';
-  }
-
-  function setSelectValueSafe(selectId, value) {
-    const select  = document.getElementById(selectId);
-    const matched = value !== '' ? select.querySelector(`option[value="${value}"]`) : null;
-
-    if (matched && matched.dataset.inactive === '1') {
-      matched.classList.remove('d-none');
-    }
-
-    select.value = matched ? value : '';
-  }
-
-  function setUomText(name) {
-    document.getElementById('pUomText').value = name ?? '';
-    document.getElementById('pUom').value      = name ?? '';
-  }
-
-  function toggleLocationInheritedHint(isInherited) {
-    const hint = document.getElementById('pLocationInheritedHint');
-    if (hint) hint.classList.toggle('d-none', !isInherited);
-  }
-
-  function openForm(id = null) {
-    const offcanvasEl = document.getElementById('productOffcanvas');
-    const offcanvas   = new coreui.OffCanvas(offcanvasEl);
-    const form        = document.getElementById('productForm');
-    const title       = document.getElementById('productOffcanvasTitle');
-    const method      = document.getElementById('formMethod');
-    const codeInput   = document.getElementById('pCode');
-
-    form.reset();
-    document.getElementById('pStatusActive').checked = true;
-    resetImagePreview();
-    offcanvasEl.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-    offcanvasEl.querySelectorAll('.invalid-feedback').forEach(el => el.textContent = '');
-
-    const oldAlert = form.querySelector('.alert-danger');
-    if (oldAlert) oldAlert.remove();
-
-    document.getElementById('pIsVariant').checked = false;
-    toggleVariantMode(false);
-
-    document.getElementById('variantToggleWrap').classList.toggle('d-none', !!id);
-
-    codeInput.removeAttribute('readonly');
-    codeInput.classList.remove('bg-body-secondary');
-
-    if (id && productsMap[id]) {
-      const p = productsMap[id];
-      title.textContent  = 'Chỉnh sửa vật tư';
-      form.action        = `${routeBase}/${id}`;
-      method.value       = 'PUT';
-      document.getElementById('pLockVersion').value = p.lock_version ?? 1;
-
-      codeInput.value                             = p.code;
-      document.getElementById('pName').value     = p.name;
-      setUomText(p.uom_name ?? '');
-      document.getElementById('pSpec').value      = p.specification;
-      document.getElementById('pTracking').value  = p.tracking_type;
-      document.getElementById('pRotation').value  = p.stock_rotation;
-      document.getElementById(p.status == 1 ? 'pStatusActive' : 'pStatusInactive').checked = true;
-      document.getElementById('pMinQty').value = p.min_qty ?? 0;
-      document.getElementById('pMaxQty').value = p.max_qty ?? 0;
-      document.getElementById('pLocationText').value = p.location_text ?? '';
-      document.getElementById('pLocation').value     = p.location_id ?? '';
-      toggleLocationInheritedHint(p.location_inherited);
-
-      if (p.image_url) {
-        showImagePreview(p.image_url, p.image_name);
-      }
-
-      codeInput.setAttribute('readonly', true);
-      codeInput.classList.add('bg-body-secondary');
-
-      lockCategoryForEdit(p.category_id);
-
-    } else {
-      title.textContent = 'Thêm vật tư';
-      form.action       = routeStore;
-      method.value      = 'POST';
-      document.getElementById('pLockVersion').value = '';
-
-      unlockCategoryForCreate();
-      document.getElementById('pMinQty').value = 0;
-      document.getElementById('pMaxQty').value = 0;
-      document.getElementById('pLocationText').value = '';
-      document.getElementById('pLocation').value     = '';
-      toggleLocationInheritedHint(false);
-    }
-
-    offcanvas.show();
-    setTimeout(() => document.getElementById('pName').focus(), 400);
-  }
-
-  function showImagePreview(src, fileName = '') {
-      const img     = document.getElementById('imagePreview');
-      const icon    = document.getElementById('imageIcon');
-      const btn     = document.getElementById('clearImageBtn');
-      const nameDsp = document.getElementById('fileNameDisplay');
-
-      if (img)  { img.src = src; img.classList.remove('d-none'); }
-      if (icon) { icon.classList.add('d-none'); }
-      if (btn)  { btn.classList.remove('d-none'); }
-      if (nameDsp) {
-          const fallback = src && !src.startsWith('data:') ? decodeURIComponent(src.split('/').pop()) : '';
-          const text = fileName || fallback || 'Không tệp nào được chọn';
-          nameDsp.textContent = text;
-          nameDsp.title = text;
-      }
-  }
-
-  function resetImagePreview() {
-      const img     = document.getElementById('imagePreview');
-      const icon    = document.getElementById('imageIcon');
-      const btn     = document.getElementById('clearImageBtn');
-      const nameDsp = document.getElementById('fileNameDisplay');
-
-      if (img)  { img.src = ''; img.classList.add('d-none'); }
-      if (icon) { icon.classList.remove('d-none'); }
-      if (btn)  { btn.classList.add('d-none'); }
-      if (nameDsp) {
-          nameDsp.textContent = 'Không tệp nào được chọn';
-          nameDsp.title = 'Không tệp nào được chọn';
-      }
-  }
-
-  function clearImage() {
-    resetImagePreview();
-    document.getElementById('pImage').value = '';
-    document.getElementById('removeImage').value = '1';
-  }
-
-  function previewImage(input) {
-      if (input.files && input.files[0]) {
-          const reader = new FileReader();
-          reader.onload = e => showImagePreview(e.target.result, input.files[0].name);
-          reader.readAsDataURL(input.files[0]);
-          document.getElementById('removeImage').value = '0';
-      }
-  }
-
-  document.getElementById('pCode').addEventListener('input', function () {
-    const pos = this.selectionStart;
-    this.value = this.value.toUpperCase();
-    this.setSelectionRange(pos, pos);
-  });
-
-  document.getElementById('pRotation').addEventListener('change', function () {
-    const wrap = document.getElementById('alertExpiryWrap');
-    const input = document.getElementById('pAlertExpiry');
-    const isFEFO = this.value == '2'; 
-    wrap.classList.toggle('d-none', !isFEFO);
-    input.required = isFEFO;
-    if (!isFEFO) input.value = '';
-  });
-
-  document.addEventListener('DOMContentLoaded', function () {
-    const pfa = (document.body.dataset.pfa || '').trim();
-    if (!pfa) return;
-
-    const alertHtml = `
-      <div class="alert alert-danger alert-dismissible mb-3" role="alert">
-        <strong>Kiểm tra lại:</strong>
-        <ul class="mb-0 mt-1 ps-3">
-          @foreach ($errors->all() as $error)
-            <li>{{ $error }}</li>
-          @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-coreui-dismiss="alert"></button>
-      </div>`;
-    document.getElementById('productForm').insertAdjacentHTML('afterbegin', alertHtml);
-
-    if (pfa === 'variant') {
-
-      document.getElementById('productOffcanvasTitle').textContent = 'Thêm biến thể';
-      document.getElementById('productForm').action = routeStoreVariant;
-      document.getElementById('formMethod').value   = 'POST';
-
-      document.getElementById('pIsVariant').checked = true;
-      toggleVariantMode(true);
-
-      document.getElementById('pParentCode').value  = @json(old('parent_code', ''));
-      document.getElementById('pVariantCode').value = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
-      document.getElementById('pNameVariant').value = @json(old('name', ''));
-      document.getElementById('pSpec').value        = @json(old('specification', ''));
-      document.getElementById(
-        @json(old('status', '1')) == '1' ? 'pStatusActive' : 'pStatusInactive'
-      ).checked = true;
-      document.getElementById('pMinQty').value = @json(old('min_qty', 0));
-      document.getElementById('pMaxQty').value = @json(old('max_qty', 0));
-      document.getElementById('pLocation').value = @json(old('location_id', ''));
-      const oldLoc1 = locations.find(l => l.id == @json(old('location_id', 'null')));
-      document.getElementById('pLocationText').value = oldLoc1 ? `[${oldLoc1.code}] ${oldLoc1.name}` : '';
-
-    } else if (pfa.startsWith('update:')) {
-      const id = pfa.split(':')[1];
-      const p  = productsMap[id] ?? null;
-
-      document.getElementById('productOffcanvasTitle').textContent = 'Chỉnh sửa vật tư';
-
-      toggleVariantMode(false);
-      document.getElementById('variantToggleWrap').classList.add('d-none');
-
-      document.getElementById('productForm').action = `${routeBase}/${id}`;
-      document.getElementById('formMethod').value   = 'PUT';
-
-      const codeInput = document.getElementById('pCode');
-      codeInput.setAttribute('readonly', true);
-      codeInput.classList.add('bg-body-secondary');
-
-      document.getElementById('pCode').value     = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
-      document.getElementById('pName').value     = @json(old('name', ''));
-      document.getElementById('pSpec').value     = @json(old('specification', ''));
-      document.getElementById('pTracking').value = @json(old('tracking_type', 1));
-      document.getElementById('pRotation').value = @json(old('stock_rotation', 1));
-      document.getElementById(
-        @json(old('status', '1')) == '1' ? 'pStatusActive' : 'pStatusInactive'
-      ).checked = true;
-      document.getElementById('pMinQty').value = @json(old('min_qty', 0));
-      document.getElementById('pMaxQty').value = @json(old('max_qty', 0));
-      document.getElementById('pLocation').value = @json(old('location_id', ''));
-      const oldLoc2 = locations.find(l => l.id == @json(old('location_id', 'null')));
-      document.getElementById('pLocationText').value = oldLoc2 ? `[${oldLoc2.code}] ${oldLoc2.name}` : '';
-
-      setUomText(@json(old('uom_name', '')));
-
-      const categoryId = p ? (p.category_id ?? '') : @json(old('category_id', ''));
-      lockCategoryForEdit(categoryId);
-
-      if (p && p.image_url) {
-        showImagePreview(p.image_url, p.image_name);
-      }
-
-    } else {
-
-      document.getElementById('productOffcanvasTitle').textContent = 'Thêm vật tư';
-      document.getElementById('productForm').action = routeStore;
-      document.getElementById('formMethod').value   = 'POST';
-
-      toggleVariantMode(false);
-      unlockCategoryForCreate();
-
-      document.getElementById('pCode').value      = @json(old('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
-      document.getElementById('pName').value      = @json(old('name', ''));
-      setSelectValueSafe('pCategory', @json(old('category_id', '')));
-      setUomText(@json(old('uom_name', '')));
-      document.getElementById('pSpec').value      = @json(old('specification', ''));
-      document.getElementById('pTracking').value  = @json(old('tracking_type', 1));
-      document.getElementById('pRotation').value  = @json(old('stock_rotation', 1));
-      document.getElementById(
-        @json(old('status', '1')) == '1' ? 'pStatusActive' : 'pStatusInactive'
-      ).checked = true;
-      document.getElementById('pMinQty').value = @json(old('min_qty', 0));
-      document.getElementById('pMaxQty').value = @json(old('max_qty', 0));
-
-      document.getElementById('pLocation').value = @json(old('location_id', ''));
-      const oldLoc3 = locations.find(l => l.id == @json(old('location_id', 'null')));
-      document.getElementById('pLocationText').value = oldLoc3 ? `[${oldLoc3.code}] ${oldLoc3.name}` : '';
-    }
-
-    document.body.dataset.pfa = '';
-    new coreui.OffCanvas(document.getElementById('productOffcanvas')).show();
-  });
-
-  function toggleVariantMode(isVariant) {
-    const form = document.getElementById('productForm');
-    form.action = isVariant ? routeStoreVariant : routeStore;
-
-    document.getElementById('codeWrap').classList.toggle('d-none', isVariant);
-    document.getElementById('variantCodeRow').classList.toggle('d-none', !isVariant);
-
-    document.getElementById('nameNormalWrap').classList.toggle('d-none', isVariant);
-    document.getElementById('nameVariantWrap').classList.toggle('d-none', !isVariant);
-
-    document.getElementById('pCode').disabled        =  isVariant;
-    document.getElementById('pName').disabled        =  isVariant;
-    document.getElementById('pVariantCode').disabled = !isVariant;
-    document.getElementById('pNameVariant').disabled = !isVariant;
-    document.getElementById('pParentCode').disabled  = !isVariant;
-
-    const lock = ['pCategory', 'pUomText', 'pTracking', 'pRotation'];
-    lock.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.disabled = isVariant;
-    });
-
-    if (!isVariant) {
-      document.getElementById('pParentCode').value  = '';
-      document.getElementById('pVariantCode').value = '';
-    }
-  }
-
-  async function fetchParentProduct() {
-    const parentCodeEl = document.getElementById('pParentCode');
-    const parentCode    = parentCodeEl.value.trim();
-
-    parentCodeEl.classList.remove('is-invalid');
-    document.getElementById('pParentCodeError').textContent = '';
-    if (!parentCode) return;
-
-    try {
-      const res  = await fetch(`{{ route('master.product.find') }}?code=${parentCode}`, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-
-        parentCodeEl.classList.add('is-invalid');
-        document.getElementById('pParentCodeError').textContent =
-          data.error || 'Mã MenT gốc không tồn tại trong hệ thống.';
-        return;
-      }
-
-      setSelectValueSafe('pCategory', data.category_id ?? '');
-      setUomText(data.uom_name ?? '');
-      document.getElementById('pTracking').value      = data.tracking_type;
-      document.getElementById('pRotation').value      = data.stock_rotation;
-
-      const nameVariantEl = document.getElementById('pNameVariant');
-      nameVariantEl.value = nameVariantEl.value || data.name;
-
-      if (nameVariantEl.value.trim()) {
-        nameVariantEl.classList.remove('is-invalid');
-        document.getElementById('pNameVariantError').textContent = '';
-      }
-
-      document.getElementById('pSpec').value           = data.specification;
-
-      if (data.image_url) {
-        showImagePreview(data.image_url);
-      } else {
-        resetImagePreview();
-      }
-
-    } catch {}
-  }
-
-  async function checkProductCodeUnique(inputEl, errorId) {
-    const code = inputEl.value.trim();
-
-    inputEl.classList.remove('is-invalid');
-    document.getElementById(errorId).textContent = '';
-    if (!code || inputEl.readOnly) return;
-
-    try {
-      const res = await fetch(
-        `{{ route('master.product.checkCode') }}?code=${encodeURIComponent(code)}`,
-        { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
-      );
-      if (!res.ok) return; 
-      const data = await res.json();
-
-      if (data.exists) {
-        inputEl.classList.add('is-invalid');
-        document.getElementById(errorId).textContent = 'Mã MenT đã tồn tại.';
-      }
-    } catch {}
-  }
-
-  function validateMinMaxQty() {
-    const minEl = document.getElementById('pMinQty');
-    const maxEl = document.getElementById('pMaxQty');
-    const min   = parseInt(minEl.value || '0', 10);
-    const max   = parseInt(maxEl.value || '0', 10);
-
-    minEl.classList.remove('is-invalid');
-    maxEl.classList.remove('is-invalid');
-    document.getElementById('pMinQtyError').textContent = '';
-    document.getElementById('pMaxQtyError').textContent = '';
-
-    if (min > max) {
-      maxEl.classList.add('is-invalid');
-      document.getElementById('pMaxQtyError').textContent =
-        'Ngưỡng tối thiểu không được vượt quá ngưỡng tối đa.';
-      return false;
-    }
-    return true;
-  }
-
-  document.getElementById('productForm').addEventListener('submit', function (e) {
-    resolveLocation();
-    resolveUom();
-
-    const isVariant = document.getElementById('pIsVariant').checked;
-    let firstInvalid = null;
-
-    const markInvalid = function (el, errorId, msg) {
-      el.classList.add('is-invalid');
-      document.getElementById(errorId).textContent = msg;
-      firstInvalid = firstInvalid || el;
-    };
-    const clearInvalid = function (el, errorId) {
-      el.classList.remove('is-invalid');
-      document.getElementById(errorId).textContent = '';
-    };
-
-    if (isVariant) {
-      const parentCodeEl = document.getElementById('pParentCode');
-      const nameEl        = document.getElementById('pNameVariant');
-
-      clearInvalid(parentCodeEl, 'pParentCodeError');
-      clearInvalid(nameEl, 'pNameVariantError');
-
-      if (!parentCodeEl.value.trim()) {
-        markInvalid(parentCodeEl, 'pParentCodeError', 'Vui lòng nhập mã MenT gốc.');
-      }
-      if (!nameEl.value.trim()) {
-        markInvalid(nameEl, 'pNameVariantError', 'Vui lòng nhập tên biến thể.');
-      }
-    } else {
-      const nameEl    = document.getElementById('pName');
-      const catEl     = document.getElementById('pCategory');
-      const uomTextEl = document.getElementById('pUomText');
-
-      clearInvalid(nameEl, 'pNameError');
-      clearInvalid(catEl, 'pCategoryError');
-      clearInvalid(uomTextEl, 'pUomError');
-
-      if (!nameEl.value.trim()) {
-        markInvalid(nameEl, 'pNameError', 'Vui lòng nhập tên vật tư.');
-      }
-      if (!catEl.disabled && !catEl.value) {
-        markInvalid(catEl, 'pCategoryError', 'Vui lòng chọn danh mục vật tư.');
-      }
-      if (!uomTextEl.disabled && !uomTextEl.value.trim()) {
-        markInvalid(uomTextEl, 'pUomError', 'Vui lòng nhập đơn vị tính.');
-      }
-
-      const alertEl = document.getElementById('pAlertExpiry');
-      clearInvalid(alertEl, 'pAlertExpiryError');
-      if (alertEl.required && !alertEl.value) {
-        markInvalid(alertEl, 'pAlertExpiryError', 'Vui lòng nhập số ngày cảnh báo trước hết hạn khi dùng FEFO.');
-      }
-    }
-
-    if (firstInvalid) {
-      e.preventDefault();
-      firstInvalid.focus();
-      return;
-    }
-
-    if (!validateMinMaxQty()) {
-      e.preventDefault();
-      document.getElementById('pMaxQty').focus();
-      return;
-    }
-
-    const codeEl        = isVariant ? document.getElementById('pVariantCode') : document.getElementById('pCode');
-    const parentCodeEl2 = document.getElementById('pParentCode');
-    if (codeEl.classList.contains('is-invalid') || (isVariant && parentCodeEl2.classList.contains('is-invalid'))) {
-      e.preventDefault();
-      (codeEl.classList.contains('is-invalid') ? codeEl : parentCodeEl2).focus();
-      return;
-    }
-
-    const locationText = document.getElementById('pLocationText').value.trim();
-    const locationId    = document.getElementById('pLocation').value;
-    if (locationText && !locationId) {
-      document.getElementById('pLocationText').classList.add('is-invalid');
-      document.getElementById('pLocationError').textContent = 'Vị trí không tồn tại trong hệ thống.';
-      document.getElementById('pLocationText').focus();
-      e.preventDefault();
-      return;
-    }
-
-    const btn     = document.getElementById('productSubmitBtn');
-    const spinner = document.getElementById('productSubmitSpinner');
-    const label   = document.getElementById('productSubmitLabel');
-
-    btn.disabled = true;
-    spinner.classList.remove('d-none');
-    label.textContent = 'Đang lưu...';
-  });
-
-  document.getElementById('productOffcanvas').addEventListener('hidden.coreui.offcanvas', function () {
-    const btn     = document.getElementById('productSubmitBtn');
-    const spinner = document.getElementById('productSubmitSpinner');
-    const label   = document.getElementById('productSubmitLabel');
-
-    btn.disabled = false;
-    spinner.classList.add('d-none');
-    label.textContent = 'Lưu';
-  });
-
-  document.querySelectorAll('[data-preview]').forEach(function(thumb) {
-    thumb.addEventListener('mouseenter', function(e) {
-      const popup = document.getElementById('imgPreviewPopup');
-      document.getElementById('imgPreviewPopupImg').src = this.dataset.preview;
-      popup.style.display = 'block';
-    });
-    thumb.addEventListener('mousemove', function(e) {
-      const popup = document.getElementById('imgPreviewPopup');
-      popup.style.left = (e.clientX + 16) + 'px';
-      popup.style.top  = (e.clientY - 110) + 'px';
-    });
-    thumb.addEventListener('mouseleave', function() {
-      document.getElementById('imgPreviewPopup').style.display = 'none';
-    });
-  });
-
-  function resolveUom() {
-    const text = document.getElementById('pUomText').value.trim();
-    document.getElementById('pUom').value = text;
-  }
-
-  function resolveLocation() {
-    const text  = document.getElementById('pLocationText').value.trim();
-    const el    = document.getElementById('pLocationText');
-    const hid   = document.getElementById('pLocation');
-    const err   = document.getElementById('pLocationError');
-    const match = locations.find(l => `[${l.code}] ${l.name}` === text);
-
-    if (match) {
-      hid.value = match.id;
-      el.classList.remove('is-invalid');
-      err.textContent = '';
-    } else {
-      hid.value = '';
-      if (text) {
-        el.classList.add('is-invalid');
-        err.textContent = 'Vị trí không tồn tại trong hệ thống.';
-      } else {
-        el.classList.remove('is-invalid');
-        err.textContent = '';
-      }
-    }
-  }
-</script>
-
+    $productIndexConfig = [
+        'routeStore'        => route('master.product.store'),
+        'routeStoreVariant' => route('master.product.storeVariant'),
+        'routeBase'         => url('master/product'),
+        'routeFind'         => route('master.product.find'),
+        'routeCheckCode'    => route('master.product.checkCode'),
+        'productsMap'       => $productsMapData,
+        'locations'         => $locations->map(fn ($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name])->values(),
+        'serverErrors'      => $errors->all(),
+        'old'               => [
+            'parent_code'         => old('parent_code', ''),
+            'code'                => old('code'),
+            'name'                => old('name'),
+            'category_id'         => old('category_id', ''),
+            'uom_name'            => old('uom_name', ''),
+            'specification'       => old('specification'),
+            'tracking_type'       => old('tracking_type'),
+            'stock_rotation'      => old('stock_rotation'),
+            'alert_before_expiry' => old('alert_before_expiry'),
+            'status'              => old('status', '1'),
+            'min_qty'             => old('min_qty', 0),
+            'max_qty'             => old('max_qty', 0),
+            'location_id'         => old('location_id'),
+            'lock_version'        => old('lock_version'),
+        ],
+    ];
+  @endphp
+
+  <script type="application/json" id="product-index-config">@json($productIndexConfig)</script>
   @vite('resources/js/product/product-index.js')
 @endpush

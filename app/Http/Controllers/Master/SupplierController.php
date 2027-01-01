@@ -32,10 +32,8 @@ class SupplierController extends Controller
         }
 
         $suppliers = $this->supplierService->search($filters);
-        $totalCount = $this->supplierService->totalCount();
-        $activeCount = $this->supplierService->activeCount();
 
-        return view('master.supplier.index', compact('suppliers', 'totalCount', 'activeCount'));
+        return view('master.supplier.index', compact('suppliers'));
     }
 
     public function store(StoreSupplierRequest $request): RedirectResponse

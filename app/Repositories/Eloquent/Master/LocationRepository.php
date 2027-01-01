@@ -78,22 +78,23 @@ class LocationRepository implements LocationRepositoryInterface
 
     public function getParentOptions(): Collection
     {
-        $virtualRoot = Location::where('type', LocationType::Virtual->value)
+        $virtualRoots = Location::where('type', LocationType::Virtual->value)
             ->where('status', ActiveStatus::Active->value)
-            ->first();
+            ->orderBy('warehouse_id')
+            ->orderBy('code')
+            ->get();
 
-        $all = Location::where('type', LocationType::Internal->value)
+        $internals = Location::where('type', LocationType::Internal->value)
             ->where('status', ActiveStatus::Active->value)
             ->orderBy('code')
-            ->get()
-            ->keyBy('id');
+            ->get();
 
+        $byParent = $internals->groupBy(fn ($loc) => (string) ($loc->parent_id ?? ''));
         $ordered = collect();
         $visited = [];
-        $visit = function ($parentId, $depth) use (&$visit, $all, &$ordered, &$visited) {
-            $children = $all->filter(fn ($loc) => (string) $loc->parent_id === (string) $parentId);
 
-            foreach ($children as $node) {
+        $visit = function ($parentId, int $depth) use (&$visit, $byParent, &$ordered, &$visited) {
+            foreach ($byParent->get((string) ($parentId ?? ''), collect()) as $node) {
                 if (isset($visited[$node->id])) {
                     continue;
                 }
@@ -104,11 +105,21 @@ class LocationRepository implements LocationRepositoryInterface
             }
         };
 
-        $visit($virtualRoot?->id, 0);
-
-        if ($virtualRoot) {
+        foreach ($virtualRoots as $virtualRoot) {
             $virtualRoot->depth = 0;
-            $ordered->prepend($virtualRoot);
+            $ordered->push($virtualRoot);
+            $visited[$virtualRoot->id] = true;
+            $visit($virtualRoot->id, 1);
+        }
+
+        // Also include active internal locations whose parent is null or inactive/missing
+        foreach ($internals as $node) {
+            if (! isset($visited[$node->id])) {
+                $visited[$node->id] = true;
+                $node->depth = 0;
+                $ordered->push($node);
+                $visit($node->id, 1);
+            }
         }
 
         return new Collection($ordered->all());
@@ -177,7 +188,6 @@ class LocationRepository implements LocationRepositoryInterface
     public function getDescendantIds(Location $location): array
     {
         $rows = Location::query()
-            ->when($location->warehouse_id !== null, fn ($q) => $q->where('warehouse_id', $location->warehouse_id))
             ->whereNotNull('parent_id')
             ->get(['id', 'parent_id']);
 

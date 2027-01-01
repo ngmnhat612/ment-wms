@@ -7,11 +7,13 @@ use App\Models\Master\Department;
 use App\Models\Master\Employee;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
 class EmployeeTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsPermissionCatalog;
 
     protected function setUp(): void
     {
@@ -273,9 +275,18 @@ class EmployeeTest extends TestCase
         $this->assertDatabaseHas('employees', ['id' => $employee->id]);
     }
 
-    public function test_quan_ly_in_kho_department_cannot_view_employee_index(): void
+    public function test_quan_ly_in_kho_department_can_view_employee_index(): void
     {
         $this->actingAsQuanLy('Kho');
+
+        $response = $this->get(route('master.employee.index'));
+
+        $response->assertOk();
+    }
+
+    public function test_quan_ly_outside_kho_department_cannot_view_employee_index(): void
+    {
+        $this->actingAsQuanLy('Kế toán');
 
         $response = $this->get(route('master.employee.index'));
 

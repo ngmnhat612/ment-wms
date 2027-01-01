@@ -166,13 +166,17 @@ class InventoryCheckServiceTest extends TestCase
         );
 
         $guard = app(StockService::class);
-        $this->expectException(StockFrozenException::class);
+
         try {
             $guard->assertNotFrozen($this->warehouse->id, [$this->locC->id]);
-        } finally {
-
-            $guard->assertNotFrozen($this->warehouse->id, [$this->locB->id]);
+            $this->fail('Vị trí C trong vùng kiểm kê phải bị đóng băng.');
+        } catch (StockFrozenException) {
+            // Expected: locC is frozen
         }
+
+        // Unselected locB must NOT be frozen
+        $guard->assertNotFrozen($this->warehouse->id, [$this->locB->id]);
+        $this->addToAssertionCount(1);
     }
 
     public function test_start_twice_is_rejected_and_does_not_create_a_second_freeze(): void

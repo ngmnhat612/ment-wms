@@ -88,6 +88,15 @@ class PasswordUpdateTest extends TestCase
             ])
             ->assertSessionHasErrorsIn('updatePassword', 'password');
 
+        $tooLong = str_repeat('A', 73);
+        $this->actingAs($account)
+            ->put(route('password.update'), [
+                'current_password' => 'password',
+                'password' => $tooLong,
+                'password_confirmation' => $tooLong,
+            ])
+            ->assertSessionHasErrorsIn('updatePassword', 'password');
+
         $this->assertTrue(Hash::check('password', $account->fresh()->password));
     }
 

@@ -10,6 +10,10 @@
 
 <header class="header header-sticky p-0 mb-4">
   <div class="container-fluid px-4">
+    <button class="header-toggler d-lg-none me-2" type="button" aria-label="Mở menu điều hướng"
+      onclick="coreui.Sidebar.getOrCreateInstance(document.querySelector('#sidebar')).toggle()">
+      <x-ui.icon name="cil-menu" size="lg" />
+    </button>
 
     <nav class="d-none d-md-flex" aria-label="breadcrumb">
       <ol class="breadcrumb my-0">
@@ -17,7 +21,7 @@
           <li class="breadcrumb-item active">Trang chủ</li>
         @else
           <li class="breadcrumb-item">
-            <a href="{{ route('dashboard') }}">Trang chủ</a>
+            <a href="{{ auth()->user()->can('dashboard.view') ? route('dashboard') : route('home') }}">Trang chủ</a>
           </li>
           @yield('breadcrumb')
         @endif

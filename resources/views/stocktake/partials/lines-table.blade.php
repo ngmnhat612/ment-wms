@@ -3,8 +3,10 @@
   $highlightDiff = $highlightDiff ?? false;
   $canAssign     = $canAssign ?? false;
   $checkType     = $checkType ?? \App\Enums\InventoryCheckType::Both;
-  $canEditQty    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Quantity, \App\Enums\InventoryCheckType::Both], true);
-  $canEditLoc    = $canEdit && in_array($checkType, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true);
+  $canManageAll  = auth()->user()?->can('stocktake.manage') ?? false;
+  $currentEmpId  = auth()->user()?->employee_id;
+  $allowQtyType  = in_array($checkType, [\App\Enums\InventoryCheckType::Quantity, \App\Enums\InventoryCheckType::Both], true);
+  $allowLocType  = in_array($checkType, [\App\Enums\InventoryCheckType::Location, \App\Enums\InventoryCheckType::Both], true);
 @endphp
 
 <x-ui.data-table :wrapped="false">
@@ -50,6 +52,10 @@
       \App\Enums\InventoryCheckType::Both     => $isCounted && ($diff != 0 || $hasLocationDiff),
     };
 
+    $rowCanEdit = $canEdit && ($canManageAll || ($currentEmpId !== null && (int) $detail->assignment_id === (int) $currentEmpId));
+    $canEditQty = $rowCanEdit && $allowQtyType;
+    $canEditLoc = $rowCanEdit && $allowLocType;
+
     $rowClass = $highlightDiff && $hasDiff
       ? ($diff > 0 ? 'table-success' : ($diff < 0 ? 'table-danger' : 'table-warning'))
       : '';
@@ -83,7 +89,7 @@
           <option value="">- Chưa kiểm -</option>
           @foreach($locationOptions ?? [] as $loc)
             <option value="{{ $loc->id }}"
-              @selected(old("details.{$loop->index}.actual_location_id", $detail->actual_location_id) == $loc->id)>
+              @selected(old("details.{$loop->parent->index}.actual_location_id", $detail->actual_location_id) == $loc->id)>
               {{ $loc->code }} - {{ $loc->name }}@if((int) $loc->id === (int) $detail->system_location_id) (đúng vị trí)@endif
             </option>
           @endforeach
@@ -167,8 +173,11 @@
         <td colspan="{{ $canAssign ? 7 : 6 }}" class="text-end">Tổng:</td>
         <td class="text-end">{{ format_qty($details->sum('system_qty'), 3, '0') }}</td>
         <td class="text-end">
-          @php $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty'); @endphp
-          {{ $totalActual > 0 ? format_qty($totalActual) : '-' }}
+          @php
+            $hasActual = $details->whereNotNull('actual_qty')->isNotEmpty();
+            $totalActual = $details->whereNotNull('actual_qty')->sum('actual_qty');
+          @endphp
+          {{ $hasActual ? format_qty($totalActual, 3, '0') : '-' }}
         </td>
         <td class="text-end">
           @php $totalDiff = $details->whereNotNull('actual_qty')->sum('diff_qty'); @endphp

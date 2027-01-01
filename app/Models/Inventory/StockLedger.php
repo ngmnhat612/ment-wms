@@ -37,6 +37,14 @@ class StockLedger extends Model
     protected function casts(): array
     {
         return [
+            'warehouse_id' => 'integer',
+            'product_id' => 'integer',
+            'stock_id' => 'integer',
+            'lot_id' => 'integer',
+            'serial_id' => 'integer',
+            'location_id' => 'integer',
+            'reference_id' => 'integer',
+            'created_by' => 'integer',
             'quantity' => 'decimal:3',
             'balance_after' => 'decimal:3',
             'transaction_date' => 'datetime',

@@ -1,6 +1,6 @@
 # Bộ Sơ đồ Kiến trúc & Cơ sở dữ liệu - MenT WMS
 
-Tài liệu tổng hợp toàn bộ sơ đồ kỹ thuật chuẩn **Mermaid** dành cho **Báo cáo Nghiên cứu Khoa học (Word/LaTeX)** và **Slide thuyết trình (PowerPoint/Canva)**, bám sát 100% lược đồ CSDL SQL Server (42 bảng chia làm 4 phân hệ) và mã nguồn thực tế của hệ thống **MenT WMS**.
+Tài liệu tổng hợp toàn bộ sơ đồ kỹ thuật chuẩn **Mermaid** dành cho **Báo cáo Nghiên cứu Khoa học (Word/LaTeX)** và **Slide thuyết trình (PowerPoint/Canva)**, bám sát 100% lược đồ CSDL SQL Server (44 bảng nghiệp vụ chia làm 4 phân hệ, kèm hạ tầng đồng thời `code_sequences` và `submission_tokens`) và mã nguồn thực tế của hệ thống **MenT WMS**.
 
 > **Hướng dẫn xuất ảnh sắc nét (SVG/PNG) cho Word & Slide:**
 > - **Cách nhanh nhất:** Copy từng khối `mermaid` dán vào [mermaid.live](https://mermaid.live/) -> chọn **Actions -> Export SVG** (chèn trực tiếp vào Word 2019+/PowerPoint không bị vỡ nét) hoặc **PNG (3x)**.
@@ -37,11 +37,12 @@ flowchart LR
         I4["stock_adjustment / details"]
     end
 
-    subgraph S["4. Phân quyền, Audit & Thông báo (7 bảng)"]
+    subgraph S["4. Phân quyền, Audit, Thông báo & Đồng thời (9 bảng)"]
         S1["roles · permissions · model_has_roles"]
         S2["role_department_permissions"]
         S3["account_permission_overrides"]
         S4["activity_log · notifications"]
+        S5["code_sequences · submission_tokens"]
     end
 
     M --> D
@@ -63,6 +64,7 @@ erDiagram
         varchar code UK
         varchar name
         tinyint status
+        int lock_version
     }
 
     employees {
@@ -73,25 +75,28 @@ erDiagram
         varchar phone_number
         bigint department_id FK
         tinyint status
+        int lock_version
     }
 
     accounts {
         bigint id PK
-        bigint employee_id UK
+        bigint employee_id FK, UK
         varchar username UK
         varchar password
         tinyint status
         boolean is_protected
+        int lock_version
     }
 
     warehouses {
         bigint id PK
         bigint parent_id FK
         bigint manager_id FK
-        bigint root_location_id
+        bigint root_location_id FK
         varchar code UK
         varchar name
         tinyint status
+        int lock_version
     }
 
     warehouse_employees {
@@ -99,6 +104,7 @@ erDiagram
         bigint warehouse_id FK
         bigint employee_id FK
         boolean is_primary
+        int lock_version
     }
 
     locations {
@@ -109,6 +115,7 @@ erDiagram
         varchar name
         tinyint type "1=Internal, 2=Virtual"
         tinyint status
+        int lock_version
     }
 
     categories {
@@ -117,13 +124,15 @@ erDiagram
         varchar name
         bigint parent_id FK
         tinyint status
+        int lock_version
     }
 
     uoms {
         bigint id PK
         varchar code UK
-        varchar name
+        varchar name UK
         tinyint status
+        int lock_version
     }
 
     brands {
@@ -131,6 +140,7 @@ erDiagram
         varchar code UK
         varchar name
         tinyint status
+        int lock_version
     }
 
     suppliers {
@@ -139,6 +149,7 @@ erDiagram
         varchar name
         varchar tax_code
         tinyint status
+        int lock_version
     }
 
     sns {
@@ -146,6 +157,7 @@ erDiagram
         varchar code UK
         varchar name
         tinyint status
+        int lock_version
     }
 
     products {
@@ -160,6 +172,7 @@ erDiagram
         tinyint stock_rotation "1=FIFO, 2=FEFO, 3=Designated"
         tinyint tracking_type "1=Lot, 2=Lot+Serial"
         tinyint status
+        int lock_version
     }
 
     reorder_rules {
@@ -170,6 +183,7 @@ erDiagram
         decimal min_qty
         decimal max_qty
         tinyint status
+        int lock_version
     }
 
     putaway_rules {
@@ -179,6 +193,7 @@ erDiagram
         bigint category_id FK
         bigint location_id FK
         tinyint status
+        int lock_version
     }
 
     departments ||--o{ employees : "thuoc bo phan"
@@ -406,7 +421,7 @@ erDiagram
         tinyint check_scope "1=Entire, 2=ByArea"
         tinyint check_type "1=Qty, 2=Location, 3=Both"
         bigint created_by FK
-        tinyint status "1=Draft, 2=InProgress, 3=Adjusting, 4=Completed, 5=Cancelled"
+        tinyint status "1=Draft, 2=InProgress, 3=Completed, 4=Cancelled, 5=Adjusting"
         date check_date
         int lock_version
     }
@@ -486,7 +501,8 @@ erDiagram
     inventory_freeze ||--o{ inventory_freeze_detail : "pham vi vi tri"
     inventory_check ||--o{ stock_adjustment : "sinh phieu dieu chinh"
     stock_adjustment ||--o{ stock_adjustment_details : "dong dieu chinh"
-    inventory_check_detail ||--o| stock_adjustment_details : "khoa chong trung"
+    inventory_check_detail ||--o{ stock_adjustment_details : "lich su dieu chinh"
+    stock_adjustment |o--o{ inventory_check_detail : "locked_by_adjustment_id (khoa chong trung)"
 ```
 
 ---
@@ -540,7 +556,7 @@ erDiagram
         bigint permission_id FK
         varchar effect "allow | deny"
         varchar reason
-        bigint created_by FK
+        bigint created_by
     }
 
     activity_log {
@@ -560,9 +576,22 @@ erDiagram
         uuid id PK
         varchar type
         varchar notifiable_type
-        bigint notifiable_id FK
+        bigint notifiable_id
         text data
         datetime read_at
+    }
+
+    code_sequences {
+        varchar scope_key PK
+        bigint last_value
+        datetime updated_at
+    }
+
+    submission_tokens {
+        varchar token PK
+        bigint account_id FK
+        datetime consumed_at
+        datetime expires_at
     }
 
     roles ||--o{ model_has_roles : "gan vai tro"
@@ -600,7 +629,7 @@ sequenceDiagram
     QLK->>ReqSvc: Hoan thanh YCN (gui lock_version)
     ReqSvc->>DB: lockForUpdate(stock_in_request) + kiem tra lock_version
     alt Phieu co Ma moi (new_product_code)
-        ReqSvc->>ReqSvc: Kiem tra quyen product.create & trung ma/lo
+        ReqSvc->>ReqSvc: Kiem tra quyen product.create & trung ma vat tu
         ReqSvc->>DB: Tao Uom moi (neu chua co) + Product moi (category_id=null)
     end
     ReqSvc->>DB: Cap nhat status=Completed, lock_version++
@@ -608,16 +637,15 @@ sequenceDiagram
 
     NV->>RecSvc: Bam "+ Nhap" (prefill du lieu + goi y vi tri: Vat tu > Danh muc)
     NV->>RecSvc: Luu Phieu nhap Nhap (Draft)
-    RecSvc->>DB: Kiem tra dong bang kho (StockFreezeGuard)
-    RecSvc->>DB: Tao stock_receipt (Draft) + line + detail
+    RecSvc->>DB: Transaction: tao stock_receipt (Draft) + line + detail (auto-lot qua code_sequences)
     RecSvc-->>Noti: AfterCommit -> thong bao QL Kho
 
     QLK->>RecSvc: Duyet Phieu nhap (gui lock_version)
     RecSvc->>DB: Transaction (retry 3 lan khi deadlock)
-    RecSvc->>DB: lockForUpdate(stock_receipt) -> kiem tra lock_version & Policy
+    RecSvc->>DB: Tier 1.1 lockWarehouse() -> Tier 2 lockForUpdate(stock_receipt) + lock_version & Policy
     RecSvc->>DB: Kiem tra StockFreezeGuard (chan neu dang dong bang)
     RecSvc->>StockSvc: increase(warehouse, product, lot, serial, location, qty)
-    StockSvc->>DB: lockForUpdate(stocks) -> quantity += qty
+    StockSvc->>DB: Tier 3 lockForUpdate(stocks theo id tang dan) -> quantity += qty
     StockSvc->>DB: INSERT stock_ledger (append-only, direction=In)
     RecSvc->>DB: status=Completed, approved_by=QLK, lock_version++
     DB-->>QLK: Commit thanh cong (khong gui thong bao khi Duyet)
@@ -644,8 +672,8 @@ sequenceDiagram
     IssueSvc-->>Ctrl: Sap xep Lo theo FIFO (ngay nhap) / FEFO (han dung)
 
     NVK->>IssueSvc: Luu Phieu xuat Nhap (Draft)
-    IssueSvc->>DB: Transaction + lockForUpdate(stocks theo id tang dan)
-    IssueSvc->>DB: Kiem tra StockFreezeGuard
+    IssueSvc->>DB: Transaction: Tier 1.1 lockWarehouse() + StockFreezeGuard
+    IssueSvc->>DB: Tier 3 lockForUpdate(stocks theo id tang dan)
     IssueSvc->>StockSvc: reserve() -> Kiem tra available >= qty
     StockSvc->>DB: UPDATE stocks SET reserved_qty = reserved_qty + qty
     IssueSvc->>DB: Tao stock_issue (Draft, lock_version=1) + line + detail
@@ -653,8 +681,8 @@ sequenceDiagram
 
     alt Truong hop 1: QL Kho Duyet phieu xuat
         QLK->>IssueSvc: complete(issue, lock_version)
-        IssueSvc->>DB: Transaction + lockForUpdate(stock_issue) + kiem tra lock_version
-        IssueSvc->>DB: lockForUpdate(stocks theo id tang dan) + kiem tra dong bang
+        IssueSvc->>DB: Transaction: Tier 1.1 lockWarehouse() -> Tier 2 lockForUpdate(stock_issue) + lock_version
+        IssueSvc->>DB: StockFreezeGuard -> Tier 3 lockForUpdate(stocks theo id tang dan)
         IssueSvc->>StockSvc: release(reserved_qty -= qty) + decrease(quantity -= qty)
         StockSvc->>DB: Dam bao bat bien 0 <= reserved_qty <= quantity
         StockSvc->>DB: INSERT stock_ledger (append-only, direction=Out)
@@ -662,7 +690,7 @@ sequenceDiagram
         DB-->>QLK: Commit thanh cong
     else Truong hop 2: QL Kho Huy phieu xuat Nhap
         QLK->>IssueSvc: cancel(issue, lock_version)
-        IssueSvc->>DB: lockForUpdate(stock_issue) -> lockForUpdate(stocks)
+        IssueSvc->>DB: Tier 1.1 lockWarehouse() -> Tier 2 lockForUpdate(stock_issue) -> Tier 3 lockForUpdate(stocks)
         IssueSvc->>StockSvc: release() -> reserved_qty -= qty (tra lai ton kha dung)
         IssueSvc->>DB: status=Cancelled, lock_version++
         IssueSvc-->>Noti: AfterCommit -> thong bao QL Kho
@@ -722,18 +750,18 @@ sequenceDiagram
     participant DB as SQL Server
 
     NVK->>CheckSvc: Tao Phieu kiem ke (Draft) theo Toan kho / Khu vuc
-    CheckSvc->>DB: Sinh snapshot inventory_check_detail tu stocks hien tai
+    CheckSvc->>DB: Tier 1.1 lockWarehouse() + assertNoActiveOverlap() + sinh snapshot tu stocks
     CheckSvc-->>QLK: Thong bao (AfterCommit)
 
     QLK->>CheckSvc: assignCounter(detail_ids, NVK)
     CheckSvc->>DB: Gan assignment_id = NVK (phai thuoc bo phan Kho & kho cua phieu)
 
     QLK->>CheckSvc: start(check, lock_version)
-    CheckSvc->>DB: Transaction + lockWarehouse() + assertNoActiveOverlap()
-    CheckSvc->>DB: refreshSnapshot() -> cap nhat system_qty moi nhat
+    CheckSvc->>DB: Transaction: Tier 1.1 lockWarehouse() -> Tier 2 lockForUpdate(inventory_check) + kiem tra assignment_id
+    CheckSvc->>DB: UPDATE inventory_check SET status=InProgress, lock_version++
+    CheckSvc->>DB: refreshSnapshot() -> cap nhat system_qty moi nhat (ke thua assignment_id)
     CheckSvc->>FreezeSvc: freeze(check, scope, location_ids)
     FreezeSvc->>DB: INSERT inventory_freeze (unfrozen_at=NULL) + inventory_freeze_detail
-    CheckSvc->>DB: UPDATE inventory_check SET status=InProgress, lock_version++
 
     Note over DB,StockSvc: Trong luc InProgress, moi phieu Nhap/Xuat/Chuyen vi tri vao khu vuc dong bang deu bi StockFreezeGuard CHAN!
 
@@ -757,7 +785,8 @@ sequenceDiagram
     AdjSvc-->>QLK: Thong bao (AfterCommit)
 
     QLK->>AdjSvc: complete(adjustment, lock_version) (Duyet dieu chinh)
-    AdjSvc->>DB: Transaction: lockInventoryCheck -> lockAdjustment -> lockStocks(id tang dan)
+    AdjSvc->>DB: Transaction: Tier 1.1 lockWarehouse() -> Tier 2 lockInventoryCheck -> lockAdjustment
+    AdjSvc->>DB: StockFreezeGuard (assertNotFrozen) -> Tier 3 lockStocks(id tang dan)
     AdjSvc->>StockSvc: relocate() (neu lech vi tri) + increase()/decrease() (neu thua/thieu)
     StockSvc->>DB: Cap nhat stocks + ghi stock_ledger (type=Adjust / Transfer)
     AdjSvc->>DB: status=Completed, approved_by=QLK

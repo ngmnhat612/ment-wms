@@ -28,7 +28,7 @@ class ReportService
                 $filters['date_to'],
                 $filters['warehouse_id'],
                 $filters['product_id'],
-                $this->categoryIds($filters['category_id']) ?: null,
+                $this->repository->categoryTreeIds($filters['category_id']) ?: null,
                 onlyWithLedger: true,
             )
 
@@ -83,7 +83,7 @@ class ReportService
                 ? ($this->repository->categories()->firstWhere('id', $filters['category_id'])->name ?? '-')
                 : 'Tất cả danh mục',
             'product' => $filters['product_id']
-                ? ($this->products->allOrdered()->firstWhere('id', $filters['product_id'])->name ?? '-')
+                ? ($this->products->findById((int) $filters['product_id'])?->name ?? '-')
                 : 'Tất cả vật tư',
         ];
     }
@@ -135,32 +135,5 @@ class ReportService
     public function hasMultipleWarehouses(): bool
     {
         return $this->repository->warehouses()->count() > 1;
-    }
-
-    private function categoryIds(?int $categoryId): array
-    {
-        if (! $categoryId) {
-            return [];
-        }
-
-        $children = $this->repository->categories()->groupBy('parent_id');
-        $ids = [];
-        $queue = [$categoryId];
-
-        while ($queue) {
-            $id = array_shift($queue);
-
-            if (in_array($id, $ids, true)) {
-                continue;
-            }
-
-            $ids[] = $id;
-
-            foreach ($children->get($id, []) as $child) {
-                $queue[] = (int) $child->id;
-            }
-        }
-
-        return $ids;
     }
 }

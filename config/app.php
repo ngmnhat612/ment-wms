@@ -8,6 +8,12 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    'seed_demo' => (bool) env('SEED_DEMO_DATA', false),
+
+    'seed_admin_username' => env('SEED_ADMIN_USERNAME', 'admin@warehouse.local'),
+
+    'seed_admin_password' => env('SEED_ADMIN_PASSWORD', ''),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     'timezone' => 'Asia/Ho_Chi_Minh',

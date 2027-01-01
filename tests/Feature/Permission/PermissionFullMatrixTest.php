@@ -42,9 +42,11 @@ use Database\Seeders\WarehouseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
+#[Group('slow')]
 class PermissionFullMatrixTest extends TestCase
 {
     use RefreshDatabase;
@@ -835,7 +837,12 @@ class PermissionFullMatrixTest extends TestCase
     {
         $routes = $verb === 'view'
             ? ['reports.index', 'reports.alerts.below_min', 'reports.alerts.slow_moving', 'reports.alerts.near_expiry']
-            : ['reports.export', 'reports.pdf', 'reports.alerts.below_min.export', 'reports.alerts.slow_moving.export', 'reports.alerts.near_expiry.export'];
+            : [
+                'reports.export', 'reports.pdf',
+                'reports.alerts.below_min.export', 'reports.alerts.below_min.pdf',
+                'reports.alerts.slow_moving.export', 'reports.alerts.slow_moving.pdf',
+                'reports.alerts.near_expiry.export', 'reports.alerts.near_expiry.pdf',
+            ];
 
         return collect($routes)->mapWithKeys(fn ($r) => [$r => $this->get_(fn () => route($r))])->all();
     }

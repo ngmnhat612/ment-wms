@@ -227,19 +227,33 @@ class PermissionConstraintTest extends TestCase
         }
     }
 
-    public function test_tc_perm_027_stock_movements_needs_both_view_permissions(): void
+    public function test_tc_perm_027_stock_movements_supports_split_view_permissions(): void
     {
+        $this->receiveAndApprove(5);
+        $receipt = StockReceipt::latest('id')->firstOrFail();
+        $issue = $this->issue(2);
+
         $account = $this->user('nodepartment');
-        $expect = function (string $receipt, string $issue, int $status) use ($account) {
-            $this->override($account, 'receipt.view', $receipt);
-            $this->override($account, 'issue.view', $issue);
-            $this->actingAs($account->fresh())->get(route('stock-movements.index'))->assertStatus($status);
+        $check = function (string $receiptEffect, string $issueEffect, int $status) use ($account) {
+            $this->override($account, 'receipt.view', $receiptEffect);
+            $this->override($account, 'issue.view', $issueEffect);
+
+            return $this->actingAs($account->fresh())->get(route('stock-movements.index'))->assertStatus($status);
         };
 
         $this->actingAs($account)->get(route('stock-movements.index'))->assertForbidden();
-        $expect('allow', 'deny', 403);
-        $expect('deny', 'allow', 403);
-        $expect('allow', 'allow', 200);
+
+        $check('allow', 'deny', 200)
+            ->assertSee($receipt->code)
+            ->assertDontSee($issue->code);
+
+        $check('deny', 'allow', 200)
+            ->assertSee($issue->code)
+            ->assertDontSee($receipt->code);
+
+        $check('allow', 'allow', 200)
+            ->assertSee($receipt->code)
+            ->assertSee($issue->code);
     }
 
     public static function countedQuantities(): array

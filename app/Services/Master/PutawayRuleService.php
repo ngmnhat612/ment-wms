@@ -107,6 +107,17 @@ class PutawayRuleService
     {
         try {
             $this->runMasterTransaction(function () use ($rule, $data, $expectedVersion) {
+                if ($this->hasDatabase()) {
+                    $productIds = array_filter([$rule->product_id, $data['product_id'] ?? null]);
+                    $categoryIds = array_filter([$rule->category_id, $data['category_id'] ?? null]);
+                    if ($productIds !== []) {
+                        $this->locks()->lockProducts($productIds);
+                    }
+                    if ($categoryIds !== []) {
+                        $this->locks()->lockCategories($categoryIds);
+                    }
+                }
+
                 $locked = $this->lockAndAssertVersion(
                     $rule,
                     $expectedVersion,
@@ -152,10 +163,17 @@ class PutawayRuleService
 
             if ($existing) {
                 $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
-                $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
-                $this->bumpLockVersion($locked);
-                $existing->fresh();
+                if ($locationId === null) {
+                    $this->putawayRuleRepository->delete($existing);
+                } else {
+                    $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                    $this->bumpLockVersion($locked);
+                }
 
+                return;
+            }
+
+            if ($locationId === null) {
                 return;
             }
 
@@ -213,10 +231,17 @@ class PutawayRuleService
 
             if ($existing) {
                 $locked = $this->lockAndAssertVersion($existing, null, 'Quy tắc gợi ý vị trí không còn tồn tại.');
-                $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
-                $this->bumpLockVersion($locked);
-                $existing->fresh();
+                if ($locationId === null) {
+                    $this->putawayRuleRepository->delete($existing);
+                } else {
+                    $this->putawayRuleRepository->update($existing, ['location_id' => $locationId]);
+                    $this->bumpLockVersion($locked);
+                }
 
+                return;
+            }
+
+            if ($locationId === null) {
                 return;
             }
 

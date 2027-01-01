@@ -282,4 +282,68 @@ class InventoryCheckTest extends TestCase
         $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])->assertSessionHas('success');
         $this->assertTrue($this->frozen($check));
     }
+
+    public function test_assigned_counter_can_count_own_line_but_cannot_tamper_another_counters_line(): void
+    {
+        // Add a second stock row at locB so the check has 2 distinct lines
+        Stock::create([
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $this->product->id,
+            'current_location_id' => $this->locB->id,
+            'lot_id' => $this->lot->id,
+            'quantity' => 6,
+            'reserved_qty' => 0,
+            'status' => 1,
+        ]);
+
+        $check = $this->createCheck();
+        $details = $check->details()->orderBy('id')->get();
+        $this->assertCount(2, $details);
+
+        $counterA = $this->memberOf('Kho', 'Nhân viên');
+        $counterB = $this->memberOf('Kho', 'Nhân viên');
+        $this->warehouse->employees()->syncWithoutDetaching([$counterA->employee_id, $counterB->employee_id]);
+
+        $this->actingAs($this->admin);
+        $this->post(route('stocktakes.assign-counter', $check), [
+            'lock_version' => $check->fresh()->lock_version,
+            'detail_ids' => [$details[0]->id],
+            'employee_id' => $counterA->employee_id,
+        ])->assertSessionHas('success');
+
+        $this->post(route('stocktakes.assign-counter', $check), [
+            'lock_version' => $check->fresh()->lock_version,
+            'detail_ids' => [$details[1]->id],
+            'employee_id' => $counterB->employee_id,
+        ])->assertSessionHas('success');
+
+        $this->post(route('stocktakes.start', $check), ['lock_version' => $check->fresh()->lock_version])
+            ->assertSessionHas('success');
+
+        $ownDetail = $details[0]->fresh();
+        $otherDetail = $details[1]->fresh();
+
+        // Counter A CAN update their own assigned line
+        $this->actingAs($counterA);
+        $this->put(route('stocktakes.details.update', $check), [
+            'details' => [[
+                'id' => $ownDetail->id,
+                'actual_qty' => 9,
+                'lock_version' => $ownDetail->lock_version,
+                'dirty' => '1',
+            ]],
+        ])->assertSessionHas('success');
+        $this->assertEqualsWithDelta(9, (float) $ownDetail->fresh()->actual_qty, 0.0001);
+
+        // Counter A CANNOT tamper with Counter B's assigned line (IDOR blocked with 403)
+        $this->put(route('stocktakes.details.update', $check), [
+            'details' => [[
+                'id' => $otherDetail->id,
+                'actual_qty' => 0,
+                'lock_version' => $otherDetail->lock_version,
+                'dirty' => '1',
+            ]],
+        ])->assertForbidden();
+        $this->assertNull($otherDetail->fresh()->actual_qty);
+    }
 }

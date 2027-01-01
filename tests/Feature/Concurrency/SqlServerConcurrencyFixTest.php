@@ -11,6 +11,7 @@ use App\Enums\LotSerialStatus;
 use App\Enums\StockRotation;
 use App\Enums\TrackingType;
 use App\Models\Master\Account;
+use App\Services\Concurrency\LockManager;
 use App\Services\Inventory\StockService;
 use Dotenv\Dotenv;
 use Illuminate\Database\ConnectionInterface;
@@ -18,41 +19,55 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
  * Live SQL Server 2-connection & 2-process verification suite for Phase 2 concurrency fixes (RC-01..RC-27).
  * Uses real SQL Server connections configured in .env and cleans up 100% of created fixture rows in finally blocks.
  */
+#[Group('slow')]
 class SqlServerConcurrencyFixTest extends TestCase
 {
     private array $envVars = [];
 
     private array $sqlsrvConfig = [];
 
+    private function skipOrFailSqlsrv(string $reason): void
+    {
+        if (filter_var(getenv('REQUIRE_SQLSRV_TESTS') ?: '', FILTER_VALIDATE_BOOLEAN)) {
+            $this->fail("REQUIRE_SQLSRV_TESTS=1 nhưng không thể chạy kiểm thử SQL Server: {$reason}");
+        }
+
+        $this->markTestSkipped($reason);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
 
         if (! extension_loaded('pdo_sqlsrv')) {
-            $this->markTestSkipped('Driver pdo_sqlsrv chưa được cài đặt.');
+            $this->skipOrFailSqlsrv('Driver pdo_sqlsrv chưa được cài đặt.');
         }
 
         $envFile = base_path('.env');
         if (! is_file($envFile)) {
-            $this->markTestSkipped('Không tìm thấy file .env để lấy cấu hình SQL Server.');
+            $this->skipOrFailSqlsrv('Không tìm thấy file .env để lấy cấu hình SQL Server.');
         }
 
         $this->envVars = Dotenv::parse(file_get_contents($envFile));
         if (($this->envVars['DB_CONNECTION'] ?? '') !== 'sqlsrv') {
-            $this->markTestSkipped('File .env không cấu hình DB_CONNECTION=sqlsrv.');
+            $this->skipOrFailSqlsrv('File .env không cấu hình DB_CONNECTION=sqlsrv.');
         }
+
+        $targetDb = $this->envVars['SQLSRV_TEST_DATABASE']
+            ?? (getenv('SQLSRV_TEST_DATABASE') ?: ($this->envVars['DB_DATABASE'] ?? ''));
 
         $this->sqlsrvConfig = array_merge(config('database.connections.sqlsrv', []), [
             'driver' => 'sqlsrv',
             'host' => $this->envVars['DB_HOST'] ?? '127.0.0.1',
             'port' => $this->envVars['DB_PORT'] ?? '1433',
-            'database' => $this->envVars['DB_DATABASE'] ?? '',
+            'database' => $targetDb,
             'username' => $this->envVars['DB_USERNAME'] ?? '',
             'password' => $this->envVars['DB_PASSWORD'] ?? '',
         ]);
@@ -63,7 +78,7 @@ class SqlServerConcurrencyFixTest extends TestCase
         try {
             DB::connection('sqlsrv_lock_a')->select('SELECT 1 AS ok');
         } catch (\Throwable $e) {
-            $this->markTestSkipped('Không kết nối được SQL Server: '.$e->getMessage());
+            $this->skipOrFailSqlsrv('Không kết nối được SQL Server: '.$e->getMessage());
         }
     }
 
@@ -96,6 +111,7 @@ class SqlServerConcurrencyFixTest extends TestCase
 
         // Apply .env verbatim (DB_CONNECTION=sqlsrv, CACHE_STORE=database, etc.), force QUEUE_CONNECTION=sync
         return array_merge($base, $this->envVars, [
+            'DB_DATABASE' => $this->sqlsrvConfig['database'],
             'QUEUE_CONNECTION' => 'sync',
             'BROADCAST_CONNECTION' => 'log',
         ]);
@@ -171,8 +187,37 @@ class SqlServerConcurrencyFixTest extends TestCase
 
             $results = [];
             foreach ($procs as $i => $proc) {
-                $stdout = stream_get_contents($pipesList[$i][1]);
-                $stderr = stream_get_contents($pipesList[$i][2]);
+                stream_set_blocking($pipesList[$i][1], false);
+                stream_set_blocking($pipesList[$i][2], false);
+                $stdout = '';
+                $stderr = '';
+                $openPipes = [1 => $pipesList[$i][1], 2 => $pipesList[$i][2]];
+
+                while ($openPipes !== []) {
+                    $read = array_values($openPipes);
+                    $write = null;
+                    $except = null;
+                    if (@stream_select($read, $write, $except, 0, 200000) === false) {
+                        break;
+                    }
+                    foreach ($read as $pipe) {
+                        $chunk = fread($pipe, 8192);
+                        if ($chunk === '' || $chunk === false) {
+                            if (feof($pipe)) {
+                                foreach ($openPipes as $k => $p) {
+                                    if ($p === $pipe) {
+                                        unset($openPipes[$k]);
+                                    }
+                                }
+                            }
+                        } elseif ($pipe === $pipesList[$i][1]) {
+                            $stdout .= $chunk;
+                        } else {
+                            $stderr .= $chunk;
+                        }
+                    }
+                }
+
                 fclose($pipesList[$i][1]);
                 fclose($pipesList[$i][2]);
                 $exitCode = proc_close($proc);
@@ -219,6 +264,7 @@ class SqlServerConcurrencyFixTest extends TestCase
 
         $beforeActivityId = (int) ($conn->table('activity_log')->max('id') ?? 0);
         $beforeLedgerId = (int) ($conn->table('stock_ledger')->max('id') ?? 0);
+        $beforeNotificationIds = $conn->table('notifications')->pluck('id')->all();
         $beforeSequences = $conn->table('code_sequences')->pluck('last_value', 'scope_key')->all();
 
         $khoDeptId = (int) ($conn->table('departments')->where('name', 'Kho')->value('id')
@@ -354,6 +400,7 @@ class SqlServerConcurrencyFixTest extends TestCase
             'extra_tokens' => [],
             'before_activity_id' => $beforeActivityId,
             'before_ledger_id' => $beforeLedgerId,
+            'before_notification_ids' => $beforeNotificationIds,
             'before_sequences' => $beforeSequences,
         ];
     }
@@ -483,6 +530,12 @@ class SqlServerConcurrencyFixTest extends TestCase
             }
         }
         $conn->table('activity_log')->where('id', '>', $sb['before_activity_id'])->delete();
+        $beforeNotifIds = $sb['before_notification_ids'] ?? [];
+        if ($beforeNotifIds === []) {
+            $conn->table('notifications')->delete();
+        } else {
+            $conn->table('notifications')->whereNotIn('id', $beforeNotifIds)->delete();
+        }
     }
 
     private function assertNoDeadlock(array $results, string $label): void
@@ -1064,26 +1117,20 @@ class SqlServerConcurrencyFixTest extends TestCase
     {
         $connA = $this->connA();
         $connB = $this->connB();
-
-        $adminIds = $connA->table('accounts')
-            ->join('model_has_roles', 'model_has_roles.model_id', '=', 'accounts.id')
-            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-            ->where('roles.name', 'Admin')
-            ->orderBy('accounts.id')
-            ->pluck('accounts.id')
-            ->all();
-
-        $this->assertNotEmpty($adminIds);
+        $originalDefault = DB::getDefaultConnection();
 
         try {
+            DB::setDefaultConnection('sqlsrv_lock_a');
             $connA->beginTransaction();
-            $connA->table('accounts')->whereIn('id', $adminIds)->orderBy('id')->lockForUpdate()->get(['id', 'status']);
+            $lockedA = app(LockManager::class)->lockAdminAccounts();
+            $this->assertNotEmpty($lockedA);
 
+            DB::setDefaultConnection('sqlsrv_lock_b');
             $connB->unprepared('SET LOCK_TIMEOUT 300');
             $connB->beginTransaction();
             $blocked = false;
             try {
-                $connB->table('accounts')->whereIn('id', $adminIds)->orderBy('id')->lockForUpdate()->get(['id', 'status']);
+                app(LockManager::class)->lockAdminAccounts();
             } catch (QueryException $e) {
                 $blocked = str_contains($e->getMessage(), '1222')
                     || str_contains(strtolower($e->getMessage()), 'lock request time out');
@@ -1094,6 +1141,7 @@ class SqlServerConcurrencyFixTest extends TestCase
             $connA->rollBack();
             $this->assertTrue($blocked, 'LockManager::lockAdminAccounts() phải chặn kết nối B trên SQL Server (error 1222).');
         } finally {
+            DB::setDefaultConnection($originalDefault);
             if ($connA->transactionLevel() > 0) {
                 $connA->rollBack();
             }
@@ -1211,10 +1259,14 @@ class SqlServerConcurrencyFixTest extends TestCase
                 ['action' => 'rc11_uom_find_or_create', 'name' => $uomName],
                 ['action' => 'rc11_uom_find_or_create', 'name' => $uomName],
             ]);
+            foreach ($uomResults as $res) {
+                if (! empty($res['result']['id'])) {
+                    $sb['extra_uom_ids'][] = (int) $res['result']['id'];
+                }
+            }
             $this->assertNoDeadlock($uomResults, 'RC-11 UOM findOrCreate');
             $this->assertTrue($uomResults[0]['ok'] && $uomResults[1]['ok'], json_encode($uomResults));
             $this->assertSame($uomResults[0]['result']['id'], $uomResults[1]['result']['id']);
-            $sb['extra_uom_ids'][] = (int) $uomResults[0]['result']['id'];
 
             // 2. Duplicate putaway_rule on (warehouse_id, product_id) rejected by uq_putaway_rules_wh_product
             $conn->table('putaway_rules')->insert([
@@ -1410,11 +1462,16 @@ class SqlServerConcurrencyFixTest extends TestCase
                 ['action' => 'rc13_in_request_complete', 'auth_account_id' => $sb['admin_id'], 'request_id' => $req2],
             ]);
 
-            $this->assertNoDeadlock($results, 'RC-13 StockInRequest complete');
             $createdProdId = $conn->table('products')->where('code', $newCode)->value('id');
             if ($createdProdId) {
                 $sb['extra_product_ids'][] = (int) $createdProdId;
             }
+            $createdUomId = $conn->table('uoms')->where('name', $uomName)->value('id');
+            if ($createdUomId) {
+                $sb['extra_uom_ids'][] = (int) $createdUomId;
+            }
+
+            $this->assertNoDeadlock($results, 'RC-13 StockInRequest complete');
 
             $okCount = count(array_filter($results, fn ($r) => $r['ok']));
             $this->assertSame(1, $okCount, 'Chỉ đúng 1 phiếu hoàn thành tạo vật tư mới: '.json_encode($results));

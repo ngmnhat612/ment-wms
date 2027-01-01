@@ -89,6 +89,11 @@ class InventoryCheckDetail extends Model
         return $this->hasOne(StockAdjustmentDetail::class, 'check_detail_id');
     }
 
+    public function adjustmentDetails()
+    {
+        return $this->hasMany(StockAdjustmentDetail::class, 'check_detail_id');
+    }
+
     public function lockedByAdjustment()
     {
         return $this->belongsTo(StockAdjustment::class, 'locked_by_adjustment_id');
@@ -96,7 +101,13 @@ class InventoryCheckDetail extends Model
 
     public function hasDifference(): bool
     {
-        return (float) $this->diff_qty !== 0.0;
+        if (abs((float) $this->diff_qty) > 0.0001) {
+            return true;
+        }
+
+        return $this->actual_location_id !== null
+            && $this->system_location_id !== null
+            && (int) $this->actual_location_id !== (int) $this->system_location_id;
     }
 
     public function isSelectableForAdjustment(?StockAdjustment $adjustment = null): bool

@@ -91,9 +91,9 @@
   </div>
 
   <x-ui.form-modal id="locationModal" form-id="locationForm" title="Thêm vị trí kho" record-id-field="locFormId">
-    <input type="hidden" name="warehouse_id" id="lWarehouseId" value="{{ $warehouses->first()?->id }}">
-    <input type="hidden" name="type" id="lType" value="1">
-    <input type="hidden" name="lock_version" id="lLockVersion" value="">
+    <input type="hidden" name="warehouse_id" id="lWarehouseId" value="{{ old('warehouse_id', $warehouses->first()?->id) }}">
+    <input type="hidden" name="type" id="lType" value="{{ old('type', 1) }}">
+    <input type="hidden" name="lock_version" id="lLockVersion" value="{{ old('lock_version') }}">
 
     <div class="mb-3">
       <label class="form-label fw-medium">Vị trí cha <span class="text-danger">*</span></label>
@@ -154,25 +154,17 @@
   const routeStore = '{{ route('master.location.store') }}';
   const routeBase  = '{{ url('master/location') }}';
 
-  const typeHints = {
-    1: 'Vị trí thực - có thể chứa vật tư thực tế.',
-    2: 'Vị trí ảo - dùng làm điểm neo cho kho, không chứa vật tư trực tiếp.',
-  };
-
-  function openModal(id = null, parentId = null, warehouseId = null, code = '', name = '', type = 1, status = 1, note = '', lockVersion = null) {
-    const modal  = new coreui.Modal(document.getElementById('locationModal'));
+  function openModal(id = null, parentId = null, warehouseId = null, code = '', name = '', type = 1, status = 1, note = '', lockVersion = null, preserveErrors = false) {
+    const modal  = coreui.Modal.getOrCreateInstance(document.getElementById('locationModal'));
     const form   = document.getElementById('locationForm');
     const title  = document.getElementById('locationModalLabel');
     const method = document.getElementById('formMethod');
     const codeEl = document.getElementById('lCode');
 
     setModalFormId('locFormId', id);
-    document.getElementById('lParentId').value    = parentId    ?? '';
-    document.getElementById('lWarehouseId').value = warehouseId ?? '';
-    document.getElementById('lName').value        = name;
-    document.getElementById('lType').value        = type;
-    document.getElementById('lNote').value        = note;
-    document.getElementById(status == 1 ? 'lStatusActive' : 'lStatusInactive').checked = true;
+    if (!preserveErrors) {
+      clearValidationErrors('locationForm');
+    }
 
     if (id) {
       title.textContent  = 'Chỉnh sửa vị trí kho';
@@ -186,13 +178,23 @@
       title.textContent  = 'Thêm vị trí kho';
       form.action        = routeStore;
       method.value       = 'POST';
-      form.reset();
+      if (!preserveErrors) form.reset();
       document.getElementById('lLockVersion').value = '';
-      codeEl.value       = '';
+      codeEl.value       = preserveErrors ? code : '';
       codeEl.readOnly    = false;
       codeEl.classList.remove('bg-body-secondary');
-      document.getElementById('lStatusActive').checked = true;
     }
+
+    if (parentId !== null) {
+      document.getElementById('lParentId').value = parentId;
+    }
+    if (warehouseId !== null) {
+      document.getElementById('lWarehouseId').value = warehouseId;
+    }
+    document.getElementById('lName').value = name;
+    document.getElementById('lType').value = type;
+    document.getElementById('lNote').value = note;
+    document.getElementById(status == 1 ? 'lStatusActive' : 'lStatusInactive').checked = true;
 
     const modalEl = document.getElementById('locationModal');
     focusOnShown(modalEl, id ? document.getElementById('lName') : codeEl);
@@ -276,40 +278,34 @@
   });
 
   @if ($errors->any())
-
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'parent_id' => old('parent_id') ?: null,
+        'warehouse_id' => old('warehouse_id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'type' => (int) old('type', 1),
+        'status' => (int) old('status', 1),
+        'note' => (string) old('note', ''),
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
+      const reopen = @json($reopenPayload);
       openModal(
-
-        {{ old('id') ?: 'null' }},
-        {{ old('parent_id') ?: 'null' }},
-        {{ old('warehouse_id') ?: 'null' }},
-        '{{ old('code') }}',
-        '{{ addslashes(old('name')) }}',
-        {{ old('type', 1) }},
-        {{ old('status', 1) }},
-        '{{ addslashes(old('note')) }}'
+        reopen.id,
+        reopen.parent_id,
+        reopen.warehouse_id,
+        reopen.code,
+        reopen.name,
+        reopen.type,
+        reopen.status,
+        reopen.note,
+        reopen.lock_version,
+        true
       );
     });
   @endif
-
-  function treeExpandAll() {
-    document.querySelectorAll('#locationTreeRoot .collapse').forEach(el => {
-      coreui.Collapse.getOrCreateInstance(el, { toggle: false }).show();
-    });
-    document.querySelectorAll('#locationTreeRoot .tree-toggle-btn').forEach(btn => {
-      btn.classList.remove('collapsed');
-      btn.setAttribute('aria-expanded', 'true');
-    });
-  }
-
-  function treeCollapseAll() {
-    document.querySelectorAll('#locationTreeRoot .collapse').forEach(el => {
-      coreui.Collapse.getOrCreateInstance(el, { toggle: false }).hide();
-    });
-    document.querySelectorAll('#locationTreeRoot .tree-toggle-btn').forEach(btn => {
-      btn.classList.add('collapsed');
-      btn.setAttribute('aria-expanded', 'false');
-    });
-  }
 </script>
 @endpush

@@ -366,4 +366,61 @@ class StockReceiptTest extends TestCase
 
         return $account;
     }
+
+    public function test_approve_rejects_auto_relocating_lot_with_active_reservation(): void
+    {
+        $locationB = Location::factory()->create(['warehouse_id' => $this->warehouse->id]);
+
+        $firstReceipt = $this->makeReceipt(10);
+        $this->post(route('receipts.approve', $firstReceipt), ['lock_version' => $firstReceipt->lock_version])
+            ->assertSessionHas('success');
+
+        $lot = $firstReceipt->details()->firstOrFail()->lot;
+        $this->assertNotNull($lot);
+
+        // Create a draft StockIssue reserving 5 units at the original location
+        $this->post(route('issues.store'), [
+            'warehouse_id' => $this->warehouse->id,
+            'issue_date' => now()->toDateString(),
+            'note' => 'Giữ chỗ tại vị trí cũ',
+            'lines' => [[
+                'product_id' => $this->product->id,
+                'uom_id' => $this->product->uom_id,
+                'expected_qty' => 5,
+                'actual_qty' => 5,
+                'location_id' => $this->location->id,
+                'receiver_id' => $this->receiver->id,
+                'lot_number' => (string) $lot->lot_number,
+            ]],
+        ])->assertSessionHasNoErrors();
+
+        $stockBefore = Stock::query()
+            ->where('product_id', $this->product->id)
+            ->where('lot_id', $lot->id)
+            ->where('current_location_id', $this->location->id)
+            ->firstOrFail();
+        $this->assertEqualsWithDelta(5, (float) $stockBefore->reserved_qty, 0.0001);
+
+        // Create a second receipt for the SAME lot into locationB and try to approve
+        $this->post(route('receipts.store'), $this->payload([
+            'lines' => [$this->line(4, [
+                'location_id' => $locationB->id,
+                'lot_number' => (string) $lot->lot_number,
+            ])],
+        ]))->assertSessionHasNoErrors();
+
+        $secondReceipt = StockReceipt::query()->latest('id')->firstOrFail();
+
+        $this->post(route('receipts.approve', $secondReceipt), ['lock_version' => $secondReceipt->lock_version])
+            ->assertRedirect(route('receipts.show', $secondReceipt))
+            ->assertSessionHas('error');
+
+        // Must remain Draft and original reserved stock must remain untouched at original location
+        $this->assertSame(DocumentStatus::Draft, $secondReceipt->fresh()->status);
+        $stockAfter = $stockBefore->fresh();
+        $this->assertNotNull($stockAfter);
+        $this->assertSame($this->location->id, (int) $stockAfter->current_location_id);
+        $this->assertEqualsWithDelta(10, (float) $stockAfter->quantity, 0.0001);
+        $this->assertEqualsWithDelta(5, (float) $stockAfter->reserved_qty, 0.0001);
+    }
 }

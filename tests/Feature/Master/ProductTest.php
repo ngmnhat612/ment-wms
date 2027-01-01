@@ -11,6 +11,8 @@ use App\Models\Master\Uom;
 use App\Models\Master\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SeedsPermissionCatalog;
 use Tests\TestCase;
 
@@ -269,5 +271,59 @@ class ProductTest extends TestCase
         $response = $this->delete(route('master.product.destroy', $product));
 
         $response->assertForbidden();
+    }
+
+    public function test_update_image_conflict_rollback_preserves_existing_image(): void
+    {
+        Storage::fake('public');
+        $this->actingAsAdmin();
+
+        $oldFile = UploadedFile::fake()->image('sensor.png', 100, 100);
+        $this->post(route('master.product.store'), $this->validPayload([
+            'code' => 'IMG001',
+            'name' => 'Cảm biến quang',
+            'image' => $oldFile,
+        ]))->assertRedirect(route('master.product.index'));
+
+        $product = Product::where('code', 'IMG001')->firstOrFail();
+        $originalPath = $product->image_path;
+        $this->assertNotNull($originalPath);
+        Storage::disk('public')->assertExists($originalPath);
+
+        // Simulate concurrent update bumping lock_version before user submits stale form with new image
+        $staleVersion = (int) $product->lock_version;
+        $product->update(['lock_version' => $staleVersion + 1]);
+
+        $newFile = UploadedFile::fake()->image('sensor.png', 120, 120);
+        $this->put(route('master.product.update', $product), $this->validPayload([
+            'name' => 'Cảm biến quang',
+            'lock_version' => $staleVersion,
+            'image' => $newFile,
+        ]))->assertSessionHas('error');
+
+        // Original image must NOT have been overwritten or deleted on rollback, and failed upload must be cleaned up
+        $this->assertSame($originalPath, $product->fresh()->image_path);
+        Storage::disk('public')->assertExists($originalPath);
+        $this->assertCount(1, Storage::disk('public')->files('products'));
+    }
+
+    public function test_product_validation_messages_are_vietnamese_for_location_and_category(): void
+    {
+        $this->actingAsAdmin();
+        $product = Product::factory()->create();
+
+        $this->post(route('master.product.store'), $this->validPayload([
+            'location_id' => 999999,
+        ]))->assertSessionHasErrors([
+            'location_id' => 'Vị trí gợi ý nhập không hợp lệ.',
+        ]);
+
+        $this->put(route('master.product.update', $product), $this->validPayload([
+            'category_id' => null,
+            'location_id' => 999999,
+        ]))->assertSessionHasErrors([
+            'category_id' => 'Vui lòng chọn danh mục vật tư.',
+            'location_id' => 'Vị trí gợi ý nhập không hợp lệ.',
+        ]);
     }
 }

@@ -58,7 +58,7 @@ class DepartmentService
 
                 return $this->departmentRepository->create([
                     'code' => $code,
-                    'name' => $data['name'],
+                    'name' => trim($data['name']),
                     'note' => $data['note'] ?? null,
                     'status' => $data['status'],
                 ]);
@@ -84,11 +84,17 @@ class DepartmentService
                     $expectedVersion,
                     'Bộ phận vừa được người khác cập nhật. Vui lòng tải lại trang và thử lại.'
                 );
-                $this->guardReservedWarehouseName($data['name'], $locked ?? $department);
+                $target = $locked ?? $department;
+                $name = trim($data['name']);
+                $this->guardReservedWarehouseName($name, $target);
+
+                $code = ! empty($data['code'])
+                    ? strtoupper(trim($data['code']))
+                    : $target->code;
 
                 $this->departmentRepository->update($department, [
-                    'code' => strtoupper(trim($data['code'])),
-                    'name' => $data['name'],
+                    'code' => $code,
+                    'name' => $name,
                     'note' => $data['note'] ?? null,
                     'status' => $data['status'],
                 ]);
@@ -120,7 +126,16 @@ class DepartmentService
                 }
                 $target = $locked ?? $department;
 
-                $this->guardNotInUse('departments', 'id', $target->id, 'Bộ phận', $target->name, ['role_department_permissions']);
+                if ($target->name === ReservedWarehouseDepartmentName::NAME) {
+                    throw new \RuntimeException(
+                        'Không thể xóa bộ phận Kho vì hệ thống phân quyền đang dựa vào bộ phận này.'
+                    );
+                }
+
+                $this->guardNotInUse('departments', 'id', $target->id, 'Bộ phận', $target->name, [
+                    'role_department_permissions',
+                    'role_department_permission_states',
+                ]);
 
                 $this->departmentRepository->delete($department);
             });

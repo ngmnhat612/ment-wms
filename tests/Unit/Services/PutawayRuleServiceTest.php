@@ -78,7 +78,6 @@ class PutawayRuleServiceTest extends TestCase
     public function test_sync_for_product_updates_existing_rule_location_only(): void
     {
         $existing = Mockery::mock(PutawayRule::class)->makePartial();
-        $existing->shouldReceive('fresh')->once()->andReturn($existing);
 
         $this->repo->shouldReceive('findByProductAndWarehouse')->once()->with(2, 1)->andReturn($existing);
         $this->repo->shouldReceive('update')->once()->with($existing, ['location_id' => 5])->andReturn(true);

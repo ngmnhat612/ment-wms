@@ -80,6 +80,8 @@
   </x-slot:actions>
 </x-ui.page-header>
 
+<x-ui.form-errors class="mb-3" />
+
 @if($status === \App\Enums\InventoryCheckStatus::Draft && ($unassignedCount ?? 0) > 0)
   <x-ui.alert type="warning" class="mb-3">
     Còn <strong>{{ $unassignedCount }}</strong> dòng chưa gán người kiểm. Cần gán đủ người kiểm trước khi bắt đầu kiểm kê.
@@ -148,10 +150,14 @@
       </tr>
     </x-slot:head>
     @foreach($inventoryCheck->adjustments as $index => $adj)
+    @php
+      $canViewAdj = auth()->user()?->can('view', $adj) ?? false;
+      $adjUrl = $canViewAdj ? route('stocktakes.adjustment.show', [$inventoryCheck, $adj]) : null;
+    @endphp
     <tr>
       <th scope="row" class="text-center">{{ $index + 1 }}</th>
       <td>
-        <x-ui.code :value="$adj->code" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
+        <x-ui.code :value="$adj->code" :href="$adjUrl" />
       </td>
       <td><x-ui.entity-cell :name="$adj->createdBy?->employee?->name" :code="$adj->createdBy?->employee?->code" /></td>
       <td><x-ui.entity-cell :name="$adj->approvedBy?->employee?->name" :code="$adj->approvedBy?->employee?->code" /></td>
@@ -160,9 +166,13 @@
         <x-ui.status-badge :status="$adj->status" />
       </td>
       <td class="text-center">
-        <x-ui.row-actions>
-          <x-ui.row-action type="detail" :href="route('stocktakes.adjustment.show', [$inventoryCheck, $adj])" />
-        </x-ui.row-actions>
+        @if ($canViewAdj)
+          <x-ui.row-actions>
+            <x-ui.row-action type="detail" :href="$adjUrl" />
+          </x-ui.row-actions>
+        @else
+          <span class="text-body-secondary">-</span>
+        @endif
       </td>
     </tr>
     @endforeach

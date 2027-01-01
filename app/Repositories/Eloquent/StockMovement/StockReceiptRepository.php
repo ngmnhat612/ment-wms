@@ -82,8 +82,7 @@ class StockReceiptRepository implements StockReceiptRepositoryInterface
     public function allForMovementList(array $filters): Collection
     {
         $query = StockReceipt::query()
-            ->with(['createdBy.employee', 'approvedBy.employee', 'stockInRequest'])
-            ->withCount('details');
+            ->with(['createdBy.employee', 'approvedBy.employee', 'stockInRequest']);
 
         $this->applyFilters($query, $filters);
 

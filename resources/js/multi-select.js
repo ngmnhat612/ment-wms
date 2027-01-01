@@ -458,6 +458,8 @@ class WmsMultiSelectInstance {
       return;
     }
 
+    const frag = document.createDocumentFragment();
+
     if (!normQ && this.filtered.length > 1) {
       const allSelected = this.filtered.every((o) => this.selectedValues.includes(o.value));
       const allLi = document.createElement('li');
@@ -473,7 +475,7 @@ class WmsMultiSelectInstance {
           this.setValues(this.filtered.map((o) => o.value));
         }
       });
-      this.menu.appendChild(allLi);
+      frag.appendChild(allLi);
     }
 
     this.filtered.forEach((opt, idx) => {
@@ -492,8 +494,10 @@ class WmsMultiSelectInstance {
         this.searchInput.value = '';
         this.searchInput.focus();
       });
-      this.menu.appendChild(li);
+      frag.appendChild(li);
     });
+
+    this.menu.appendChild(frag);
   }
 
   open(query = '') {
@@ -697,12 +701,47 @@ export function initMultiSelects(root = document) {
   });
 }
 
+export function disposeMultiSelects(root) {
+  if (!(root instanceof Element)) return;
+  if (instances.has(root) && !root.isConnected) {
+    instances.get(root).dispose();
+  }
+  if (root.childElementCount === 0) return;
+  root.querySelectorAll('[data-wms-multi-select]').forEach((el) => {
+    if (instances.has(el) && !el.isConnected) {
+      instances.get(el).dispose();
+    }
+  });
+}
+
+const IGNORED_MS_SELECTOR = '.wms-ac-menu, .wms-ms-menu, .wms-dg-popover, .toast-container';
+
+function watchRemovedMultiSelects() {
+  if (!document.body) return;
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type !== 'childList' || m.removedNodes.length === 0) continue;
+      if (m.target instanceof Element && (m.target.matches(IGNORED_MS_SELECTOR) || m.target.closest(IGNORED_MS_SELECTOR))) {
+        continue;
+      }
+      m.removedNodes.forEach((node) => {
+        if (!(node instanceof Element) || node.isConnected) return;
+        if (node.matches(IGNORED_MS_SELECTOR) || node.closest(IGNORED_MS_SELECTOR)) return;
+        disposeMultiSelects(node);
+      });
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
 window.WmsMultiSelect = {
   init: initMultiSelects,
+  dispose: disposeMultiSelects,
   getInstance: getMultiSelect,
   getOrCreateInstance: getOrCreateMultiSelect,
 };
 
 document.addEventListener('DOMContentLoaded', () => {
   initMultiSelects();
+  watchRemovedMultiSelects();
 });

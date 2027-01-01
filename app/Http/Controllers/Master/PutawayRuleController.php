@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\ActiveStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\PutawayRule\StorePutawayRuleRequest;
 use App\Http\Requests\Master\PutawayRule\UpdatePutawayRuleRequest;
@@ -31,21 +32,19 @@ class PutawayRuleController extends Controller
         }
 
         $rules = $this->putawayRuleService->search($filters);
-        $totalCount = $this->putawayRuleService->totalCount();
-        $activeCount = $this->putawayRuleService->activeCount();
-
-        $products = $this->putawayRuleService->activeProducts();
-        $categories = $this->putawayRuleService->activeCategories();
-        $locations = $this->putawayRuleService->activeInternalLocations();
 
         $allProducts = $this->putawayRuleService->allProducts();
         $allCategories = $this->putawayRuleService->allCategories();
         $allLocations = $this->putawayRuleService->allInternalLocations();
 
+        $products = $allProducts->filter(fn ($p) => $p->status === ActiveStatus::Active)->values();
+        $categories = $allCategories->filter(fn ($c) => $c->status === ActiveStatus::Active)->values();
+        $locations = $allLocations->filter(fn ($l) => $l->status === ActiveStatus::Active)->values();
+
         $defaultWarehouse = $this->putawayRuleService->defaultWarehouse();
 
         return view('master.putaway-rule.index', compact(
-            'rules', 'totalCount', 'activeCount',
+            'rules',
             'products', 'categories', 'locations',
             'allProducts', 'allCategories', 'allLocations',
             'defaultWarehouse'

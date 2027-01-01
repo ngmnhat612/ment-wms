@@ -106,7 +106,7 @@
   </div>
 
   <x-ui.form-modal id="categoryModal" form-id="categoryForm" title="Thêm danh mục" record-id-field="catFormId">
-    <input type="hidden" name="lock_version" id="catLockVersion" value="">
+    <input type="hidden" name="lock_version" id="catLockVersion" value="{{ old('lock_version') }}">
     <div class="mb-3">
       <label class="form-label fw-medium">Mã</label>
       <input type="text"
@@ -177,21 +177,17 @@
 
   const catLocations = @json($locations->map(fn($l) => ['id' => $l->id, 'code' => $l->code, 'name' => $l->name]));
 
-  function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '', lockVersion = null) {
-      const modal   = new coreui.Modal(document.getElementById('categoryModal'));
+  function openModal(id = null, code = '', name = '', desc = '', status = 1, locationId = null, locationText = '', lockVersion = null, preserveErrors = false) {
+      const modal   = coreui.Modal.getOrCreateInstance(document.getElementById('categoryModal'));
       const form    = document.getElementById('categoryForm');
       const title   = document.getElementById('categoryModalLabel');
       const method  = document.getElementById('formMethod');
       const codeEl  = document.getElementById('catCode');
 
       setModalFormId('catFormId', id);
-      clearValidationErrors('categoryForm');
-      document.getElementById('catName').value = name;
-      document.getElementById('catDesc').value = desc;
-      document.getElementById(status == 1 ? 'catStatusActive' : 'catStatusInactive').checked = true;
-
-      document.getElementById('catLocationText').value = locationText ?? '';
-      document.getElementById('catLocation').value      = locationId ?? '';
+      if (!preserveErrors) {
+          clearValidationErrors('categoryForm');
+      }
 
       if (id) {
           title.textContent    = 'Chỉnh sửa danh mục';
@@ -205,16 +201,18 @@
           title.textContent    = 'Thêm danh mục';
           form.action          = routeStore;
           method.value         = 'POST';
-          form.reset();
+          if (!preserveErrors) form.reset();
           document.getElementById('catLockVersion').value = '';
-          codeEl.value         = '';
+          codeEl.value         = preserveErrors ? code : '';
           codeEl.readOnly      = false;
           codeEl.classList.remove('bg-body-secondary');
-          document.getElementById('catStatusActive').checked = true;
-
-          document.getElementById('catLocationText').value = '';
-          document.getElementById('catLocation').value      = '';
       }
+
+      document.getElementById('catName').value = name;
+      document.getElementById('catDesc').value = desc;
+      document.getElementById(status == 1 ? 'catStatusActive' : 'catStatusInactive').checked = true;
+      document.getElementById('catLocationText').value = locationText ?? '';
+      document.getElementById('catLocation').value      = locationId ?? '';
 
       const modalEl = document.getElementById('categoryModal');
       focusOnShown(modalEl, id ? document.getElementById('catName') : codeEl);
@@ -281,18 +279,30 @@
   }
 
   @if ($errors->any())
-
+    @php
+      $reopenPayload = [
+        'id' => old('id') ?: null,
+        'code' => (string) old('code', ''),
+        'name' => (string) old('name', ''),
+        'note' => (string) old('note', ''),
+        'status' => (int) old('status', 1),
+        'location_id' => old('location_id') ?: null,
+        'lock_version' => old('lock_version') ?: null,
+      ];
+    @endphp
     document.addEventListener('DOMContentLoaded', function () {
-      const oldLocationId = @json(old('location_id', null));
-      const oldLocationMatch = catLocations.find(l => l.id == oldLocationId);
+      const reopen = @json($reopenPayload);
+      const oldLocationMatch = catLocations.find(l => l.id == reopen.location_id);
       openModal(
-        {{ old('id') ?: 'null' }},
-        '{{ old("code") }}',
-        '{{ addslashes(old("name")) }}',
-        '{{ addslashes(old("note")) }}',
-        {{ old("status", 1) }},
-        oldLocationId,
-        oldLocationMatch ? `[${oldLocationMatch.code}] ${oldLocationMatch.name}` : ''
+        reopen.id,
+        reopen.code,
+        reopen.name,
+        reopen.note,
+        reopen.status,
+        reopen.location_id,
+        oldLocationMatch ? `[${oldLocationMatch.code}] ${oldLocationMatch.name}` : '',
+        reopen.lock_version,
+        true
       );
     });
   @endif

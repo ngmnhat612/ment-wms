@@ -41,9 +41,14 @@
             <x-ui.code :value="$receipt->code" />
         </x-ui.meta-item>
         <x-ui.meta-item label="Phiếu liên kết" class="col-md-3">
+            @php
+                $linkedRequestUrl = ($receipt->stockInRequest && auth()->user()?->can('view', $receipt->stockInRequest))
+                    ? route('stock-in-requests.show', $receipt->stockInRequest)
+                    : null;
+            @endphp
             <x-ui.code
                 :value="$receipt->stockInRequest?->code"
-                :href="$receipt->stockInRequest ? route('stock-in-requests.show', $receipt->stockInRequest) : null" />
+                :href="$linkedRequestUrl" />
         </x-ui.meta-item>
         <x-ui.meta-item label="Ngày nhập" :value="format_date($receipt->receipt_date)" class="col-md-3" />
         <x-ui.meta-item label="Ghi chú" :value="$receipt->note" class="col-md-3" />

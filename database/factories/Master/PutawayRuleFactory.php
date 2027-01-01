@@ -20,7 +20,9 @@ class PutawayRuleFactory extends Factory
             'warehouse_id' => Warehouse::factory(),
             'product_id' => Product::factory(),
             'category_id' => null,
-            'location_id' => Location::factory(),
+            'location_id' => fn (array $attributes) => Location::factory()->create([
+                'warehouse_id' => $attributes['warehouse_id'],
+            ])->id,
             'note' => $this->faker->optional()->sentence(),
             'status' => ActiveStatus::Active->value,
         ];

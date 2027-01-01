@@ -14,6 +14,8 @@ use App\Services\Concurrency\LockManager;
 use App\Services\Permission\PermissionResolver;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
+use Spatie\Permission\Models\Role;
 use Throwable;
 
 class EmployeeService
@@ -48,6 +50,16 @@ class EmployeeService
     public function getActive(): Collection
     {
         return $this->employeeRepository->allActive();
+    }
+
+    public function findWithAccountRoles(int $id): ?Employee
+    {
+        return Employee::with('account.roles')->find($id);
+    }
+
+    public function availableRoles(): SupportCollection
+    {
+        return Role::pluck('name');
     }
 
     public function totalCount(): int
@@ -108,15 +120,11 @@ class EmployeeService
 
         try {
             $this->runMasterTransaction(function () use ($employee, $data, $expectedVersion) {
-                $newDeptId = array_key_exists('department_id', $data) ? ($data['department_id'] ?: null) : $employee->department_id;
-                if ($this->hasDatabase() && $newDeptId !== null) {
-                    $this->locks()->lockDepartments([(int) $newDeptId]);
-                }
-
-                // Tier 1.3: ALWAYS lock employees BEFORE accounts (eliminates RC-04 AB-BA deadlock)
+                // Tier 1.3: ALWAYS lock employees BEFORE accounts and departments (eliminates RC-04 & AB-BA deadlocks)
                 if ($this->hasDatabase() && $employee->exists && $employee->id) {
                     $this->locks()->lockEmployees([(int) $employee->id]);
                 }
+
                 $locked = $this->lockAndAssertVersion(
                     $employee,
                     $expectedVersion,
@@ -128,6 +136,23 @@ class EmployeeService
                     ? ($data['department_id'] ?: null)
                     : $target->department_id;
 
+                $becomingInactive = (int) $data['status'] === ActiveStatus::Inactive->value;
+                $account = $locked
+                    ? Account::query()->where('employee_id', $locked->id)->first()
+                    : $employee->account;
+
+                if ($becomingInactive && $account && $account->is_protected) {
+                    throw new \RuntimeException('Không thể ngưng hoạt động nhân viên gắn với tài khoản được bảo vệ.');
+                }
+
+                if ($becomingInactive && $account) {
+                    $this->accountService->deactivate($account);
+                }
+
+                if ($this->hasDatabase() && $departmentId !== null) {
+                    $this->locks()->lockDepartments([(int) $departmentId]);
+                }
+
                 $this->employeeRepository->update($employee, [
                     'name' => $data['name'],
                     'unique_name' => $data['name'].' '.$target->code,
@@ -137,15 +162,6 @@ class EmployeeService
                     'status' => $data['status'],
                 ]);
                 $this->bumpLockVersion($locked);
-
-                $becomingInactive = (int) $data['status'] === ActiveStatus::Inactive->value;
-                $lockedAccount = $locked
-                    ? Account::query()->where('employee_id', $locked->id)->lockForUpdate()->first()
-                    : $employee->account;
-
-                if ($becomingInactive && $lockedAccount && ! $lockedAccount->is_protected) {
-                    $this->accountService->deactivate($lockedAccount);
-                }
             });
         } catch (Throwable $e) {
             if ($this->isUniqueViolation($e)) {

@@ -7,6 +7,7 @@ use App\Models\StockRequest\StockInRequestDetail;
 use App\Repositories\Contracts\StockRequest\StockInRequestRepositoryInterface;
 use App\Services\Concurrency\SequenceGenerator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class StockInRequestRepository implements StockInRequestRepositoryInterface
@@ -89,8 +90,7 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
     public function allForMovementList(array $filters): Collection
     {
         $query = StockInRequest::query()
-            ->with(['warehouse', 'createdBy.employee'])
-            ->withCount('details');
+            ->with(['warehouse', 'createdBy.employee']);
 
         $this->applyFilters($query, $filters);
 
@@ -114,11 +114,17 @@ class StockInRequestRepository implements StockInRequestRepositoryInterface
         }
 
         if (! empty($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            try {
+                $query->where('created_at', '>=', Carbon::parse($filters['date_from'])->startOfDay()->format('Y-m-d H:i:s'));
+            } catch (\Throwable) {
+            }
         }
 
         if (! empty($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            try {
+                $query->where('created_at', '<', Carbon::parse($filters['date_to'])->addDay()->startOfDay()->format('Y-m-d H:i:s'));
+            } catch (\Throwable) {
+            }
         }
     }
 }

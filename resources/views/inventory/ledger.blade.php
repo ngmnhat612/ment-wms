@@ -141,7 +141,7 @@
           @if((int) ($row->serial_count ?? 0) > 0)
             <x-ui.row-actions>
               <x-ui.row-action type="detail" title="Xem chi tiết Sê-ri"
-                  :data-ledger-serials-url="route('inventory.ledger.serials', $row->id)" />
+                  :data-serial-modal-url="route('inventory.ledger.serials', $row->id)" />
             </x-ui.row-actions>
           @else
             <span class="text-body-secondary">-</span>
@@ -154,108 +154,6 @@
     </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="ledgerSerialsModal" tabindex="-1" aria-labelledby="ledgerSerialsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h6 class="modal-title fw-semibold" id="ledgerSerialsModalLabel">Chi tiết Sê-ri</h6>
-          <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
-        </div>
-        <div class="modal-body">
-          <x-ui.alert type="info" class="mb-3"><strong id="ledgerSerialsMeta"></strong></x-ui.alert>
-          <div id="ledgerSerialsLoading" class="text-center py-4 text-body-secondary">
-            <div class="spinner-border spinner-border-sm me-2"></div> Đang tải...
-          </div>
-          <div id="ledgerSerialsError" class="alert alert-danger small d-none mb-0"></div>
-          <div id="ledgerSerialsList" class="d-none">
-            <div class="table-responsive wms-scroll-locations border rounded" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Sê-ri</th>
-                  </tr>
-                </thead>
-                <tbody id="ledgerSerialsBody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <x-ui.serial-detail-modal />
 
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const modalEl   = document.getElementById('ledgerSerialsModal');
-  const metaEl    = document.getElementById('ledgerSerialsMeta');
-  const loadingEl = document.getElementById('ledgerSerialsLoading');
-  const errorEl   = document.getElementById('ledgerSerialsError');
-  const listEl    = document.getElementById('ledgerSerialsList');
-  const bodyEl    = document.getElementById('ledgerSerialsBody');
-  if (!modalEl || !bodyEl) return;
-
-  document.addEventListener('click', function (e) {
-    const btn = e.target.closest('[data-ledger-serials-url]');
-    if (!btn) return;
-
-    const url = btn.getAttribute('data-ledger-serials-url');
-    metaEl.textContent = '';
-    loadingEl.classList.remove('d-none');
-    errorEl.classList.add('d-none');
-    listEl.classList.add('d-none');
-    bodyEl.innerHTML = '';
-
-    coreui.Modal.getOrCreateInstance(modalEl).show();
-
-    fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        loadingEl.classList.add('d-none');
-        const lotPart = data.lot_number ? 'Lô ' + data.lot_number + ' - ' : '';
-        metaEl.textContent = lotPart + (data.product_name || '-') + (data.product_code ? ' (' + data.product_code + ')' : '');
-
-        const serials = Array.isArray(data.serials) ? data.serials : [];
-        if (!serials.length) {
-          errorEl.textContent = 'Không có Sê-ri nào.';
-          errorEl.classList.remove('d-none');
-          return;
-        }
-
-        serials.forEach(function (item, idx) {
-          const tr = document.createElement('tr');
-          const th = document.createElement('th');
-          th.scope = 'row';
-          th.className = 'text-center';
-          th.textContent = String(idx + 1);
-
-          const td = document.createElement('td');
-          const code = document.createElement('code');
-          code.className = 'text-primary fw-medium';
-          code.textContent = item.serial_number;
-          td.appendChild(code);
-
-          tr.appendChild(th);
-          tr.appendChild(td);
-          bodyEl.appendChild(tr);
-        });
-        listEl.classList.remove('d-none');
-      })
-      .catch(function () {
-        loadingEl.classList.add('d-none');
-        errorEl.textContent = 'Có lỗi xảy ra khi tải dữ liệu Sê-ri.';
-        errorEl.classList.remove('d-none');
-      });
-  });
-});
-</script>
-@endpush

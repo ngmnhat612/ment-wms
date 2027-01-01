@@ -29,11 +29,15 @@ function applyValueToCell(td, sourceControl) {
   if (!target || target.type !== sourceControl.type) return false;
 
   if (target.type === 'select') {
-    if (target.el.value !== sourceControl.el.value) {
-      target.el.value = sourceControl.el.value;
+    const val = sourceControl.el.value;
+    if (![...target.el.options].some((o) => o.value === val)) return false;
+    if (target.el.value !== val) {
+      target.el.value = val;
       target.el.dispatchEvent(new Event('change', { bubbles: true }));
     }
   } else {
+    if (target.el.type !== sourceControl.el.type) return false;
+    if (target.el.value === sourceControl.el.value) return false;
     target.el.value = sourceControl.el.value;
     target.el.dispatchEvent(new Event('input', { bubbles: true }));
     target.el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -71,7 +75,7 @@ function initTableAutofill() {
 
     const rect = td.getBoundingClientRect();
 
-    const container = td.closest('.table-responsive');
+    const container = td.closest('.wms-dg-viewport, .table-responsive');
     if (container) {
       const cRect = container.getBoundingClientRect();
       if (
@@ -83,6 +87,12 @@ function initTableAutofill() {
         hideHandle();
         return;
       }
+    }
+
+    const stickyHeader = document.querySelector('.header-sticky');
+    if (stickyHeader && rect.bottom <= stickyHeader.getBoundingClientRect().bottom + 4) {
+      hideHandle();
+      return;
     }
 
     handle.style.left = `${rect.right - 6}px`;
@@ -124,7 +134,7 @@ function initTableAutofill() {
     for (let r = from; r <= to; r++) {
       if (r === sourceRowIndex) continue;
       const cell = rows[r]?.cells[sourceColIndex];
-      if (!cell || !getCellControl(cell)) continue;
+      if (!cell || cell.colSpan > 1 || cell.classList.contains('wms-dg-col-hidden') || !getCellControl(cell)) continue;
       targetTds.push(cell);
     }
 
@@ -253,11 +263,19 @@ function initTableAutofill() {
     }
   });
 
+  let repositionRaf = null;
   const reposition = () => {
-    if (activeTd && !dragging) positionHandle(activeTd);
+    if (!activeTd || dragging || repositionRaf !== null) return;
+    repositionRaf = requestAnimationFrame(() => {
+      repositionRaf = null;
+      if (activeTd && !dragging) positionHandle(activeTd);
+    });
   };
   window.addEventListener('scroll', reposition, true);
   window.addEventListener('resize', reposition);
+  ['show.coreui.modal', 'show.coreui.offcanvas'].forEach((evt) => {
+    document.addEventListener(evt, hideHandle);
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initTableAutofill);

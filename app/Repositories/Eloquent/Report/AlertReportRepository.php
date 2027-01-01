@@ -8,6 +8,7 @@ use App\Enums\LedgerTransactionType;
 use App\Enums\LocationType;
 use App\Repositories\Contracts\Report\AlertReportRepositoryInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -65,11 +66,13 @@ class AlertReportRepository implements AlertReportRepositoryInterface
             ->groupBy('stocks.product_id', 'stocks.warehouse_id', 'stocks.lot_id')
             ->havingRaw('SUM(stocks.quantity) > 0');
 
+        $nextDay = Carbon::parse($date)->addDay()->toDateString();
+
         $query = DB::query()
             ->fromSub($stock, 's')
             ->join('lots as l', 'l.id', '=', 's.lot_id')
             ->whereNotNull('l.expiry_date')
-            ->whereDate('l.expiry_date', '<=', $date)
+            ->where('l.expiry_date', '<', $nextDay)
             ->select('s.qty', 'l.lot_code', 'l.lot_number', 'l.expiry_date', 'p.alert_before_expiry');
 
         return $this->describe($query, 's.product_id', 's.warehouse_id', $warehouseId, $categoryIds)->get();
@@ -88,6 +91,33 @@ class AlertReportRepository implements AlertReportRepositoryInterface
     public function categories(): Collection
     {
         return DB::table('categories')->orderBy('name')->get(['id', 'code', 'name', 'parent_id']);
+    }
+
+    public function categoryTreeIds(?int $categoryId): array
+    {
+        if (! $categoryId) {
+            return [];
+        }
+
+        $children = $this->categories()->groupBy('parent_id');
+        $ids = [];
+        $queue = [$categoryId];
+
+        while ($queue) {
+            $id = array_shift($queue);
+
+            if (in_array($id, $ids, true)) {
+                continue;
+            }
+
+            $ids[] = $id;
+
+            foreach ($children->get($id, []) as $child) {
+                $queue[] = (int) $child->id;
+            }
+        }
+
+        return $ids;
     }
 
     private function internalStock(): Builder

@@ -4,9 +4,10 @@ namespace App\Exports;
 
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
-class StocktakeDiscrepancyExport extends BaseReportExport implements FromArray, WithColumnFormatting
+class StocktakeDiscrepancyExport extends BaseReportExport implements FromArray, ShouldAutoSize, WithColumnFormatting
 {
     public function __construct(private readonly Collection $details) {}
 
