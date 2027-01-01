@@ -49,6 +49,8 @@ class SqlServerRowLockTest extends TestCase
             'database' => $env['DB_DATABASE'] ?? '',
             'username' => $env['DB_USERNAME'] ?? '',
             'password' => $env['DB_PASSWORD'] ?? '',
+            'encrypt' => $env['DB_ENCRYPT'] ?? 'no',
+            'trust_server_certificate' => $env['DB_TRUST_SERVER_CERTIFICATE'] ?? 'true',
         ]);
 
         Config::set('database.connections.sqlsrv_lock_a', $this->sqlsrvConfig);
