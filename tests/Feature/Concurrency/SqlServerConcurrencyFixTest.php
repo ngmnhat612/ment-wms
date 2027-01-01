@@ -70,6 +70,8 @@ class SqlServerConcurrencyFixTest extends TestCase
             'database' => $targetDb,
             'username' => $this->envVars['DB_USERNAME'] ?? '',
             'password' => $this->envVars['DB_PASSWORD'] ?? '',
+            'encrypt' => $this->envVars['DB_ENCRYPT'] ?? 'no',
+            'trust_server_certificate' => $this->envVars['DB_TRUST_SERVER_CERTIFICATE'] ?? 'true',
         ]);
 
         Config::set('database.connections.sqlsrv_lock_a', $this->sqlsrvConfig);
@@ -102,7 +104,11 @@ class SqlServerConcurrencyFixTest extends TestCase
     private function workerEnv(): array
     {
         $base = [];
-        foreach (['SystemRoot', 'SYSTEMROOT', 'PATH', 'Path', 'TEMP', 'TMP', 'COMSPEC', 'WINDIR', 'PATHEXT', 'USERNAME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'] as $key) {
+        foreach ([
+            'SystemRoot', 'SYSTEMROOT', 'PATH', 'Path', 'TEMP', 'TMP',
+            'COMSPEC', 'WINDIR', 'PATHEXT', 'USERNAME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
+            'HOME', 'USER', 'LANG', 'LC_ALL', 'LD_LIBRARY_PATH', 'ODBCINI', 'ODBCSYSINI', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+        ] as $key) {
             $val = getenv($key);
             if ($val !== false) {
                 $base[$key] = $val;

@@ -87,6 +87,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        run: |
+          curl -fsSL "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb" -o packages-microsoft-prod.deb
+          sudo dpkg -i packages-microsoft-prod.deb
+          rm -f packages-microsoft-prod.deb
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc
+          odbcinst -q -d
+
       - name: Setup PHP 8.2 with SQL Server drivers
         uses: shivammathur/setup-php@v2
         with:
