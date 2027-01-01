@@ -20,7 +20,7 @@ param(
     [string]$BackupFile,
     [Parameter(Mandatory = $true)]
     [string]$TargetDatabase,
-    [string]$EnvFile = (Join-Path (Split-Path $PSScriptRoot -Parent) ".env"),
+    [string]$EnvFile = "",
     [string]$Server = "",
     [string]$Username = "",
     [string]$Password = "",
@@ -29,6 +29,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($EnvFile)) {
+    $EnvFile = Join-Path (Split-Path $PSScriptRoot -Parent) ".env"
+}
 
 if (-not (Test-Path $BackupFile)) {
     throw "Không tìm thấy file sao lưu: $BackupFile"

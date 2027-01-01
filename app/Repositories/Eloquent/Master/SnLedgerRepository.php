@@ -52,6 +52,9 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name',
                 'p.specification',
                 'u.name',
+                'e.id',
+                'e.name',
+                'e.code',
             ])
             ->select([
                 DB::raw("'in' as direction"),
@@ -63,8 +66,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                DB::raw('MAX(e.name) as receiver_name'),
-                DB::raw('MAX(e.code) as receiver_code'),
+                'e.name as receiver_name',
+                'e.code as receiver_code',
                 DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
                 DB::raw('SUM(d.actual_qty) as quantity'),
                 DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),
@@ -113,6 +116,9 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name',
                 'p.specification',
                 'u.name',
+                'e.id',
+                'e.name',
+                'e.code',
             ])
             ->select([
                 DB::raw("'out' as direction"),
@@ -124,8 +130,8 @@ class SnLedgerRepository implements SnLedgerRepositoryInterface
                 'p.name as product_name',
                 'p.specification as specification',
                 'u.name as uom_name',
-                DB::raw('MAX(e.name) as receiver_name'),
-                DB::raw('MAX(e.code) as receiver_code'),
+                'e.name as receiver_name',
+                'e.code as receiver_code',
                 DB::raw('MAX(COALESCE(d.lot_number_snapshot, lot.lot_number)) as lot_number'),
                 DB::raw('SUM(d.actual_qty) as quantity'),
                 DB::raw('MAX(COALESCE(d.note, l.note)) as purpose'),

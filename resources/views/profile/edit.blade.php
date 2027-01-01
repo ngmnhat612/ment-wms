@@ -54,12 +54,12 @@
 
           <div class="mb-3">
             <x-ui.form-field name="password" label="Mật khẩu mới" type="password" required
-              error-bag="updatePassword" autocomplete="new-password" />
+              maxlength="72" error-bag="updatePassword" autocomplete="new-password" />
           </div>
 
           <div class="mb-4">
             <x-ui.form-field name="password_confirmation" label="Xác nhận mật khẩu" type="password" required
-              error-bag="updatePassword" autocomplete="new-password" />
+              maxlength="72" error-bag="updatePassword" autocomplete="new-password" />
           </div>
 
           @if (session('status') === 'password-updated')

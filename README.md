@@ -181,10 +181,13 @@ php artisan queue:restart
 
 ## 7. Triển khai máy chủ & Bảo mật
 
-### Checklist cấu hình `.env` trên server
+### Checklist cấu hình `.env` & Go-Live trên server
 
 - Đặt `APP_ENV=production`, `APP_DEBUG=false`, `LOG_STACK=daily`, `LOG_DAILY_DAYS=14`, `LOG_LEVEL=warning`, `APP_URL` đúng tên miền.
-- Khi chạy HTTPS: đặt `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`.
+- Khởi tạo tài khoản quản trị lần đầu trên production bằng `SEED_DEMO_DATA=false`, `SEED_ADMIN_USERNAME` và `SEED_ADMIN_PASSWORD` (tối thiểu 12 ký tự) trước khi chạy `php artisan db:seed`. `AccountSeeder` đọc qua `config('app.seed_admin_*')` nên tương thích hoàn toàn với `php artisan config:cache`.
+- Khi chạy HTTPS: đặt `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`. Khi SQL Server có chứng chỉ TLS tin cậy: đặt `DB_ENCRYPT=yes`, `DB_TRUST_SERVER_CERTIFICATE=false`.
+- Sau mỗi lần triển khai: chạy `php artisan optimize` (gồm `config:cache`, `route:cache`, `view:cache`) để tối ưu khởi động; chạy `php artisan optimize:clear` khi đổi `.env`.
+- Giám sát hoạt động (uptime probe): dùng `GET /health` (kiểm tra kết nối ứng dụng + `SELECT 1` trên SQL Server, không đụng bảng session, trả về `200 {"status":"ok","database":"ok"}` hoặc `503 {"status":"error","database":"unavailable"}`) song song với `/up`.
 - Trỏ DocumentRoot của web server vào thư mục `public/` (không để lộ `.env`, `storage/`, `vendor/`).
 - Đổi mật khẩu tài khoản `admin@warehouse.local` (và tắt/xóa các tài khoản mẫu nếu mở public).
 - Ứng dụng đã gắn sẵn `SecurityHeaders` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`). Reverse proxy tin cậy được cấu hình qua `TRUSTED_PROXIES` trong `.env` (`config/trustedproxy.php`): để trống nếu chạy trực tiếp không qua proxy; đặt IP proxy (ví dụ `127.0.0.1`) hoặc `*` nếu chạy sau Nginx/Cloudflare đã chặn truy cập trực tiếp.
@@ -201,7 +204,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\backup-sqlserver.ps1 -BackupD
 powershell -ExecutionPolicy Bypass -File .\scripts\restore-sqlserver.ps1 -BackupFile "D:\Backups\ment-wms\ment_wms_YYYYMMDD_HHMMSS.bak" -TargetDatabase "ment_wms_restore_drill"
 ```
 
-Khuyến nghị tạo tác vụ Windows Task Scheduler chạy `backup-sqlserver.ps1` lúc `02:30` hằng ngày, đồng bộ thư mục sao lưu sang ổ đĩa/máy khác và chạy diễn tập `restore-sqlserver.ps1` tối thiểu 1 lần/tháng.
+Khuyến nghị tạo 2 tác vụ Windows Task Scheduler (hoặc cron trên Linux):
+1. Chạy `backup-sqlserver.ps1` lúc `02:30` hằng ngày, đồng bộ thư mục sao lưu ra ổ đĩa/NAS/cloud tách biệt (off-site) và diễn tập `restore-sqlserver.ps1` vào DB tạm tối thiểu 1 lần/tháng.
+2. Chạy `php artisan schedule:run` mỗi phút (trên Windows Task Scheduler: lặp lại mỗi 1 phút vô thời hạn) để tự động chạy `notifications:prune` lúc `02:00` hằng ngày.
 
 ### Các tiến trình chạy thường trực
 

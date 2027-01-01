@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Stocktake;
 
 use App\Enums\DocumentStatus;
-use App\Enums\TrackingType;
 use App\Exceptions\DocumentConflictException;
 use App\Http\Controllers\Concerns\HandlesDocumentConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Stocktake\StockAdjustmentRequest;
-use App\Models\Inventory\Serial;
 use App\Models\Stocktake\InventoryCheck;
 use App\Models\Stocktake\StockAdjustment;
 use App\Repositories\Contracts\Master\LocationRepositoryInterface;
@@ -57,7 +55,7 @@ class StockAdjustmentController extends Controller
 
         return view('stocktake.adjustment.form', [
             'inventoryCheck' => $inventoryCheck,
-            'availableSerials' => $this->availableSerialsByLot($inventoryCheck),
+            'availableSerials' => $this->adjustmentService->availableSerialsByLot($inventoryCheck),
             'locations' => $this->locationRepository->allInternalOrdered(),
         ]);
     }
@@ -173,7 +171,7 @@ class StockAdjustmentController extends Controller
         return view('stocktake.adjustment.form', [
             'inventoryCheck' => $inventoryCheck,
             'adjustment' => $this->adjustmentRepository->findWithDetails($adjustment->id),
-            'availableSerials' => $this->availableSerialsByLot($inventoryCheck),
+            'availableSerials' => $this->adjustmentService->availableSerialsByLot($inventoryCheck),
             'locations' => $this->locationRepository->allInternalOrdered(),
         ]);
     }
@@ -211,32 +209,5 @@ class StockAdjustmentController extends Controller
 
         return redirect()->route('stocktakes.adjustment.show', [$stocktake, $adjustment])
             ->with('success', 'Đã cập nhật phiếu điều chỉnh thành công.');
-    }
-
-    private function availableSerialsByLot(InventoryCheck $inventoryCheck): array
-    {
-        $lotIds = $inventoryCheck->details
-            ->filter(fn ($d) => $d->serial_id === null
-                && $d->product?->tracking_type === TrackingType::LotAndSerial)
-            ->pluck('lot_id')
-            ->unique()
-            ->filter()
-            ->values();
-
-        if ($lotIds->isEmpty()) {
-            return [];
-        }
-
-        return Serial::query()
-            ->whereIn('lot_id', $lotIds)
-            ->inStock()
-            ->orderBy('serial_number')
-            ->get(['id', 'lot_id', 'serial_number'])
-            ->groupBy('lot_id')
-            ->map(fn ($serials) => $serials->map(fn ($s) => [
-                'id' => $s->id,
-                'serial_number' => $s->serial_number,
-            ])->values()->all())
-            ->all();
     }
 }

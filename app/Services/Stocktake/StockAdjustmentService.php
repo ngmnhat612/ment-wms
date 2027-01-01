@@ -594,6 +594,33 @@ class StockAdjustmentService
         return $result;
     }
 
+    public function availableSerialsByLot(InventoryCheck $inventoryCheck): array
+    {
+        $lotIds = $inventoryCheck->details
+            ->filter(fn ($d) => $d->serial_id === null
+                && $d->product?->tracking_type === TrackingType::LotAndSerial)
+            ->pluck('lot_id')
+            ->unique()
+            ->filter()
+            ->values();
+
+        if ($lotIds->isEmpty()) {
+            return [];
+        }
+
+        return Serial::query()
+            ->whereIn('lot_id', $lotIds)
+            ->inStock()
+            ->orderBy('serial_number')
+            ->get(['id', 'lot_id', 'serial_number'])
+            ->groupBy('lot_id')
+            ->map(fn ($serials) => $serials->map(fn ($s) => [
+                'id' => $s->id,
+                'serial_number' => $s->serial_number,
+            ])->values()->all())
+            ->all();
+    }
+
     private function buildExpandedDetail($detail, int $serialId, float $systemQty, float $actualQty)
     {
         $expanded = $detail->replicate();

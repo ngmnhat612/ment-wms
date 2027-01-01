@@ -3,38 +3,39 @@
 namespace App\Http\Controllers;
 
 use App\Models\Master\Account;
-use App\Models\Master\Department;
-use App\Models\Master\Employee;
 use App\Services\Permission\PermissionOverrideService;
+use App\Services\Permission\PermissionQueryService;
 use App\Services\Permission\PermissionResolver;
 use App\Services\Permission\RoleDefaultService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
-use Spatie\Permission\Models\Role;
 
 class PermissionController extends Controller
 {
     public function __construct(
         private readonly RoleDefaultService $defaults,
         private readonly PermissionOverrideService $overrides,
+        private readonly PermissionQueryService $queryService,
     ) {}
 
     public function defaults(Request $request): View
     {
         Gate::authorize('permission.manage');
 
-        $roles = Role::whereIn('name', RoleDefaultService::ROLES)->orderBy('id')->get();
-        $departments = Department::orderBy('name')->get();
+        $roles = $this->queryService->configurableRoles();
+        $departments = $this->queryService->allDepartments();
         $role = $roles->firstWhere('id', (int) $request->query('role_id')) ?? $roles->first();
         $department = $departments->firstWhere('id', (int) $request->query('department_id')) ?? $departments->first();
         $ready = $role && $department;
 
         return view('permissions.defaults', [
-            'roles' => $roles, 'departments' => $departments, 'role' => $role, 'department' => $department,
+            'roles' => $roles,
+            'departments' => $departments,
+            'role' => $role,
+            'department' => $department,
             'editable' => $this->defaults->editable(),
             'current' => $ready ? $this->defaults->current($role, $department) : [],
             'affected' => $ready ? $this->defaults->affectedCount($role, $department) : 0,
@@ -55,8 +56,8 @@ class PermissionController extends Controller
 
         return $this->attempt(fn () => $this->defaults->save(
             $request->user(),
-            Role::findById((int) $data['role_id'], 'web'),
-            Department::findOrFail($data['department_id']),
+            $this->queryService->findRoleById((int) $data['role_id']),
+            $this->queryService->findDepartmentOrFail((int) $data['department_id']),
             $data['permissions'] ?? [],
             $data['reason'] ?? '',
         ), 'Đã lưu quyền mặc định.');
@@ -66,48 +67,12 @@ class PermissionController extends Controller
     {
         Gate::authorize('permission.manage');
 
-        $search = trim((string) $request->query('search'));
-        $sortReq = (string) $request->query('sort', '');
-        $sortDir = in_array($request->query('dir'), ['asc', 'desc'], true) ? $request->query('dir') : 'asc';
-
-        $query = Account::with('employee.department', 'roles')
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('username', 'like', "%{$search}%")
-                ->orWhereHas('employee', fn ($e) => $e->where('name', 'like', "%{$search}%"))));
-
-        if ($sortReq === 'employee') {
-            $query->orderBy(
-                Employee::select('name')
-                    ->whereColumn('employees.id', 'accounts.employee_id')
-                    ->limit(1),
-                $sortDir
-            );
-        } elseif ($sortReq === 'department') {
-            $query->orderBy(
-                Employee::select('departments.name')
-                    ->join('departments', 'departments.id', '=', 'employees.department_id')
-                    ->whereColumn('employees.id', 'accounts.employee_id')
-                    ->limit(1),
-                $sortDir
-            );
-        } elseif ($sortReq === 'role') {
-            $query->orderBy(
-                DB::table('model_has_roles')
-                    ->select('roles.name')
-                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                    ->whereColumn('model_has_roles.model_id', 'accounts.id')
-                    ->where('model_has_roles.model_type', Account::class)
-                    ->limit(1),
-                $sortDir
-            );
-        } elseif ($sortReq === 'username') {
-            $query->orderBy('username', $sortDir);
-        } else {
-            $query->orderBy('username');
-        }
-
         return view('permissions.accounts', [
-            'accounts' => $query->orderBy('accounts.id')->paginate(20)->withQueryString(),
+            'accounts' => $this->queryService->paginateAccounts(
+                trim((string) $request->query('search')),
+                (string) $request->query('sort', ''),
+                (string) $request->query('dir', 'asc'),
+            ),
         ]);
     }
 

@@ -92,6 +92,11 @@ class Product extends Model
         return $this->hasOne(ReorderRule::class);
     }
 
+    public function putawayRules(): HasMany
+    {
+        return $this->hasMany(PutawayRule::class, 'product_id');
+    }
+
     public function putawayRule(): HasOne
     {
         return $this->hasOne(PutawayRule::class, 'product_id');

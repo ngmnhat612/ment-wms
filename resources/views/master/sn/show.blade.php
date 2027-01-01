@@ -63,12 +63,17 @@
         </tr>
       </x-slot:head>
 
+      @php
+        $canViewReceipt = auth()->user()?->can('receipt.view') ?? false;
+        $canViewIssue = auth()->user()?->can('issue.view') ?? false;
+      @endphp
+
       @forelse ($ledgers as $row)
         @php
           $isIn = $row->direction === 'in';
           $docUrl = $isIn
-            ? route('receipts.show', $row->document_id)
-            : route('issues.show', $row->document_id);
+            ? ($canViewReceipt ? route('receipts.show', $row->document_id) : null)
+            : ($canViewIssue ? route('issues.show', $row->document_id) : null);
           $hasSerials = (int) ($row->serial_count ?? 0) > 0;
         @endphp
         <tr>
@@ -103,7 +108,7 @@
             @if ($hasSerials)
               <x-ui.row-actions>
                 <x-ui.row-action type="detail" title="Xem chi tiết Sê-ri"
-                  :data-sn-serials-url="route('master.sn.serials', ['sn' => $sn, 'direction' => $row->direction, 'line_id' => $row->line_id])" />
+                  :data-serial-modal-url="route('master.sn.serials', ['sn' => $sn, 'direction' => $row->direction, 'line_id' => $row->line_id])" />
               </x-ui.row-actions>
             @else
               <span class="text-body-secondary">-</span>
@@ -116,108 +121,6 @@
     </x-ui.data-table>
   </div>
 
-  <div class="modal fade" id="snSerialsModal" tabindex="-1" aria-labelledby="snSerialsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h6 class="modal-title fw-semibold" id="snSerialsModalLabel">Chi tiết Sê-ri</h6>
-          <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Đóng"></button>
-        </div>
-        <div class="modal-body">
-          <x-ui.alert type="info" class="mb-3"><strong id="snSerialsMeta"></strong></x-ui.alert>
-          <div id="snSerialsLoading" class="text-center py-4 text-body-secondary">
-            <div class="spinner-border spinner-border-sm me-2"></div> Đang tải...
-          </div>
-          <div id="snSerialsError" class="alert alert-danger small d-none mb-0"></div>
-          <div id="snSerialsList" class="d-none">
-            <div class="table-responsive wms-scroll-locations border rounded" data-wms-datagrid="false">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th class="text-center col-idx">#</th>
-                    <th>Sê-ri</th>
-                  </tr>
-                </thead>
-                <tbody id="snSerialsBody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-coreui-dismiss="modal">Đóng</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <x-ui.serial-detail-modal />
 
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const modalEl   = document.getElementById('snSerialsModal');
-  const metaEl    = document.getElementById('snSerialsMeta');
-  const loadingEl = document.getElementById('snSerialsLoading');
-  const errorEl   = document.getElementById('snSerialsError');
-  const listEl    = document.getElementById('snSerialsList');
-  const bodyEl    = document.getElementById('snSerialsBody');
-  if (!modalEl || !bodyEl) return;
-
-  document.addEventListener('click', function (e) {
-    const btn = e.target.closest('[data-sn-serials-url]');
-    if (!btn) return;
-
-    const url = btn.getAttribute('data-sn-serials-url');
-    metaEl.textContent = '';
-    loadingEl.classList.remove('d-none');
-    errorEl.classList.add('d-none');
-    listEl.classList.add('d-none');
-    bodyEl.innerHTML = '';
-
-    coreui.Modal.getOrCreateInstance(modalEl).show();
-
-    fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        loadingEl.classList.add('d-none');
-        const lotPart = data.lot_number ? 'Lô ' + data.lot_number + ' - ' : '';
-        metaEl.textContent = lotPart + (data.product_name || '-') + (data.product_code ? ' (' + data.product_code + ')' : '');
-
-        const serials = Array.isArray(data.serials) ? data.serials : [];
-        if (!serials.length) {
-          errorEl.textContent = 'Không có Sê-ri nào.';
-          errorEl.classList.remove('d-none');
-          return;
-        }
-
-        serials.forEach(function (item, idx) {
-          const tr = document.createElement('tr');
-          const th = document.createElement('th');
-          th.scope = 'row';
-          th.className = 'text-center';
-          th.textContent = String(idx + 1);
-
-          const td = document.createElement('td');
-          const code = document.createElement('code');
-          code.className = 'text-primary fw-medium';
-          code.textContent = item.serial_number;
-          td.appendChild(code);
-
-          tr.appendChild(th);
-          tr.appendChild(td);
-          bodyEl.appendChild(tr);
-        });
-        listEl.classList.remove('d-none');
-      })
-      .catch(function () {
-        loadingEl.classList.add('d-none');
-        errorEl.textContent = 'Có lỗi xảy ra khi tải dữ liệu Sê-ri.';
-        errorEl.classList.remove('d-none');
-      });
-  });
-});
-</script>
-@endpush

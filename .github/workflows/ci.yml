@@ -48,10 +48,13 @@ jobs:
       - name: Code style check (Laravel Pint)
         run: ./vendor/bin/pint --test
 
-      - name: Install npm dependencies and build assets
+      - name: Install npm dependencies and audit
         run: |
           npm ci
-          npm run build
+          npm audit --omit=dev --audit-level=high
+
+      - name: Build frontend assets
+        run: npm run build
 
       - name: Prepare environment for tests
         run: |
@@ -60,3 +63,75 @@ jobs:
 
       - name: Run automated test suite (parallel)
         run: php artisan test --parallel --processes=4
+
+  sqlsrv-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: 'CiSqlServer#2026!Strong'
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiSqlServer#2026!Strong' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2 with SQL Server drivers
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo_sqlite, pdo_sqlsrv, sqlsrv, sqlite3, xml, zip
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Create SQL Server test database
+        run: |
+          php -r '
+            $pdo = new PDO(
+              "sqlsrv:Server=127.0.0.1,1433;Encrypt=no;TrustServerCertificate=true",
+              "sa",
+              "CiSqlServer#2026!Strong",
+              [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            );
+            $pdo->exec("IF DB_ID(N'\''ment_wms_ci'\'') IS NULL CREATE DATABASE [ment_wms_ci];");
+          '
+
+      - name: Prepare SQL Server environment and schema
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlsrv/' .env
+          sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i 's/^DB_PORT=.*/DB_PORT=1433/' .env
+          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=ment_wms_ci/' .env
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=sa/' .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=CiSqlServer#2026!Strong/' .env
+          sed -i 's/^DB_ENCRYPT=.*/DB_ENCRYPT=no/' .env
+          sed -i 's/^DB_TRUST_SERVER_CERTIFICATE=.*/DB_TRUST_SERVER_CERTIFICATE=true/' .env
+          php artisan key:generate --ansi
+          php artisan migrate --force
+          php artisan db:seed --force
+
+      - name: Run live SQL Server concurrency tests
+        env:
+          REQUIRE_SQLSRV_TESTS: '1'
+        run: php artisan test tests/Feature/Concurrency/SqlServerRowLockTest.php tests/Feature/Concurrency/SqlServerConcurrencyFixTest.php

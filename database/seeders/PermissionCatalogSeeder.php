@@ -30,20 +30,33 @@ class PermissionCatalogSeeder extends Seeder
                     $group = ($role->name === 'Quản lý' ? 'ql' : 'nv')
                         .($department->name === ReservedWarehouseDepartmentName::NAME ? 'k' : '');
                     $pair = ['role_id' => $role->id, 'department_id' => $department->id];
-                    $configured = DB::table('role_department_permissions')->where($pair)->exists();
+                    $existingPermIds = DB::table('role_department_permissions')
+                        ->where($pair)
+                        ->pluck('permission_id')
+                        ->flip()
+                        ->all();
+                    $stateExists = DB::table('role_department_permission_states')->where($pair)->exists();
+                    $configured = $stateExists || $existingPermIds !== [];
                     $rows = [];
 
                     foreach ($catalog as $name => $definition) {
                         $permission = $permissions[$name];
 
                         if (in_array($group, $definition['default'], true)
-                            && (! $configured || $permission->wasRecentlyCreated)) {
+                            && (! $configured || $permission->wasRecentlyCreated)
+                            && ! isset($existingPermIds[$permission->id])) {
                             $rows[] = $pair + ['permission_id' => $permission->id, 'created_at' => now(), 'updated_at' => now()];
                         }
                     }
 
                     if ($rows) {
-                        DB::table('role_department_permissions')->insertOrIgnore($rows);
+                        DB::table('role_department_permissions')->insert($rows);
+                    }
+
+                    if (! $stateExists) {
+                        DB::table('role_department_permission_states')->insert(
+                            $pair + ['seeded_at' => now()]
+                        );
                     }
                 }
             }

@@ -10,14 +10,14 @@ MenT WMS được xây dựng theo kiến trúc **Modular Monolith** trên nền
 
 | Thành phần | Công nghệ / Thư viện | Vai trò |
 | :--- | :--- | :--- |
-| **Backend** | PHP `^8.2` (`8.2.37+`), Laravel `12.78` | Framework chính, Routing, Eloquent ORM, Validation, Gate/Policy, `SecurityHeaders` |
-| **CSDL** | SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (56 migrations + `DemoWorkflowSeeder` đầy đủ luồng demo) |
+| **Backend** | PHP `^8.2` (`8.2.37+`), Laravel `12.78` | Framework chính, Routing, Eloquent ORM (`Model::preventLazyLoading` ngoài production), Validation, Gate/Policy, `SecurityHeaders`, `TrustProxies`, `GET /health` |
+| **CSDL** | SQL Server (production), SQLite `:memory:` (test) | Lưu trữ dữ liệu quan hệ (58 migrations + `DemoWorkflowSeeder` đầy đủ luồng demo) |
 | **Phân quyền** | `spatie/laravel-permission ^6.25` + `PermissionResolver` tùy biến | RBAC theo Chức vụ × Bộ phận + Ghi đè theo tài khoản (87 quyền) |
 | **Nhật ký hệ thống** | `spatie/laravel-activitylog ^4.12` + `ActivityLogPresenter` | Audit trail tự động cho chứng từ, danh mục, phân quyền, xác thực |
 | **Thời gian thực** | `laravel/reverb ^1.10`, `laravel-echo`, `pusher-js` | Đẩy thông báo nghiệp vụ kho theo thời gian thực qua WebSocket |
 | **Xuất / Nhập dữ liệu** | `maatwebsite/excel ^3.1`, `barryvdh/laravel-dompdf ^3.1` | Xuất Excel theo chunk, nhập Excel phiếu yêu cầu, xuất PDF tiếng Việt (DejaVu) |
 | **Mã vạch** | `picqer/php-barcode-generator ^3.2` | Sinh mã vạch in phiếu và tem vật tư |
-| **Frontend & UI** | Vite `^7.0.7`, CoreUI Free `5.5.0`, Bootstrap 5, Chart.js | Giao diện Light Mode (Primary `#285658`), 17 component Blade `x-ui.*` |
+| **Frontend & UI** | Vite `^7.0.7`, CoreUI Free `5.5.0`, Bootstrap 5, Chart.js | Giao diện Light Mode (Primary `#285658`), 34 component Blade `x-ui.*` |
 | **Kiểm thử** | PHPUnit `^11.5` | Unit, Feature, End-to-End Flow, Ma trận phân quyền, UI Guardrails |
 
 ---
@@ -142,7 +142,9 @@ flowchart TD
 ### 5.2. Lớp bảo vệ bổ sung
 - **Quyền xem tồn kho mặc định:** Quyền `inventory.view` được cấp mặc định cho toàn bộ tổ hợp chức vụ × bộ phận (`qlk`, `nvk`, `ql`, `nv`) để mọi bộ phận đều tra cứu được Tồn kho hiện tại.
 - **Ràng buộc nghiệp vụ trên Policy:** Ví dụ in phiếu nhập/xuất yêu cầu vừa có quyền xem vừa thuộc bộ phận `Kho` (hoặc `Admin`); sửa/hủy phiếu đã hoàn thành yêu cầu thêm quyền duyệt (`receipt.approve` / `issue.complete`).
-- **Bảo mật HTTP & DOM:** Middleware `SecurityHeaders` gắn `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` cho mọi response web; phía frontend render dữ liệu động qua DOM API + `textContent` tránh XSS; toàn bộ file Excel export dùng `WithCustomValueBinder` (`TYPE_STRING`) chống Excel Formula Injection.
+- **Bảo mật HTTP & DOM:** Middleware `SecurityHeaders` gắn `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies: none` và `Strict-Transport-Security` (khi chạy HTTPS); `TrustProxies::at(...)` đọc cấu hình `TRUSTED_PROXIES` trong `AppServiceProvider`; rate limit (`throttle`) cho đổi mật khẩu, import Excel và export nặng; phía frontend render dữ liệu động qua DOM API + `textContent` tránh XSS; toàn bộ file Excel export dùng `WithCustomValueBinder` (`TYPE_STRING`) chống Excel Formula Injection.
+- **Idempotency phân quyền & tương thích SQL Server:** Bảng `role_department_permission_states` theo dõi các cặp `(role, department)` đã khởi tạo để `PermissionCatalogSeeder` không khôi phục nhầm quyền đã bị thu hồi; toàn bộ luồng seed/migration tránh `insertOrIgnore()` vốn không được `SqlServerGrammar` hỗ trợ.
+- **Giám sát sức khỏe (`GET /health`):** Endpoint `HealthController` chạy ngoài nhóm `web` (không chạm bảng `sessions`), kiểm tra `SELECT 1` trên DB và trả `200`/`503` JSON với `Cache-Control: no-store`.
 - **Điều hướng & ẩn menu theo quyền:** Tài khoản không có quyền `dashboard.view` sau khi đăng nhập được điều hướng thống nhất về **Trang chủ (`/home`)**; toàn bộ mục menu, nhóm dropdown và tiêu đề phân khu không đủ quyền được ẩn hoàn toàn trên sidebar (`sidebar.blade.php`).
 - **Tài khoản hệ thống được bảo vệ (`is_protected`):** Không thể xóa hoặc khóa tài khoản Admin gốc; Admin không thể tự xóa/ngưng hoạt động hồ sơ nhân viên của chính mình.
 - **Audit Log (`ActivityLog`):** Ghi nhận mọi thao tác tạo/sửa/xóa/duyệt/hủy/phân quyền/đăng nhập (tự động lọc bỏ các trường nhạy cảm như `password`, `token`, `secret`).
@@ -162,7 +164,7 @@ flowchart TD
 Tài liệu đặc tả trực tiếp tại [`docs/design-system.html`](design-system.html) và trang xem trước live tại `/dev/design-system` (môi trường `local`).
 
 - **Nền tảng:** CoreUI Free `5.5.0` Light Mode, biến màu thương hiệu Primary `#285658` (`resources/css/tokens.css`, sidebar dùng nền Primary với hover/active pha đen `rgba(0, 0, 0, 0.18)`), cỡ chữ cơ sở `0.875rem` (14px), font `system-ui` offline, số liệu căn thẳng bằng `tabular-nums`.
-- **Thư viện 17 Blade Components (`resources/views/components/ui/`):** `page-header`, `stat-card` (`solid` & `icon`), `inline-filter`, `filter-bar`, `filter-button`, `section-card`, `status-badge`, `code`, `sort-th`, `row-actions`, `empty-state`, `pagination`, `form-field`, `form-errors`, `delete-modal`, `confirm-modal` (hỗ trợ `:lock-version`), `submission-token` (token dùng một lần chống gửi trùng).
+- **Thư viện 34 Blade Components (`resources/views/components/ui/`):** gồm nhóm layout/hiển thị (`page-header`, `section-card`, `stat-card`, `meta-item`, `entity-cell`, `status-badge`, `code`, `lot`, `qty`, `icon`, `alert`, `empty-state`, `pagination`), bảng & bộ lọc (`data-table`, `sort-th`, `inline-filter`, `filter-bar`, `filter-button`, `search-input`, `date-input`, `row-actions`, `row-action`), form & tương tác (`button`, `form-field`, `form-errors`, `autocomplete`, `multi-select`, `status-radio`, `submission-token`), và hộp thoại (`form-modal`, `confirm-modal` hỗ trợ `:lock-version`, `delete-modal`, `serial-detail-modal`, `offcanvas`).
 - **4 Component tự xây chuẩn CoreUI 5 (thay thế bản Pro tính phí):**
   - **WMS Autocomplete + Combobox** (`resources/js/autocomplete.js`, `resources/css/autocomplete.css`): tìm kiếm không dấu tiếng Việt, tự nâng cấp cả `<select data-wms-autocomplete>` lẫn `<input list="...">`, tự đóng menu sau khi chọn, menu portal trên `document.body` tránh bị cắt bởi `.table-responsive`.
   - **WMS Multi Select** (`resources/js/multi-select.js`, `resources/css/multi-select.css`): hỗ trợ cả chế độ chọn danh sách checkbox và tạo thẻ tự do (nhập hàng loạt sê-ri).
@@ -185,4 +187,4 @@ Bộ kiểm thử chạy trên SQLite `:memory:` với `RefreshDatabase`, tổ c
   - `ActivityLog/`, `Reports/`, `Dashboard/`, `Validation/` — Kiểm thử audit trail, báo cáo Excel/PDF, giới hạn số lượng query (chống N+1), và toàn bộ quy tắc `FormRequest`.
   - `Concurrency/` - Kiểm thử xung đột phiên bản (`lock_version`), tranh chấp Sửa/Duyệt/Hủy/Xóa/Đếm kiểm kê/Điều chỉnh/Tồn kho (`DocumentConcurrencyTest`, `ConcurrencyHardeningFeatureTest`), và kiểm chứng khóa dòng thực sự bằng **2 kết nối & 2 tiến trình độc lập trên SQL Server** (`SqlServerRowLockTest`, `SqlServerConcurrencyFixTest`).
   - `Ui/SharedComponentsTest.php` - Kiểm thử tự động các component `x-ui.*` và bộ quy tắc UI Guardrails trên toàn bộ Blade views.
-- **Tự động hóa CI (`.github/workflows/ci.yml`):** Chạy `composer audit`, `pint --test`, `npm run build` và `php artisan test --parallel` trên mọi PR vào `main`. Hỗ trợ chạy nhanh `php artisan test --parallel --exclude-group=slow` khi phát triển cục bộ.
+- **Tự động hóa CI (`.github/workflows/ci.yml`):** Chạy 2 job song song trên mọi PR/push vào `main`: `verify` (`composer audit --locked`, `pint --test`, `npm ci`, `npm audit --omit=dev --audit-level=high`, `npm run build`, `php artisan test --parallel`) và `sqlsrv-concurrency` (container `mcr.microsoft.com/mssql/server:2022-latest`, `migrate`, `db:seed`, `REQUIRE_SQLSRV_TESTS=1` cho `SqlServerRowLockTest` & `SqlServerConcurrencyFixTest`). Hỗ trợ chạy nhanh `php artisan test --parallel --exclude-group=slow` khi phát triển cục bộ.

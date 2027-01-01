@@ -94,6 +94,25 @@ class PermissionFoundationTest extends TestCase
         $this->seed(PermissionCatalogSeeder::class);
         $this->assertSame($count, DB::table('role_department_permissions')->count());
 
+        $staffRoleId = DB::table('roles')->where('name', 'Nhân viên')->value('id');
+        DB::table('role_department_permissions')
+            ->where('role_id', $staffRoleId)
+            ->where('department_id', $dien->id)
+            ->delete();
+
+        $this->seed(PermissionCatalogSeeder::class);
+        $this->assertFalse(
+            DB::table('role_department_permissions')
+                ->where('role_id', $staffRoleId)
+                ->where('department_id', $dien->id)
+                ->exists(),
+            'Seeder không được khôi phục lại quyền mặc định của cặp (role, department) đã từng khởi tạo và bị xóa hết quyền.'
+        );
+
+        $moi = Department::factory()->create(['name' => 'Cơ khí mới']);
+        $this->seed(PermissionCatalogSeeder::class);
+        $this->assertTrue($has('Nhân viên', $moi, 'stock_request.create'));
+
         $this->actingAs($this->account('Admin'))->delete(route('master.department.destroy', $dien))
             ->assertSessionHas('success');
     }

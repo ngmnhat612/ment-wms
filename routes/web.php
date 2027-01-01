@@ -155,7 +155,9 @@ Route::middleware('auth')->group(function () {
     Route::get('inventory/lot-serials', [InventoryController::class, 'lotSerials'])->name('inventory.lotSerials');
     Route::post('inventory/update-location', [InventoryController::class, 'updateLocation'])->name('inventory.updateLocation');
     Route::get('inventory/ledger', [StockLedgerController::class, 'index'])->name('inventory.ledger');
-    Route::get('inventory/ledger/export', [StockLedgerController::class, 'export'])->name('inventory.ledger.export');
+    Route::get('inventory/ledger/export', [StockLedgerController::class, 'export'])
+        ->middleware('throttle:60,1')
+        ->name('inventory.ledger.export');
     Route::get('inventory/ledger/{ledger}/serials', [StockLedgerController::class, 'serials'])
         ->whereNumber('ledger')->name('inventory.ledger.serials');
 
@@ -165,6 +167,7 @@ Route::middleware('auth')->group(function () {
     Route::get('stock-in-requests/template', [StockInRequestController::class, 'template'])
         ->name('stock-in-requests.template');
     Route::post('stock-in-requests/import', [StockInRequestController::class, 'import'])
+        ->middleware('throttle:60,1')
         ->name('stock-in-requests.import');
     Route::resource('stock-in-requests', StockInRequestController::class)->except(['index', 'destroy']);
     Route::post('stock-in-requests/{stock_in_request}/complete', [StockInRequestController::class, 'complete'])
@@ -177,6 +180,7 @@ Route::middleware('auth')->group(function () {
     Route::get('stock-out-requests/template', [StockOutRequestController::class, 'template'])
         ->name('stock-out-requests.template');
     Route::post('stock-out-requests/import', [StockOutRequestController::class, 'import'])
+        ->middleware('throttle:60,1')
         ->name('stock-out-requests.import');
     Route::resource('stock-out-requests', StockOutRequestController::class)->except(['index', 'destroy']);
     Route::post('stock-out-requests/{stock_out_request}/complete', [StockOutRequestController::class, 'complete'])
@@ -200,6 +204,7 @@ Route::middleware('auth')->group(function () {
     Route::get('stocktakes/{stocktake}/print', [InventoryCheckController::class, 'printSheet'])
         ->name('stocktakes.print');
     Route::get('stocktakes/{stocktake}/export-discrepancy', [InventoryCheckController::class, 'exportDiscrepancy'])
+        ->middleware('throttle:60,1')
         ->name('stocktakes.export-discrepancy');
 
     Route::scopeBindings()->group(function () {
@@ -221,19 +226,19 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('reports/alerts')->name('reports.alerts.')->controller(ReportAlertController::class)->group(function () {
         Route::get('below-min', 'belowMin')->name('below_min');
-        Route::get('below-min/export', 'exportBelowMin')->name('below_min.export');
-        Route::get('below-min/pdf', 'pdfBelowMin')->name('below_min.pdf');
+        Route::get('below-min/export', 'exportBelowMin')->middleware('throttle:60,1')->name('below_min.export');
+        Route::get('below-min/pdf', 'pdfBelowMin')->middleware('throttle:60,1')->name('below_min.pdf');
         Route::get('slow-moving', 'slowMoving')->name('slow_moving');
-        Route::get('slow-moving/export', 'exportSlowMoving')->name('slow_moving.export');
-        Route::get('slow-moving/pdf', 'pdfSlowMoving')->name('slow_moving.pdf');
+        Route::get('slow-moving/export', 'exportSlowMoving')->middleware('throttle:60,1')->name('slow_moving.export');
+        Route::get('slow-moving/pdf', 'pdfSlowMoving')->middleware('throttle:60,1')->name('slow_moving.pdf');
         Route::get('near-expiry', 'nearExpiry')->name('near_expiry');
-        Route::get('near-expiry/export', 'exportNearExpiry')->name('near_expiry.export');
-        Route::get('near-expiry/pdf', 'pdfNearExpiry')->name('near_expiry.pdf');
+        Route::get('near-expiry/export', 'exportNearExpiry')->middleware('throttle:60,1')->name('near_expiry.export');
+        Route::get('near-expiry/pdf', 'pdfNearExpiry')->middleware('throttle:60,1')->name('near_expiry.pdf');
     });
 
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/export', [ReportController::class, 'exportExcel'])->name('reports.export');
-    Route::get('reports/pdf', [ReportController::class, 'exportPdf'])->name('reports.pdf');
+    Route::get('reports/export', [ReportController::class, 'exportExcel'])->middleware('throttle:60,1')->name('reports.export');
+    Route::get('reports/pdf', [ReportController::class, 'exportPdf'])->middleware('throttle:60,1')->name('reports.pdf');
 
     if (app()->isLocal()) {
         Route::get('dev/design-system', fn () => view('dev.design-system'))

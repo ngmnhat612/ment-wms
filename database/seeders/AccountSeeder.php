@@ -13,7 +13,7 @@ class AccountSeeder extends Seeder
     public function run(): void
     {
         if (app()->isProduction() && ! config('app.seed_demo', false)) {
-            $adminPassword = (string) env('SEED_ADMIN_PASSWORD', '');
+            $adminPassword = (string) config('app.seed_admin_password', '');
             if (strlen($adminPassword) < 12) {
                 throw new \RuntimeException(
                     'Trong môi trường production, vui lòng cấu hình SEED_ADMIN_PASSWORD (>= 12 ký tự) trước khi chạy AccountSeeder.'
@@ -22,7 +22,7 @@ class AccountSeeder extends Seeder
 
             $accounts = [[
                 'employee_code' => 'NV0001',
-                'username' => (string) env('SEED_ADMIN_USERNAME', 'admin@warehouse.local'),
+                'username' => (string) config('app.seed_admin_username', 'admin@warehouse.local'),
                 'password' => $adminPassword,
                 'role' => 'Admin',
                 'is_protected' => true,

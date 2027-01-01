@@ -41,13 +41,13 @@ class FormRequestRulesTest extends TestCase
             'Master\\Account\\StoreAccountRequest' => [
                 'employee_id' => 'required|exists:employees|unique:accounts',
                 'username' => 'required|string|max:100|unique:accounts|regex:/^[a-z0-9@_.]+$/',
-                'password' => 'required|confirmed|max:500',
+                'password' => 'required|confirmed|max:72',
                 'role' => 'required|string|exists:roles',
                 'account_status' => 'required|in:0,1',
             ],
             'Master\\Account\\UpdateAccountRequest' => [
                 'role' => 'required|string|exists:roles',
-                'new_password' => 'confirmed|max:500',
+                'new_password' => 'confirmed|max:72',
                 'account_status' => 'required|in:0,1',
             ],
             'Master\\Brand\\StoreBrandRequest' => [
@@ -443,7 +443,7 @@ class FormRequestRulesTest extends TestCase
             $this->assertTrue($passes('12345678', '12345678'), $request);
             $this->assertFalse($passes('1234567', '1234567'), $request);
             $this->assertFalse($passes('12345678', '87654321'), $request);
-            $this->assertFalse($passes(str_repeat('a', 501), str_repeat('a', 501)), $request);
+            $this->assertFalse($passes(str_repeat('a', 73), str_repeat('a', 73)), $request);
         }
     }
 

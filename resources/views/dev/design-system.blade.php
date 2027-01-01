@@ -50,7 +50,7 @@
   ];
 @endphp
 
-  <x-ui.page-header title="MenT WMS - Design System (33 Component x-ui.*)" subtitle="Trang xem trực tiếp toàn bộ component dùng chung chuẩn CoreUI 5 Free (chỉ bật ở môi trường local)">
+  <x-ui.page-header title="MenT WMS - Design System (34 Component x-ui.*)" subtitle="Trang xem trực tiếp toàn bộ component dùng chung chuẩn CoreUI 5 Free (chỉ bật ở môi trường local)">
     <x-slot:badge>
       <x-ui.status-badge label="Local Dev" color="info" />
     </x-slot:badge>
@@ -450,4 +450,5 @@
 
   <x-ui.delete-modal id="demoDeleteModal" noun="vật tư mẫu" :base="url('dev/design-system')" />
   <x-ui.confirm-modal id="demoConfirmModal" title="Xác nhận duyệt" message="Mẫu modal xác nhận hành động chuẩn CoreUI." confirm-label="Duyệt" variant="success" />
+  <x-ui.serial-detail-modal id="demoSerialDetailModal" show-status />
 @endsection

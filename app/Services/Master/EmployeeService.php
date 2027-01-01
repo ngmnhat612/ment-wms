@@ -14,6 +14,8 @@ use App\Services\Concurrency\LockManager;
 use App\Services\Permission\PermissionResolver;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
+use Spatie\Permission\Models\Role;
 use Throwable;
 
 class EmployeeService
@@ -48,6 +50,16 @@ class EmployeeService
     public function getActive(): Collection
     {
         return $this->employeeRepository->allActive();
+    }
+
+    public function findWithAccountRoles(int $id): ?Employee
+    {
+        return Employee::with('account.roles')->find($id);
+    }
+
+    public function availableRoles(): SupportCollection
+    {
+        return Role::pluck('name');
     }
 
     public function totalCount(): int

@@ -70,12 +70,17 @@
         </tr>
       </x-slot:head>
 
+      @php
+        $canViewRequest = auth()->user()?->can('stock_request.view') ?? false;
+      @endphp
+
       @forelse ($movements as $index => $movement)
         @php
           $status = $movement->status;
           $isReceipt = $movement->movement_type === 'receipt';
           $showRoute = $isReceipt ? 'receipts.show' : 'issues.show';
           $linkedRoute = $isReceipt ? 'stock-in-requests.show' : 'stock-out-requests.show';
+          $linkedHref = ($movement->linked_code && $canViewRequest) ? route($linkedRoute, $movement->linked_id) : null;
         @endphp
         <tr>
           <th scope="row" class="text-center">
@@ -86,7 +91,7 @@
             <x-ui.code :value="$movement->code" :href="route($showRoute, $movement->id)" />
           </td>
           <td class="small">
-            <x-ui.code :value="$movement->linked_code" :href="$movement->linked_code ? route($linkedRoute, $movement->linked_id) : null" />
+            <x-ui.code :value="$movement->linked_code" :href="$linkedHref" />
           </td>
           <td>
             <x-ui.entity-cell :name="$movement->created_by" :code="$movement->created_by_code" />

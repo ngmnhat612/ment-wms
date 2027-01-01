@@ -201,6 +201,7 @@ class WmsSelectAutocomplete {
     }
 
     this.activeIndex = this.filtered.findIndex((o) => o.value === currentValue);
+    const frag = document.createDocumentFragment();
 
     this.filtered.forEach((opt, idx) => {
       const li = document.createElement('li');
@@ -221,8 +222,10 @@ class WmsSelectAutocomplete {
         this.choose(opt);
       });
 
-      this.menu.appendChild(li);
+      frag.appendChild(li);
     });
+
+    this.menu.appendChild(frag);
   }
 
   open(query = '') {
@@ -360,6 +363,15 @@ class WmsSelectAutocomplete {
     this.observer = new MutationObserver(() => this.syncFromSelect());
     this.observer.observe(this.select, { attributes: true, attributeFilter: ['disabled', 'class'] });
   }
+
+  dispose() {
+    this.close(false);
+    this.observer?.disconnect();
+    window.removeEventListener('scroll', this._onReposition, true);
+    window.removeEventListener('resize', this._onReposition);
+    this.menu?.remove();
+    instances.delete(this.select);
+  }
 }
 
 class WmsDatalistAutocomplete {
@@ -479,6 +491,7 @@ class WmsDatalistAutocomplete {
     }
 
     this.activeIndex = this.filtered.findIndex((o) => o.value === currentValue);
+    const frag = document.createDocumentFragment();
 
     this.filtered.forEach((opt, idx) => {
       const li = document.createElement('li');
@@ -506,8 +519,10 @@ class WmsDatalistAutocomplete {
         this.choose(opt);
       });
 
-      this.menu.appendChild(li);
+      frag.appendChild(li);
     });
+
+    this.menu.appendChild(frag);
   }
 
   open(query = '') {
@@ -652,6 +667,22 @@ class WmsDatalistAutocomplete {
       attributeFilter: ['disabled', 'readonly', 'class', 'list'],
     });
   }
+
+  dispose() {
+    this.close();
+    this.observer?.disconnect();
+    window.removeEventListener('scroll', this._onReposition, true);
+    window.removeEventListener('resize', this._onReposition);
+    this.menu?.remove();
+    instances.delete(this.input);
+  }
+}
+
+const IGNORED_MUTATION_SELECTOR = '.wms-ac-menu, .wms-ms-menu, .wms-dg-popover, .toast-container, .wms-ac-actions, .wms-ms-actions';
+
+function isIgnoredElement(el) {
+  if (!(el instanceof Element)) return true;
+  return Boolean(el.matches(IGNORED_MUTATION_SELECTOR) || el.closest(IGNORED_MUTATION_SELECTOR));
 }
 
 export function initAutocompletes(root = document) {
@@ -670,6 +701,22 @@ export function initAutocompletes(root = document) {
   });
 }
 
+export function disposeAutocompletes(root) {
+  if (!(root instanceof Element)) return;
+
+  if (instances.has(root) && !root.isConnected) {
+    instances.get(root).dispose();
+  }
+
+  if (root.childElementCount === 0) return;
+
+  root.querySelectorAll('select[data-wms-autocomplete], input[data-wms-list], input[list]').forEach((el) => {
+    if (instances.has(el) && !el.isConnected) {
+      instances.get(el).dispose();
+    }
+  });
+}
+
 function watchDynamicElements() {
   if (!document.body) return;
 
@@ -679,18 +726,27 @@ function watchDynamicElements() {
         if (m.target.hasAttribute('list') && !instances.has(m.target)) {
           instances.set(m.target, new WmsDatalistAutocomplete(m.target));
         }
-      } else if (m.type === 'childList') {
-        m.addedNodes.forEach((node) => {
-          if (!(node instanceof Element)) return;
-          if (node.matches('select[data-wms-autocomplete]') && !instances.has(node)) {
-            instances.set(node, new WmsSelectAutocomplete(node));
-          } else if (node.matches('input[list]') && !instances.has(node)) {
-            instances.set(node, new WmsDatalistAutocomplete(node));
-          } else if (node.querySelector) {
-            initAutocompletes(node);
-          }
-        });
+        continue;
       }
+
+      if (m.type !== 'childList') continue;
+      if (isIgnoredElement(m.target)) continue;
+
+      m.removedNodes.forEach((node) => {
+        if (!(node instanceof Element) || node.isConnected || isIgnoredElement(node)) return;
+        disposeAutocompletes(node);
+      });
+
+      m.addedNodes.forEach((node) => {
+        if (!(node instanceof Element) || isIgnoredElement(node)) return;
+        if (node.matches('select[data-wms-autocomplete]') && !instances.has(node)) {
+          instances.set(node, new WmsSelectAutocomplete(node));
+        } else if (node.matches('input[list]') && !instances.has(node)) {
+          instances.set(node, new WmsDatalistAutocomplete(node));
+        } else if (node.childElementCount > 0) {
+          initAutocompletes(node);
+        }
+      });
     }
   });
 
@@ -704,6 +760,7 @@ function watchDynamicElements() {
 
 window.WmsAutocomplete = {
   init: initAutocompletes,
+  dispose: disposeAutocompletes,
 };
 
 document.addEventListener('DOMContentLoaded', () => {

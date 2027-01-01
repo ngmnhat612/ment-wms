@@ -16,17 +16,25 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$EnvFile = (Join-Path (Split-Path $PSScriptRoot -Parent) ".env"),
+    [string]$EnvFile = "",
     [string]$Server = "",
     [string]$Database = "",
     [string]$Username = "",
     [string]$Password = "",
-    [string]$BackupDir = (Join-Path (Split-Path $PSScriptRoot -Parent) "storage\backups"),
+    [string]$BackupDir = "",
     [int]$RetentionDays = 14,
     [string]$DockerContainer = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+$repoRoot = Split-Path $PSScriptRoot -Parent
+if ([string]::IsNullOrWhiteSpace($EnvFile)) {
+    $EnvFile = Join-Path $repoRoot ".env"
+}
+if ([string]::IsNullOrWhiteSpace($BackupDir)) {
+    $BackupDir = Join-Path $repoRoot "storage\backups"
+}
 
 function Read-DotEnv {
     param([string]$Path)

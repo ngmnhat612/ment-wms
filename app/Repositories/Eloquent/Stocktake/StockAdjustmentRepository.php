@@ -17,7 +17,8 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
     {
         return StockAdjustment::with([
             'inventoryCheck', 'createdBy.employee', 'approvedBy.employee',
-            'details.product', 'details.lot', 'details.uom',
+            'details.product', 'details.lot', 'details.serial', 'details.uom',
+            'details.checkDetail',
             'details.systemLocation', 'details.actualLocation',
         ])->find($id);
     }
@@ -88,6 +89,7 @@ class StockAdjustmentRepository implements StockAdjustmentRepositoryInterface
     public function lockDifferenceDetails(InventoryCheck $inventoryCheck, array $detailIds): Collection
     {
         return InventoryCheckDetail::query()
+            ->with(['product', 'lot', 'lockedByAdjustment'])
             ->where('inventory_check_id', $inventoryCheck->id)
             ->whereIn('id', $detailIds)
             ->where(function ($q) {

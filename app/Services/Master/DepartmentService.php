@@ -132,7 +132,10 @@ class DepartmentService
                     );
                 }
 
-                $this->guardNotInUse('departments', 'id', $target->id, 'Bộ phận', $target->name, ['role_department_permissions']);
+                $this->guardNotInUse('departments', 'id', $target->id, 'Bộ phận', $target->name, [
+                    'role_department_permissions',
+                    'role_department_permission_states',
+                ]);
 
                 $this->departmentRepository->delete($department);
             });

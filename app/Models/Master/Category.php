@@ -6,6 +6,7 @@ use App\Enums\ActiveStatus;
 use App\Models\Concerns\LogsMasterActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Category extends Model
@@ -55,6 +56,11 @@ class Category extends Model
     public function products()
     {
         return $this->hasMany(Product::class, 'category_id');
+    }
+
+    public function putawayRules(): HasMany
+    {
+        return $this->hasMany(PutawayRule::class, 'category_id');
     }
 
     public function putawayRule(): HasOne
