@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\UserGuideController;
 use App\Http\Middleware\AuthorizeBeforeValidation;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\SecurityHeaders;
@@ -19,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware(SecurityHeaders::class)
                 ->get('/health', HealthController::class)
                 ->name('health');
+
+            Route::middleware(SecurityHeaders::class)
+                ->get('/huong-dan', UserGuideController::class)
+                ->name('user-guide');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
