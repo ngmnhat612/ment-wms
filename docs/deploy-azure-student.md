@@ -113,8 +113,8 @@ Từ máy tính cá nhân (PowerShell trên Windows), SSH vào VM:
 
 ```powershell
 # Cấp quyền đọc riêng cho file khóa (chỉ làm 1 lần trên Windows)
-icacls .\ment-wms-key.pem /inheritance:r
-icacls .\ment-wms-key.pem /grant:r "$($env:USERNAME):(R)"
+icacls .\ment-wms-key.pem /reset
+icacls .\ment-wms-key.pem /inheritance:r /grant:r "$($env:USERNAME):(R)"
 
 ssh -i .\ment-wms-key.pem azureuser@<PUBLIC_IP_CUA_VM>
 ```
@@ -155,10 +155,11 @@ nano .env
 - `REVERB_APP_KEY=...`, `REVERB_APP_SECRET=...`
 - `VITE_REVERB_HOST="ment-wms-demo.southeastasia.cloudapp.azure.com"` *(trùng với host ở `APP_URL`)*
 
-Lưu file (`Ctrl+O`, `Enter`, `Ctrl+X`), sau đó sinh `APP_KEY`:
+Lưu file (`Ctrl+O`, `Enter`, `Ctrl+X`), sau đó sinh `APP_KEY` (không cần `vendor/` trước):
 
 ```bash
-php8.2 artisan key:generate
+APP_KEY_VAL="base64:$(openssl rand -base64 32)"
+sed -i "s|^APP_KEY=.*|APP_KEY=${APP_KEY_VAL}|" .env
 ```
 
 ### 5.3. Cấu hình Caddy (HTTPS tự động), Supervisor (Reverb) và Cron dọn thông báo

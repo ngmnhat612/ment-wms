@@ -12,7 +12,10 @@ ment-wms.southeastasia.cloudapp.azure.com {
     encode zstd gzip
 
     # Chặn truy cập mọi file ẩn (.env, .git, .htaccess...) trừ .well-known cho ACME
-    @dotfiles path_regexp dotfile ^/\.(?!well-known/)
+    @dotfiles {
+        path_regexp dotfile ^/\.
+        not path /.well-known/*
+    }
     respond @dotfiles 404
 
     # WebSocket Laravel Reverb (trình duyệt nối wss://<domain>/app/<key>)
