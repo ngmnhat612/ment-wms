@@ -87,8 +87,15 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'encrypt' => env('DB_ENCRYPT', 'no'),
-            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+            'encrypt' => is_bool($dbEncrypt = env('DB_ENCRYPT', 'no'))
+                ? ($dbEncrypt ? 'yes' : 'no')
+                : $dbEncrypt,
+            'trust_server_certificate' => is_bool($dbTrustCert = env('DB_TRUST_SERVER_CERTIFICATE', 'true'))
+                ? ($dbTrustCert ? 'true' : 'false')
+                : $dbTrustCert,
+            'login_timeout' => env('DB_LOGIN_TIMEOUT') !== null && env('DB_LOGIN_TIMEOUT') !== ''
+                ? (int) env('DB_LOGIN_TIMEOUT')
+                : null,
         ],
 
     ],
