@@ -14,6 +14,13 @@ Laravel 12 · Blade + CoreUI 5 · SQL Server · Vite · Laravel Reverb.
 - **Báo cáo**: Nhập - Xuất - Tồn và 3 báo cáo cảnh báo (Dưới định mức, Tồn đọng, Sắp hết hạn), hỗ trợ xuất **Excel** và **PDF** đầy đủ.
 - **Phân quyền & Kiểm toán**: Phân quyền theo Chức vụ × Bộ phận + ghi đè theo từng tài khoản (mặc định tất cả bộ phận đều xem được Tồn kho hiện tại), Nhật ký hệ thống, Thông báo realtime qua Reverb.
 
+## Tài liệu
+
+- **Hướng dẫn sử dụng (theo vai trò & luồng nghiệp vụ + tài khoản demo + mẹo Autofill):** [`docs/user-guide.md`](docs/user-guide.md) · bản HTML độc lập [`docs/user-guide.html`](docs/user-guide.html) (xem trực tiếp tại `/huong-dan`)
+- **Ma trận phân quyền & quy tắc thông báo:** [`docs/permissions-and-notifications.md`](docs/permissions-and-notifications.md)
+- **Kiến trúc hệ thống & sơ đồ Mermaid:** [`docs/architecture.md`](docs/architecture.md), [`docs/diagrams.md`](docs/diagrams.md)
+- **Triển khai miễn phí trên Azure for Students:** [`docs/deploy-azure-student.md`](docs/deploy-azure-student.md)
+
 ## 1. Yêu cầu
 
 | Phần mềm | Ghi chú |

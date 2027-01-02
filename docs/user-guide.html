@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hướng dẫn sử dụng - MenT WMS</title>
+<style>
+:root{
+  --cui-primary:#285658;
+  --cui-primary-rgb:40,86,88;
+  --cui-primary-dark:#1e4143;
+  --cui-primary-soft:#e6efef;
+  --cui-primary-border:#b4cecf;
+  --cui-secondary:#6b7785;
+  --cui-success:#1b9e3e;
+  --cui-warning:#f9b115;
+  --cui-warning-text:#956a0d;
+  --cui-danger:#e55353;
+  --cui-info:#1468b8;
+  --cui-tertiary-bg:#f3f4f7;
+  --cui-body-bg:#ffffff;
+  --cui-secondary-bg:#e7eaee;
+  --cui-card-cap-bg:rgba(37,43,54,.03);
+  --cui-border-color:#dbdfe6;
+  --cui-body-color:rgba(37,43,54,.95);
+  --cui-secondary-color:rgba(37,43,54,.68);
+  --cui-radius:8px;
+  --cui-font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif;
+  --cui-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--cui-tertiary-bg);
+  color:var(--cui-body-color);
+  font:14px/1.6 var(--cui-font);
+}
+
+/* Sticky top bar */
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:30;
+  background:rgba(255,255,255,.94);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--cui-border-color);
+}
+.topbar-in{
+  max-width:1120px;
+  margin:0 auto;
+  padding:10px 20px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-weight:700;
+  font-size:15.5px;
+  color:var(--cui-primary);
+  text-decoration:none;
+  margin-right:auto;
+}
+.brand-mark{
+  width:28px;
+  height:28px;
+  border-radius:6px;
+  background:var(--cui-primary);
+  color:#fff;
+  display:grid;
+  place-items:center;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.03em;
+}
+.top-nav{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 14px;
+  font-size:13.5px;
+}
+.top-nav a{
+  color:var(--cui-secondary-color);
+  text-decoration:none;
+  font-weight:500;
+  padding:4px 0;
+}
+.top-nav a:hover{color:var(--cui-primary)}
+
+/* Layout */
+main{
+  max-width:1120px;
+  margin:0 auto;
+  padding:24px 20px 80px;
+}
+section{scroll-margin-top:70px;margin-top:34px}
+h2{
+  font-size:19px;
+  margin:0 0 12px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--cui-border-color);
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+h2 .sec-num{
+  display:inline-grid;
+  place-items:center;
+  width:26px;
+  height:26px;
+  border-radius:6px;
+  background:var(--cui-primary-soft);
+  color:var(--cui-primary);
+  font-size:13px;
+  font-weight:700;
+  flex:none;
+}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:0 0 10px}
+ul,ol{margin:0 0 10px;padding-left:20px}
+li{margin:4px 0}
+.mute{color:var(--cui-secondary-color)}
+code{
+  font:12.5px var(--cui-mono);
+  background:var(--cui-secondary-bg);
+  color:var(--cui-body-color);
+  padding:1px 6px;
+  border-radius:4px;
+}
+code.doc-code{
+  color:var(--cui-primary);
+  background:var(--cui-primary-soft);
+  font-weight:600;
+}
+
+/* Hero */
+.hero{
+  background:linear-gradient(135deg,#285658 0%,#1d4042 100%);
+  color:#fff;
+  border-radius:12px;
+  padding:28px 28px 24px;
+  box-shadow:0 4px 18px rgba(40,86,88,.14);
+}
+.hero-top{
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  justify-content:space-between;
+  align-items:flex-start;
+}
+.hero h1{
+  margin:8px 0 8px;
+  font-size:26px;
+  line-height:1.25;
+}
+.hero p{
+  color:rgba(255,255,255,.86);
+  max-width:72ch;
+  margin-bottom:14px;
+}
+.hero-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:600;
+  padding:3px 10px;
+  border-radius:999px;
+  background:rgba(255,255,255,.16);
+  color:#fff;
+}
+.hero-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:6px;
+}
+.hero-note{
+  margin-top:16px;
+  padding:10px 14px;
+  border-radius:8px;
+  background:rgba(255,255,255,.11);
+  border:1px solid rgba(255,255,255,.18);
+  font-size:13px;
+  color:rgba(255,255,255,.92);
+}
+
+/* Buttons & Badges */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 13px;
+  border-radius:6px;
+  border:1px solid transparent;
+  font:500 13.5px/1.3 var(--cui-font);
+  cursor:pointer;
+  text-decoration:none;
+  transition:background .15s,border-color .15s,opacity .15s;
+}
+.btn-sm{padding:3px 9px;font-size:12.5px}
+.btn-pri{background:var(--cui-primary);border-color:var(--cui-primary);color:#fff}
+.btn-pri:hover{background:var(--cui-primary-dark)}
+.btn-white{background:#fff;border-color:#fff;color:var(--cui-primary);font-weight:600}
+.btn-white:hover{background:#eef4f4}
+.btn-ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.btn-ghost:hover{background:rgba(255,255,255,.22)}
+.btn-out{background:#fff;border-color:var(--cui-border-color);color:var(--cui-body-color)}
+.btn-out:hover{border-color:var(--cui-primary);color:var(--cui-primary)}
+.btn-ok-mini{background:#e1f3e6;border:1px solid #b8e0c3;color:var(--cui-success);padding:2px 8px;border-radius:5px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.btn-pri-mini{background:var(--cui-primary);color:#fff;padding:2px 8px;border-radius:5px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.btn-warn-mini{background:#fef3d6;border:1px solid #f6dc9a;color:var(--cui-warning-text);padding:2px 8px;border-radius:5px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 8px;
+  border-radius:5px;
+  font-size:12px;
+  font-weight:600;
+  border:1px solid;
+  line-height:1.35;
+  white-space:nowrap;
+}
+.bd-qlk{background:#e6efef;color:var(--cui-primary);border-color:#b4cecf}
+.bd-nvk{background:#e1f0ff;color:#1468b8;border-color:#b5d8ff}
+.bd-ql{background:#fef3d6;color:var(--cui-warning-text);border-color:#f6dc9a}
+.bd-nv{background:#eef0f3;color:#4a5563;border-color:#d3d7dd}
+.bd-admin{background:#fbe5e5;color:#c53030;border-color:#f2bcbc}
+.bd-ok{background:#e1f3e6;color:var(--cui-success);border-color:#b8e0c3}
+
+/* Cards & Grids */
+.card{
+  background:var(--cui-body-bg);
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  overflow:hidden;
+}
+.card-h{
+  background:var(--cui-card-cap-bg);
+  border-bottom:1px solid var(--cui-border-color);
+  padding:11px 16px;
+  font-weight:600;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.card-b{padding:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:920px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.g2,.g3,.g4{grid-template-columns:1fr}}
+
+/* Role filter bar */
+.role-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  padding:12px 14px;
+  background:var(--cui-body-bg);
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  margin-bottom:14px;
+}
+.role-bar-lbl{font-weight:600;font-size:13px;margin-right:4px}
+.role-btn{
+  padding:5px 12px;
+  border-radius:999px;
+  border:1px solid var(--cui-border-color);
+  background:#fff;
+  color:var(--cui-body-color);
+  font:500 13px var(--cui-font);
+  cursor:pointer;
+  transition:all .15s;
+}
+.role-btn:hover{border-color:var(--cui-primary);color:var(--cui-primary)}
+.role-btn.is-active{
+  background:var(--cui-primary);
+  border-color:var(--cui-primary);
+  color:#fff;
+}
+
+/* Role summary cards */
+.role-card{
+  background:var(--cui-body-bg);
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  padding:15px;
+  transition:box-shadow .15s,border-color .15s,opacity .2s;
+}
+.role-card.is-hl{
+  border-color:var(--cui-primary);
+  box-shadow:0 0 0 2px rgba(var(--cui-primary-rgb),.22);
+}
+.role-card.is-dim{opacity:.42}
+.role-card h3{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+}
+.role-card ul{padding-left:18px;margin:0;font-size:13.5px}
+
+/* Tables */
+.tw{
+  background:var(--cui-body-bg);
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  overflow-x:auto;
+}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{
+  padding:9px 11px;
+  border-bottom:1px solid var(--cui-border-color);
+  text-align:left;
+  vertical-align:middle;
+}
+th{background:var(--cui-secondary-bg);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.ctr{text-align:center}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.qty-in{color:var(--cui-success);font-weight:700}
+.qty-out{color:var(--cui-warning-text);font-weight:700}
+.lot-bold{font-weight:700}
+.copy-btn{
+  margin-left:6px;
+  padding:2px 7px;
+  border-radius:4px;
+  border:1px solid var(--cui-border-color);
+  background:#fff;
+  color:var(--cui-secondary-color);
+  font:500 11.5px var(--cui-font);
+  cursor:pointer;
+}
+.copy-btn:hover{border-color:var(--cui-primary);color:var(--cui-primary)}
+.copy-btn.copied{background:#e1f3e6;border-color:#b8e0c3;color:var(--cui-success)}
+
+/* Workflow stepper */
+.flow-card{margin-bottom:18px}
+.steps{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.step{
+  display:grid;
+  grid-template-columns:34px 1fr;
+  gap:12px;
+  padding:12px 14px;
+  border:1px solid var(--cui-border-color);
+  border-radius:8px;
+  background:#fafbfc;
+  transition:border-color .15s,background .15s,opacity .2s;
+}
+.step.is-hl{
+  border-color:var(--cui-primary);
+  background:#f4f9f9;
+  box-shadow:0 0 0 1px rgba(var(--cui-primary-rgb),.25);
+}
+.step.is-dim{opacity:.42}
+.step-num{
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  background:var(--cui-primary);
+  color:#fff;
+  font-weight:700;
+  font-size:14px;
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+.step-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  margin-bottom:5px;
+}
+.step-title{font-weight:700;font-size:14.5px}
+.step-body{font-size:13.5px}
+.step-body ul{margin:4px 0 0;padding-left:18px}
+
+/* Callouts */
+.callout{
+  padding:12px 14px;
+  border-radius:var(--cui-radius);
+  border:1px solid;
+  font-size:13.5px;
+  margin-top:12px;
+}
+.callout-info{background:var(--cui-primary-soft);border-color:var(--cui-primary-border);color:#173638}
+.callout-warn{background:#fef5dc;border-color:#f6dc9a;color:#644708}
+
+/* Interactive Autofill Demo (uses MenT WMS real CSS tokens) */
+.demo-wrap{
+  margin-top:12px;
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  overflow-x:auto;
+  background:#fff;
+}
+#detailTable th{font-size:12.5px}
+#detailTable td{padding:6px 8px;position:relative}
+#detailTable input,
+#detailTable select{
+  width:100%;
+  padding:5px 8px;
+  border:1px solid var(--cui-border-color);
+  border-radius:5px;
+  font:13px var(--cui-font);
+  background:#fff;
+  color:var(--cui-body-color);
+}
+#detailTable input:focus,
+#detailTable select:focus{
+  outline:none;
+  border-color:var(--cui-primary);
+  box-shadow:0 0 0 2px rgba(var(--cui-primary-rgb),.18);
+}
+#detailTable input[readonly]{
+  background:#eef0f3;
+  color:var(--cui-secondary-color);
+  cursor:not-allowed;
+}
+.wms-af-handle{
+  position:fixed;
+  z-index:40;
+  width:9px;
+  height:9px;
+  background-color:var(--cui-primary);
+  border:1.5px solid var(--cui-body-bg);
+  border-radius:1.5px;
+  box-shadow:0 0 0 1px rgba(var(--cui-primary-rgb),.35);
+  cursor:crosshair;
+  display:none;
+  pointer-events:auto;
+  transition:transform .1s ease;
+}
+.wms-af-handle:hover,.wms-af-handle.is-dragging{transform:scale(1.25)}
+body.wms-af-dragging{cursor:crosshair!important;user-select:none!important}
+#detailTable tbody td.wms-af-source{box-shadow:inset 0 0 0 2px var(--cui-primary)}
+#detailTable tbody td.wms-af-target{
+  background-color:rgba(var(--cui-primary-rgb),.1);
+  box-shadow:inset 2px 0 0 var(--cui-primary),inset -2px 0 0 var(--cui-primary);
+}
+#detailTable tbody td.wms-af-target-first{
+  box-shadow:inset 2px 2px 0 var(--cui-primary),inset -2px 0 0 var(--cui-primary);
+}
+#detailTable tbody td.wms-af-target-last{
+  box-shadow:inset 2px 0 0 var(--cui-primary),inset -2px -2px 0 var(--cui-primary);
+}
+#detailTable tbody td.wms-af-target-first.wms-af-target-last{
+  box-shadow:inset 0 0 0 2px var(--cui-primary);
+}
+#detailTable tbody td.wms-af-filled{animation:wmsAfFlash .45s ease}
+@keyframes wmsAfFlash{
+  0%{background-color:rgba(var(--cui-primary-rgb),.26)}
+  100%{background-color:transparent}
+}
+
+.legend-grid{
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px 24px;
+  align-items:center;
+  padding:12px 16px;
+  background:#fafbfc;
+  border:1px solid var(--cui-border-color);
+  border-radius:var(--cui-radius);
+  font-size:13.5px;
+}
+
+footer{
+  margin-top:44px;
+  padding-top:16px;
+  border-top:1px solid var(--cui-border-color);
+  color:var(--cui-secondary-color);
+  font-size:13px;
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+}
+
+@media print{
+  .topbar,.role-bar,.no-print{display:none!important}
+  body{background:#fff}
+  main{max-width:none;padding:0}
+  .hero{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .card,.step,.role-card{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#top">
+      <span class="brand-mark">MT</span>
+      <span>MenT WMS - Hướng dẫn sử dụng</span>
+    </a>
+    <nav class="top-nav">
+      <a href="#tai-khoan">Tài khoản Demo</a>
+      <a href="#vai-tro">Phân quyền vai trò</a>
+      <a href="#luong-nghiep-vu">4 Luồng nghiệp vụ</a>
+      <a href="#meo-autofill">Mẹo &amp; Thử Autofill</a>
+      <a href="#demo-nhanh">Kịch bản Demo 5 phút</a>
+    </nav>
+    <button class="btn btn-out btn-sm no-print" type="button" onclick="window.print()">In / Lưu PDF</button>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero" style="margin-top:0">
+    <div class="hero-top">
+      <div>
+        <span class="hero-pill">Hệ thống Quản lý Kho - MenT Automation</span>
+        <h1>Hướng dẫn sử dụng MenT WMS</h1>
+        <p>Tài liệu ngắn gọn, trực quan dành cho người dùng mới và người chấm demo: tra cứu tài khoản thử nghiệm, nắm nhanh quyền hạn theo 4 nhóm vai trò và thao tác trọn vẹn các luồng Nhập - Xuất - Kiểm kê - Báo cáo.</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-white" href="https://ment-wms.eastasia.cloudapp.azure.com" target="_blank" rel="noopener">Mở ứng dụng MenT WMS</a>
+      <a class="btn btn-ghost" href="#meo-autofill">Thử ngay Autofill giống Excel</a>
+    </div>
+    <div class="hero-note">
+      <strong>Lưu ý nhỏ trên bản demo miễn phí (Azure SQL Free):</strong> Nếu quá 60 phút không có người dùng, cơ sở dữ liệu sẽ tự chuyển sang chế độ ngủ để tiết kiệm chi phí. Lần mở đầu tiên sau khi ngủ có thể mất <strong>15 - 45 giây</strong> để hệ thống đánh thức DB (nếu lần đầu báo lỗi tạm, chỉ cần đợi ~15 giây rồi bấm <strong>F5</strong> tải lại trang).
+    </div>
+  </section>
+
+  <!-- 1. DEMO ACCOUNTS -->
+  <section id="tai-khoan">
+    <h2><span class="sec-num">1</span>Danh sách 7 tài khoản Demo</h2>
+    <p class="mute">Bấm nút <strong>Sao chép</strong> cạnh tên đăng nhập để dán nhanh vào màn hình đăng nhập. Thanh menu bên trái sẽ tự động ẩn/hiện đúng các mục thuộc quyền của từng tài khoản.</p>
+
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th>Nhóm vai trò</th>
+            <th>Tài khoản (Username)</th>
+            <th>Họ tên &amp; Bộ phận</th>
+            <th>Màn hình đầu tiên</th>
+            <th>Phạm vi thao tác chính</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge bd-qlk">Quản lý Kho</span></td>
+            <td><code>manager@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="manager@warehouse.local">Sao chép</button></td>
+            <td>Nguyễn Thủ Kho (Kho)</td>
+            <td>Dashboard</td>
+            <td>Điều hành toàn bộ kho, duyệt phiếu Nhập/Xuất/Điều chỉnh, bắt đầu &amp; hoàn thành kiểm kê, chuyển vị trí, 4 báo cáo, nhận thông báo chuông realtime</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-nvk">Nhân viên Kho</span></td>
+            <td><code>employee@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="employee@warehouse.local">Sao chép</button></td>
+            <td>Trần Nhân Viên Kho (Kho)</td>
+            <td>Trang chủ</td>
+            <td>Lập/sửa/in phiếu Nhập, Xuất, Kiểm kê, Điều chỉnh; nhập số đếm kiểm kê ở các dòng được giao; xem tồn kho &amp; danh mục</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-ql">Quản lý bộ phận khác</span></td>
+            <td><code>electricmanager@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="electricmanager@warehouse.local">Sao chép</button></td>
+            <td>Phạm Quản Lý Điện (Điện)</td>
+            <td>Trang chủ</td>
+            <td>Lập, sửa, <strong>Hoàn thành / Hủy</strong> Yêu cầu Nhập/Xuất; thiết lập <strong>Gán Min - Max</strong>; xem tồn kho &amp; phiếu nhập/xuất</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-nv">Nhân viên bộ phận khác</span></td>
+            <td><code>electricemployee@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="electricemployee@warehouse.local">Sao chép</button></td>
+            <td>Hoàng Nhân Viên Điện (Điện)</td>
+            <td>Trang chủ</td>
+            <td>Lập/sửa Yêu cầu Nhập/Xuất (có import Excel); xem tồn kho hiện tại, dự án, danh mục và phiếu nhập/xuất</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-nv">Nhân viên bộ phận khác</span></td>
+            <td><code>otheremployee@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="otheremployee@warehouse.local">Sao chép</button></td>
+            <td>Lê Cung Ứng (Cung ứng)</td>
+            <td>Trang chủ</td>
+            <td>Tương tự Nhân viên Điện (đại diện bộ phận Cung ứng)</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-admin">Admin</span></td>
+            <td><code>admin@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="admin@warehouse.local">Sao chép</button></td>
+            <td>Administrator</td>
+            <td>Dashboard</td>
+            <td>Toàn quyền hệ thống + Nhân viên, Tài khoản, Phân quyền 3 tầng (Quyền mặc định &amp; Quyền theo người dùng), Nhật ký hệ thống</td>
+          </tr>
+          <tr>
+            <td><span class="badge bd-nv">Chưa có bộ phận</span></td>
+            <td><code>nodepartment@warehouse.local</code><button class="copy-btn no-print" type="button" data-copy="nodepartment@warehouse.local">Sao chép</button></td>
+            <td>Vũ Chưa Có Bộ Phận</td>
+            <td>Trang chủ</td>
+            <td>Dùng kiểm chứng cơ chế bảo mật: tài khoản chưa gán bộ phận không được cấp quyền mặc định</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-warn">
+      <strong>Về mật khẩu đăng nhập:</strong>
+      <ul style="margin:6px 0 0">
+        <li>Trên <strong>bản demo online</strong>: vui lòng liên hệ quản trị viên hoặc nhóm phát triển để nhận mật khẩu đăng nhập (không công khai mật khẩu trên tài liệu/kho mã nguồn).</li>
+        <li>Khi <strong>tự chạy trên máy cá nhân (local)</strong>: mật khẩu mẫu được khởi tạo theo file <code>database/seeders/AccountSeeder.php</code> khi chạy <code>php artisan db:seed</code>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. ROLES OVERVIEW -->
+  <section id="vai-tro">
+    <h2><span class="sec-num">2</span>Tóm tắt nhanh theo 4 nhóm vai trò</h2>
+
+    <div class="role-bar no-print" role="group" aria-label="Lọc theo vai trò">
+      <span class="role-bar-lbl">Chọn vai trò của bạn để tô sáng đúng các bước cần làm:</span>
+      <button class="role-btn is-active" type="button" data-role="all">Tất cả vai trò</button>
+      <button class="role-btn" type="button" data-role="qlk">Quản lý Kho</button>
+      <button class="role-btn" type="button" data-role="nvk">Nhân viên Kho</button>
+      <button class="role-btn" type="button" data-role="ql">Quản lý khác</button>
+      <button class="role-btn" type="button" data-role="nv">Nhân viên khác</button>
+    </div>
+
+    <div class="g4">
+      <div class="role-card" data-roles="nv">
+        <h3><span>Nhân viên khác</span><span class="badge bd-nv">NV</span></h3>
+        <ul>
+          <li>Xem <strong>Tồn kho hiện tại</strong>, Dự án, Vật tư, Phiếu nhập/xuất.</li>
+          <li>Tạo, sửa, tải mẫu &amp; import Excel <strong>Yêu cầu Nhập/Xuất</strong>.</li>
+          <li>Không được duyệt, hủy, in phiếu hay chỉnh danh mục.</li>
+        </ul>
+      </div>
+
+      <div class="role-card" data-roles="ql">
+        <h3><span>Quản lý khác</span><span class="badge bd-ql">QL</span></h3>
+        <ul>
+          <li>Có đầy đủ quyền của Nhân viên khác.</li>
+          <li><strong>Hoàn thành / Hủy</strong> Yêu cầu Nhập/Xuất (không tạo mới vật tư).</li>
+          <li>Toàn quyền thiết lập <strong>Gán Min - Max</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="role-card" data-roles="nvk">
+        <h3><span>Nhân viên Kho</span><span class="badge bd-nvk">NV Kho</span></h3>
+        <ul>
+          <li>Tạo, sửa <strong>Nháp</strong> &amp; <strong>In phiếu</strong> Nhập, Xuất, Kiểm kê.</li>
+          <li>Nhập số đếm kiểm kê ở <strong>đúng các dòng được giao</strong>.</li>
+          <li>Tạo &amp; sửa Nháp <strong>Phiếu điều chỉnh</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="role-card" data-roles="qlk">
+        <h3><span>Quản lý Kho</span><span class="badge bd-qlk">QL Kho</span></h3>
+        <ul>
+          <li>Xem <strong>Dashboard</strong>, <strong>Nhật ký giao dịch</strong> &amp; <strong>4 Báo cáo</strong> (Excel/PDF).</li>
+          <li><strong>Hoàn thành / Duyệt / Hủy</strong> mọi chứng từ kho; <strong>Bắt đầu / Hoàn thành</strong> kiểm kê.</li>
+          <li><strong>Chuyển vị trí</strong> tồn kho, quản lý Danh mục &amp; Dự án, nhận <strong>Thông báo realtime</strong>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. WORKFLOWS -->
+  <section id="luong-nghiep-vu">
+    <h2><span class="sec-num">3</span>Hướng dẫn chi tiết theo 4 luồng nghiệp vụ</h2>
+
+    <!-- Flow 1 -->
+    <div class="card flow-card">
+      <div class="card-h">
+        <span>Luồng 1 - Nhập kho (Yêu cầu nhập &rarr; Phiếu nhập &rarr; Cộng tồn kho)</span>
+        <span class="badge bd-ok">Hỗ trợ tạo Mã mới &amp; Gợi ý vị trí</span>
+      </div>
+      <div class="card-b">
+        <div class="steps">
+          <div class="step" data-roles="nv,ql,nvk,qlk">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Tạo Phiếu yêu cầu nhập</span>
+                <span class="badge bd-nv">Nhân viên khác</span>
+                <span class="badge bd-nvk">NV Kho</span>
+                <span class="badge bd-ql">Quản lý</span>
+              </div>
+              <div class="step-body">
+                Vào <strong>Nghiệp vụ kho &rarr; Yêu cầu Nhập/Xuất</strong> &rarr; tạo <strong>Phiếu yêu cầu nhập</strong> (nhập tay hoặc bấm <strong>Mẫu</strong> tải file Excel rồi bấm <strong>Excel</strong> để nạp hàng loạt).
+                <ul>
+                  <li><strong>Vật tư đã có:</strong> chọn trong ô <strong>Mã MenT</strong> (Tên vật tư, TSKT, ĐVT tự điền).</li>
+                  <li><strong>Vật tư chưa có trong kho:</strong> để trống Mã MenT, nhập <strong>Mã mới</strong> (tự viết hoa), Tên vật tư, TSKT và chọn/gõ <strong>ĐVT mới</strong>.</li>
+                  <li>Nếu nhập <strong>Lô</strong> bị trùng với lô đã có trong kho, hệ thống tự chặn và báo lỗi. Bấm <strong>Lưu</strong> (trạng thái <code>Nháp</code>).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="ql,qlk">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Hoàn thành Yêu cầu nhập</span>
+                <span class="badge bd-ql">Quản lý khác</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Mở phiếu yêu cầu nhập <code>Nháp</code> &rarr; kiểm tra danh sách &rarr; bấm <span class="btn-ok-mini">Hoàn thành</span>.
+                <em>Lưu ý:</em> nếu phiếu có <strong>Mã mới</strong> (tự sinh vật tư và ĐVT mới), người bấm Hoàn thành cần có quyền tạo vật tư (mặc định là <strong>Quản lý Kho</strong> hoặc <strong>Admin</strong>).
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="nvk,qlk">
+            <div class="step-num">3</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Lập Phiếu nhập kho thực tế &amp; In phiếu</span>
+                <span class="badge bd-nvk">Nhân viên Kho</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Mở phiếu yêu cầu nhập đã <code>Hoàn thành</code> &rarr; bấm nút <span class="btn-pri-mini">+ Nhập</span> ở góc trên phải để đổ toàn bộ dòng sang <strong>Phiếu nhập kho</strong>.
+                <ul>
+                  <li>Cột <strong>Vị trí</strong> tự đưa các vị trí đã gán quy tắc lên đầu kèm nhãn <code>(Gợi ý)</code> (ưu tiên <em>Theo vật tư &gt; Theo danh mục</em>).</li>
+                  <li>Nhập thêm Hạn dùng / Sê-ri nếu vật tư có yêu cầu &rarr; bấm <strong>Lưu</strong> (<code>Nháp</code>). Quản lý Kho nhận chuông thông báo realtime ngay; Nhân viên Kho có thể bấm <strong>In phiếu</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">4</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Duyệt Phiếu nhập</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Bấm vào thông báo chuông (hoặc vào <strong>Nghiệp vụ kho &rarr; Nhập/Xuất</strong>) &rarr; kiểm tra phiếu Nháp &rarr; bấm <span class="btn-ok-mini">Duyệt</span>. Hệ thống tự cộng tồn kho, ghi Nhật ký giao dịch và hiển thị cột <strong>Thực nhập</strong> bằng số <span class="qty-in">xanh in đậm</span>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow 2 -->
+    <div class="card flow-card">
+      <div class="card-h">
+        <span>Luồng 2 - Xuất kho theo dự án (Yêu cầu xuất &rarr; Phiếu xuất &rarr; Trừ tồn kho)</span>
+        <span class="badge bd-ql">Tự động FIFO / FEFO &amp; Giữ chỗ tồn</span>
+      </div>
+      <div class="card-b">
+        <div class="steps">
+          <div class="step" data-roles="nv,ql,nvk,qlk">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Tạo Phiếu yêu cầu xuất</span>
+                <span class="badge bd-nv">Nhân viên khác</span>
+                <span class="badge bd-nvk">NV Kho</span>
+                <span class="badge bd-ql">Quản lý</span>
+              </div>
+              <div class="step-body">
+                Vào <strong>Nghiệp vụ kho &rarr; Yêu cầu Nhập/Xuất</strong> &rarr; tạo <strong>Phiếu yêu cầu xuất</strong>. Chọn <strong>Vật tư</strong>, <strong>SL</strong>, <strong>Lô</strong> (bắt buộc), <strong>Sê-ri</strong> (nếu có), <strong>Người nhận</strong> và <strong>Mã dự án</strong> (gõ lọc Autocomplete). Nếu import Excel, cột Sê-ri nhập nhiều mã trên cùng 1 ô ngăn cách bằng dấu phẩy <code>,</code> (ví dụ: <code>SERI-001, SERI-002</code>).
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="ql,qlk">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Hoàn thành Yêu cầu xuất</span>
+                <span class="badge bd-ql">Quản lý khác</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Mở phiếu yêu cầu xuất <code>Nháp</code> &rarr; kiểm tra dự án &amp; số lượng &rarr; bấm <span class="btn-ok-mini">Hoàn thành</span>.
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="nvk,qlk">
+            <div class="step-num">3</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Lập Phiếu xuất kho (Giữ chỗ tồn kho) &amp; In phiếu</span>
+                <span class="badge bd-nvk">Nhân viên Kho</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Mở phiếu yêu cầu xuất đã <code>Hoàn thành</code> &rarr; bấm nút <span class="btn-pri-mini">+ Xuất</span> để chuyển đầy đủ <strong>Vật tư, Dự án, Lô, Sê-ri</strong> sang <strong>Phiếu xuất kho</strong>.
+                <ul>
+                  <li><strong>FIFO:</strong> đưa lô nhập trước lên đầu kèm ngày <code>1 (Nhập dd/mm/yy)</code>.</li>
+                  <li><strong>FEFO:</strong> đưa lô gần hết hạn lên đầu kèm hạn <code>1 (Hạn dd/mm/yy)</code>.</li>
+                  <li><strong>Chỉ định:</strong> hiển thị số lô bình thường.</li>
+                  <li>Khi bấm <strong>Lưu</strong> (<code>Nháp</code>), hệ thống tự <strong>giữ chỗ (reserve)</strong> lượng tồn để các phiếu khác không xuất trùng và gửi thông báo realtime tới Quản lý Kho.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">4</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Duyệt Phiếu xuất</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Kiểm tra phiếu Nháp &rarr; bấm <span class="btn-ok-mini">Duyệt</span> để trừ tồn kho thực tế (cột <strong>Thực xuất</strong> hiển thị số <span class="qty-out">vàng in đậm</span>) và ghi Nhật ký giao dịch. Nếu bấm <strong>Hủy</strong>, toàn bộ lượng hàng giữ chỗ sẽ tự trả lại tồn khả dụng.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow 3 -->
+    <div class="card flow-card">
+      <div class="card-h">
+        <span>Luồng 3 - Kiểm kê đóng băng kho &amp; Điều chỉnh chênh lệch</span>
+        <span class="badge bd-nvk">Chỉ bộ phận Kho &amp; Admin</span>
+      </div>
+      <div class="card-b">
+        <div class="steps">
+          <div class="step" data-roles="nvk,qlk">
+            <div class="step-num">1</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Tạo Phiếu kiểm kê, gán người kiểm &amp; In phiếu</span>
+                <span class="badge bd-nvk">Nhân viên Kho</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Vào <strong>Nghiệp vụ kho &rarr; Kiểm kê</strong> &rarr; tạo phiếu mới, chọn phạm vi (toàn kho / theo vị trí / theo vật tư) và <strong>gán người kiểm</strong> cho đủ 100% dòng &rarr; bấm <strong>Lưu</strong>. Có thể bấm <strong>In phiếu</strong> để mang ra kho đếm thực tế.
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">2</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Bắt đầu kiểm kê (Đóng băng kho)</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Bấm <span class="btn-ok-mini">Bắt đầu</span> &rarr; phiếu chuyển sang <code>Đang kiểm kê</code>. Hệ thống tự <strong>đóng băng (freeze)</strong> toàn bộ mặt hàng/vị trí thuộc phạm vi kiểm để tạm chặn nhập/xuất/chuyển vị trí trong lúc đếm.
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="nvk,qlk">
+            <div class="step-num">3</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Nhập số liệu đếm thực tế</span>
+                <span class="badge bd-nvk">NV Kho (dòng được gán)</span>
+                <span class="badge bd-qlk">Quản lý Kho (toàn bộ)</span>
+              </div>
+              <div class="step-body">
+                <strong>Nhân viên Kho</strong> chỉ thấy và nhập được số đếm ở đúng các dòng có tên mình; khi lưu số đếm, Quản lý Kho sẽ nhận thông báo chuông realtime. <strong>Quản lý Kho</strong> có thể xem và nhập toàn bộ phiếu.
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">4</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Hoàn thành kiểm kê (Mở đóng băng)</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Sau khi đã đếm đủ mọi dòng &rarr; bấm <span class="btn-ok-mini">Hoàn thành</span> để mở đóng băng kho và tổng hợp chênh lệch (có thể bấm nút <strong>Excel</strong> để tải bảng chênh lệch).
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="nvk,qlk">
+            <div class="step-num">5</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Tạo &amp; Duyệt Phiếu điều chỉnh (nếu có chênh lệch)</span>
+                <span class="badge bd-nvk">NV Kho (Tạo/Sửa)</span>
+                <span class="badge bd-qlk">QL Kho (Duyệt/Hủy)</span>
+              </div>
+              <div class="step-body">
+                Bấm nút <span class="btn-warn-mini">Điều chỉnh</span> trên phiếu kiểm kê để tạo <strong>Phiếu điều chỉnh</strong> (<code>Nháp</code>) &rarr; <strong>Quản lý Kho</strong> kiểm tra và bấm <span class="btn-ok-mini">Duyệt</span> để cân bằng tồn kho khớp thực tế.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow 4 -->
+    <div class="card flow-card">
+      <div class="card-h">
+        <span>Luồng 4 - Tồn kho hiện tại, Chuyển vị trí, Dự án, Định mức &amp; Báo cáo</span>
+      </div>
+      <div class="card-b">
+        <div class="g2">
+          <div class="step" data-roles="nv,ql,nvk,qlk">
+            <div class="step-num">A</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Tra cứu Tồn kho &amp; Dự án</span>
+                <span class="badge bd-nv">Tất cả bộ phận</span>
+              </div>
+              <div class="step-body">
+                <ul>
+                  <li><strong>Tồn kho &rarr; Tồn kho hiện tại:</strong> xem số tồn, tồn khả dụng (sau giữ chỗ), vị trí, số <span class="lot-bold">Lô</span> và bấm xem popup danh sách <strong>Sê-ri</strong>.</li>
+                  <li><strong>Danh mục &rarr; Dự án:</strong> bấm vào từng mã dự án để xem lịch sử vật tư &amp; sê-ri đã xuất.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="ql,qlk">
+            <div class="step-num">B</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Gán Min - Max &amp; Gợi ý vị trí nhập</span>
+                <span class="badge bd-ql">QL khác (Min-Max)</span>
+                <span class="badge bd-qlk">QL Kho (Cả 2)</span>
+              </div>
+              <div class="step-body">
+                <ul>
+                  <li><strong>Vật tư &rarr; Gán Min - Max:</strong> thiết lập mức tồn tối thiểu/tối đa cho cảnh báo dưới định mức.</li>
+                  <li><strong>Vật tư &rarr; Gán gợi ý vị trí nhập:</strong> thiết lập vị trí mặc định ưu tiên theo Vật tư &gt; theo Danh mục.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">C</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Chuyển vị trí &amp; Nhật ký giao dịch</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Tại <strong>Tồn kho hiện tại</strong>, bấm <strong>Chuyển vị trí</strong> để điều chuyển hàng giữa các kệ. Tra cứu toàn bộ lịch sử biến động và xuất <strong>Excel</strong> tại <strong>Tồn kho &rarr; Nhật ký giao dịch</strong>.
+              </div>
+            </div>
+          </div>
+
+          <div class="step" data-roles="qlk">
+            <div class="step-num">D</div>
+            <div>
+              <div class="step-head">
+                <span class="step-title">Dashboard &amp; 4 Báo cáo (Excel / PDF)</span>
+                <span class="badge bd-qlk">Quản lý Kho</span>
+              </div>
+              <div class="step-body">
+                Theo dõi số liệu tổng quan tại <strong>Dashboard</strong> và xuất Excel/PDF tại 4 mục: <strong>Nhập - Xuất - Tồn</strong>, <strong>Dưới định mức</strong>, <strong>Sắp hết hạn</strong> và <strong>Tồn đọng</strong>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. TIPS + LIVE AUTOFILL DEMO -->
+  <section id="meo-autofill">
+    <h2><span class="sec-num">4</span>Mẹo sử dụng nhanh &amp; Trải nghiệm Autofill trực tiếp</h2>
+
+    <div class="card">
+      <div class="card-h">
+        <span>Mẹo 1 - Chức năng Autofill (tự động điền nhanh giống Excel)</span>
+        <button class="btn btn-out btn-sm no-print" type="button" id="resetAutofillDemo">Đặt lại bảng ví dụ</button>
+      </div>
+      <div class="card-b">
+        <p>Áp dụng trên cả 4 biểu mẫu chi tiết nhiều dòng: <strong>Yêu cầu nhập</strong>, <strong>Yêu cầu xuất</strong>, <strong>Phiếu nhập</strong> và <strong>Phiếu xuất</strong>. Đặc biệt hữu ích cho cột <strong>Ngày</strong> (vốn không copy/paste nhanh như văn bản) khi phiếu có 30 - 50 dòng.</p>
+        <div class="g2" style="margin-bottom:12px">
+          <div class="callout callout-info" style="margin-top:0">
+            <strong>Cách 1 - Kéo để điền chọn vùng:</strong><br>
+            Di chuột vào ô đã nhập ở dòng 1 &rarr; thấy <strong>chấm vuông nhỏ màu xanh đậm ở góc dưới bên phải ô</strong> &rarr; giữ chuột trái <strong>kéo xuống (hoặc lên)</strong> đến dòng cần điền rồi thả chuột.
+          </div>
+          <div class="callout callout-info" style="margin-top:0">
+            <strong>Cách 2 - Nháy đúp điền hết cả cột (nhanh nhất):</strong><br>
+            Đưa chuột vào <strong>chấm vuông nhỏ góc dưới bên phải ô</strong> &rarr; <strong>nháy đúp chuột trái (double-click)</strong> &rarr; tự động điền giá trị đó xuống hết tất cả các dòng bên dưới trong bảng!
+          </div>
+        </div>
+
+        <p class="mute" style="margin-bottom:6px"><strong>Thử thao tác trực tiếp ngay trên bảng mô phỏng dưới đây</strong> (di chuột vào ô ở dòng #1, kéo chấm vuông góc dưới phải xuống dòng #2 - #5, hoặc nháy đúp vào chấm vuông):</p>
+
+        <div class="demo-wrap">
+          <table id="detailTable" data-wms-autofill>
+            <thead>
+              <tr>
+                <th class="ctr" style="width:42px">#</th>
+                <th style="min-width:150px">Ngày xuất</th>
+                <th style="min-width:185px">Người nhận</th>
+                <th style="min-width:140px">Mã dự án</th>
+                <th style="width:95px">SL</th>
+                <th style="width:105px">Thực xuất (Khóa)</th>
+                <th style="min-width:160px">Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ctr"><strong>1</strong></td>
+                <td><input type="date" value="2026-12-29"></td>
+                <td>
+                  <select>
+                    <option value="">-- Chọn --</option>
+                    <option value="NV0006" selected>NV0006 - Hoàng Nhân Viên Điện</option>
+                    <option value="NV0005">NV0005 - Phạm Quản Lý Điện</option>
+                    <option value="NV0003">NV0003 - Trần Nhân Viên Kho</option>
+                  </select>
+                </td>
+                <td><input type="text" value="PRJ-2026-01"></td>
+                <td><input type="number" value="10" min="1"></td>
+                <td><input type="number" value="0" readonly></td>
+                <td><input type="text" value="Xuất đợt 1"></td>
+              </tr>
+              <tr>
+                <td class="ctr"><strong>2</strong></td>
+                <td><input type="date" value=""></td>
+                <td>
+                  <select>
+                    <option value="" selected>-- Chọn --</option>
+                    <option value="NV0006">NV0006 - Hoàng Nhân Viên Điện</option>
+                    <option value="NV0005">NV0005 - Phạm Quản Lý Điện</option>
+                    <option value="NV0003">NV0003 - Trần Nhân Viên Kho</option>
+                  </select>
+                </td>
+                <td><input type="text" value="" placeholder="Kéo từ dòng 1..."></td>
+                <td><input type="number" value="" placeholder="0" min="1"></td>
+                <td><input type="number" value="0" readonly></td>
+                <td><input type="text" value="" placeholder="Nhập"></td>
+              </tr>
+              <tr>
+                <td class="ctr"><strong>3</strong></td>
+                <td><input type="date" value=""></td>
+                <td>
+                  <select>
+                    <option value="" selected>-- Chọn --</option>
+                    <option value="NV0006">NV0006 - Hoàng Nhân Viên Điện</option>
+                    <option value="NV0005">NV0005 - Phạm Quản Lý Điện</option>
+                    <option value="NV0003">NV0003 - Trần Nhân Viên Kho</option>
+                  </select>
+                </td>
+                <td><input type="text" value="" placeholder="Kéo từ dòng 1..."></td>
+                <td><input type="number" value="" placeholder="0" min="1"></td>
+                <td><input type="number" value="0" readonly></td>
+                <td><input type="text" value="" placeholder="Nhập"></td>
+              </tr>
+              <tr>
+                <td class="ctr"><strong>4</strong></td>
+                <td><input type="date" value=""></td>
+                <td>
+                  <select>
+                    <option value="" selected>-- Chọn --</option>
+                    <option value="NV0006">NV0006 - Hoàng Nhân Viên Điện</option>
+                    <option value="NV0005">NV0005 - Phạm Quản Lý Điện</option>
+                    <option value="NV0003">NV0003 - Trần Nhân Viên Kho</option>
+                  </select>
+                </td>
+                <td><input type="text" value="" placeholder="Kéo từ dòng 1..."></td>
+                <td><input type="number" value="" placeholder="0" min="1"></td>
+                <td><input type="number" value="0" readonly></td>
+                <td><input type="text" value="" placeholder="Nhập"></td>
+              </tr>
+              <tr>
+                <td class="ctr"><strong>5</strong></td>
+                <td><input type="date" value=""></td>
+                <td>
+                  <select>
+                    <option value="" selected>-- Chọn --</option>
+                    <option value="NV0006">NV0006 - Hoàng Nhân Viên Điện</option>
+                    <option value="NV0005">NV0005 - Phạm Quản Lý Điện</option>
+                    <option value="NV0003">NV0003 - Trần Nhân Viên Kho</option>
+                  </select>
+                </td>
+                <td><input type="text" value="" placeholder="Kéo từ dòng 1..."></td>
+                <td><input type="number" value="" placeholder="0" min="1"></td>
+                <td><input type="number" value="0" readonly></td>
+                <td><input type="text" value="" placeholder="Nhập"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mute" style="margin:8px 0 0;font-size:12.5px"><em>Ghi chú:</em> Autofill hoạt động với cột Ngày, chữ, số và ô chọn đơn / Autocomplete; tự động bỏ qua cột chọn nhiều Sê-ri và các ô bị khóa (như cột Thực xuất).</p>
+      </div>
+    </div>
+
+    <div class="g3" style="margin-top:16px">
+      <div class="card">
+        <div class="card-h">Mẹo 2 - Import Excel nhanh</div>
+        <div class="card-b" style="font-size:13.5px">
+          Ở biểu mẫu <strong>Yêu cầu nhập/xuất</strong>, luôn bấm nút <strong>Mẫu</strong> để tải file Excel chuẩn mới nhất, điền dữ liệu rồi bấm nút <strong>Excel</strong>. Với Yêu cầu xuất, nhiều Sê-ri ghi cùng 1 ô ngăn cách bằng dấu phẩy <code>,</code>.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">Mẹo 3 - Autocomplete &amp; Báo lỗi</div>
+        <div class="card-b" style="font-size:13.5px">
+          Các ô chọn dài (Vật tư, Dự án, Người nhận, Vị trí...) hỗ trợ gõ lọc ngay; chọn xong tự đóng gọn. Ô bắt buộc có dấu <strong style="color:var(--cui-danger)">*</strong> đỏ; nếu thiếu dữ liệu, lỗi hiển thị rõ ngay bên dưới từng ô.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">Mẹo 4 - Quy ước màu sắc số liệu</div>
+        <div class="card-b" style="font-size:13.5px">
+          <ul style="margin:0;padding-left:18px">
+            <li><span class="qty-in">120</span> - Số màu xanh in đậm: <strong>Thực nhập / Nhập</strong></li>
+            <li><span class="qty-out">45</span> - Số màu vàng in đậm: <strong>Thực xuất / Xuất</strong></li>
+            <li><span class="lot-bold">Lô 3</span> - In đậm: <strong>Số lô</strong>; Mã phiếu: <code class="doc-code">PN-202612-0001</code></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 5-MINUTE DEMO SCRIPT -->
+  <section id="demo-nhanh">
+    <h2><span class="sec-num">5</span>Gợi ý kịch bản Demo trọn bộ trong 5 phút</h2>
+    <div class="card">
+      <div class="card-b">
+        <p>Để trình diễn mượt nhất toàn bộ phân quyền + tồn kho + thông báo realtime trước giảng viên hoặc hội đồng:</p>
+        <ol style="margin-bottom:0">
+          <li><strong>Chuẩn bị 2 cửa sổ song song:</strong> Cửa sổ 1 (trình duyệt thường) đăng nhập <strong>Quản lý Kho</strong> (<code>manager@warehouse.local</code>); Cửa sổ 2 (cửa sổ ẩn danh) đăng nhập <strong>Nhân viên Điện</strong> (<code>electricemployee@warehouse.local</code>).</li>
+          <li><strong>Phút 1 - Tạo Yêu cầu xuất + thử Autofill:</strong> Ở Cửa sổ 2, tạo 1 Phiếu yêu cầu xuất, dùng <strong>Autofill kéo ô</strong> cột Ngày xuất &amp; Mã dự án &rarr; Lưu. Quan sát chuông góc trên phải ở Cửa sổ 1 bật thông báo realtime ngay lập tức.</li>
+          <li><strong>Phút 2 - Hoàn thành &amp; Lập phiếu xuất (FIFO/FEFO):</strong> Ở Cửa sổ 1 bấm Hoàn thành yêu cầu &rarr; chuyển Cửa sổ 2 sang <strong>Nhân viên Kho</strong> (<code>employee@warehouse.local</code>) bấm <code>+ Xuất</code>, cho thấy Lô tự sắp xếp theo FIFO/FEFO, bấm <strong>Lưu</strong> (tồn giữ chỗ tăng) &amp; xem thử <strong>In phiếu</strong>.</li>
+          <li><strong>Phút 3 - Duyệt phiếu &amp; xem Dự án:</strong> Ở Cửa sổ 1 bấm vào thông báo chuông &rarr; bấm <strong>Duyệt</strong> &rarr; mở <strong>Tồn kho hiện tại</strong> &amp; <strong>Dự án</strong> để chứng minh tồn kho trừ khớp và ghi lịch sử dự án.</li>
+          <li><strong>Phút 4 - 5 - Kiểm kê &amp; Báo cáo:</strong> Mở <strong>Kiểm kê</strong> (cho thấy trạng thái đóng băng kho), mở <strong>Dashboard</strong> và 4 <strong>Báo cáo</strong> (xuất thử 1 file Excel/PDF).</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>MenT WMS - Hướng dẫn sử dụng (tự chạy offline, hỗ trợ In / Lưu PDF)</span>
+    <span>Tài liệu chi tiết quyền: <code>docs/permissions-and-notifications.md</code></span>
+  </footer>
+
+</main>
+
+<script>
+// 1. Copy username buttons
+document.querySelectorAll('.copy-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const text = btn.getAttribute('data-copy');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const prev = btn.textContent;
+    btn.textContent = 'Đã chép';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = prev;
+      btn.classList.remove('copied');
+    }, 1400);
+  });
+});
+
+// 2. Interactive role filter highlighting
+const roleBtns = document.querySelectorAll('.role-btn');
+const roleItems = document.querySelectorAll('[data-roles]');
+
+function applyRoleFilter(role) {
+  roleBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.role === role));
+  roleItems.forEach((el) => {
+    const roles = el.dataset.roles.split(',');
+    if (role === 'all') {
+      el.classList.remove('is-hl', 'is-dim');
+    } else if (roles.includes(role)) {
+      el.classList.add('is-hl');
+      el.classList.remove('is-dim');
+    } else {
+      el.classList.add('is-dim');
+      el.classList.remove('is-hl');
+    }
+  });
+}
+
+roleBtns.forEach((btn) => {
+  btn.addEventListener('click', () => applyRoleFilter(btn.dataset.role));
+});
+
+// 3. Real MenT WMS Autofill behavior for the interactive demo table
+(function initDemoAutofill() {
+  const table = document.getElementById('detailTable');
+  if (!table) return;
+
+  function getCellControl(td) {
+    if (!td || td.tagName !== 'TD') return null;
+    const select = td.querySelector('select');
+    if (select) return select.disabled ? null : { type: 'select', el: select };
+    const input = td.querySelector('input:not([type="hidden"])');
+    if (input && !input.disabled && !input.readOnly) return { type: 'input', el: input };
+    return null;
+  }
+
+  function applyValueToCell(td, sourceControl) {
+    const target = getCellControl(td);
+    if (!target || target.type !== sourceControl.type) return false;
+    if (target.type === 'select') {
+      const val = sourceControl.el.value;
+      if (![...target.el.options].some((o) => o.value === val)) return false;
+      target.el.value = val;
+    } else {
+      if (target.el.type !== sourceControl.el.type) return false;
+      target.el.value = sourceControl.el.value;
+    }
+    td.classList.remove('wms-af-filled');
+    void td.offsetWidth;
+    td.classList.add('wms-af-filled');
+    return true;
+  }
+
+  const handle = document.createElement('div');
+  handle.className = 'wms-af-handle';
+  handle.title = 'Kéo xuống để tự động điền (nháy đúp để điền hết cột)';
+  document.body.appendChild(handle);
+
+  let activeTd = null;
+  let dragging = false;
+  let sourceTd = null;
+  let sourceControl = null;
+  let sourceRowIndex = -1;
+  let sourceColIndex = -1;
+  let targetTds = [];
+
+  function positionHandle(td) {
+    if (!td || !document.body.contains(td)) { hideHandle(); return; }
+    const rect = td.getBoundingClientRect();
+    const wrap = td.closest('.demo-wrap');
+    if (wrap) {
+      const cRect = wrap.getBoundingClientRect();
+      if (rect.right < cRect.left + 8 || rect.left > cRect.right - 8) { hideHandle(); return; }
+    }
+    handle.style.left = `${rect.right - 6}px`;
+    handle.style.top = `${rect.bottom - 6}px`;
+    handle.style.display = 'block';
+  }
+
+  function hideHandle() {
+    if (dragging) return;
+    handle.style.display = 'none';
+    activeTd = null;
+  }
+
+  function clearSelectionStyles() {
+    sourceTd?.classList.remove('wms-af-source');
+    targetTds.forEach((cell) => cell.classList.remove('wms-af-target', 'wms-af-target-first', 'wms-af-target-last'));
+    targetTds = [];
+  }
+
+  function getRows(td) {
+    const tbody = td.closest('tbody');
+    return tbody ? [...tbody.querySelectorAll(':scope > tr')] : [];
+  }
+
+  function updateDragSelection(endRowIndex) {
+    clearSelectionStyles();
+    if (!sourceTd) return;
+    sourceTd.classList.add('wms-af-source');
+    const rows = getRows(sourceTd);
+    if (endRowIndex === sourceRowIndex) return;
+    const from = Math.min(sourceRowIndex, endRowIndex);
+    const to = Math.max(sourceRowIndex, endRowIndex);
+    for (let r = from; r <= to; r++) {
+      if (r === sourceRowIndex) continue;
+      const cell = rows[r]?.cells[sourceColIndex];
+      if (!cell || !getCellControl(cell)) continue;
+      targetTds.push(cell);
+    }
+    targetTds.forEach((cell, idx) => {
+      cell.classList.add('wms-af-target');
+      if (idx === 0) cell.classList.add('wms-af-target-first');
+      if (idx === targetTds.length - 1) cell.classList.add('wms-af-target-last');
+    });
+  }
+
+  function findRowIndexAtY(rows, clientY) {
+    for (let i = 0; i < rows.length; i++) {
+      const rect = rows[i].getBoundingClientRect();
+      if (clientY >= rect.top && clientY <= rect.bottom) return i;
+    }
+    if (!rows.length) return sourceRowIndex;
+    return clientY < rows[0].getBoundingClientRect().top ? 0 : rows.length - 1;
+  }
+
+  function activateCell(td) {
+    if (dragging) return;
+    if (!getCellControl(td)) { hideHandle(); return; }
+    activeTd = td;
+    positionHandle(td);
+  }
+
+  table.addEventListener('mouseover', (e) => {
+    const td = e.target.closest('tbody td');
+    if (td && table.contains(td)) activateCell(td);
+  });
+  table.addEventListener('focusin', (e) => {
+    const td = e.target.closest('tbody td');
+    if (td && table.contains(td)) activateCell(td);
+  });
+  table.addEventListener('mouseleave', (e) => {
+    if (!dragging && e.relatedTarget !== handle) hideHandle();
+  });
+  handle.addEventListener('mouseleave', (e) => {
+    if (dragging) return;
+    if (activeTd && activeTd.contains(e.relatedTarget)) return;
+    const td = e.relatedTarget?.closest?.('#detailTable tbody td');
+    if (td) activateCell(td); else hideHandle();
+  });
+
+  handle.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !activeTd) return;
+    const ctrl = getCellControl(activeTd);
+    if (!ctrl) return;
+    e.preventDefault();
+    dragging = true;
+    sourceTd = activeTd;
+    sourceControl = ctrl;
+    sourceColIndex = sourceTd.cellIndex;
+    sourceRowIndex = getRows(sourceTd).indexOf(sourceTd.closest('tr'));
+    document.body.classList.add('wms-af-dragging');
+    handle.classList.add('is-dragging');
+    sourceTd.classList.add('wms-af-source');
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging || !sourceTd) return;
+    updateDragSelection(findRowIndexAtY(getRows(sourceTd), e.clientY));
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    const cells = [...targetTds];
+    const ctrl = sourceControl;
+    dragging = false;
+    document.body.classList.remove('wms-af-dragging');
+    handle.classList.remove('is-dragging');
+    clearSelectionStyles();
+    if (ctrl && cells.length) cells.forEach((cell) => applyValueToCell(cell, ctrl));
+    if (activeTd) positionHandle(activeTd);
+    sourceTd = null;
+    sourceControl = null;
+  });
+
+  handle.addEventListener('dblclick', (e) => {
+    if (!activeTd) return;
+    const ctrl = getCellControl(activeTd);
+    if (!ctrl) return;
+    e.preventDefault();
+    const rows = getRows(activeTd);
+    const startIdx = rows.indexOf(activeTd.closest('tr'));
+    const colIdx = activeTd.cellIndex;
+    for (let r = startIdx + 1; r < rows.length; r++) {
+      const cell = rows[r]?.cells[colIdx];
+      if (cell) applyValueToCell(cell, ctrl);
+    }
+  });
+
+  window.addEventListener('scroll', () => { if (activeTd && !dragging) positionHandle(activeTd); }, true);
+  window.addEventListener('resize', () => { if (activeTd && !dragging) positionHandle(activeTd); });
+
+  // Reset button
+  const initialState = [...table.querySelectorAll('tbody tr')].map((tr) =>
+    [...tr.querySelectorAll('input, select')].map((el) => el.value)
+  );
+  document.getElementById('resetAutofillDemo')?.addEventListener('click', () => {
+    hideHandle();
+    table.querySelectorAll('tbody tr').forEach((tr, rIdx) => {
+      tr.querySelectorAll('input, select').forEach((el, cIdx) => {
+        el.value = initialState[rIdx][cIdx];
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

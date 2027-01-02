@@ -75,6 +75,13 @@
                                 <h2 class="h4 fw-semibold mb-1">MenT WMS</h2>
                                 <p class="small mb-0 opacity-75">Hệ thống Quản lý Kho MenT</p>
                             </div>
+                            <a href="{{ route('user-guide') }}"
+                               target="_blank"
+                               rel="noopener"
+                               class="btn btn-outline-light btn-sm mt-2">
+                                <x-ui.icon name="cil-book" size="sm" class="me-1" />
+                                Hướng dẫn sử dụng
+                            </a>
                         </div>
                     </div>
 

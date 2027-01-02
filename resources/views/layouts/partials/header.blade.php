@@ -76,6 +76,12 @@
             </a>
           </li>
           <li>
+            <a class="dropdown-item" href="{{ route('user-guide') }}" target="_blank" rel="noopener">
+              <x-ui.icon name="cil-book" class="me-2" />
+              Hướng dẫn sử dụng
+            </a>
+          </li>
+          <li>
             <hr class="dropdown-divider">
           </li>
           <li>
