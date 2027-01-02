@@ -181,6 +181,8 @@ php artisan queue:restart
 
 ## 7. Triển khai máy chủ & Bảo mật
 
+> Dành cho sinh viên dùng **Azure for Students** ($100 credit/năm, không cần thẻ): xem hướng dẫn triển khai đầy đủ từng bước cùng bộ script tự động cài Ubuntu 24.04 + Azure SQL Free Offer + Azure DNS (`*.southeastasia.cloudapp.azure.com`) + Caddy HTTPS tại [`docs/deploy-azure-student.md`](docs/deploy-azure-student.md) và thư mục [`deploy/azure/`](deploy/azure/).
+
 ### Checklist cấu hình `.env` & Go-Live trên server
 
 - Đặt `APP_ENV=production`, `APP_DEBUG=false`, `LOG_STACK=daily`, `LOG_DAILY_DAYS=14`, `LOG_LEVEL=warning`, `APP_URL` đúng tên miền.
