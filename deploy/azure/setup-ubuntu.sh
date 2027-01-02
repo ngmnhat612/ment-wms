@@ -81,11 +81,11 @@ ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc unixodbc-dev
 pecl channel-update pecl.php.net || true
 
 if ! php8.2 -m | grep -qi '^sqlsrv$'; then
-    printf "\n" | pecl install sqlsrv
+    printf "\n" | pecl install sqlsrv-5.12.0
 fi
 
 if ! php8.2 -m | grep -qi '^pdo_sqlsrv$'; then
-    printf "\n" | pecl install pdo_sqlsrv
+    printf "\n" | pecl install pdo_sqlsrv-5.12.0
 fi
 
 cat >/etc/php/8.2/mods-available/sqlsrv.ini <<'EOF'
@@ -189,7 +189,7 @@ systemctl enable --now php8.2-fpm caddy supervisor
 echo ""
 echo "Hoàn tất cài đặt hệ thống!"
 echo "  PHP:      $(php8.2 -v | head -n 1)"
-echo "  Composer: $(composer --version)"
+echo "  Composer: $(COMPOSER_ALLOW_SUPERUSER=1 composer --version)"
 echo "  Node.js:  $(node -v) / npm $(npm -v)"
 echo "  Caddy:    $(caddy version)"
 echo "  Swap:     $(free -h | awk '/Swap:/ {print $2}')"

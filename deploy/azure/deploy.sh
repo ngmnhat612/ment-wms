@@ -92,7 +92,7 @@ if sudo supervisorctl status ment-wms-reverb >/dev/null 2>&1; then
 fi
 
 sudo systemctl reload php8.2-fpm
-sudo systemctl reload caddy
+sudo systemctl reload-or-restart caddy
 
 echo "=== [7/7] Kiểm tra tình trạng /health ==="
 APP_URL_LINE="$(grep -E '^APP_URL=' .env | tail -n 1 | cut -d= -f2- | tr -d '"'\''\r')"
